@@ -1,0 +1,316 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const React = require("react");
+
+const { findElement } = require("../lib/interactiveDom");
+const {
+  ariaLabel,
+  click,
+  dispatch,
+  findAll,
+  label,
+  mountSkillsComponent,
+  settle,
+} = require("../lib/skillsHarness");
+
+const MAX_BYTES = 25 * 1024 * 1024;
+
+function fakeFile(name, { size = 4, text = "---" } = {}) {
+  const file = {
+    name,
+    size,
+    reads: 0,
+    arrayBuffer: async () => {
+      file.reads += 1;
+      return new TextEncoder().encode(text).buffer;
+    },
+  };
+  return file;
+}
+
+const ready = (fileName, name, warnings = []) => ({
+  fileName,
+  status: "ready",
+  token: `token-${name}`,
+  name,
+  displayName: name,
+  problems: [],
+  warnings,
+});
+const duplicate = (fileName, name) => ({ ...ready(fileName, name), status: "duplicate" });
+const invalid = (fileName, code) => ({
+  fileName,
+  status: "invalid",
+  problems: [{ code }],
+  warnings: [],
+});
+
+// previewQueue answers each preview call in turn, for screens that take several drops.
+async function renderUpload(t, { previews = [], previewQueue = null, commit = null } = {}) {
+  const calls = { previewed: [], committed: [], discarded: [], done: [], back: 0 };
+  const mounted = await mountSkillsComponent(t, {
+    modulePath: "/components/skills/UploadSkillsScreen.tsx",
+    exportName: "UploadSkillsScreen",
+    props: { onDone: (installed) => calls.done.push(installed), onBack: () => calls.back++ },
+    api: {
+      skillsPreviewUpload: async (items) => {
+        calls.previewed.push(items);
+        return { items: previewQueue ? previewQueue.shift() : previews.slice(0, items.length) };
+      },
+      skillsCommitUpload: async (request) => {
+        calls.committed.push(request);
+        return commit ?? { installed: request.replace.concat(["ready-one"]), failed: [] };
+      },
+      skillsDiscardUploads: async (tokens) => {
+        calls.discarded.push(tokens);
+        return { ok: true };
+      },
+    },
+  });
+  const { container } = mounted;
+  const zone = findElement(container, (node) => node.getAttribute("role") === "button");
+  const drop = async (...files) => {
+    await React.act(async () => dispatch(zone, "drop", { dataTransfer: { files } }));
+    await settle();
+  };
+  return { ...mounted, calls, drop };
+}
+
+const rows = (container) => findAll(container, (node) => node.getAttribute("role") === "listitem");
+const button = (root, text) =>
+  findElement(root, (node) => node.tagName === "BUTTON" && label(node) === text);
+const submit = (container) =>
+  findElement(
+    container,
+    (node) => node.tagName === "BUTTON" && label(node).startsWith("skills.upload.submit")
+  );
+
+test("ready, invalid and duplicate files each get their row and reason", async (t) => {
+  const { container, calls, drop } = await renderUpload(t, {
+    previews: [
+      ready("meeting-prep.skill", "meeting-prep", [{ code: "folderRenamed" }]),
+      invalid("notes.md", "frontmatterMissing"),
+      duplicate("follow-up.zip", "follow-up"),
+    ],
+  });
+
+  await drop(fakeFile("meeting-prep.skill"), fakeFile("notes.md"), fakeFile("follow-up.zip"));
+
+  assert.deepEqual(
+    calls.previewed[0].map((item) => [item.fileName, item.data instanceof Uint8Array]),
+    [
+      ["meeting-prep.skill", true],
+      ["notes.md", true],
+      ["follow-up.zip", true],
+    ]
+  );
+  assert.match(label(container), /skills\.upload\.fileCount\{"count":3\}/);
+  const [first, second, third] = rows(container);
+  assert.match(label(first), /^meeting-prep\.skill\s*skills\.upload\.ready/);
+  assert.match(label(first), /skills\.warnings\.folderRenamed/);
+  assert.match(label(second), /^notes\.md\s*skills\.problems\.frontmatterMissing$/);
+  assert.match(label(third), /skills\.upload\.duplicate/);
+  assert.ok(button(third, "skills.upload.replace"));
+  assert.ok(button(third, "common.skip"));
+  const fileName = findElement(
+    first,
+    (node) => node.tagName === "SPAN" && label(node) === "meeting-prep.skill"
+  );
+  assert.equal(fileName.getAttribute("dir"), "ltr");
+});
+
+test("a folder or an unreadable file gets its own row, and the rest still preview", async (t) => {
+  const { container, calls, drop } = await renderUpload(t, { previews: [ready("a.md", "a")] });
+  // A dropped folder arrives as a File whose read rejects.
+  const unreadable = (name) => ({
+    name,
+    size: 96,
+    arrayBuffer: async () => {
+      throw new Error("NotFoundError");
+    },
+  });
+
+  await drop(unreadable("my-skill"), fakeFile("a.md"), unreadable("b.md"));
+
+  const [folder, readable, broken] = rows(container);
+  assert.match(label(folder), /^my-skill\s*skills\.problems\.unsupportedFile$/);
+  assert.match(label(readable), /^a\.md\s*skills\.upload\.ready/);
+  assert.match(label(broken), /^b\.md\s*skills\.problems\.unreadableArchive$/);
+  assert.deepEqual(
+    calls.previewed.map((items) => items.map((item) => item.fileName)),
+    [["a.md"]]
+  );
+});
+
+test("leaving the screen frees the uploads it previewed", async (t) => {
+  const { calls, drop, unmount } = await renderUpload(t, {
+    previews: [ready("a.md", "a"), duplicate("b.zip", "b")],
+  });
+  await drop(fakeFile("a.md"), fakeFile("b.zip"));
+
+  await unmount();
+
+  assert.deepEqual(calls.discarded, [["token-a", "token-b"]]);
+});
+
+test("Upload can't be pressed again once it has saved", async (t) => {
+  const { container, calls, drop } = await renderUpload(t, {
+    previews: [ready("a.md", "ready-one")],
+  });
+  await drop(fakeFile("a.md"));
+
+  await click(submit(container));
+  await settle();
+  await click(submit(container));
+  await settle();
+
+  assert.equal(calls.committed.length, 1);
+});
+
+test("Replace and Skip decide what a duplicate does, with Undo", async (t) => {
+  const { container, drop } = await renderUpload(t, {
+    previews: [duplicate("follow-up.zip", "follow-up")],
+  });
+  await drop(fakeFile("follow-up.zip"));
+  const row = () => rows(container)[0];
+
+  await click(button(row(), "skills.upload.replace"));
+  assert.match(label(row()), /skills\.upload\.willReplace/);
+  await click(button(row(), "skills.upload.undo"));
+  assert.match(label(row()), /skills\.upload\.duplicate/);
+
+  await click(button(row(), "common.skip"));
+  assert.match(label(row()), /skills\.upload\.skipped/);
+  await click(button(row(), "skills.upload.undo"));
+  assert.match(label(row()), /skills\.upload\.duplicate/);
+});
+
+test("Upload counts ready skills and replaced ones", async (t) => {
+  const { container, calls, toasts, drop } = await renderUpload(t, {
+    previews: [ready("a.md", "ready-one"), duplicate("b.zip", "dup-skill")],
+  });
+  assert.equal(label(submit(container)), "skills.upload.submit");
+  assert.equal(submit(container).getAttribute("disabled"), "");
+  const hint = findElement(container, (node) => label(node) === "skills.upload.chooseFile");
+  assert.equal(submit(container).getAttribute("aria-describedby"), hint.getAttribute("id"));
+
+  await drop(fakeFile("a.md"), fakeFile("b.zip"));
+  assert.equal(label(submit(container)), 'skills.upload.submitCount{"count":1}');
+  assert.equal(findElement(container, (node) => label(node) === "skills.upload.chooseFile"), null);
+  await click(button(rows(container)[1], "skills.upload.replace"));
+  assert.equal(label(submit(container)), 'skills.upload.submitCount{"count":2}');
+
+  await click(submit(container));
+  await settle();
+
+  assert.deepEqual(calls.committed, [
+    { tokens: ["token-ready-one", "token-dup-skill"], replace: ["dup-skill"] },
+  ]);
+  assert.deepEqual(calls.done, [["dup-skill", "ready-one"]]);
+  assert.deepEqual(toasts, [{ title: 'skills.toasts.uploaded{"count":2}', variant: "success" }]);
+});
+
+test("a skill dropped again in a later drop asks Replace or Skip too", async (t) => {
+  const { container, calls, drop } = await renderUpload(t, {
+    previewQueue: [
+      [ready("v1.md", "weekly")],
+      [{ ...ready("v2.md", "weekly"), token: "token-weekly-2" }],
+    ],
+  });
+  await drop(fakeFile("v1.md"));
+  await drop(fakeFile("v2.md"));
+
+  const [first, second] = rows(container);
+  assert.match(label(first), /skills\.upload\.ready/);
+  assert.match(label(second), /skills\.upload\.duplicate/);
+  await click(button(second, "skills.upload.replace"));
+  await click(submit(container));
+  await settle();
+
+  assert.deepEqual(calls.committed, [
+    { tokens: ["token-weekly", "token-weekly-2"], replace: ["weekly"] },
+  ]);
+});
+
+test("a skipped or undecided duplicate is left out of the upload", async (t) => {
+  const { container, calls, drop } = await renderUpload(t, {
+    previews: [ready("a.md", "ready-one"), duplicate("b.zip", "dup-skill")],
+  });
+  await drop(fakeFile("a.md"), fakeFile("b.zip"));
+  await click(button(rows(container)[1], "common.skip"));
+
+  await click(submit(container));
+  await settle();
+
+  assert.deepEqual(calls.committed, [{ tokens: ["token-ready-one"], replace: [] }]);
+});
+
+test("a file over 25 MB is refused before it is read", async (t) => {
+  const { container, calls, drop } = await renderUpload(t, {
+    previews: [ready("small.md", "small")],
+  });
+  const big = fakeFile("huge.zip", { size: MAX_BYTES + 1 });
+
+  await drop(big, fakeFile("small.md"));
+
+  assert.equal(big.reads, 0);
+  assert.deepEqual(
+    calls.previewed.map((items) => items.map((item) => item.fileName)),
+    [["small.md"]]
+  );
+  const [first, second] = rows(container);
+  assert.match(label(first), /^huge\.zip\s*skills\.problems\.tooLarge$/);
+  assert.match(label(second), /skills\.upload\.ready/);
+});
+
+test("an invalid file doesn't stop the others", async (t) => {
+  const { container, calls, drop } = await renderUpload(t, {
+    previews: [invalid("bad.md", "missingDescription"), ready("good.md", "ready-one")],
+  });
+  await drop(fakeFile("bad.md"), fakeFile("good.md"));
+
+  assert.equal(label(submit(container)), 'skills.upload.submitCount{"count":1}');
+  await click(submit(container));
+  await settle();
+
+  assert.deepEqual(calls.committed, [{ tokens: ["token-ready-one"], replace: [] }]);
+  assert.deepEqual(calls.done, [["ready-one"]]);
+});
+
+test("a write that fails says why and stays on the screen", async (t) => {
+  const { container, calls, toasts, drop } = await renderUpload(t, {
+    previews: [ready("a.md", "ready-one")],
+    commit: { installed: [], failed: [{ fileName: "a.md", error: "noSpace" }] },
+  });
+  await drop(fakeFile("a.md"));
+
+  await click(submit(container));
+  await settle();
+
+  assert.deepEqual(calls.done, []);
+  assert.deepEqual(toasts, [
+    {
+      title: "skills.toasts.writeFailed",
+      description: "skills.toasts.writeFailedNoSpace",
+      variant: "destructive",
+    },
+  ]);
+});
+
+test("chosen files are previewed like dropped ones, and the input takes skill files", async (t) => {
+  const { container, calls } = await renderUpload(t, { previews: [ready("a.md", "ready-one")] });
+  const input = findElement(container, (node) => node.tagName === "INPUT");
+  // React sets multiple as a property, not an attribute
+  assert.deepEqual([input.getAttribute("accept"), input.multiple], [".md,.zip,.skill", true]);
+
+  input.files = [fakeFile("a.md")];
+  await React.act(async () => dispatch(input, "change"));
+  await settle();
+
+  assert.deepEqual(
+    calls.previewed.map((items) => items.map((item) => item.fileName)),
+    [["a.md"]]
+  );
+  assert.equal(rows(container).length, 1);
+  assert.ok(findElement(container, (node) => ariaLabel(node) === "skills.breadcrumb.label"));
+});
