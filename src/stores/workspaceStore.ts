@@ -1,0 +1,602 @@
+import { create } from "zustand";
+import type { SpaceItem, Workspace, WorkspaceMember } from "../types/electron";
+import { WorkspacesService } from "../services/WorkspacesService";
+import logger from "../utils/logger";
+import { usePolicyStore } from "./policyStore";
+import { useEnterpriseIdentityStore } from "./enterpriseIdentityStore";
+import { defaultActiveWorkspaceId, resolveDefaultWorkspaceId } from "../lib/workspaceSwitcher";
+
+interface WorkspaceState {
+  workspaces: Workspace[];
+  loaded: boolean;
+  loading: boolean;
+  error: boolean;
+  activeWorkspaceId: string | null;
+  /** The account's default workspace (see resolveDefaultWorkspaceId), from the list shown. */
+  defaultWorkspaceId: string | null;
+  /**
+   * The account the list shown belongs to: null until a list (or this account's cache) lands.
+   * Calls to main carry it, so one made for an account that has since signed out is refused.
+   */
+  listAccountId: string | null;
+  members: WorkspaceMember[];
+  /**
+   * The workspace `members` belongs to. A reader that shows one workspace reads the roster through
+   * `rosterFor`, so a list answered for another workspace never shows as this one's.
+   */
+  membersWorkspaceId: string | null;
+
+  setActiveWorkspaceId: (id: string | null) => void;
+  /**
+   * Drops a workspace the user just left or deleted, so a failed refresh can't show it again, and
+   * moves the active workspace off it.
+   */
+  forgetWorkspace: (id: string) => void;
+  resetForAccountChange: () => void;
+  /**
+   * Joins the request in flight, if any. `fresh` is for callers that just changed the list on the
+   * server: an answer to a request sent before that change is dropped, and a new one is sent.
+   */
+  refresh: (options?: { fresh?: boolean }) => Promise<void>;
+  createWorkspace: (name: string) => Promise<Workspace>;
+  refreshMembers: (workspaceId: string) => Promise<void>;
+}
+
+// Shared by every window of this origin; the dictation window mirrors it (lib/accountScopeMirror).
+export const ACTIVE_WORKSPACE_KEY = "activeWorkspaceId";
+
+// The workspace every window uses right now. A window's store follows it
+// through storage events, which arrive a task later; work that must not run for
+// a workspace another window just left reads this instead.
+export function readActiveWorkspaceId(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem(ACTIVE_WORKSPACE_KEY);
+}
+
+// Where builds with a Personal switcher entry saved that choice. The default workspace replaced
+// Personal, so the next list read turns a saved Personal into the default workspace.
+const LEGACY_PERSONAL_SELECTED_KEY = "workspacePersonalSelected";
+
+function readLegacyPersonalChoice(): boolean {
+  if (typeof window === "undefined") return false;
+  return localStorage.getItem(LEGACY_PERSONAL_SELECTED_KEY) === "true";
+}
+
+function dropLegacyPersonalChoice(): void {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem(LEGACY_PERSONAL_SELECTED_KEY);
+}
+
+function writeActiveWorkspaceId(id: string | null): void {
+  if (typeof window === "undefined") return;
+  if (id) localStorage.setItem(ACTIVE_WORKSPACE_KEY, id);
+  else localStorage.removeItem(ACTIVE_WORKSPACE_KEY);
+}
+
+// Last successful workspace list, shown when a signed-in session can't load the list (the API
+// is unreachable or the request fails). It is only read for the account that wrote it, and only
+// while it is recent: the server still decides every action, but a list this old is likely wrong.
+export const WORKSPACE_LIST_CACHE_KEY = "workspaceListCache";
+const WORKSPACE_LIST_CACHE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+function writeWorkspaceListCache(accountId: string | null, workspaces: Workspace[]): void {
+  if (typeof window === "undefined" || !accountId) return;
+  try {
+    localStorage.setItem(
+      WORKSPACE_LIST_CACHE_KEY,
+      JSON.stringify({ accountId, fetchedAt: Date.now(), workspaces })
+    );
+  } catch {
+    // Storage can be full or blocked; the cache is only a convenience.
+  }
+}
+
+// `anyAge` is for finding lost workspaces: one listed then and missing now is lost however long ago
+// that was, while a list this old is too stale to show.
+function readWorkspaceListCache(
+  accountId: string | null,
+  { anyAge = false }: { anyAge?: boolean } = {}
+): Workspace[] | null {
+  if (typeof window === "undefined" || !accountId) return null;
+  try {
+    const raw = localStorage.getItem(WORKSPACE_LIST_CACHE_KEY);
+    if (!raw) return null;
+    const cached: unknown = JSON.parse(raw);
+    if (!cached || typeof cached !== "object") return null;
+    const {
+      accountId: cachedAccountId,
+      fetchedAt,
+      workspaces,
+    } = cached as {
+      accountId?: unknown;
+      fetchedAt?: unknown;
+      workspaces?: unknown;
+    };
+    if (cachedAccountId !== accountId || !Array.isArray(workspaces)) return null;
+    if (
+      !anyAge &&
+      (typeof fetchedAt !== "number" || Date.now() - fetchedAt > WORKSPACE_LIST_CACHE_MAX_AGE_MS)
+    ) {
+      return null;
+    }
+    // A malformed entry would throw in later `.find(w => w.id …)` calls.
+    const wellFormed = workspaces.every(
+      (entry) => entry && typeof entry === "object" && typeof entry.id === "string"
+    );
+    return wellFormed ? (workspaces as Workspace[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+// Keeps the entry's age: pruning one workspace is not a fresh read of the list.
+function pruneWorkspaceListCache(accountId: string | null, workspaceId: string): void {
+  const cached = readWorkspaceListCache(accountId);
+  if (!cached || !cached.some((w) => w.id === workspaceId)) return;
+  try {
+    const { fetchedAt } = JSON.parse(localStorage.getItem(WORKSPACE_LIST_CACHE_KEY) ?? "{}") as {
+      fetchedAt?: number;
+    };
+    localStorage.setItem(
+      WORKSPACE_LIST_CACHE_KEY,
+      JSON.stringify({
+        accountId,
+        fetchedAt,
+        workspaces: cached.filter((w) => w.id !== workspaceId),
+      })
+    );
+  } catch {
+    // The cache is only a convenience; a stale entry ages out on its own.
+  }
+}
+
+function clearWorkspaceListCache(): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.removeItem(WORKSPACE_LIST_CACHE_KEY);
+  } catch {
+    // Nothing to clear if storage is unreachable.
+  }
+}
+
+// The default first, the rest in the server's order.
+function withDefaultFirst(workspaces: Workspace[], defaultWorkspaceId: string | null): Workspace[] {
+  const index = workspaces.findIndex((w) => w.id === defaultWorkspaceId);
+  if (index <= 0) return workspaces;
+  return [workspaces[index], ...workspaces.slice(0, index), ...workspaces.slice(index + 1)];
+}
+
+let refreshPromise: Promise<void> | null = null;
+// Bumped by a fresh refresh; a request sent under an older epoch answers for a list that changed.
+let listEpoch = 0;
+let refreshPromiseEpoch = 0;
+let membersRequestSeq = 0;
+// The latest member read. An overtaken read of the same workspace settles with it, so its caller
+// doesn't move on before the roster it asked for has landed or failed.
+let latestMembersRead: { seq: number; workspaceId: string; done: Promise<void> } | null = null;
+let accountGeneration = 0;
+
+function newerMembersRead(workspaceId: string, seq: number): Promise<void> | null {
+  const latest = latestMembersRead;
+  return latest && latest.seq > seq && latest.workspaceId === workspaceId ? latest.done : null;
+}
+
+/**
+ * Managed enterprise config is keyed by account + workspace + auth generation, so it has to be
+ * re-resolved whenever any of the three changes. Callers that already know the account identity
+ * pass it in; the active workspace comes from this store.
+ */
+export function refreshManagedEnterpriseIdentity(
+  accountId: string | null,
+  authGeneration: number | null,
+  workspaceId: string | null = useWorkspaceStore.getState().activeWorkspaceId
+): void {
+  const enterprise = useEnterpriseIdentityStore.getState();
+  const clearOptions = accountId ? { next: { accountId, workspaceId } } : undefined;
+  if (!workspaceId || !accountId || authGeneration == null) {
+    enterprise.clear(clearOptions);
+    return;
+  }
+  // refresh() drops the previous identity's config itself. clear() would also
+  // delete main's disk cache, which is keyed by credential, account and
+  // workspace, so the new identity could never fall back to it offline.
+  void enterprise.refresh(accountId, workspaceId, authGeneration);
+}
+
+function refreshForWorkspace(workspaceId: string | null): void {
+  const { accountId, authGeneration } = usePolicyStore.getState();
+  refreshManagedEnterpriseIdentity(accountId, authGeneration, workspaceId);
+}
+
+export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
+  workspaces: [],
+  loaded: false,
+  loading: false,
+  error: false,
+  activeWorkspaceId: readActiveWorkspaceId(),
+  defaultWorkspaceId: null,
+  listAccountId: null,
+  members: [],
+  membersWorkspaceId: null,
+
+  setActiveWorkspaceId: (id) => {
+    // A choice made before the first list read outranks a Personal choice it hasn't turned
+    // into the default yet.
+    dropLegacyPersonalChoice();
+    writeActiveWorkspaceId(id);
+    // Invalidate in-flight member fetches so the old workspace's roster can't
+    // land under the new one.
+    membersRequestSeq++;
+    set({ activeWorkspaceId: id, members: [], membersWorkspaceId: null });
+    refreshForWorkspace(id);
+  },
+
+  forgetWorkspace: (id) => {
+    const workspaces = get().workspaces.filter((w) => w.id !== id);
+    const defaultWorkspaceId = resolveDefaultWorkspaceId(workspaces);
+    set(
+      get().membersWorkspaceId === id
+        ? { workspaces, defaultWorkspaceId, members: [], membersWorkspaceId: null }
+        : { workspaces, defaultWorkspaceId }
+    );
+    pruneWorkspaceListCache(usePolicyStore.getState().accountId, id);
+    // Chosen now, not by the refresh that follows: a failed refresh keeps the old active id.
+    if (get().activeWorkspaceId === id) {
+      get().setActiveWorkspaceId(defaultActiveWorkspaceId(workspaces));
+    }
+  },
+
+  resetForAccountChange: () => {
+    accountGeneration += 1;
+    membersRequestSeq += 1;
+    // Let the next account start its own request. The identity check in the
+    // old request prevents its result/finally block from touching new state.
+    refreshPromise = null;
+    dropLegacyPersonalChoice();
+    writeActiveWorkspaceId(null);
+    clearWorkspaceListCache();
+    useEnterpriseIdentityStore.getState().clear();
+    set({
+      workspaces: [],
+      loaded: false,
+      loading: false,
+      error: false,
+      activeWorkspaceId: null,
+      defaultWorkspaceId: null,
+      listAccountId: null,
+      members: [],
+      membersWorkspaceId: null,
+    });
+  },
+
+  refresh: ({ fresh = false } = {}) => {
+    if (fresh) listEpoch += 1;
+    if (refreshPromise && refreshPromiseEpoch === listEpoch) return refreshPromise;
+    const generation = accountGeneration;
+    const epoch = listEpoch;
+    const superseded = (): boolean => generation !== accountGeneration || epoch !== listEpoch;
+    set({ loading: true });
+    let request!: Promise<void>;
+    request = (async () => {
+      let lost: string[] = [];
+      // Set by a successful, non-empty answer once the default is known: main's private rows are
+      // checked against it too.
+      let rowCheck: { listed: Workspace[]; accountId: string; defaultWorkspaceId: string } | null =
+        null;
+      try {
+        const answer = await WorkspacesService.list();
+        if (superseded()) return;
+        const accountId = usePolicyStore.getState().accountId;
+        const defaultWorkspaceId = resolveDefaultWorkspaceId(answer);
+        const workspaces = withDefaultFirst(answer, defaultWorkspaceId);
+        // Workspaces this account had and no longer has. Only a successful answer counts, and
+        // never an empty one: every account has a default workspace, so an empty list is a fault,
+        // not the loss of everything.
+        const previous =
+          workspaces.length > 0 ? readWorkspaceListCache(accountId, { anyAge: true }) : null;
+        lost = (previous ?? [])
+          .map((w) => w.id)
+          .filter((id) => !workspaces.some((w) => w.id === id));
+        // Both choices come from storage: another window may have changed them a task before
+        // this answer, ahead of its storage events. Memory only says what this window showed.
+        const activeId = get().activeWorkspaceId;
+        const savedActiveId = readActiveWorkspaceId();
+        // A saved Personal choice ends with the first answer: it becomes the default workspace.
+        const savedPersonal = readLegacyPersonalChoice();
+        if (savedPersonal) dropLegacyPersonalChoice();
+        const stillValid =
+          !savedPersonal && savedActiveId && workspaces.some((w) => w.id === savedActiveId);
+        const resolvedActiveId = stillValid ? savedActiveId : defaultActiveWorkspaceId(workspaces);
+        const activeChanged = resolvedActiveId !== activeId;
+        if (activeChanged) membersRequestSeq++;
+        // Written before the state changes, as setActiveWorkspaceId does: the
+        // subscribers publish for the workspace localStorage names.
+        if (resolvedActiveId !== savedActiveId) writeActiveWorkspaceId(resolvedActiveId);
+        set({
+          workspaces,
+          loaded: true,
+          loading: false,
+          error: false,
+          activeWorkspaceId: resolvedActiveId,
+          defaultWorkspaceId,
+          listAccountId: accountId,
+          ...(activeChanged ? { members: [], membersWorkspaceId: null } : {}),
+        });
+        if (workspaces.length > 0) writeWorkspaceListCache(accountId, workspaces);
+        if (workspaces.length > 0 && accountId && defaultWorkspaceId) {
+          rowCheck = { listed: workspaces, accountId, defaultWorkspaceId };
+        }
+        refreshForWorkspace(resolvedActiveId);
+      } catch (error) {
+        if (superseded()) return;
+        logger.error(
+          "Failed to load workspaces",
+          { error: (error as Error).message },
+          "workspaces"
+        );
+        // Nothing in memory: show the last list this account saw. `error` stays true so the
+        // reconnect retry replaces it with the server's answer and the UI marks it out of date.
+        const accountId = usePolicyStore.getState().accountId;
+        const cached = get().workspaces.length === 0 ? readWorkspaceListCache(accountId) : null;
+        const cachedDefaultId = cached ? resolveDefaultWorkspaceId(cached) : null;
+        set({
+          ...(cached
+            ? {
+                workspaces: withDefaultFirst(cached, cachedDefaultId),
+                defaultWorkspaceId: cachedDefaultId,
+                listAccountId: accountId,
+              }
+            : {}),
+          loading: false,
+          loaded: true,
+          error: true,
+        });
+      } finally {
+        if (refreshPromise === request) refreshPromise = null;
+      }
+      // After the new list is in place, so main is told its active workspace first. Not skipped
+      // for a newer request: the cache already holds this list, so no later answer would find
+      // these missing (main's rows would, on the next list). Main refuses the move if another
+      // account has signed in since.
+      const orphaned = rowCheck ? await orphanedPrivateWorkspaces(rowCheck) : [];
+      const toRelocate = [...new Set([...lost, ...orphaned])];
+      if (toRelocate.length > 0) await relocateLostWorkspaces(toRelocate);
+    })();
+    refreshPromise = request;
+    refreshPromiseEpoch = epoch;
+    return request;
+  },
+
+  createWorkspace: async (name) => {
+    const generation = accountGeneration;
+    const workspace = await WorkspacesService.create(name);
+    if (generation === accountGeneration) {
+      set((s) => ({ workspaces: [...s.workspaces, workspace] }));
+      // A list request sent before the create would answer without it and drop it again.
+      if (refreshPromise) void get().refresh({ fresh: true });
+    }
+    return workspace;
+  },
+
+  refreshMembers: (workspaceId) => {
+    const seq = ++membersRequestSeq;
+    const done = (async (): Promise<void> => {
+      let members: WorkspaceMember[];
+      try {
+        members = await WorkspacesService.listMembers(workspaceId);
+      } catch (error) {
+        const newer = newerMembersRead(workspaceId, seq);
+        if (newer) return newer;
+        logger.error(
+          "Failed to load workspace members",
+          { error: (error as Error).message },
+          "workspaces"
+        );
+        throw error;
+      }
+      if (seq === membersRequestSeq) {
+        set({ members, membersWorkspaceId: workspaceId });
+        return;
+      }
+      // Overtaken: by another workspace's read or a switch, this answer is discarded; by a newer
+      // read of this workspace, that read's answer is this caller's too.
+      await newerMembersRead(workspaceId, seq);
+    })();
+    latestMembersRead = { seq, workspaceId, done };
+    return done;
+  },
+}));
+
+export interface PublishedWorkspaceScope {
+  activeWorkspaceId: string | null;
+  defaultWorkspaceId: string | null;
+  accountId: string | null;
+}
+
+const scopePublishedListeners = new Set<(scope: PublishedWorkspaceScope) => void>();
+
+/**
+ * Called each time main takes a scope this window sent. Main makes the active workspace's Private
+ * when it next reads the spaces, so a reader of them reads again to see it.
+ */
+export function onWorkspaceScopePublished(
+  listener: (scope: PublishedWorkspaceScope) => void
+): () => void {
+  scopePublishedListeners.add(listener);
+  return () => {
+    scopePublishedListeners.delete(listener);
+  };
+}
+
+/**
+ * Tells main the active and default workspace, so new private notes go to the active workspace's
+ * Private and existing ones to the default's. Named for the account whose list chose them: main
+ * refuses a scope that arrives after another account signed in. True once main took it.
+ */
+export async function publishWorkspaceScope(): Promise<boolean> {
+  const api = typeof window !== "undefined" ? window.electronAPI : undefined;
+  if (!api?.setActiveWorkspaceScope) return false;
+  const { activeWorkspaceId, defaultWorkspaceId, listAccountId } = useWorkspaceStore.getState();
+  const scope = { activeWorkspaceId, defaultWorkspaceId, accountId: listAccountId };
+  try {
+    const result = await api.setActiveWorkspaceScope(scope);
+    if (result?.success !== true) return false;
+    for (const listener of scopePublishedListeners) {
+      try {
+        listener(scope);
+      } catch (error) {
+        logger.warn(
+          "A workspace scope listener failed",
+          { error: (error as Error).message },
+          "workspaces"
+        );
+      }
+    }
+    return true;
+  } catch (error) {
+    logger.warn(
+      "Failed to send the workspace scope",
+      { error: (error as Error).message },
+      "workspaces"
+    );
+    return false;
+  }
+}
+
+/**
+ * Workspaces this account keeps a Private for in main that the list no longer has. The cached
+ * list can't find them all: signing out or another account's sign-in clears it, and a move that
+ * failed is gone from it by the next answer. The default's own row never counts.
+ */
+async function orphanedPrivateWorkspaces({
+  listed,
+  accountId,
+  defaultWorkspaceId,
+}: {
+  listed: Workspace[];
+  accountId: string;
+  defaultWorkspaceId: string;
+}): Promise<string[]> {
+  const api = typeof window !== "undefined" ? window.electronAPI : undefined;
+  if (!api?.getSpaces) return [];
+  // Reading the spaces makes the active workspace's Private when it has none, so main has to
+  // hear which workspace is active first. A refused scope means another account signed in.
+  if (!(await publishWorkspaceScope())) return [];
+  let spaces: SpaceItem[];
+  try {
+    spaces = await api.getSpaces();
+  } catch (error) {
+    logger.warn(
+      "Failed to read private spaces for lost workspaces",
+      { error: (error as Error).message },
+      "workspaces"
+    );
+    return [];
+  }
+  const orphaned = new Set<string>();
+  for (const space of spaces) {
+    const workspaceId = space.workspace_id;
+    if (space.kind !== "private" || space.account_id !== accountId || !workspaceId) continue;
+    if (workspaceId === defaultWorkspaceId || space.is_default_private) continue;
+    if (!listed.some((w) => w.id === workspaceId)) orphaned.add(workspaceId);
+  }
+  return [...orphaned];
+}
+
+/**
+ * Moves the Private of workspaces the account lost (left, deleted, or missing from a successful
+ * list) into the default workspace's, on this device. Main must hear the new active workspace
+ * first: while it still names a lost one, the next read of the spaces makes that workspace a new,
+ * empty Private.
+ */
+export async function relocateLostWorkspaces(workspaceIds: string[]): Promise<void> {
+  const api = typeof window !== "undefined" ? window.electronAPI : undefined;
+  if (!api?.relocatePrivateSpace) return;
+  const store = useWorkspaceStore.getState();
+  const accountId = store.listAccountId;
+  // With no list of its own, the store can't say whose workspaces these are.
+  if (!accountId) return;
+  // Everything lost lands in the default's Private, which never moves itself.
+  const lost = workspaceIds.filter((id) => id !== store.defaultWorkspaceId);
+  if (lost.length === 0) return;
+  if (store.activeWorkspaceId && lost.includes(store.activeWorkspaceId)) {
+    const remaining = store.workspaces.filter((w) => !lost.includes(w.id));
+    store.setActiveWorkspaceId(defaultActiveWorkspaceId(remaining));
+  }
+  // A scope main refused (another account signed in) or never got means nothing moves.
+  if (!(await publishWorkspaceScope())) return;
+  for (const workspaceId of lost) {
+    try {
+      const result = await api.relocatePrivateSpace(workspaceId, null, accountId);
+      if (result?.success) continue;
+      logger.warn(
+        "Main did not relocate a lost workspace's private notes",
+        { workspaceId, code: result?.code },
+        "workspaces"
+      );
+      if (result?.code === "ACCOUNT_CHANGED" || result?.code === "SIGNED_OUT") return;
+    } catch (error) {
+      logger.error(
+        "Failed to relocate a lost workspace's private notes",
+        { workspaceId, error: (error as Error).message },
+        "workspaces"
+      );
+    }
+  }
+}
+
+let defaultEnsuredGeneration: number | null = null;
+let defaultEnsureRequest: { generation: number; promise: Promise<void> } | null = null;
+
+/**
+ * Has the server make the account's default workspace (`name` is used the first time only),
+ * then reads the list again so it shows. Asked once per account session; a failure is asked
+ * again on the next call.
+ */
+export function ensureDefaultWorkspace(name: string): Promise<void> {
+  const generation = accountGeneration;
+  if (defaultEnsuredGeneration === generation) return Promise.resolve();
+  if (defaultEnsureRequest?.generation === generation) return defaultEnsureRequest.promise;
+  let request!: Promise<void>;
+  request = (async () => {
+    try {
+      const workspace = await WorkspacesService.ensureDefault(name);
+      if (generation !== accountGeneration) return;
+      defaultEnsuredGeneration = generation;
+      // An Enterprise member gets none: their Enterprise workspace stays the default.
+      if (!workspace) return;
+      const listed = useWorkspaceStore
+        .getState()
+        .workspaces.some((w) => w.id === workspace.id && w.is_default === true);
+      if (!listed) await useWorkspaceStore.getState().refresh({ fresh: true });
+    } catch (error) {
+      logger.warn(
+        "Failed to ensure the default workspace",
+        { error: (error as Error).message },
+        "workspaces"
+      );
+    } finally {
+      if (defaultEnsureRequest?.promise === request) defaultEnsureRequest = null;
+    }
+  })();
+  defaultEnsureRequest = { generation, promise: request };
+  return request;
+}
+
+// Another window switched, auto-selected or cleared the workspace: follow it,
+// or this window keeps dictating, syncing and publishing shared words for the
+// old one. Nothing is written back, and the managed enterprise identity is
+// left to the window's own refresh (the dictation window re-resolves it in
+// accountScopeMirror on this same event).
+export function handleActiveWorkspaceStorage(event: StorageEvent): void {
+  if (event.key !== ACTIVE_WORKSPACE_KEY) return;
+  const id = event.newValue;
+  if (id === useWorkspaceStore.getState().activeWorkspaceId) return;
+  // The old workspace's roster must not land under the new one.
+  membersRequestSeq++;
+  useWorkspaceStore.setState({ activeWorkspaceId: id, members: [], membersWorkspaceId: null });
+}
+
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("storage", handleActiveWorkspaceStorage);
+}
