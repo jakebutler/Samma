@@ -52,6 +52,8 @@ const MEETING_ERROR_KEYS: Record<string, string> = {
   signInRequired: "notes.meeting.signInRequired",
   // Mid-recording, so no Sign in action: signing in reloads this window and the recording with it.
   signInExpired: "notes.meeting.signInExpired",
+  // The API refuses a new OpenWhispr Cloud meeting past the plan's monthly hours.
+  meetingLimitReached: "notes.meeting.meetingLimitReached",
 };
 
 export default function MeetingRecordingMount(): null {
@@ -114,16 +116,25 @@ export default function MeetingRecordingMount(): null {
     const [sentinel, argument] = error.split(":");
     const errorKey = sentinel === "managedConfig" ? argument : MEETING_ERROR_KEYS[sentinel];
     const needsSignIn = sentinel === "signInRequired";
+    const overMeetingLimit = sentinel === "meetingLimitReached";
     toast({
       title: t("notes.meeting.title"),
       description: errorKey ? t(errorKey, { provider: argument }) : error,
       variant: "destructive",
-      duration: needsSignIn || sentinel === "signInExpired" ? 8000 : undefined,
+      duration: needsSignIn || overMeetingLimit || sentinel === "signInExpired" ? 8000 : undefined,
       actions: needsSignIn
         ? [{ label: t("common.signIn"), onClick: requestSignIn }]
-        : isLocalChoiceRefusal(sentinel)
-          ? providerErrorActions({ settingsTarget: "noteRecording" }, t)
-          : undefined,
+        : overMeetingLimit
+          ? [
+              {
+                label: t("sidebar.viewPlans"),
+                onClick: () => void window.electronAPI?.openSettingsSection?.("plansBilling"),
+              },
+              ...providerErrorActions({ settingsTarget: "noteRecording" }, t),
+            ]
+          : isLocalChoiceRefusal(sentinel)
+            ? providerErrorActions({ settingsTarget: "noteRecording" }, t)
+            : undefined,
     });
     // errorNonce re-fires this toast when the same error repeats back-to-back.
   }, [error, errorNonce, toast, t]);

@@ -21,6 +21,17 @@ function requirePurpose({ purpose }) {
   });
 }
 
+// The API meters OpenWhispr Cloud meeting time per recording, so a managed
+// meeting mint names its recording; renewals and reconnects send the same id.
+function managedMintBody(options, fields = {}) {
+  const purpose = requirePurpose(options);
+  return {
+    ...fields,
+    purpose,
+    ...(purpose === "meeting" && options.sessionId ? { meetingSessionId: options.sessionId } : {}),
+  };
+}
+
 const REALTIME_TOKEN_PROVIDERS = {
   "assemblyai-realtime": async (
     { environmentManager, proxyFetch, postServerToken },
@@ -47,9 +58,7 @@ const REALTIME_TOKEN_PROVIDERS = {
       });
     }
     return dual(streams, async () => {
-      const data = await postServerToken("/api/streaming-token", {
-        purpose: requirePurpose(options),
-      });
+      const data = await postServerToken("/api/streaming-token", managedMintBody(options));
       if (!data.token) throw new Error("No AssemblyAI token received");
       return data.token;
     });
@@ -64,9 +73,7 @@ const REALTIME_TOKEN_PROVIDERS = {
       return duplicate(streams, apiKey);
     }
     return dual(streams, async () => {
-      const data = await postServerToken("/api/deepgram-streaming-token", {
-        purpose: requirePurpose(options),
-      });
+      const data = await postServerToken("/api/deepgram-streaming-token", managedMintBody(options));
       if (!data.token) throw new Error("No Deepgram token received");
       return data.token;
     });
@@ -84,9 +91,7 @@ const REALTIME_TOKEN_PROVIDERS = {
     }
     // Managed tokens are minted with uses:1, so N sockets need N mints.
     return dual(streams, async () => {
-      const data = await postServerToken("/api/gemini-live-token", {
-        purpose: requirePurpose(options),
-      });
+      const data = await postServerToken("/api/gemini-live-token", managedMintBody(options));
       if (!data.token) throw new Error("No Gemini token received");
       return data.token;
     });
@@ -129,12 +134,14 @@ const REALTIME_TOKEN_PROVIDERS = {
       if (!apiKey) throw new Error("No OpenAI API key configured. Add your key in Settings.");
       return duplicate(streams, apiKey);
     }
-    const data = await postServerToken("/api/openai-realtime-token", {
-      purpose: requirePurpose(options),
-      model: options.model,
-      language: options.language,
-      streams: streams || 1,
-    });
+    const data = await postServerToken(
+      "/api/openai-realtime-token",
+      managedMintBody(options, {
+        model: options.model,
+        language: options.language,
+        streams: streams || 1,
+      })
+    );
     if (streams === 2) {
       if (!data.clientSecrets || data.clientSecrets.length < 2) {
         throw new Error("Expected two client secrets for dual-stream");

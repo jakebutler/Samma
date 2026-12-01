@@ -318,6 +318,7 @@ const {
   fetchRealtimeTokenForProvider,
   isSignInRefusal,
 } = require("./realtimeTokenProviders");
+const { createMeetingUsageMeter, isCloudMeteredMeeting } = require("./meetingUsageMeter");
 const { getCalendarAvailability } = require("./calendarAvailabilityService");
 const { CALENDAR_LOOKBACK_MS } = require("./calendarCacheWindow");
 
@@ -13261,6 +13262,30 @@ class IPCHandlers {
       }
     };
 
+    const meetingUsageMeter = createMeetingUsageMeter({
+      report: async ({ sessionId, seconds }) => {
+        try {
+          const apiUrl = getApiUrl();
+          const authHeader = await getAuthHeaderFromWindow(null);
+          if (!apiUrl || !Object.keys(authHeader).length) return;
+          const response = await proxyFetch(`${apiUrl}/api/meeting-usage`, {
+            method: "POST",
+            headers: withPolicyHeaders({ "Content-Type": "application/json", ...authHeader }),
+            body: JSON.stringify({ sessionId, seconds }),
+          });
+          if (!response.ok) {
+            debugLogger.warn(
+              "Meeting usage report refused",
+              { status: response.status },
+              "meeting"
+            );
+          }
+        } catch (error) {
+          debugLogger.warn("Meeting usage report failed", { error: error.message }, "meeting");
+        }
+      },
+    });
+
     const meetingTranscriptionLifecycle = createMeetingTranscriptionLifecycle({
       start: async ({
         sessionId,
@@ -13287,16 +13312,19 @@ class IPCHandlers {
         } finally {
           if (!result?.success) this._meetingAdmission.end(sessionId);
         }
-        if (result?.success)
+        if (result?.success) {
           this.meetingAuditLog?.recordingStarted({
             sessionId,
             noteId: transcriptionOptions.noteId,
             trigger: transcriptionOptions.startSource,
           });
+          if (isCloudMeteredMeeting(transcriptionOptions)) meetingUsageMeter.start(sessionId);
+        }
         return result;
       },
       stop: (sessionId, reason) => {
         this.meetingAuditLog?.recordingStopped({ sessionId, reason });
+        void meetingUsageMeter.stop(sessionId);
         return stopMeetingTranscription(sessionId).finally(() =>
           this._meetingAdmission.end(sessionId)
         );

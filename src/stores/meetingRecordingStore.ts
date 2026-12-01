@@ -218,6 +218,7 @@ const describeMeetingSetupError = (err: unknown): string => {
     messageParams?: Record<string, string | number>;
   };
   if (code === "AUTH_EXPIRED" || code === "AUTH_REQUIRED") return "signInRequired";
+  if (code === "MEETING_LIMIT_REACHED") return "meetingLimitReached";
   if (code && MEETING_POLICY_REFUSALS.has(code)) return code;
   if (messageKey && messageParams) return describeProviderError(err, i18n.t).description;
   if (messageKey) return `managedConfig:${messageKey}`;
