@@ -34,6 +34,22 @@ const {
 const PORT_RANGE_START = 6006;
 const PORT_RANGE_END = 6029;
 const STARTUP_TIMEOUT_MS = 60000;
+// How often an unanswered port-owner lookup is asked again during startup
+const OWNER_RETRY_INTERVAL_MS = 500;
+
+function waitOrAbort(ms, signal) {
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
 const HEALTH_CHECK_INTERVAL_MS = 5000;
 const FLOAT32_BYTES_PER_SAMPLE = 4;
 const ONLINE_CHUNK_BYTES = 8000 * FLOAT32_BYTES_PER_SAMPLE;
@@ -454,8 +470,20 @@ class ParakeetWsServer {
     });
     stopSignal.throwIfAborted();
 
-    const owner = ready ? await this._checkPortOwner() : "none";
+    let owner = ready ? await this._checkPortOwner() : "none";
     stopSignal.throwIfAborted();
+    // A slow or failed netstat/lsof call may succeed next time: ask again
+    // until the startup deadline, which then fails the start closed.
+    while (
+      owner === "unknown" &&
+      this.process === child &&
+      isLiveChild(child) &&
+      Date.now() - startTime + OWNER_RETRY_INTERVAL_MS < STARTUP_TIMEOUT_MS
+    ) {
+      await waitOrAbort(OWNER_RETRY_INTERVAL_MS, stopSignal);
+      owner = await this._checkPortOwner();
+      stopSignal.throwIfAborted();
+    }
     // A successful OS lookup can arrive after the child's close event.
     if (!ready || this.process !== child || this.port !== port || !isLiveChild(child)) {
       const info = getProcessInfo ? getProcessInfo() : {};
