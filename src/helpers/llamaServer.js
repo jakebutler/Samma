@@ -19,7 +19,7 @@ const { BASELINE_CONTEXT_SIZE } = require("./llamaContextPolicy");
 const {
   getPortListenerOwnership,
   isLiveChild,
-  portOwnerUnverifiedError,
+  warnPortOwnerUnchecked,
 } = require("../utils/portListenerOwner");
 
 // Range kept clear of cliBridge (8200-8219) to avoid port-bind collisions.
@@ -43,9 +43,6 @@ const SLOTS_UNANSWERED = Symbol("slots-unanswered");
 const DEFAULT_CONTEXT_SIZE = 4096;
 const PREFLIGHT_TIMEOUT_MS = 10000;
 const SLOT_POLL_INTERVAL_MS = 1000;
-
-// A port another process listens on is retried this many times on a new port
-const MAX_PORT_TAKEN_RETRIES = 2;
 
 function portTakenError(port) {
   const error = new Error(`another process is listening on llama-server's port ${port}`);
@@ -506,28 +503,13 @@ class LlamaServerManager {
     if (process.platform === "darwin") {
       // The metal binary is always the bundled pin, so it never rejects the draft flags.
       const args = [...baseArgs, "--n-gpu-layers", String(options.gpuLayers ?? 99), ...draftArgs];
-      for (let retries = 0; ; retries++) {
-        try {
-          await this._startWithBinary(
-            binaryPaths.default,
-            retries === 0 ? args : withOption(args, "--port", this.port),
-            this._buildEnv(binaryPaths.default),
-            STARTUP_TIMEOUT_MS,
-            options.startupSignal
-          );
-          break;
-        } catch (err) {
-          options.startupSignal?.throwIfAborted();
-          if (this.stopGeneration !== generation) throw cancelledError();
-          if (!err?.portTaken || retries >= MAX_PORT_TAKEN_RETRIES) throw err;
-          debugLogger.warn("llama-server port is taken by another process, retrying", {
-            port: this.port,
-          });
-          const nextPort = await this.findAvailablePort();
-          if (this.stopGeneration !== generation) throw cancelledError();
-          this.port = nextPort;
-        }
-      }
+      await this._startWithBinary(
+        binaryPaths.default,
+        args,
+        this._buildEnv(binaryPaths.default),
+        STARTUP_TIMEOUT_MS,
+        options.startupSignal
+      );
       this.activeBackend = "metal";
       this.activeDraftModelPath = this.draftModelPath;
     } else {
@@ -619,16 +601,14 @@ class LlamaServerManager {
     if (ladder.length === 0) throw new Error("No CPU llama-server binary available");
 
     let lastError = null;
-    let portRepicked = false;
-    let portTakenRetries = 0;
     for (let i = 0; i < ladder.length; i++) {
       const rung = ladder[i];
       try {
         debugLogger.debug(rung.attemptMsg);
         await this._startWithBinary(
           rung.binary,
-          // A retry can select a different port after the ladder was built.
-          portRepicked ? withOption(rung.args, "--port", this.port) : rung.args,
+          // A fallback picks a new port after the ladder was built.
+          withOption(rung.args, "--port", this.port),
           this._buildEnv(rung.binary),
           rung.timeout,
           options.startupSignal
@@ -644,23 +624,9 @@ class LlamaServerManager {
         options.startupSignal?.throwIfAborted();
         if (this.stopGeneration !== generation) throw cancelledError();
         if (err?.code === "LOCAL_MODEL_CANCELLED") throw err;
-        // No other backend changes a port whose listener the OS couldn't name
-        if (err?.portOwnerUnverified) throw err;
-        // Another process holds the port: the same backend gets a fresh port
-        // rather than the next backend getting the blame.
-        if (err?.portTaken) {
-          if (portTakenRetries >= MAX_PORT_TAKEN_RETRIES) throw err;
-          portTakenRetries++;
-          debugLogger.warn(`${rung.name} backend port is taken by another process, retrying`, {
-            port: this.port,
-          });
-          const port = await this.findAvailablePort();
-          if (this.stopGeneration !== generation) throw cancelledError();
-          this.port = port;
-          portRepicked = true;
-          i--;
-          continue;
-        }
+        // No other backend frees a port another process listens on; the next
+        // request picks a new one.
+        if (err?.portTaken) throw err;
         lastError = err;
         // A binary the OS refuses to launch (e.g. Smart App Control blocking
         // an unsigned Vulkan pack) fails the same way for every arg variant;
@@ -678,7 +644,6 @@ class LlamaServerManager {
           const port = await this.findAvailablePort();
           if (this.stopGeneration !== generation) throw cancelledError();
           this.port = port;
-          portRepicked = true;
         }
       }
     }
@@ -783,7 +748,6 @@ class LlamaServerManager {
 
       const startTime = Date.now();
       let pollCount = 0;
-      let lastOwner = null;
 
       const poll = async () => {
         if (settled) return;
@@ -795,9 +759,6 @@ class LlamaServerManager {
           if (settled) return;
           owner = await this.checkPortOwner(child);
         }
-        // Every poll, so an early "unknown" can't decide the deadline's error
-        // after the server stopped answering.
-        lastOwner = owner;
         if (settled) return;
         // A late OS result must not undo a close or stop during either probe.
         if (this.stopPromise || this.port !== port || (this.process && this.process !== child)) {
@@ -832,14 +793,13 @@ class LlamaServerManager {
           settle(() => reject(portTakenError(port)));
           return;
         }
-        // A lookup tool that can't run at all won't run on the next poll either.
-        if (owner === "unavailable") {
-          settle(() => reject(portOwnerUnverifiedError("llama-server", owner)));
-          return;
-        }
         // "unknown" keeps polling: a slow or failed netstat/lsof call may
-        // succeed next time. The deadline below fails the start closed.
-        if (owner === "child") {
+        // succeed next time. A lookup that can't run, or is still unanswered
+        // at the deadline, falls back to the health answer.
+        const unchecked =
+          owner === "unavailable" || (owner === "unknown" && Date.now() - startTime >= timeoutMs);
+        if (unchecked) warnPortOwnerUnchecked(debugLogger, "llama-server", port, owner);
+        if (owner === "child" || unchecked) {
           this.ready = true;
           debugLogger.debug("llama-server ready", {
             startupTimeMs: Date.now() - startTime,
@@ -850,13 +810,7 @@ class LlamaServerManager {
         }
 
         if (Date.now() - startTime >= timeoutMs) {
-          settle(() =>
-            reject(
-              lastOwner === "unknown"
-                ? portOwnerUnverifiedError("llama-server")
-                : new Error(`llama-server failed to start within ${timeoutMs}ms`)
-            )
-          );
+          settle(() => reject(new Error(`llama-server failed to start within ${timeoutMs}ms`)));
           return;
         }
 
