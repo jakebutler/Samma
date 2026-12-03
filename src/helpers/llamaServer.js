@@ -44,7 +44,6 @@ const DEFAULT_CONTEXT_SIZE = 4096;
 const PREFLIGHT_TIMEOUT_MS = 10000;
 const SLOT_POLL_INTERVAL_MS = 1000;
 
-/** Replace an option without mutating the arguments shared by fallback attempts. */
 // A port another process listens on is retried this many times on a new port
 const MAX_PORT_TAKEN_RETRIES = 2;
 
@@ -54,6 +53,7 @@ function portTakenError(port) {
   return error;
 }
 
+/** Replace an option without mutating the arguments shared by fallback attempts. */
 function withOption(args, option, value) {
   const index = args.indexOf(option);
   if (index === -1) return args;
@@ -794,8 +794,10 @@ class LlamaServerManager {
         if (isLive() && (await this.checkHealth())) {
           if (settled) return;
           owner = await this.checkPortOwner(child);
-          lastOwner = owner;
         }
+        // Every poll, so an early "unknown" can't decide the deadline's error
+        // after the server stopped answering.
+        lastOwner = owner;
         if (settled) return;
         // A late OS result must not undo a close or stop during either probe.
         if (this.stopPromise || this.port !== port || (this.process && this.process !== child)) {
@@ -828,6 +830,11 @@ class LlamaServerManager {
         // (or holds it before our bind): no amount of waiting changes that.
         if (owner === "other") {
           settle(() => reject(portTakenError(port)));
+          return;
+        }
+        // A lookup tool that can't run at all won't run on the next poll either.
+        if (owner === "unavailable") {
+          settle(() => reject(portOwnerUnverifiedError("llama-server", owner)));
           return;
         }
         // "unknown" keeps polling: a slow or failed netstat/lsof call may
