@@ -14,7 +14,6 @@ import {
   getManagedScopeResolution,
   subscribeInferenceRouteChange,
   useEnterpriseIdentityStore,
-  waitForPendingEnterpriseIdentity,
 } from "./enterpriseIdentityStore";
 import { localModelRefusal } from "./policyRules";
 import { usePolicyStore } from "./policyStore";

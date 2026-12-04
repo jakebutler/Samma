@@ -1578,7 +1578,6 @@ class ReasoningService extends BaseReasoningService {
     this.activeRequestControllers.clear();
     if (typeof window !== "undefined") {
       window.electronAPI?.cancelCloudReason?.();
-      window.electronAPI?.cancelEnterpriseReasoning?.();
     }
     for (const controller of this.activeStreamControllers) controller.abort();
     this.activeStreamControllers.clear();

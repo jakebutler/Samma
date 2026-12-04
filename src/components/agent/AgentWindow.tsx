@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { cn } from "../lib/utils";
 import { BrandMarkIcon } from "../dictation/BrandMarkIcon";
 import AssistantNoteUndoListener from "../notes/AssistantNoteUndoListener";
-import { mirrorActiveAccountScope } from "../../lib/accountScopeMirror";
 import { subscribeAuthBoundary } from "../../lib/authRequestContext";
 import { usePolicyStore } from "../../stores/policyStore";
 import {
@@ -207,7 +206,6 @@ export default function AgentWindow() {
   const [refusal, setRefusal] = useState<string | null>(null);
 
   // The sandboxed window can't resolve a session; policy follows main's account.
-  useEffect(() => mirrorActiveAccountScope(), []);
 
   const onRegenerateFailed = useCallback(
     () => dispatch({ type: "notice", notice: "agentWindow.notices.regenerateFailed" }),
