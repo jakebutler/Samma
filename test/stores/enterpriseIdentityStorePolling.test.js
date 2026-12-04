@@ -59,9 +59,8 @@ test("route-currentness only accepts the personal route", async (t) => {
 
 test("dictation inference scopes are unchanged for retained callers", async (t) => {
   const mod = await loadStore(t, "scopes");
-  assert.deepEqual([...mod.DICTATION_INFERENCE_SCOPES], [
-    "dictationCleanup",
-    "dictationAgent",
-    "dictationTranslation",
-  ]);
+  assert.deepEqual(
+    [...mod.DICTATION_INFERENCE_SCOPES],
+    ["dictationCleanup", "dictationAgent", "dictationTranslation"]
+  );
 });
