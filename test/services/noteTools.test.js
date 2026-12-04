@@ -20,7 +20,7 @@ test.beforeEach(async () => {
     location: { origin: "https://desktop.test" },
     electronAPI: {
       getSpaces: async () => [{ id: 1, name: "Personal", kind: "private" }],
-      semanticSearchNotes: async () => [NOTE],
+      searchNotes: async () => [NOTE],
       searchNotes: async () => [NOTE],
       getNote: async () => NOTE,
     },
@@ -87,7 +87,7 @@ test("a cloud search keeps an untitled note and strips the fence from the rest",
       { id: 1, name: "Personal", kind: "private" },
       { id: 2, name: "Team", kind: "team", cloud_space_id: "cloud-team" },
     ],
-    semanticSearchNotes: async () => [],
+    searchNotes: async () => [],
     searchNotes: async () => [],
   });
   const { createSearchNotesTool } = await import("../../src/services/tools/searchNotesTool.ts");
@@ -108,7 +108,7 @@ test("an unbound Private container uses the local library with its container sco
   const { NotesService } = await import("../../src/services/NotesService.ts");
   const cloud = t.mock.method(NotesService, "search", async () => ({ notes: [] }));
   const queries = [];
-  global.window.electronAPI.semanticSearchNotes = async (...args) => {
+  global.window.electronAPI.searchNotes = async (...args) => {
     queries.push(args);
     return [NOTE];
   };

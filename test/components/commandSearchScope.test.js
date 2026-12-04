@@ -215,7 +215,7 @@ test("conversations mode leaves out chats about another workspace's notes", asyn
     api: {
       getPrivateSpaceId: async () => 3,
       getAgentConversationsWithPreview: async () => chats,
-      semanticSearchConversations: async (query) => {
+      searchAgentConversations: async (query) => {
         searched.push(query);
         return chats;
       },

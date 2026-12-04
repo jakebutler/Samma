@@ -919,7 +919,6 @@ class IPCHandlers {
     this.linuxPortalAudioManager = managers.linuxPortalAudioManager;
     this.windowsLoopbackAudioManager = managers.windowsLoopbackAudioManager;
     this.meetingAecManager = managers.meetingAecManager;
-    this.getSemanticSearch = managers.getSemanticSearch;
     this.oauthProtocolRegistered = managers.oauthProtocolRegistered === true;
     this.oauthProtocol = managers.oauthProtocol || "openwhispr";
     this.sessionId = crypto.randomUUID();
@@ -1298,8 +1297,7 @@ class IPCHandlers {
   _claimSignedOutPrivateNotes() {
     try {
       const claimed = this.databaseManager.claimSignedOutPrivateNotes();
-      if (claimed.notes > 0 || claimed.folders > 0) this.notifyVectorChanges();
-      if (claimed.notes > 0) {
+      if (claimed.notes > 0 || claimed.folders > 0)      if (claimed.notes > 0) {
         this.noteFiles.notesMoved();
         broadcastToWindows("device-notes-changed");
       }
@@ -1545,12 +1543,6 @@ class IPCHandlers {
       vadEnabled: resolveContextSileroEnabled(settings, context),
       vadConfig,
     };
-  }
-
-  // Note writes are journaled by SQLite triggers (pending_vector_changes); this
-  // only wakes an active semantic index to drain them.
-  notifyVectorChanges() {
-    this.getSemanticSearch?.()?.notifyChanges();
   }
 
   get noteFiles() {
@@ -3649,7 +3641,6 @@ class IPCHandlers {
         );
         if (result?.success && result?.note) {
           setImmediate(() => broadcastToWindows("note-added", result.note));
-          this.notifyVectorChanges();
           this._asyncMirrorWrite(result.note);
         }
         return result;
@@ -3679,7 +3670,6 @@ class IPCHandlers {
       const result = this.databaseManager.undoNoteUpdate(token);
       if (result?.success && result?.note) {
         setImmediate(() => broadcastToWindows("note-updated", result.note));
-        this.notifyVectorChanges();
         this._asyncMirrorWrite(result.note);
       }
       return result;
@@ -3691,7 +3681,6 @@ class IPCHandlers {
       const result = this.databaseManager.updateNote(id, updates, options);
       if (result?.success && result?.note) {
         setImmediate(() => broadcastToWindows("note-updated", result.note));
-        this.notifyVectorChanges();
         this._asyncMirrorWrite(result.note);
         if (updates.participants) {
           this._tryAutoLabelOneOnOne(id);
@@ -3715,74 +3704,6 @@ class IPCHandlers {
       );
     });
 
-    ipcMain.handle(
-      "db-semantic-search-notes",
-      async (event, query, limit = 5, spaceId, folderId, requestedSpaceIds) => {
-        // The assistant names the spaces in its workspace scope; an empty or
-        // malformed list reads nothing rather than everything.
-        const spaceIds = spaceIdsArgument(requestedSpaceIds);
-        if (spaceIds?.length === 0) return [];
-        try {
-          // Qdrant payload updates are best-effort. Use its space filter to
-          // reduce the candidate set, then validate every scoped vector hit
-          // against SQLite before it can enter the fused ranking.
-          const overFetch = folderId != null ? limit * 4 : limit * 2;
-          const must = [];
-          if (spaceId != null) must.push({ key: "space_id", match: { value: spaceId } });
-          if (spaceIds) must.push({ key: "space_id", match: { any: spaceIds } });
-          const vectorFilter = must.length > 0 ? { must } : undefined;
-          const [ftsResults, vectorResults] = await Promise.all([
-            this.databaseManager.searchNotes(query, overFetch, spaceId, folderId, spaceIds),
-            this.getSemanticSearch?.()?.search(query, overFetch, vectorFilter),
-          ]);
-          if (vectorResults == null) return ftsResults.slice(0, limit);
-          const scopedIds = new Set(
-            this.databaseManager.getNoteIdsInScope(
-              spaceId,
-              folderId,
-              vectorResults.map(({ noteId }) => noteId),
-              spaceIds
-            )
-          );
-
-          // Filter low-confidence semantic matches before RRF
-          const filteredVectorResults = vectorResults.filter(
-            ({ noteId, score }) => score > 0.3 && scopedIds.has(noteId)
-          );
-
-          // Reciprocal Rank Fusion (K=60, matching cloud implementation)
-          const scores = new Map();
-          ftsResults.forEach((note, i) => {
-            scores.set(note.id, (scores.get(note.id) || 0) + 1 / (60 + i));
-          });
-          filteredVectorResults.forEach(({ noteId }, i) => {
-            scores.set(noteId, (scores.get(noteId) || 0) + 1 / (60 + i));
-          });
-
-          const rankedIds = [...scores.entries()]
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, limit)
-            .map(([id]) => id);
-
-          const noteMap = new Map();
-          ftsResults.forEach((n) => noteMap.set(n.id, n));
-          for (const id of rankedIds) {
-            if (!noteMap.has(id)) {
-              const note = this.databaseManager.getNote(id);
-              if (note) noteMap.set(id, note);
-            }
-          }
-
-          return rankedIds.map((id) => noteMap.get(id)).filter(Boolean);
-        } catch (error) {
-          debugLogger.error("Semantic search failed, falling back to FTS5", {
-            error: error.message,
-          });
-          return this.databaseManager.searchNotes(query, limit, spaceId, folderId, spaceIds);
-        }
-      }
-    );
-
     ipcMain.handle("db-update-note-cloud-id", async (event, id, cloudId) => {
       return this.databaseManager.updateNoteCloudId(id, cloudId);
     });
@@ -3802,7 +3723,6 @@ class IPCHandlers {
     // Notes that left the device-only list are filed, indexed and visible in
     // every window, and the list itself changed.
     const publishDeviceNoteChange = (movedNotes) => {
-      this.notifyVectorChanges();
       this.noteFiles.notesMoved();
       setImmediate(() => {
         // A claimed tombstone syncs but must not appear in the renderer's list.
@@ -3883,7 +3803,6 @@ class IPCHandlers {
       this._captureSubfolderDeletionNotes(id, snapshots);
       const result = this.databaseManager.deleteFolder(id);
       if (result?.success) {
-        this.notifyVectorChanges();
         this._mirrorRemovedFolder(result, snapshots);
         // Subfolders first, as the database deleted them. Each event names every
         // note the delete took, so a recording in one of them hears of it.
@@ -3909,8 +3828,6 @@ class IPCHandlers {
     ipcMain.handle("db-move-folder-to-space", async (event, id, spaceId) => {
       const result = this.databaseManager.moveFolderToSpace(id, spaceId);
       if (result?.success) {
-        // Qdrant payloads carry space_id — the triggers journaled the moved notes.
-        this.notifyVectorChanges();
         this.noteFiles.containersChanged();
         if (result.folder) {
           setImmediate(() => broadcastToWindows("folder-synced", result.folder));
@@ -3992,8 +3909,7 @@ class IPCHandlers {
         "space-synced",
         this.databaseManager.getSpace(this.databaseManager.getDefaultPrivateSpaceId())
       );
-      // Moved notes carry their space in Qdrant payloads; the triggers journaled them.
-      this.notifyVectorChanges();
+      // Moved notes are picked up by the mirror reconcile on next write.
       return { success: true };
     });
 
@@ -4008,7 +3924,6 @@ class IPCHandlers {
       const note = this.databaseManager.copyNoteToSpace(noteId, targetSpaceId, folderId);
       if (note) {
         setImmediate(() => broadcastToWindows("note-added", note));
-        this.notifyVectorChanges();
         this._asyncMirrorWrite(note);
       }
       return note;
@@ -4039,9 +3954,7 @@ class IPCHandlers {
               : this.databaseManager.getPrivateSpaceId(toWorkspaceId);
           broadcastToWindows("space-synced", this.databaseManager.getSpace(targetId));
         }
-        // Moved notes carry their space in Qdrant payloads; the triggers journaled them.
-        if (moved.notes > 0) this.notifyVectorChanges();
-        return { success: true, ...moved };
+        if (moved.notes > 0)        return { success: true, ...moved };
       }
     );
 
@@ -4224,7 +4137,6 @@ class IPCHandlers {
           }
           this.audioStorageManager.deleteAudioForTranscriptions(result.deletedTranscriptionIds);
           this.metaActivation?.purge(accountId);
-          this.notifyVectorChanges();
           for (const noteId of result.deletedNoteIds) {
             this._asyncMirrorDelete(noteId, snapshots);
           }
@@ -4273,9 +4185,6 @@ class IPCHandlers {
       const result = this.databaseManager.purgeSpace(id, options);
       if (result?.success) {
         if (!result.preservedForOtherAccounts) {
-          // The purge row and the relocated notes' trigger rows drain together.
-          this.databaseManager.addPendingVectorPurge(result.spaceId);
-          this.notifyVectorChanges();
           for (const note of result.relocatedNotes ?? []) {
             this._asyncMirrorWrite(note);
           }
@@ -4412,9 +4321,6 @@ class IPCHandlers {
 
     ipcMain.handle("db-delete-agent-conversation", async (event, id) => {
       const result = this.databaseManager.deleteAgentConversation(id);
-      if (this.vectorIndex?.isReady?.()) {
-        this.vectorIndex.deleteConversationChunks(id).catch(() => {});
-      }
       return result;
     });
 
@@ -4431,14 +4337,6 @@ class IPCHandlers {
           content,
           metadata
         );
-        if (result && this.vectorIndex?.isReady?.()) {
-          const conv = this.databaseManager.getAgentConversation(conversationId);
-          if (conv && conv.messages?.length % 3 === 0) {
-            this.vectorIndex
-              .upsertConversationChunks(conversationId, conv.title, conv.messages)
-              .catch(() => {});
-          }
-        }
         return result;
       }
     );
@@ -4497,45 +4395,7 @@ class IPCHandlers {
       return this.databaseManager.updateAgentConversationCloudId(id, cloudId);
     });
 
-    ipcMain.handle(
-      "db-semantic-search-conversations",
-      async (event, query, limit = 20, spaceIds = null) => {
-        const scopeSpaceIds = spaceIdsArgument(spaceIds);
-        const allowedIds = this.databaseManager.getConversationIdsInScope(scopeSpaceIds);
-        if (allowedIds.length === 0) return [];
-        if (this.vectorIndex?.isReady?.()) {
-          try {
-            const vectorResults = await this.vectorIndex.searchConversations(
-              query,
-              limit,
-              allowedIds
-            );
-            if (vectorResults?.length > 0) {
-              const currentIds = new Set(
-                this.databaseManager.getConversationIdsInScope(scopeSpaceIds)
-              );
-              const ids = vectorResults
-                .map((r) => r.conversationId)
-                .filter((id) => currentIds.has(id));
-              const previews = ids
-                .map((id) => this.databaseManager.getAgentConversation(id))
-                .filter(Boolean)
-                .map((c) => ({
-                  ...c,
-                  message_count: c.messages?.length ?? 0,
-                  last_message: c.messages?.[c.messages.length - 1]?.content,
-                }));
-              if (previews.length > 0) return previews;
-            }
-          } catch {
-            // fall through to keyword search
-          }
-        }
-        return this.databaseManager.searchAgentConversations(query, limit, scopeSpaceIds);
-      }
-    );
-
-    // Notes sync
+        // Notes sync
     // Full Backup reads personal rows too; SyncService applies the current consent.
     ipcMain.handle("db-get-pending-notes", (_, scope) =>
       SYNC_NOTE_QUEUES.has(scope) ? this.databaseManager.getPendingNotes(scope) : []
@@ -4564,7 +4424,6 @@ class IPCHandlers {
         );
         if (note) {
           setImmediate(() => broadcastToWindows("note-synced", note));
-          this.notifyVectorChanges();
           this.noteFiles.queueNote(note.id);
         }
         return note;
@@ -4649,7 +4508,6 @@ class IPCHandlers {
         );
         if (result.note) {
           setImmediate(() => broadcastToWindows("note-synced", result.note));
-          this.notifyVectorChanges();
           this.noteFiles.queueNote(result.note.id);
         }
         return result;
@@ -4682,7 +4540,6 @@ class IPCHandlers {
         // The ack took the server's copy of a field: refresh open editors.
         if (result.note) {
           setImmediate(() => broadcastToWindows("note-synced", result.note));
-          this.notifyVectorChanges();
           this.noteFiles.queueNote(result.note.id);
         }
         return result;
@@ -4730,7 +4587,6 @@ class IPCHandlers {
       const snapshots = this._captureMirrorDeletionNotes({ id });
       const result = this.databaseManager.hardDeleteNote(id, { expected });
       if (result?.success) {
-        this.notifyVectorChanges();
         this._asyncMirrorDelete(id, snapshots);
         setImmediate(() => broadcastToWindows("note-deleted", { id }));
       }
@@ -4836,7 +4692,6 @@ class IPCHandlers {
     ipcMain.handle("db-restore-folder-after-denied-delete", (_, id) => {
       const result = this.databaseManager.restoreFolderAfterDeniedDelete(id);
       if (!result?.success) return result;
-      this.notifyVectorChanges();
       this.noteFiles.containersChanged();
       for (const note of result.notes ?? []) {
         this._asyncMirrorWrite(note);
@@ -4861,7 +4716,6 @@ class IPCHandlers {
       const snapshots = this._captureMirrorDeletionNotes({ folder_id: id });
       const result = this.databaseManager.hardDeleteFolder(id, options);
       if (result?.success) {
-        this.notifyVectorChanges();
         // Notes a pulled delete unfiled to their space's top level are among the
         // relocated notes, so _mirrorRemovedFolder writes them.
         this._mirrorRemovedFolder(result, snapshots);
@@ -4886,7 +4740,6 @@ class IPCHandlers {
       if (result?.success) {
         // The triggers journaled the relocated and deleted notes. Mirror files live by
         // folder, so rewrite the relocated notes and drop the server-owned ones.
-        this.notifyVectorChanges();
         this.noteFiles.containersChanged();
         const movedNotes = [...(result.relocatedNotes ?? []), ...(result.unfiledNotes ?? [])];
         for (const note of movedNotes) {
@@ -6446,11 +6299,6 @@ class IPCHandlers {
         errors.push(`Diarization stop: ${e.message}`);
       }
       try {
-        await this.getSemanticSearch?.()?.stop();
-      } catch (e) {
-        errors.push(`Vector index stop: ${e.message}`);
-      }
-      try {
         const onnxWorkerClient = require("./onnxWorkerClient");
         await onnxWorkerClient.stop();
       } catch (e) {
@@ -6536,7 +6384,7 @@ class IPCHandlers {
       // These caches are not owned by one account. Remove them only through
       // the explicit device-erasure path, never during normal account deletion.
       const homeCacheRoot = path.join(os.homedir(), ".cache", "openwhispr");
-      for (const cacheName of ["embedding-models", "qdrant-data", "qdrant-data-dev", "yt-dlp"]) {
+      for (const cacheName of ["yt-dlp"]) {
         try {
           fs.rmSync(path.join(homeCacheRoot, cacheName), { recursive: true, force: true });
         } catch (e) {
@@ -17940,7 +17788,6 @@ class IPCHandlers {
           // never per-note work (sync storm / O(notes × files) mirror scans).
           setImmediate(() => {
             try {
-              this.notifyVectorChanges();
               if (this.noteFiles.enabled) {
                 this.noteFiles.rebuild().catch((error) => {
                   debugLogger.error(
@@ -18763,7 +18610,6 @@ class IPCHandlers {
     const result = this.databaseManager.deleteNote(id);
     if (result?.success) {
       setImmediate(() => broadcastToWindows("note-deleted", { id }));
-      this.notifyVectorChanges();
       this._asyncMirrorDelete(id, snapshots);
     }
     return result;

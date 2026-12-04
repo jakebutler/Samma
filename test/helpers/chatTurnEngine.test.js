@@ -335,7 +335,7 @@ test("RAG context excludes notes outside the active workspace", async (t) => {
       getPrivateSpaceId: async () => 1,
       getDefaultPrivateSpaceId: async () => 1,
       // Answers as if main applied no scope, the worst case.
-      semanticSearchNotes: async (...args) => {
+      searchNotes: async (...args) => {
         ragQueries.push(args);
         return notes;
       },
@@ -371,7 +371,7 @@ for (const [where, spaceId, grounded] of [
         ],
         getPrivateSpaceId: async () => 1,
         getDefaultPrivateSpaceId: async () => 1,
-        semanticSearchNotes: async () => [],
+        searchNotes: async () => [],
       },
       // A Chat-section conversation started from a note; the list spans every workspace.
       options: {
@@ -473,7 +473,7 @@ for (const source of ["rag", "open-note", "container"]) {
           getPrivateSpaceId: async () => 1,
           getDatabaseAccountScope: async () => ({ accountId: "owner", visibleAccountId: "owner" }),
           getNote: async () => note,
-          semanticSearchNotes: async () => (source === "rag" ? [note] : []),
+          searchNotes: async () => (source === "rag" ? [note] : []),
           protectConversation: async (id, references, deviceOnly, accountId) => {
             assert.equal(id, 42);
             assert.equal(accountId, "owner");

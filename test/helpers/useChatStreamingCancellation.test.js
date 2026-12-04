@@ -224,7 +224,7 @@ test("cancelling during RAG setup does not start an assistant reply", async (t) 
   });
   const { captured, getMessages } = await renderChatStreaming(t, {
     electronAPI: {
-      semanticSearchNotes: () => {
+      searchNotes: () => {
         searchStarted = true;
         return searchResults;
       },

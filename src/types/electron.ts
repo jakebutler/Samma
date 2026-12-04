@@ -2280,14 +2280,6 @@ declare global {
         folderId?: number | null,
         spaceIds?: number[] | null
       ) => Promise<NoteItem[]>;
-      // spaceIds: the spaces the assistant may read; an empty list reads nothing.
-      semanticSearchNotes: (
-        query: string,
-        limit?: number,
-        spaceId?: number | null,
-        folderId?: number | null,
-        spaceIds?: readonly number[] | null
-      ) => Promise<NoteItem[]>;
       updateNoteCloudId: (id: number, cloudId: string) => Promise<NoteItem>;
       updateNoteShareState: (
         id: number,
@@ -3839,11 +3831,6 @@ declare global {
         id: number,
         cloudId: string
       ) => Promise<{ success: boolean }>;
-      semanticSearchConversations?: (
-        query: string,
-        limit?: number,
-        spaceIds?: number[]
-      ) => Promise<ConversationPreview[]>;
 
       // Deepgram Streaming
       deepgramStreamingWarmup?: (options?: { sampleRate?: number; language?: string }) => Promise<{

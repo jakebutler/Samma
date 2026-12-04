@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const Module = require("node:module");
 
 // Registers the real handler closures against a fake `this` (the scaffolding
-// from semanticSearchIpc.test.js): an Undo must reach every window, the search
+// an Undo must reach every window, the search
 // index and the note's mirror file like any other note write.
 const handlersModulePath = require.resolve("../../src/helpers/ipcHandlers");
 const originalLoad = Module._load;

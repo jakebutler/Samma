@@ -1447,7 +1447,7 @@ test("sync defers both the user-only preparation gap and a held real lookup unti
     resumeLookup = resolve;
   });
   h.db.api.getSpaces = async () => [];
-  h.db.api.semanticSearchNotes = async (query) => {
+  h.db.api.searchNotes = async (query) => {
     if (query === "Look up the project") {
       preparationStarted();
       await preparationGate;
@@ -1572,7 +1572,7 @@ test("voice agent creates and protects its conversation before private RAG reach
     }),
     getSpaces: async () => [{ id: 1, kind: "private", workspace_id: null }],
     getPrivateSpaceId: async () => 1,
-    semanticSearchNotes: async () => [note],
+    searchNotes: async () => [note],
     getNote: async () => note,
     protectConversation: async (id, notes, _deviceOnly, accountId) => {
       assert.ok(h.db.conversations.has(id));

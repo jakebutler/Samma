@@ -65,7 +65,7 @@ test.beforeEach(async () => {
     electronAPI: {
       getSpaces: async () => SPACES,
       // Main is the scope's authority; these answer as if it applied none, the worst case.
-      semanticSearchNotes: async (...args) => {
+      searchNotes: async (...args) => {
         calls.semantic.push(args);
         return [OTHER_PRIVATE, OWN_PRIVATE, OTHER_TEAM];
       },
@@ -146,7 +146,7 @@ test("search_notes never returns another workspace's private note", async () => 
 
 test("a keyword fallback keeps the same scope", async () => {
   const createSearchNotesTool = await loadSearch();
-  global.window.electronAPI.semanticSearchNotes = async () => {
+  global.window.electronAPI.searchNotes = async () => {
     throw new Error("index down");
   };
   const result = await createSearchNotesTool({
@@ -205,7 +205,7 @@ for (const cloudFails of [false, true]) {
       if (cloudFails) throw new Error("offline");
       return { notes: [] };
     });
-    global.window.electronAPI.semanticSearchNotes = async () => {
+    global.window.electronAPI.searchNotes = async () => {
       order.push("semantic");
       return [];
     };
@@ -420,7 +420,7 @@ test("many teamspaces still use a single ranked request with an exact allowed sc
 
 test("a limit past the API maximum is clamped for every strategy", async (t) => {
   const { NotesService } = await import("../../src/services/NotesService.ts");
-  global.window.electronAPI.semanticSearchNotes = async (...args) => {
+  global.window.electronAPI.searchNotes = async (...args) => {
     calls.semantic.push(args);
     return [];
   };
@@ -546,7 +546,7 @@ test("update_note refuses another workspace's private note", async (t) => {
 test("an empty folder-pinned team search never widens to cloud", async (t) => {
   const { NotesService } = await import("../../src/services/NotesService.ts");
   const search = t.mock.method(NotesService, "search", async () => ({ notes: [] }));
-  globalThis.window.electronAPI.semanticSearchNotes = async () => [];
+  globalThis.window.electronAPI.searchNotes = async () => [];
   globalThis.window.electronAPI.searchNotes = async () => [];
   const create = await loadSearch();
   const result = await create({

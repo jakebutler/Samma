@@ -29,7 +29,7 @@ test("explicit device cleanup covers models, credentials, caches, and browser se
     assert.ok(source.includes(operation), `device cleanup includes ${operation}`);
   }
 
-  for (const cacheName of ["embedding-models", "qdrant-data", "qdrant-data-dev", "yt-dlp"]) {
+  for (const cacheName of ["yt-dlp"]) {
     assert.ok(source.includes(`"${cacheName}"`), `device cleanup removes ${cacheName}`);
   }
 

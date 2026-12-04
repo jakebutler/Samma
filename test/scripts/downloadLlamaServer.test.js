@@ -50,7 +50,7 @@ const OTHER_BIN_FILES = [
   "ow-onnxrt.dll",
   "libonnxruntime.1.27.0.dylib",
   "sherpa-onnx-ws-win32-x64.exe",
-  "qdrant-darwin-arm64",
+  "llama-server-darwin-arm64",
   "windows-key-listener.exe",
   ".whisper-cpp-win32-x64.json",
 ];

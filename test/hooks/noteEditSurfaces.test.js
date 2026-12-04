@@ -86,7 +86,7 @@ for (const surface of ["note chat", "agent window"]) {
                 Object.assign(stored, updates);
                 return { success: true };
               },
-              semanticSearchNotes: async () => [],
+              searchNotes: async () => [],
               getConversationsForNote: async () => [],
               createAgentConversation: async () => ({ id: 1 }),
               getAgentConversation: async () => ({ id: 1, messages: priorEmail ? PRIOR : [] }),

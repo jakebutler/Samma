@@ -214,9 +214,9 @@ async function buildRAGContext(
   scope: ContainerScope | undefined,
   protectNotes: (notes: ReadonlyArray<Pick<NoteItem, "id" | "space_id">>) => Promise<void>
 ): Promise<string> {
-  if (!window.electronAPI?.semanticSearchNotes) return "";
+  if (!window.electronAPI?.searchNotes) return "";
   try {
-    const results = await window.electronAPI.semanticSearchNotes(
+    const results = await window.electronAPI.searchNotes(
       userText,
       RAG_NOTE_LIMIT,
       scope?.spaceId ?? null,

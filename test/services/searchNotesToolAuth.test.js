@@ -44,7 +44,6 @@ async function setup(t, { teamCount = 11, respond, beforeIpc, validated = true }
       location: { origin: "https://desktop.test", search: "?panel=true" },
       electronAPI: {
         getSpaces: async () => teams,
-        semanticSearchNotes: async () => [],
         searchNotes: async () => [],
         authGetTokenState: async () => ({ ...state }),
         cloudApiRequest: async (options) => {
@@ -138,7 +137,7 @@ for (const validated of [true, false]) {
   });
 }
 
-for (const phase of ["spaces", "semantic", "keyword", "protect"]) {
+for (const phase of ["spaces", "keyword", "protect"]) {
   test(`cancellation during ${phase} prevents fallback and result publication`, async (t) => {
     const { createSearchNotesTool } = await import("../../src/services/tools/searchNotesTool.ts");
     const f = await setup(t);
@@ -147,7 +146,6 @@ for (const phase of ["spaces", "semantic", "keyword", "protect"]) {
     const api = globalThis.window.electronAPI;
     const methods = {
       spaces: "getSpaces",
-      semantic: "semanticSearchNotes",
       keyword: "searchNotes",
     };
     for (const [name, method] of Object.entries(methods)) {

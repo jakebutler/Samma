@@ -59,7 +59,7 @@ for (const surface of ["note chat", "agent window"]) {
             // The note is in main's Private, all a chat reads with no workspace active.
             ...privacyBridge(protectedNotes),
             getNote: async () => ({ ...stored }),
-            semanticSearchNotes: async () => [],
+            searchNotes: async () => [],
             getConversationsForNote: async () => [],
             createAgentConversation: async () => ({ id: 1 }),
             getAgentConversation: async () => ({

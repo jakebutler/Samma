@@ -844,7 +844,7 @@ test("a new main chat creates its persisted identity before private RAG and chec
     getDatabaseAccountScope: async () => ({ accountId: null, visibleAccountId: null }),
     getSpaces: async () => [{ id: 1, kind: "private", workspace_id: null }],
     getPrivateSpaceId: async () => 1,
-    semanticSearchNotes: async () => [note],
+    searchNotes: async () => [note],
     getNote: async () => note,
     protectConversation: async (id, notes) => {
       assert.equal(id, 88);
