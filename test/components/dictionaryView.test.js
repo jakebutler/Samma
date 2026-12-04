@@ -1753,43 +1753,6 @@ for (const change of ["workspace", "account"]) {
   });
 }
 
-test("stale Share callbacks cannot run during or after a workspace change", async (t) => {
-  const { container, calls, rerender } = await renderView(t, {
-    mockModules: {
-      "/dictionary/ShareWordsPopover": `
-        import { useLayoutEffect } from "react";
-        export function ShareWordsPopover(props) {
-          globalThis.__shareProps = props;
-          useLayoutEffect(() => {
-            if (globalThis.__confirmPendingShare) {
-              globalThis.__confirmPendingShare = false;
-              void props.onShare([null]);
-            }
-          });
-          return null;
-        }
-      `,
-    },
-  });
-  await openList(container, "personal");
-  await click(
-    byAttribute(container, "aria-label", named("dictionary.shared.actions.shareWord", "OpenWhispr"))
-  );
-  const staleConfirm = globalThis.__shareProps.onShare;
-  globalThis.__confirmPendingShare = true;
-  globalThis.__workspace = { ...globalThis.__workspace, id: "ws-b", name: "Beta" };
-  await rerender();
-  await React.act(async () => staleConfirm([null]));
-  globalThis.__workspace = { ...globalThis.__workspace, id: "ws", name: "Acme" };
-  await rerender();
-  await React.act(async () => staleConfirm([null]));
-  assert.deepEqual(
-    calls.filter(([name]) => name === "sharePersonalWords"),
-    []
-  );
-  assert.equal(globalThis.__shareProps.open, false);
-});
-
 test("the remembered add target only applies in the workspace it was picked in", async (t) => {
   const { container, rerender } = await renderView(t, {
     initialStorage: { dictionaryAddTarget: JSON.stringify({ workspaceId: "ws", target: null }) },

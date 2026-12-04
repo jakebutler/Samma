@@ -34,7 +34,6 @@ const MOCKS = {
       return null;
     }`,
   "./SpacesTree": `export default (props) => { globalThis.__treeProps = props; return null; };`,
-  "/overview/ContainerOverview": `export const ContainerOverview = () => null;`,
   "./NotesStructureIntroDialog": `export default () => null;`,
   "./ActionManagerDialog": `export default () => null;`,
   "./AddNotesToFolderDialog": `export default () => null;`,
