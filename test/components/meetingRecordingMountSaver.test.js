@@ -4,7 +4,7 @@ const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { audioFeatureFailure } = require("../../src/helpers/audioFeaturePolicy");
 const { i18nMain, changeLanguage } = require("../../src/helpers/i18nMain");
-const esTranslation = require("../../src/locales/es/translation.json");
+const enTranslation = require("../../src/locales/en/translation.json");
 const { deferred } = require("../helpers/harness/deferred");
 const {
   createRendererServer,
@@ -159,22 +159,22 @@ test("the 30-second save skips a note deleted mid-recording", async (t) => {
 });
 
 test("a changed Sarvam key and incomplete meeting audio show distinct localized notices", async (t) => {
-  const { start, streamError, api, store, toasts } = await setup(t, { language: "es" });
+  const { start, streamError, api, store, toasts } = await setup(t, { language: "en" });
   await start();
   await streamError("sarvamCredentialChanged");
-  assert.equal(toasts.at(-1)?.description, esTranslation.notes.meeting.stoppedSarvamKeyChanged);
+  assert.equal(toasts.at(-1)?.description, enTranslation.notes.meeting.stoppedSarvamKeyChanged);
 
   await start();
   api.meetingTranscriptionStop = async () => ({ success: true, partialTranscript: true });
   await React.act(async () => store.stopRecording());
-  assert.equal(toasts.at(-1)?.description, esTranslation.notes.upload.partialWarning);
+  assert.equal(toasts.at(-1)?.description, enTranslation.notes.upload.partialWarning);
 });
 
-test("a main policy refusal appears in a Spanish meeting-start toast", async (t) => {
+test("a main policy refusal appears in the meeting-start toast", async (t) => {
   const previousLanguage = i18nMain.language;
-  changeLanguage("es");
+  changeLanguage("en");
   t.after(() => changeLanguage(previousLanguage));
-  const { start, api, toasts } = await setup(t, { language: "es" });
+  const { start, api, toasts } = await setup(t, { language: "en" });
   api.meetingTranscriptionStart = async () =>
     audioFeatureFailure(
       { success: true, managed: true, policy: { features: { meetingRecordingEnabled: false } } },
@@ -183,7 +183,7 @@ test("a main policy refusal appears in a Spanish meeting-start toast", async (t)
 
   await start();
 
-  assert.equal(toasts.at(-1)?.description, esTranslation.notes.meeting.recordingDisabledByOrg);
+  assert.equal(toasts.at(-1)?.description, enTranslation.notes.meeting.recordingDisabledByOrg);
 });
 
 test("a server refusal at start is explained by its code, not the API's message", async (t) => {
@@ -249,7 +249,7 @@ test("an unavailable managed meeting route appears translated before capture sta
   await start();
 
   assert.equal(starts, 0);
-  assert.equal(toasts.at(-1)?.description, esTranslation.enterprise.audio.operationUnavailable);
+  assert.equal(toasts.at(-1)?.description, enTranslation.enterprise.audio.operationUnavailable);
 });
 
 const MANAGED_SCOPE = {

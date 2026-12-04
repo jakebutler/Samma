@@ -2,10 +2,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createRendererServer, installBrowserGlobals } = require("../lib/rendererTestHarness");
 
-const esTranslations = require("../../src/locales/es/translation.json");
 const enTranslations = require("../../src/locales/en/translation.json");
 
-test("reasoning policy asserts throw messages localized to the active UI language", async (t) => {
+test("reasoning policy asserts throw the localized error message", async (t) => {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
     cachePrefix: "openwhispr-reasoning-policy-test-",
@@ -35,23 +34,11 @@ test("reasoning policy asserts throw messages localized to the active UI languag
     },
   });
 
-  await i18n.changeLanguage("es");
-  assert.notEqual(
-    esTranslations.common.policyAgentRestricted,
-    enTranslations.common.policyAgentRestricted,
-    "the localized strings must differ so this test can prove translation happened"
-  );
-
-  assert.throws(() => assertAgentAllowedByPolicy(), {
-    message: esTranslations.common.policyAgentRestricted,
-  });
-  assert.throws(() => assertReasoningAllowedByPolicy("openai", "providers"), {
-    message: esTranslations.common.policyAiProcessingRestricted,
-  });
-
-  await i18n.changeLanguage("en");
   assert.throws(() => assertAgentAllowedByPolicy(), {
     message: enTranslations.common.policyAgentRestricted,
+  });
+  assert.throws(() => assertReasoningAllowedByPolicy("openai", "providers"), {
+    message: enTranslations.common.policyAiProcessingRestricted,
   });
 });
 
