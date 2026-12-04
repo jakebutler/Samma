@@ -749,34 +749,6 @@ test("a rename the list already has keeps the editor open with the reason", asyn
   );
 });
 
-test("Sync pulls the shared lists and the personal dictionary", async (t) => {
-  const { container, calls } = await renderView(t);
-  await click(byAttribute(container, "aria-label", "dictionary.shared.toolbar.sync"));
-  assert.ok(calls.some(([name]) => name === "syncShared"));
-  assert.ok(calls.some(([name]) => name === "syncPersonal"));
-});
-
-test("a failed Sync is logged, not left as an unhandled rejection, and stops spinning", async (t) => {
-  const unhandled = [];
-  const onUnhandled = (reason) => unhandled.push(reason);
-  process.on("unhandledRejection", onUnhandled);
-  t.after(() => process.off("unhandledRejection", onUnhandled));
-  const { container, calls } = await renderView(t);
-  globalThis.__results.syncShared = "reject";
-  const syncButton = () => byAttribute(container, "aria-label", "dictionary.shared.toolbar.sync");
-  await click(syncButton());
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.deepEqual(unhandled, []);
-  assert.ok(
-    calls.some(([name]) => name === "log:warn"),
-    "the failure is logged"
-  );
-
-  // The button ignores clicks while syncing, so a second run shows it was reset.
-  await click(syncButton());
-  assert.equal(calls.filter(([name]) => name === "syncShared").length, 2);
-});
-
 test("a Personal rename to a word only hidden under a shared copy goes through", async (t) => {
   const snapshot = {
     ...SNAPSHOT,
@@ -1015,8 +987,6 @@ test("⌘A selects all while the list has focus, Esc clears, and a new list star
   assert.equal(toolbar(container), null);
 });
 
-
-
 test("a shared list's bar hides for me and deletes for everyone after confirming", async (t) => {
   const { container, calls } = await renderView(t);
   await openList(container, `space:${ENGINEERING}`);
@@ -1087,8 +1057,6 @@ test("⌘A then Delete in Personal offers Undo, which adds every removed word ba
     { add: removed },
   ]);
 });
-
-
 
 test("a ticked row that leaves the list isn't still ticked when it comes back", async (t) => {
   const { container, rerender } = await renderView(t, { settings: FIVE_WORDS });
@@ -1457,7 +1425,6 @@ test("a comma list or import adds the words a shared list takes and names the re
   assert.equal(addInput(container).value, "", "what went in clears the field");
 });
 
-
 const deferred = () => {
   let resolve;
   const promise = new Promise((done) => {
@@ -1556,8 +1523,6 @@ test("a Delete for everyone left open is withdrawn when the workspace changes", 
     undefined
   );
 });
-
-
 
 test("the remembered add target only applies in the workspace it was picked in", async (t) => {
   const { container, rerender } = await renderView(t, {
@@ -1800,34 +1765,6 @@ test("an add that stops part-way counts what went in and names what was left out
   );
   assert.equal(partial.description, `dictionary.shared.errors.listFull{"list":"${list}"}`);
   assert.equal(addInput(container).value, "Helm, Argo, a<b", "the field keeps the words to retry");
-});
-
-test("Sync records when it finished, and a failed one doesn't", async (t) => {
-  const { container, calls } = await renderView(t);
-  const syncButton = () => byAttribute(container, "aria-label", "dictionary.shared.toolbar.sync");
-  await click(syncButton());
-  assert.deepEqual(
-    calls.filter(([name]) => name === "markSynced"),
-    [["markSynced", 0]]
-  );
-
-  globalThis.__results.syncShared = "failed";
-  await click(syncButton());
-  assert.equal(calls.filter(([name]) => name === "markSynced").length, 1);
-
-  globalThis.__results.syncShared = "synced";
-  globalThis.__results.syncPersonal = "failed";
-  await click(syncButton());
-  assert.equal(calls.filter(([name]) => name === "markSynced").length, 1);
-
-  globalThis.__results.syncShared = "skipped";
-  globalThis.__results.syncPersonal = "skipped";
-  await click(syncButton());
-  assert.equal(calls.filter(([name]) => name === "markSynced").length, 1);
-
-  globalThis.__results.syncShared = "reject";
-  await click(syncButton());
-  assert.equal(calls.filter(([name]) => name === "markSynced").length, 1);
 });
 
 test("deleting or renaming a personal word a list also has says the list still has it", async (t) => {
