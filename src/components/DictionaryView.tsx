@@ -214,8 +214,6 @@ function DictionaryPage({
   const status = useSharedDictionaryStore((state) => state.status);
   const snapshot = useSharedDictionaryStore((state) => state.snapshot);
   const movedPersonal = useSharedDictionaryStore((state) => state.movedPersonal);
-  const storeSyncing = useSharedDictionaryStore((state) => state.syncing);
-  const lastSyncedAt = useSharedDictionaryStore((state) => state.lastSyncedAt);
   const requestedList = useSharedDictionaryStore((state) => state.requestedList);
 
   const [tab, setTab] = useState("dictionary");
@@ -878,10 +876,6 @@ function DictionaryPage({
               setSort(next);
               writeStorage(SORT_STORAGE_KEY, next);
             }}
-            showSync={isSignedIn}
-            syncing={storeSyncing || actions.syncing}
-            lastSyncedAt={lastSyncedAt}
-            onSync={() => void actions.sync()}
           />
         )}
       </div>
