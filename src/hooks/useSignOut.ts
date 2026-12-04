@@ -2,7 +2,6 @@ import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { resetForAccountChange as resetChatForAccountChange } from "../stores/chatTurnStore";
 import { signOut } from "../lib/auth";
-import { syncService } from "../services/SyncService.js";
 import { stopRecording, useMeetingRecordingStore } from "../stores/meetingRecordingStore";
 import type { ConfirmDialogState, AlertDialogState } from "./useDialogs";
 import logger from "../utils/logger";
@@ -27,9 +26,6 @@ export function useSignOut({ showConfirmDialog, showAlertDialog }: SignOutDialog
       // End a live meeting while its note is still in scope: signing out clears
       // the account scope, and anything said after that could not be saved.
       await stopRecording(undefined, "account-change");
-      // Clear account-scoped renderer/session state before ending the session.
-      // Workspace-owned rows remain cached behind their membership boundary.
-      await syncService.purgeTeamSpacesForSignOut();
       await signOut();
       window.location.reload();
     } catch (error) {

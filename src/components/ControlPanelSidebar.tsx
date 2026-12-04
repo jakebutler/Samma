@@ -5,7 +5,6 @@ import githubMark from "../assets/icons/github.svg";
 import { useTranslation } from "react-i18next";
 import { cn } from "./lib/utils";
 import { Button } from "./ui/button";
-import WorkspaceSwitcher from "./WorkspaceSwitcher";
 import { useGitHubStarNudge } from "../hooks/useGitHubStarNudge";
 import { sidebarCards } from "../lib/githubStarNudge";
 import { GITHUB_REPO_URL } from "../lib/support";
@@ -34,8 +33,6 @@ interface ControlPanelSidebarProps {
   isSignedIn?: boolean;
   upsell: UpsellDecision;
   updateAction?: React.ReactNode;
-  /** False while another modal (Settings) is open, so the workspace intro waits. */
-  workspaceIntroAllowed?: boolean;
 }
 
 export default function ControlPanelSidebar({
@@ -50,7 +47,6 @@ export default function ControlPanelSidebar({
   isSignedIn,
   upsell,
   updateAction,
-  workspaceIntroAllowed = false,
 }: ControlPanelSidebarProps) {
   const { t } = useTranslation();
   const [upgradeDismissed, setUpgradeDismissed] = useState(
@@ -261,9 +257,6 @@ export default function ControlPanelSidebar({
           <span className={rowLabelClass}>{t("sidebar.getHelp")}</span>
         </button>
 
-        <div className="pt-1">
-          <WorkspaceSwitcher introAllowed={workspaceIntroAllowed} />
-        </div>
       </div>
     </div>
   );

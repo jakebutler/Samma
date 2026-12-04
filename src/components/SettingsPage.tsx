@@ -1,5 +1,4 @@
 import CreatorLinkField from "./CreatorLinkField";
-import { EnterpriseAudioSettings } from "./settings/EnterpriseAudioSettings";
 import { useRegistryVersion } from "../hooks/useRegistryVersion";
 import React, { useState, useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -42,13 +41,7 @@ import {
 } from "./icons";
 import { useAuth } from "../hooks/useAuth";
 import { resetForAccountChange as resetChatForAccountChange } from "../stores/chatTurnStore";
-import { AUTH_URL, signOut } from "../lib/auth";
-import { deleteAccount } from "../lib/accountDeletionRequest";
-import { executeAccountDeletion } from "../lib/accountDeletionFlow";
-import { getValidatedAuthGeneration } from "../lib/authRequestContext";
-import { checkoutErrorDescriptionKey } from "../lib/billingPortalError";
-import { useBillingPortal } from "../hooks/useBillingPortal";
-import { usePersonalPlanBilling } from "../hooks/usePersonalPlanBilling";
+import { signOut } from "../lib/auth";
 import MicPermissionWarning from "./ui/MicPermissionWarning";
 import MicrophoneSettings from "./ui/MicrophoneSettings";
 import PermissionCard from "./ui/PermissionCard";
@@ -69,9 +62,6 @@ import {
 import { Alert, AlertTitle, AlertDescription } from "./ui/alert";
 import { useSettings } from "../hooks/useSettings";
 import { useDialogs } from "../hooks/useDialogs";
-import { useSignOut } from "../hooks/useSignOut";
-import { useInsightsSyncOptIn } from "../hooks/useInsightsSyncOptIn";
-import { useLeaderboardParticipation } from "../hooks/useLeaderboardParticipation";
 import { clearInsightsCache } from "../lib/insightsCache";
 import { useWhisper } from "../hooks/useWhisper";
 import { usePermissions } from "../hooks/usePermissions";
@@ -131,12 +121,9 @@ import { cn } from "./lib/utils";
 import { GRADIENT_CIRCLE } from "./ui/gradientCircle";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import {
-  startMigration,
-  useMigration,
   loadFolders,
   initializeNotesTree,
 } from "../stores/noteStore.js";
-import { syncService } from "../services/SyncService.js";
 import { formatBytes } from "../utils/formatBytes";
 import { discardPendingLocalSetup } from "./onboarding/pendingLocalModels";
 import {
@@ -147,14 +134,10 @@ import {
   useSettingsStore,
   type HotkeyRegistrationResult,
 } from "../stores/settingsStore";
-import { useWorkspaceStore } from "../stores/workspaceStore";
 import {
-  canChangeCloudBackupPreference,
   effectiveAudioRetentionDays,
   effectiveLocalHistoryEnabled,
   isAgentAllowed,
-  isCloudBackupAllowed,
-  isEnterpriseTranscriptionOfferable,
   lockedLocalHistoryValue,
   maxAudioRetentionDays,
 } from "../stores/policyRules";
@@ -162,42 +145,10 @@ import { usePolicyModeOptions, usePolicySnapshot } from "../hooks/usePolicy";
 import { usePolicyStore } from "../stores/policyStore";
 import { requestSignIn } from "../utils/requestSignIn";
 import { canManageSystemAudioInApp } from "../utils/systemAudioAccess";
-import WorkspaceGeneralSection from "./settings/WorkspaceGeneralSection";
-import WorkspacePeopleSection from "./settings/WorkspacePeopleSection";
-import WorkspaceTeamspacesSection from "./settings/WorkspaceTeamspacesSection";
-import WorkspaceDeveloperSection from "./settings/WorkspaceDeveloperSection";
 import HelpSection from "./settings/HelpSection";
-import type { PlansBillingRequest, SettingsSectionType } from "../lib/settingsNav";
-import { resolveBillingView, settleBillingRequest } from "../lib/plansBillingView";
-import {
-  businessDowngradeAction,
-  businessTileAction,
-  enterpriseManageAction,
-  enterpriseTileAction,
-  coveringWorkspaces,
-  entitledWorkspacePlans,
-} from "../lib/workspaceBilling";
-import { showsCreatorLink, type PersonalAction } from "../lib/personalPlanState";
-import { PersonalPlanView } from "./settings/billing/PersonalPlanView";
-import { formatBillingDate } from "./settings/billing/billingFormat";
-import { PlansGrid, type ProCardAction } from "./settings/billing/PlansGrid";
-import {
-  billingIntervalChoice,
-  personalBusyAction,
-  personalProCardKind,
-  runBusinessTileAction,
-  runEnterpriseTileAction,
-  runPersonalAction,
-  type PersonalPlanHandlers,
-} from "./settings/billing/personalGridHandlers";
-import { PlansBillingPicker } from "./settings/billing/PlansBillingPicker";
-import { WorkspaceBillingView } from "./settings/billing/WorkspaceBillingView";
-import CreateWorkspaceDialog from "./CreateWorkspaceDialog";
-import ProfileSection from "./settings/ProfileSection";
 import ToneStyleSection from "./settings/ToneStyleSection";
-import { formatAmount } from "../utils/formatAmount";
-import { enterpriseProviderName, getTranscriptionProvider } from "../models/ModelRegistry";
-import { useManagedScopeResolution } from "../stores/enterpriseIdentityStore";
+import type { SettingsSectionType } from "../lib/settingsNav";
+import { getTranscriptionProvider } from "../models/ModelRegistry";
 import { supportsLiveTranscriptionPreview } from "../utils/transcriptionPreview";
 
 export type { SettingsSectionType };
@@ -209,12 +160,7 @@ interface SettingsPageProps {
   initialSubTab?: string;
   /** Takes the user to a teamspace in Notes (owned by the control panel, which closes Settings). */
   onOpenTeamspace?: (localSpaceId: number) => void;
-  /** Which plan Plans & Billing shows; owned by the modal so a link can name it. */
-  billingRequest?: PlansBillingRequest;
-  onBillingRequestChange?: (request: PlansBillingRequest) => void;
 }
-
-const PERSONAL_BILLING_REQUEST: PlansBillingRequest = { kind: "personal" };
 
 const UI_LANGUAGE_OPTIONS: import("./ui/LanguageSelector").LanguageOption[] = [
   { value: "en", label: "English", flag: "🇺🇸" },
@@ -364,10 +310,8 @@ function GranolaImportSection({
       const imported = result.imported ?? 0;
       setState({ phase: "done", imported, skipped: result.skipped ?? 0 });
       if (imported > 0) {
-        // One refresh + one batched sync pass — never per-note pushes.
         void loadFolders();
         void initializeNotesTree();
-        void syncService.requestSyncAll("manual");
       }
     } finally {
       requestInFlightRef.current = false;
@@ -565,17 +509,8 @@ function TranscriptionSection({
   toast,
 }: TranscriptionSectionProps) {
   const { t } = useTranslation();
-  const policySnapshot = usePolicySnapshot();
-  const enterpriseTranscriptionSetupMode = useSettingsStore(
-    (s) => s.enterpriseTranscriptionSetupMode
-  );
-  const setEnterpriseTranscriptionSetupMode = useSettingsStore(
-    (s) => s.setEnterpriseTranscriptionSetupMode
-  );
   const selfHostedHeaders = useSettingsStore((s) => s.selfHostedSttHeaders.dictation);
   const setSelfHostedSttHeaders = useSettingsStore((s) => s.setSelfHostedSttHeaders);
-  const managed = useManagedScopeResolution("transcription", enterpriseTranscriptionSetupMode);
-  const managedAvailable = useManagedScopeResolution("transcription", "managed");
   const {
     modes: transcriptionModes,
     effectiveMode: effectiveTranscriptionMode,
@@ -608,16 +543,6 @@ function TranscriptionSection({
         description: t("settingsPage.transcription.modes.selfHostedDesc"),
         icon: <Network className="w-4 h-4" />,
       },
-      ...(isEnterpriseTranscriptionOfferable(policySnapshot)
-        ? [
-            {
-              id: "enterprise" as const,
-              label: t("settingsPage.transcription.modes.enterprise"),
-              description: t("settingsPage.transcription.modes.enterpriseDesc"),
-              icon: <ShieldCheck className="w-4 h-4" />,
-            },
-          ]
-        : []),
     ],
     "transcription",
     transcriptionMode,
@@ -632,19 +557,11 @@ function TranscriptionSection({
       requestSignIn();
       return;
     }
-    // Only the explicit enterprise controls change the shared setup mode. Managed setup
-    // outranks the personal mode, which stays as the user left it so "Use personal
-    // setup" returns to it.
-    if (mode === "enterprise") {
-      if (enterpriseTranscriptionSetupMode === "managed") return;
-      setEnterpriseTranscriptionSetupMode("managed");
-    } else {
-      if (mode === effectiveTranscriptionMode) return;
-      setTranscriptionMode(mode);
-      setUseLocalWhisper(mode === "local");
-      updateTranscriptionSettings({ useLocalWhisper: mode === "local" });
-      setCloudTranscriptionMode(mode === "openwhispr" ? "openwhispr" : "byok");
-    }
+    if (mode === effectiveTranscriptionMode) return;
+    setTranscriptionMode(mode);
+    setUseLocalWhisper(mode === "local");
+    updateTranscriptionSettings({ useLocalWhisper: mode === "local" });
+    setCloudTranscriptionMode(mode === "openwhispr" ? "openwhispr" : "byok");
 
     const toastKey = {
       openwhispr: "switchedCloud",
@@ -731,116 +648,31 @@ function TranscriptionSection({
     />
   );
 
-  // Local decoding still serves meetings and uploads under a managed-config
-  // error, so this stays a card alongside the rest of the section (including
-  // the GPU selector below) instead of an early return that hides it.
-  const errorCard =
-    managed.kind === "error" ? (
-      <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3" role="alert">
-        <div className="flex items-start gap-2">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
-          <div>
-            <p className="text-sm font-medium">
-              {t("settingsPage.aiModels.managedEnterprise.errorTitle")}
-            </p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {managed.messageKey ? t(managed.messageKey) : managed.message}
-            </p>
-          </div>
-        </div>
-      </div>
-    ) : null;
-
-  const managedCard =
-    managed.kind === "managed" ? (
-      <div className="space-y-3 rounded-lg border border-primary/20 bg-primary/[0.03] p-3">
-        <div className="flex items-start gap-2.5">
-          <div className="rounded-md bg-primary/10 p-1.5 text-primary">
-            <ShieldCheck className="h-4 w-4" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium">
-              {t("settingsPage.aiModels.managedEnterprise.title")}
-            </p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {enterpriseProviderName(managed.provider)} ·{" "}
-              <span className="font-mono">{managed.model}</span>
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {t("settingsPage.aiModels.managedEnterprise.description")}
-            </p>
-          </div>
-        </div>
-        {managed.mode !== "managed_required" && managed.allowManualSetup && (
-          <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setEnterpriseTranscriptionSetupMode("manual")}
-            >
-              {t("settingsPage.aiModels.managedEnterprise.usePersonalSetup")}
-            </Button>
-          </div>
-        )}
-      </div>
-    ) : null;
-
   return (
     <div className="space-y-4">
-      {errorCard}
-      {managedCard}
-      <EnterpriseAudioSettings />
-      {!errorCard && !managedCard && (
-        <>
-          {enterpriseTranscriptionSetupMode === "manual" && managedAvailable.kind === "managed" && (
-            <div className="flex items-center justify-between gap-3 rounded-lg border bg-muted/30 p-3">
-              <div className="min-w-0">
-                <p className="text-sm font-medium">
-                  {t("settingsPage.aiModels.managedEnterprise.availableTitle")}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {t("settingsPage.aiModels.managedEnterprise.availableDescription", {
-                    provider: enterpriseProviderName(managedAvailable.provider),
-                  })}
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="shrink-0"
-                onClick={() => setEnterpriseTranscriptionSetupMode("managed")}
-              >
-                {t("settingsPage.aiModels.managedEnterprise.useManaged")}
-              </Button>
-            </div>
-          )}
-          <InferenceModeSelector
-            modes={transcriptionModes}
-            activeMode={effectiveTranscriptionMode}
-            onSelect={handleTranscriptionModeSelect}
-          />
+      <InferenceModeSelector
+        modes={transcriptionModes}
+        activeMode={effectiveTranscriptionMode}
+        onSelect={handleTranscriptionModeSelect}
+      />
 
-          {effectiveTranscriptionMode === "openwhispr" && accountId && (
-            <FourierPilotOption key={accountId} account={accountId} />
-          )}
-          {effectiveTranscriptionMode === "providers" && renderTranscriptionPicker("cloud")}
-          {effectiveTranscriptionMode === "local" && renderTranscriptionPicker("local")}
-          {previewAvailable && renderPreviewToggle()}
+      {effectiveTranscriptionMode === "openwhispr" && accountId && (
+        <FourierPilotOption key={accountId} account={accountId} />
+      )}
+      {effectiveTranscriptionMode === "providers" && renderTranscriptionPicker("cloud")}
+      {effectiveTranscriptionMode === "local" && renderTranscriptionPicker("local")}
+      {previewAvailable && renderPreviewToggle()}
 
-          {effectiveTranscriptionMode === "self-hosted" && (
-            <SelfHostedPanel
-              service="transcription"
-              url={remoteTranscriptionUrl}
-              onUrlChange={setRemoteTranscriptionUrl}
-              model={remoteTranscriptionModel}
-              onModelChange={setRemoteTranscriptionModel}
-              headers={selfHostedHeaders}
-              onHeadersChange={(rows) => setSelfHostedSttHeaders("dictation", rows)}
-            />
-          )}
-        </>
+      {effectiveTranscriptionMode === "self-hosted" && (
+        <SelfHostedPanel
+          service="transcription"
+          url={remoteTranscriptionUrl}
+          onUrlChange={setRemoteTranscriptionUrl}
+          model={remoteTranscriptionModel}
+          onModelChange={setRemoteTranscriptionModel}
+          headers={selfHostedHeaders}
+          onHeadersChange={(rows) => setSelfHostedSttHeaders("dictation", rows)}
+        />
       )}
 
       {/* Local decoding still serves meetings and uploads, so the GPU choice stays reachable. */}
@@ -1181,8 +1013,6 @@ export default function SettingsPage({
   onNavigateToSection,
   initialSubTab,
   onOpenTeamspace,
-  billingRequest = PERSONAL_BILLING_REQUEST,
-  onBillingRequestChange,
 }: SettingsPageProps) {
   const registryVersion = useRegistryVersion();
   const { isCompact } = useSettingsLayout();
@@ -1326,7 +1156,6 @@ export default function SettingsPage({
     settingsPolicyState,
     dataRetentionEnabled
   );
-  const cloudBackupPolicyAllowed = isCloudBackupAllowed(settingsPolicyState);
   const audioRetentionCap = maxAudioRetentionDays(settingsPolicyState);
   const enforcedAudioRetentionDays = effectiveAudioRetentionDays(
     settingsPolicyState,
@@ -1378,8 +1207,6 @@ export default function SettingsPage({
   const showUpdateDetails =
     !organizationManagesUpdates &&
     (isUpdateAvailable || updateStatus.updateDownloaded || updateInfo?.releaseNotes);
-
-  const migration = useMigration();
 
   const { checkWhisperInstallation } = useWhisper();
   const permissionsHook = usePermissions(showAlertDialog);
@@ -1459,74 +1286,6 @@ export default function SettingsPage({
   }, [refreshYdotoolStatus]);
 
   const { theme, setTheme } = useTheme();
-  const usage = useUsage();
-  const billingWorkspaces = useWorkspaceStore((s) => s.workspaces);
-  const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
-  const billingWorkspacesLoaded = useWorkspaceStore((s) => s.loaded);
-  const billingWorkspacesError = useWorkspaceStore((s) => s.error);
-  const defaultWorkspaceId = useWorkspaceStore((s) => s.defaultWorkspaceId);
-  const [createWorkspaceOpen, setCreateWorkspaceOpen] = useState(false);
-  const billingView = resolveBillingView(billingRequest, {
-    loaded: billingWorkspacesLoaded,
-    error: billingWorkspacesError,
-    workspaces: billingWorkspaces,
-  });
-  useEffect(() => {
-    if (!onBillingRequestChange) return;
-    const settled = settleBillingRequest(billingRequest, {
-      loaded: billingWorkspacesLoaded,
-      error: billingWorkspacesError,
-      workspaces: billingWorkspaces,
-    });
-    if (settled !== billingRequest) onBillingRequestChange(settled);
-  }, [
-    billingRequest,
-    billingWorkspaces,
-    billingWorkspacesError,
-    billingWorkspacesLoaded,
-    onBillingRequestChange,
-  ]);
-  // The grid's Pro badge is the personal plan; these mark what workspaces provide.
-  const workspacePlans = billingWorkspacesLoaded
-    ? entitledWorkspacePlans(billingWorkspaces)
-    : new Set<string>();
-  const enterpriseAction = billingWorkspacesLoaded
-    ? enterpriseManageAction(billingWorkspaces, activeWorkspaceId)
-    : null;
-  const businessAction = billingWorkspacesLoaded
-    ? businessDowngradeAction(billingWorkspaces, activeWorkspaceId)
-    : null;
-  const businessTile = businessTileAction({
-    // Until usage loads, its covering ids read as none, which would offer a covered member a workspace.
-    listLoaded: billingWorkspacesLoaded && usage?.status === "success",
-    listError: billingWorkspacesError,
-    entitledWorkspaceIds: usage?.entitledWorkspaceIds,
-    workspaces: billingWorkspaces,
-    defaultWorkspaceId,
-  });
-  const enterpriseTile = enterpriseTileAction({
-    // Until usage loads, its covering ids read as none, which would ask a covered member to contact sales.
-    listLoaded: billingWorkspacesLoaded && usage?.status === "success",
-    listError: billingWorkspacesError,
-    entitledWorkspaceIds: usage?.entitledWorkspaceIds,
-    workspaces: billingWorkspaces,
-    defaultWorkspaceId,
-    activeWorkspaceId,
-  });
-  const hasShownApproachingToast = useRef(false);
-  useEffect(() => {
-    if (usage?.isApproachingLimit && !hasShownApproachingToast.current) {
-      hasShownApproachingToast.current = true;
-      toast({
-        title: t("settingsPage.account.toasts.approachingLimit.title"),
-        description: t("settingsPage.account.toasts.approachingLimit.description", {
-          used: usage.wordsUsed.toLocaleString(i18n.language),
-          limit: usage.limit.toLocaleString(i18n.language),
-        }),
-        duration: 6000,
-      });
-    }
-  }, [usage?.isApproachingLimit, usage?.wordsUsed, usage?.limit, toast, t, i18n.language]);
 
   const installTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -1911,285 +1670,6 @@ export default function SettingsPage({
     });
   }, [isRemovingModels, cachePathHint, showConfirmDialog, showAlertDialog, t]);
 
-  const { isSignedIn, isLoaded, user, refetch, isOfflineAccount } = useAuth();
-  const {
-    canToggleSync: canToggleInsightsSync,
-    disableInsightsSync,
-    enableInsightsSync,
-    optInDialog: insightsOptInDialog,
-    syncAllowedByPolicy: insightsSyncAllowedByPolicy,
-  } = useInsightsSyncOptIn();
-  const {
-    enabled: leaderboardParticipationEnabled,
-    error: leaderboardParticipationError,
-    join: joinLeaderboard,
-    leave: leaveLeaderboard,
-    leavePending: leaderboardLeavePending,
-    ready: leaderboardParticipationReady,
-    updating: leaderboardParticipationUpdating,
-  } = useLeaderboardParticipation({ autoRefresh: activeSection === "privacyData" });
-  const [leaderboardPreferencePending, setLeaderboardPreferencePending] = useState(false);
-  const updateLeaderboardParticipation = useCallback(
-    async (enabled: boolean) => {
-      if (!isSignedIn || !leaderboardParticipationReady || leaderboardPreferencePending) return;
-      setLeaderboardPreferencePending(true);
-      try {
-        if (enabled) {
-          if (
-            !effectiveDataRetentionEnabled ||
-            !insightsSyncAllowedByPolicy ||
-            (!insightsSyncEnabled && !(await enableInsightsSync({ confirmWhenEmpty: true })))
-          )
-            return;
-          if (!(await joinLeaderboard())) {
-            toast({
-              title: t("insights.leaderboard.activationError"),
-              variant: "destructive",
-            });
-          }
-          return;
-        }
-
-        if (!(await leaveLeaderboard())) {
-          toast({ title: t("insights.leaderboard.leavePending") });
-        }
-      } finally {
-        setLeaderboardPreferencePending(false);
-      }
-    },
-    [
-      effectiveDataRetentionEnabled,
-      enableInsightsSync,
-      insightsSyncAllowedByPolicy,
-      insightsSyncEnabled,
-      isSignedIn,
-      joinLeaderboard,
-      leaderboardParticipationReady,
-      leaderboardPreferencePending,
-      leaveLeaderboard,
-      t,
-      toast,
-    ]
-  );
-  const formatPersonalBillingDate = useCallback(
-    (iso: string): string => formatBillingDate(iso, i18n.language),
-    [i18n.language]
-  );
-  const { requestSignOut, isSigningOut } = useSignOut({ showConfirmDialog, showAlertDialog });
-  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
-  const [isDeleteAccountDialogOpen, setIsDeleteAccountDialogOpen] = useState(false);
-  const [eraseDeviceData, setEraseDeviceData] = useState(false);
-  const [yearlyBilling, setYearlyBilling] = useState(true);
-  const [proCheckoutOpening, setProCheckoutOpening] = useState(false);
-  // The portal opens for several actions; only the one clicked should spin.
-  const [portalAction, setPortalAction] = useState<PersonalAction["kind"] | null>(null);
-  const [switchPreview, setSwitchPreview] = useState<{
-    plan: "monthly" | "annual";
-    tier: "pro" | "business";
-    immediateAmount: number;
-    currency: string;
-    newPriceAmount: number;
-    newInterval: string;
-    nextBillingDate: string | null;
-  } | null>(null);
-  const [previewLoading, setPreviewLoading] = useState(false);
-
-  const handleSwitchPlan = useCallback(
-    async (plan: "monthly" | "annual", tier: "pro" | "business") => {
-      setPreviewLoading(true);
-      try {
-        const preview = await usage.previewSwitchPlan({ plan, tier });
-        if (!preview.success) {
-          toast({
-            title: t("settingsPage.account.checkout.couldNotOpenTitle"),
-            description: preview.error || t(checkoutErrorDescriptionKey(preview.code)),
-          });
-          return;
-        }
-        if (preview.alreadyOnPlan) {
-          toast({ title: t("settingsPage.account.pricing.planSwitched") });
-          return;
-        }
-        setSwitchPreview({
-          plan,
-          tier,
-          immediateAmount: preview.immediateAmount ?? 0,
-          currency: preview.currency ?? "usd",
-          newPriceAmount: preview.newPriceAmount ?? 0,
-          newInterval: preview.newInterval ?? "month",
-          nextBillingDate: preview.nextBillingDate ?? null,
-        });
-      } finally {
-        setPreviewLoading(false);
-      }
-    },
-    [usage, toast, t]
-  );
-
-  const confirmSwitchPlan = useCallback(async () => {
-    if (!switchPreview) return;
-    const { plan, tier } = switchPreview;
-    setSwitchPreview(null);
-    const result = await usage.switchPlan({ plan, tier });
-    if (result.success) {
-      toast({ title: t("settingsPage.account.pricing.planSwitched") });
-    } else {
-      toast({
-        title: t("settingsPage.account.checkout.couldNotOpenTitle"),
-        description: result.error || t(checkoutErrorDescriptionKey(result.code)),
-      });
-    }
-  }, [switchPreview, usage, toast, t]);
-
-  const subscribePro = useCallback(async () => {
-    if (!usage) return;
-    setProCheckoutOpening(true);
-    try {
-      const result = await usage.openCheckout({
-        plan: billingIntervalChoice(yearlyBilling),
-        tier: "pro",
-      });
-      if (!result.success) {
-        toast({
-          title: t("settingsPage.account.checkout.couldNotOpenTitle"),
-          description: t(checkoutErrorDescriptionKey(result.code)),
-          variant: "destructive",
-        });
-      }
-    } finally {
-      setProCheckoutOpening(false);
-    }
-  }, [usage, yearlyBilling, toast, t]);
-
-  const billingEnabled = Boolean(AUTH_URL) && activeSection === "plansBilling" && isLoaded;
-  const { state: personalState, refreshSummary: refreshPersonalSummary } = usePersonalPlanBilling({
-    enabled: billingEnabled,
-    view: billingView.kind,
-    signedIn: Boolean(isSignedIn),
-    usage: usage ?? null,
-    coveringWorkspaceNames: coveringWorkspaces(usage?.entitledWorkspaceIds, billingWorkspaces).map(
-      (workspace) => workspace.name
-    ),
-    businessAction: businessTile,
-    hasWorkspacePlanAction: Boolean(
-      businessAction || enterpriseAction || enterpriseTile.kind === "viewWorkspace"
-    ),
-  });
-  const { openBillingPortal, isOpening: isOpeningBilling } = useBillingPortal(
-    usage,
-    billingEnabled &&
-      billingView.kind === "personal" &&
-      personalState.kind === "ready" &&
-      personalState.actions.some((action) => action.kind === "manageBilling")
-  );
-  const showCreatorLink = showsCreatorLink(usage ?? null);
-  const personalHandlers: PersonalPlanHandlers = {
-    subscribePro: () => void subscribePro(),
-    openBillingPortal: () => void openBillingPortal(refreshPersonalSummary),
-    openExternal: (url) => void window.electronAPI?.openExternal?.(url),
-    signIn: requestSignIn,
-    retry: () => void usage?.retry(),
-    viewWorkspace: (workspaceId) => onBillingRequestChange?.({ kind: "workspace", workspaceId }),
-    createWorkspace: () => setCreateWorkspaceOpen(true),
-  };
-  const handlePersonalAction = (action: PersonalAction): void => {
-    setPortalAction(action.kind);
-    runPersonalAction(action, personalHandlers);
-  };
-  const busyAction = personalBusyAction({
-    proCheckoutOpening,
-    isRetrying: Boolean(usage?.isRetrying),
-    isOpeningBilling,
-    portalAction,
-  });
-  const proCardKind = personalProCardKind({
-    signedIn: Boolean(isSignedIn),
-    state: personalState,
-    usage: usage ?? null,
-  });
-  const proCardAction: ProCardAction =
-    proCardKind === "subscribe"
-      ? { kind: "subscribe", busy: proCheckoutOpening, onClick: () => void subscribePro() }
-      : proCardKind === "downgrade"
-        ? {
-            kind: "downgrade",
-            busy: previewLoading || Boolean(usage?.checkoutLoading),
-            onClick: () => void handleSwitchPlan(billingIntervalChoice(yearlyBilling), "pro"),
-          }
-        : { kind: proCardKind };
-
-  const handleDeleteAccount = useCallback(() => {
-    setEraseDeviceData(false);
-    setIsDeleteAccountDialogOpen(true);
-  }, []);
-
-  const confirmDeleteAccount = useCallback(async () => {
-    const accountId = user?.id;
-    const authGeneration = getValidatedAuthGeneration();
-    if (!accountId || authGeneration == null) {
-      showAlertDialog({
-        title: t("settingsPage.account.deleteAccount.failedTitle"),
-        description: t("settingsPage.account.deleteAccount.failedDescription"),
-      });
-      return;
-    }
-
-    // A background answer must not write under an account whose data is about to go.
-    resetChatForAccountChange();
-    setIsDeletingAccount(true);
-    try {
-      const result = await executeAccountDeletion({
-        eraseDeviceData,
-        dependencies: {
-          deleteRemoteAccount: deleteAccount,
-          deleteLocalAccountData: async () => {
-            const cleanup = await window.electronAPI?.deleteAccountData?.(
-              accountId,
-              authGeneration,
-              { erasingDevice: eraseDeviceData }
-            );
-            if (!cleanup?.success) {
-              throw new Error(cleanup?.error ?? "Could not remove local account data");
-            }
-            syncService.forgetAccount(accountId);
-          },
-          clearWorkspaceSessionState: () => syncService.purgeTeamSpacesForSignOut(),
-          signOut,
-          eraseDeviceData: async () => {
-            const cleanup = await window.electronAPI?.cleanupApp();
-            if (!cleanup?.success) {
-              throw new Error(cleanup?.errors?.join(", ") || "Could not erase device data");
-            }
-          },
-        },
-      });
-
-      showAlertDialog({
-        title: t("settingsPage.account.deleteAccount.successTitle"),
-        description:
-          result.localCleanupFailures.length > 0
-            ? t("settingsPage.account.deleteAccount.partialCleanupDescription")
-            : t("settingsPage.account.deleteAccount.successDescription"),
-      });
-      // cleanup-app leaves the database closed; only a relaunch reopens it.
-      setTimeout(() => {
-        if (eraseDeviceData) {
-          window.electronAPI?.relaunchApp();
-        } else {
-          window.location.reload();
-        }
-      }, 1000);
-    } catch (error) {
-      logger.error("Account deletion failed", error, "auth");
-      showAlertDialog({
-        title: t("settingsPage.account.deleteAccount.failedTitle"),
-        description: t("settingsPage.account.deleteAccount.failedDescription"),
-      });
-    } finally {
-      setIsDeletingAccount(false);
-    }
-  }, [eraseDeviceData, showAlertDialog, t, user?.id]);
-
   const renderWhisperVadSettings = () => (
     <div>
       <SectionHeader
@@ -2321,369 +1801,6 @@ export default function SettingsPage({
 
   const renderSectionContent = () => {
     switch (activeSection) {
-      case "account":
-        return (
-          <div className="space-y-5">
-            {!AUTH_URL ? (
-              <>
-                <SectionHeader
-                  title={t("settingsPage.account.title")}
-                  description={t("settingsPage.account.notConfigured")}
-                />
-                <SettingsPanel>
-                  <SettingsPanelRow>
-                    <SettingsRow
-                      label={t("settingsPage.account.featuresDisabled")}
-                      description={t("settingsPage.account.featuresDisabledDescription")}
-                    >
-                      <Badge variant="warning">{t("settingsPage.account.disabled")}</Badge>
-                    </SettingsRow>
-                  </SettingsPanelRow>
-                </SettingsPanel>
-              </>
-            ) : isLoaded && isSignedIn && user ? (
-              <>
-                <SectionHeader title={t("settingsPage.account.title")} />
-                <div className="flex items-center gap-3">
-                  <AccountAvatar
-                    image={user.image}
-                    name={user.name || t("settingsPage.account.user")}
-                  />
-                  <div className="min-w-0">
-                    <p dir="auto" className="truncate text-[13px] font-semibold text-foreground">
-                      {user.name || t("settingsPage.account.user")}
-                    </p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      <bdi dir="ltr">{user.email}</bdi>
-                    </p>
-                  </div>
-                </div>
-                {isOfflineAccount && (
-                  <SettingsPanel>
-                    <SettingsPanelRow>
-                      <SettingsRow
-                        label={t("settingsPage.account.offlineAccount.title")}
-                        description={t("settingsPage.account.offlineAccount.description")}
-                      >
-                        <Badge variant="outline">{t("settingsPage.account.offline")}</Badge>
-                      </SettingsRow>
-                    </SettingsPanelRow>
-                  </SettingsPanel>
-                )}
-                <ProfileSection
-                  name={user.name || ""}
-                  readOnly={isOfflineAccount}
-                  onSessionRefresh={() => {
-                    void refetch();
-                  }}
-                />
-
-                <div className="flex justify-end">
-                  <Button
-                    onClick={requestSignOut}
-                    variant="outline"
-                    disabled={isSigningOut}
-                    size="sm"
-                    className="text-destructive border-destructive/30 hover:bg-destructive/10 hover:border-destructive/50"
-                  >
-                    <LogOut className="me-1.5 h-3.5 w-3.5" />
-                    {isSigningOut
-                      ? t("settingsPage.account.signOut.signingOut")
-                      : t("settingsPage.account.signOut.signOut")}
-                  </Button>
-                </div>
-
-                <SettingsPanel>
-                  <SettingsPanelRow>
-                    <SettingsRow
-                      label={t("settingsPage.account.deleteAccount.label")}
-                      description={t("settingsPage.account.deleteAccount.labelDescription")}
-                    >
-                      <Button
-                        onClick={handleDeleteAccount}
-                        variant="outline"
-                        disabled={isDeletingAccount || isOfflineAccount}
-                        size="sm"
-                        className="text-destructive border-destructive/30 hover:bg-destructive/10 hover:border-destructive"
-                      >
-                        <Trash2 className="me-1.5 h-3.5 w-3.5" />
-                        {isDeletingAccount
-                          ? t("settingsPage.account.deleteAccount.deleting")
-                          : t("settingsPage.account.deleteAccount.button")}
-                      </Button>
-                    </SettingsRow>
-                  </SettingsPanelRow>
-                </SettingsPanel>
-              </>
-            ) : isLoaded ? (
-              <>
-                <SectionHeader title={t("settingsPage.account.title")} />
-                <SettingsPanel>
-                  <SettingsPanelRow>
-                    <SettingsRow
-                      label={t("settingsPage.account.notSignedIn")}
-                      description={t("settingsPage.account.notSignedInDescription")}
-                    >
-                      <Badge variant="outline">{t("settingsPage.account.offline")}</Badge>
-                    </SettingsRow>
-                  </SettingsPanelRow>
-                </SettingsPanel>
-
-                <div className="rounded-lg border border-primary/20 dark:border-primary/15 bg-primary/3 dark:bg-primary/6 p-4">
-                  <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-md bg-primary/10 dark:bg-primary/15 flex items-center justify-center shrink-0 mt-0.5">
-                      <Sparkles className="w-4 h-4 text-primary" />
-                    </div>
-                    <div className="min-w-0 flex-1 space-y-2.5">
-                      <div>
-                        <p className="text-xs font-medium text-foreground">
-                          {t("settingsPage.account.trialCta.title")}
-                        </p>
-                        <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
-                          {t("settingsPage.account.trialCta.description")}
-                        </p>
-                      </div>
-                      <Button onClick={requestSignIn} size="sm" className="w-full">
-                        <UserCircle className="me-1.5 h-3.5 w-3.5" />
-                        {t("settingsPage.account.trialCta.button")}
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <>
-                <SectionHeader title={t("settingsPage.account.title")} />
-                <SettingsPanel>
-                  <SettingsPanelRow>
-                    <div className="flex items-center justify-between">
-                      <Skeleton className="h-4 w-32" />
-                      <Skeleton className="h-5 w-16 rounded-full" />
-                    </div>
-                  </SettingsPanelRow>
-                </SettingsPanel>
-              </>
-            )}
-          </div>
-        );
-
-      case "plansBilling":
-        return (
-          <div className="space-y-5">
-            <header className="space-y-1">
-              <h2 className="text-lg font-medium text-foreground">
-                {t("settingsModal.sections.plansBilling.label")}
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                {t("settingsModal.sections.plansBilling.description")}
-              </p>
-            </header>
-            {!AUTH_URL ? (
-              <>
-                <SectionHeader
-                  title={t("settingsPage.account.pricing.title")}
-                  description={t("settingsPage.account.notConfigured")}
-                />
-                <SettingsPanel>
-                  <SettingsPanelRow>
-                    <SettingsRow
-                      label={t("settingsPage.account.featuresDisabled")}
-                      description={t("settingsPage.account.featuresDisabledDescription")}
-                    >
-                      <Badge variant="warning">{t("settingsPage.account.disabled")}</Badge>
-                    </SettingsRow>
-                  </SettingsPanelRow>
-                </SettingsPanel>
-              </>
-            ) : isLoaded ? (
-              <>
-                {isSignedIn && (
-                  <PlansBillingPicker
-                    request={billingRequest}
-                    onChange={onBillingRequestChange ?? noop}
-                    personalPlanLabel={
-                      personalState.kind === "ready" && personalState.tier
-                        ? t(`settingsPage.account.planLabels.${personalState.tier}`)
-                        : null
-                    }
-                  />
-                )}
-                {isSignedIn && billingView.kind !== "personal" ? (
-                  <WorkspaceBillingView
-                    view={billingView}
-                    yearly={yearlyBilling}
-                    onYearlyChange={setYearlyBilling}
-                    onViewPersonal={() => onBillingRequestChange?.(PERSONAL_BILLING_REQUEST)}
-                    onRefreshEntitlement={usage?.refetch}
-                  />
-                ) : (
-                  <>
-                    <PersonalPlanView
-                      state={personalState}
-                      onAction={handlePersonalAction}
-                      busyAction={busyAction}
-                      formatDate={formatPersonalBillingDate}
-                      creatorLink={showCreatorLink && <CreatorLinkField />}
-                      grid={
-                        <PlansGrid
-                          isSignedIn={isSignedIn}
-                          onSignIn={requestSignIn}
-                          yearly={yearlyBilling}
-                          onYearlyChange={setYearlyBilling}
-                          pro={proCardAction}
-                          business={businessTile}
-                          businessDowngrade={businessAction}
-                          onBusinessAction={(action) =>
-                            runBusinessTileAction(action, personalHandlers)
-                          }
-                          enterprise={{
-                            action: enterpriseTile,
-                            manage: enterpriseAction,
-                            entitled: workspacePlans.has("enterprise"),
-                          }}
-                          onEnterprise={(action) =>
-                            runEnterpriseTileAction(action, personalHandlers)
-                          }
-                          onRefreshEntitlement={usage?.refetch}
-                          columns={isCompact ? 2 : 3}
-                        />
-                      }
-                    />
-                    <Dialog
-                      open={!!switchPreview}
-                      onOpenChange={(open) => !open && setSwitchPreview(null)}
-                    >
-                      <DialogContent className="sm:max-w-90">
-                        <DialogHeader>
-                          <DialogTitle>
-                            {t("settingsPage.account.pricing.confirmSwitch.title")}
-                          </DialogTitle>
-                          <DialogDescription>
-                            {switchPreview &&
-                              t("settingsPage.account.pricing.confirmSwitch.description", {
-                                plan: switchPreview.tier === "pro" ? "Pro" : "Business",
-                                interval:
-                                  switchPreview.plan === "annual"
-                                    ? t("settingsPage.account.pricing.confirmSwitch.yearly")
-                                    : t("settingsPage.account.pricing.confirmSwitch.monthly"),
-                              })}
-                          </DialogDescription>
-                        </DialogHeader>
-                        {switchPreview && (
-                          <div className="rounded-lg border border-border/70 dark:border-border-subtle/60 overflow-hidden">
-                            <div className="flex justify-between items-center px-3 py-2.5 bg-muted/40 dark:bg-surface-2/50">
-                              <span className="text-xs text-muted-foreground">
-                                {switchPreview.immediateAmount < 0
-                                  ? t("settingsPage.account.pricing.confirmSwitch.accountCredit")
-                                  : t("settingsPage.account.pricing.confirmSwitch.chargeToday")}
-                              </span>
-                              <span
-                                className={cn(
-                                  "text-sm font-semibold",
-                                  switchPreview.immediateAmount < 0
-                                    ? "text-emerald-600 dark:text-emerald-400"
-                                    : "text-foreground"
-                                )}
-                              >
-                                {formatAmount(
-                                  Math.abs(switchPreview.immediateAmount),
-                                  switchPreview.currency
-                                )}
-                              </span>
-                            </div>
-                            <div className="divide-y divide-border/60">
-                              <div className="flex justify-between items-center px-3 py-2">
-                                <span className="text-xs text-muted-foreground">
-                                  {t("settingsPage.account.pricing.confirmSwitch.newPrice")}
-                                </span>
-                                <span className="text-xs font-medium text-foreground">
-                                  {formatAmount(
-                                    switchPreview.newPriceAmount,
-                                    switchPreview.currency
-                                  )}
-                                  /
-                                  {switchPreview.newInterval === "year"
-                                    ? t("settingsPage.account.pricing.confirmSwitch.yr")
-                                    : t("settingsPage.account.pricing.confirmSwitch.mo")}
-                                </span>
-                              </div>
-                              {switchPreview.nextBillingDate && (
-                                <div className="flex justify-between items-center px-3 py-2">
-                                  <span className="text-xs text-muted-foreground">
-                                    {t("settingsPage.account.pricing.confirmSwitch.nextBilling")}
-                                  </span>
-                                  <span className="text-xs font-medium text-foreground">
-                                    {new Date(switchPreview.nextBillingDate).toLocaleDateString()}
-                                  </span>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        )}
-                        <DialogFooter>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setSwitchPreview(null)}
-                          >
-                            {t("settingsPage.account.pricing.confirmSwitch.cancel")}
-                          </Button>
-                          <Button
-                            size="sm"
-                            onClick={confirmSwitchPlan}
-                            disabled={usage?.checkoutLoading}
-                          >
-                            {usage?.checkoutLoading ? (
-                              <Loader2 size={14} className="animate-spin" />
-                            ) : (
-                              t("settingsPage.account.pricing.confirmSwitch.confirm")
-                            )}
-                          </Button>
-                        </DialogFooter>
-                      </DialogContent>
-                    </Dialog>
-                  </>
-                )}
-
-                {/* Outside the view switch, so a new workspace's view can replace the grid. */}
-                <CreateWorkspaceDialog
-                  open={createWorkspaceOpen}
-                  onOpenChange={setCreateWorkspaceOpen}
-                  onCreated={(workspaceId) =>
-                    onBillingRequestChange?.({ kind: "workspace", workspaceId })
-                  }
-                />
-              </>
-            ) : (
-              <>
-                <SectionHeader title={t("settingsPage.account.pricing.title")} />
-                <SettingsPanel>
-                  <SettingsPanelRow>
-                    <div className="flex items-center justify-between">
-                      <Skeleton className="h-4 w-32" />
-                      <Skeleton className="h-5 w-16 rounded-full" />
-                    </div>
-                  </SettingsPanelRow>
-                </SettingsPanel>
-              </>
-            )}
-          </div>
-        );
-
-      case "workspaceGeneral":
-        return <WorkspaceGeneralSection onNavigateToSection={onNavigateToSection} />;
-
-      case "workspacePeople":
-        return (
-          <WorkspacePeopleSection initialSubTab={initialSubTab} onOpenTeamspace={onOpenTeamspace} />
-        );
-
-      case "workspaceTeamspaces":
-        return <WorkspaceTeamspacesSection onOpenTeamspace={onOpenTeamspace} />;
-
-      case "workspaceDeveloper":
-        return <WorkspaceDeveloperSection />;
-
       case "help":
         return <HelpSection />;
 
@@ -3882,160 +2999,7 @@ EOF`,
                 description={t("settingsPage.privacy.description")}
               />
 
-              {isSignedIn && (
-                <div className="mb-4">
-                  <SettingsPanel className="mb-2">
-                    <SettingsPanelRow>
-                      <SettingsRow
-                        label={t("settingsPage.privacy.cloudBackup")}
-                        description={
-                          cloudBackupPolicyAllowed
-                            ? t("settingsPage.privacy.cloudBackupDescription")
-                            : t("common.managedByOrg")
-                        }
-                      >
-                        <Toggle
-                          checked={cloudBackupEnabled}
-                          disabled={
-                            !canChangeCloudBackupPreference(
-                              cloudBackupPolicyAllowed,
-                              cloudBackupEnabled
-                            )
-                          }
-                          onChange={(v) => {
-                            setCloudBackupEnabled(v);
-                            if (v) {
-                              startMigration().catch(console.error);
-                              syncService.requestSyncAll("manual");
-                            }
-                          }}
-                        />
-                      </SettingsRow>
-                    </SettingsPanelRow>
-                  </SettingsPanel>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {t("settingsPage.privacy.cloudBackupTeamCaveat")}
-                  </p>
-                  {migration && (
-                    <div className="mt-2 space-y-1">
-                      <div className="flex items-center justify-between text-xs text-muted-foreground">
-                        <span className="flex items-center gap-1.5">
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                          {t("settingsPage.privacy.cloudNotesMigration", {
-                            done: migration.done,
-                            total: migration.total,
-                          })}
-                        </span>
-                        <span>{Math.round((migration.done / migration.total) * 100)}%</span>
-                      </div>
-                      <div className="h-1 w-full rounded-full bg-muted overflow-hidden">
-                        <div
-                          className="h-full bg-primary transition-all duration-300 ease-out"
-                          style={{ width: `${(migration.done / migration.total) * 100}%` }}
-                        />
-                      </div>
-                    </div>
-                  )}
-                  {cloudBackupEnabled &&
-                    isSignedIn &&
-                    (() => {
-                      const lastSyncedAt = localStorage.getItem("lastSyncedAt");
-                      if (!lastSyncedAt) return null;
-                      const date = new Date(lastSyncedAt);
-                      const now = new Date();
-                      const diffMs = now.getTime() - date.getTime();
-                      const diffMin = Math.floor(diffMs / 60000);
-                      const diffHr = Math.floor(diffMs / 3600000);
-                      let relative: string;
-                      if (diffMin < 1) relative = t("settingsPage.privacy.justNow");
-                      else if (diffMin < 60)
-                        relative = t("settingsPage.privacy.minutesAgo", { count: diffMin });
-                      else if (diffHr < 24)
-                        relative = t("settingsPage.privacy.hoursAgo", { count: diffHr });
-                      else
-                        relative = date.toLocaleDateString(undefined, {
-                          month: "short",
-                          day: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        });
-                      return (
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {t("settingsPage.privacy.lastSynced", { time: relative })}
-                        </p>
-                      );
-                    })()}
-                </div>
-              )}
-
               <SettingsPanel>
-                <SettingsPanelRow>
-                  <SettingsRow
-                    label={t("settingsPage.privacy.insightsSync")}
-                    description={
-                      !isSignedIn
-                        ? t("settingsPage.privacy.insightsSyncRequiresAccount")
-                        : !insightsSyncAllowedByPolicy
-                          ? t("common.managedByOrg")
-                          : effectiveDataRetentionEnabled
-                            ? t("settingsPage.privacy.insightsSyncDescription")
-                            : t("settingsPage.privacy.insightsSyncRequiresHistory")
-                    }
-                  >
-                    {/* With history off nothing is counted anywhere: this
-                        device records no counter, and the cloud writes none
-                        either, because analyticsSyncEnabled withholds the
-                        localDate its analytics write requires. Turning this on
-                        could therefore only promise a sync that never happens —
-                        but an already-on toggle must stay switchable off. */}
-                    <Toggle
-                      checked={insightsSyncEnabled}
-                      disabled={
-                        !isSignedIn ||
-                        !canToggleInsightsSync ||
-                        (!effectiveDataRetentionEnabled && !insightsSyncEnabled)
-                      }
-                      onChange={(enabled) => {
-                        if (enabled) void enableInsightsSync();
-                        else disableInsightsSync();
-                      }}
-                    />
-                  </SettingsRow>
-                </SettingsPanelRow>
-                <SettingsPanelRow>
-                  <SettingsRow
-                    label={t("insights.leaderboard.title")}
-                    description={
-                      !isSignedIn
-                        ? t("settingsPage.privacy.leaderboardRequiresAccount")
-                        : leaderboardParticipationError === "read"
-                          ? t("insights.leaderboard.activationError")
-                          : leaderboardLeavePending
-                            ? t("insights.leaderboard.leavePending")
-                            : !insightsSyncAllowedByPolicy
-                              ? t("common.managedByOrg")
-                              : !effectiveDataRetentionEnabled
-                                ? t("settingsPage.privacy.leaderboardRequiresHistory")
-                                : t("settingsPage.privacy.leaderboardDescription")
-                    }
-                  >
-                    <Toggle
-                      checked={isSignedIn && leaderboardParticipationEnabled}
-                      disabled={
-                        !isSignedIn ||
-                        !leaderboardParticipationReady ||
-                        leaderboardPreferencePending ||
-                        leaderboardParticipationUpdating ||
-                        leaderboardParticipationError === "read" ||
-                        (!leaderboardParticipationEnabled &&
-                          (!effectiveDataRetentionEnabled ||
-                            !insightsSyncAllowedByPolicy ||
-                            (!insightsSyncEnabled && !canToggleInsightsSync)))
-                      }
-                      onChange={(enabled) => void updateLeaderboardParticipation(enabled)}
-                    />
-                  </SettingsRow>
-                </SettingsPanelRow>
                 <SettingsPanelRow>
                   <SettingsRow
                     label={t("settingsPage.privacy.usageAnalytics")}
@@ -4649,8 +3613,6 @@ EOF`,
 
   return (
     <>
-      {insightsOptInDialog}
-
       <ConfirmDialog
         open={confirmDialog.open}
         onOpenChange={(open) => !open && hideConfirmDialog()}
@@ -4661,42 +3623,6 @@ EOF`,
         confirmText={confirmDialog.confirmText}
         cancelText={confirmDialog.cancelText}
       />
-
-      <ConfirmDialog
-        open={isDeleteAccountDialogOpen}
-        onOpenChange={(open) => {
-          setIsDeleteAccountDialogOpen(open);
-          if (!open) setEraseDeviceData(false);
-        }}
-        title={t("settingsPage.account.deleteAccount.title")}
-        description={t("settingsPage.account.deleteAccount.description")}
-        onConfirm={() => void confirmDeleteAccount()}
-        variant="destructive"
-        confirmText={t("settingsPage.account.deleteAccount.confirmText")}
-        confirmDisabled={isDeletingAccount}
-      >
-        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3">
-          <input
-            type="checkbox"
-            className="mt-1 h-4 w-4 rounded border-border accent-destructive"
-            checked={eraseDeviceData}
-            onChange={(event) => setEraseDeviceData(event.target.checked)}
-          />
-          <span className="space-y-1">
-            <span className="block text-sm font-medium">
-              {t("settingsPage.account.deleteAccount.eraseDeviceLabel")}
-            </span>
-            <span className="block text-xs text-muted-foreground">
-              {t("settingsPage.account.deleteAccount.eraseDeviceDescription")}
-            </span>
-            {eraseDeviceData && (
-              <span className="block text-xs font-medium text-destructive">
-                {t("settingsPage.account.deleteAccount.eraseDeviceWarning")}
-              </span>
-            )}
-          </span>
-        </label>
-      </ConfirmDialog>
 
       <AlertDialog
         open={alertDialog.open}
@@ -4718,8 +3644,7 @@ EOF`,
             renderDictation={() => (
               <div className="space-y-6">
                 <TranscriptionSection
-                  accountId={isSignedIn && !isOfflineAccount ? user?.id : undefined}
-                  isSignedIn={isSignedIn ?? false}
+                  isSignedIn={false}
                   cloudTranscriptionMode={cloudTranscriptionMode}
                   setCloudTranscriptionMode={setCloudTranscriptionMode}
                   useLocalWhisper={useLocalWhisper}
