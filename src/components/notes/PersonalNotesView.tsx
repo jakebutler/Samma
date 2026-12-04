@@ -7,7 +7,6 @@ import { PanelResizeHandle } from "../ui/PanelResizeHandle";
 import NoteEditor from "./NoteEditor";
 import { DeviceNoteView } from "./DeviceNoteView";
 import SpacesTree from "./SpacesTree";
-import { ContainerOverview } from "./overview/ContainerOverview";
 import NotesStructureIntroDialog from "./NotesStructureIntroDialog";
 import ActionManagerDialog from "./ActionManagerDialog";
 import AddNotesToFolderDialog from "./AddNotesToFolderDialog";
@@ -506,17 +505,6 @@ export default function PersonalNotesView({
   const viewNoteId = useDeviceNotesStore((s) => s.viewNoteId);
   const folders = useFolders();
   const activeContext = useActiveContext();
-  const overviewSpace = useMemo(
-    () => (activeContext ? (spaces.find((s) => s.id === activeContext.spaceId) ?? null) : null),
-    [activeContext, spaces]
-  );
-  const overviewFolder = useMemo(
-    () =>
-      activeContext?.folderId != null
-        ? (folders.find((f) => f.id === activeContext.folderId) ?? null)
-        : null,
-    [activeContext, folders]
-  );
 
   useEffect(() => {
     initializeNotesTree();
@@ -1223,19 +1211,6 @@ export default function PersonalNotesView({
               initialKind={managerKind ?? "template"}
             />
           </>
-        ) : activeContext && overviewSpace ? (
-          <ContainerOverview
-            key={
-              activeContext.folderId != null
-                ? `f:${activeContext.folderId}`
-                : `s:${activeContext.spaceId}`
-            }
-            space={overviewSpace}
-            folder={overviewFolder}
-            onOpenNote={setActiveNoteId}
-            onNewNote={createNote}
-            onAddExisting={activeFolderId != null ? () => setShowAddNotesDialog(true) : undefined}
-          />
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center -mt-6">
             <svg

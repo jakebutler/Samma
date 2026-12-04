@@ -1,14 +1,11 @@
-import { EnterpriseAudioSettings } from "./EnterpriseAudioSettings";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { Cloud, Key, Cpu, Network, ShieldCheck } from "../icons";
+import { Cloud, Key, Cpu, Network } from "../icons";
 import {
-  TRANSCRIPTION_ENTERPRISE_POLICY_PROVIDER_IDS,
   TRANSCRIPTION_POLICY_PROVIDER_IDS,
   useSettingsStore,
 } from "../../stores/settingsStore";
-import { usePolicyModeOptions, usePolicySnapshot } from "../../hooks/usePolicy";
-import { isEnterpriseTranscriptionOfferable } from "../../stores/policyRules";
+import { usePolicyModeOptions } from "../../hooks/usePolicy";
 import { requestSignIn } from "../../utils/requestSignIn";
 import { InferenceModeSelector } from "../ui/SettingsSection";
 import { Button } from "../ui/button";
@@ -16,12 +13,9 @@ import type { InferenceModeOption } from "../ui/SettingsSection";
 import TranscriptionModelPicker from "../TranscriptionModelPicker";
 import SelfHostedPanel from "../SelfHostedPanel";
 import type { InferenceMode } from "../../types/electron";
-import { useManagedScopeResolution } from "../../stores/enterpriseIdentityStore";
-import { enterpriseProviderName } from "../../models/ModelRegistry";
 
 export function UploadTranscriptionPanel() {
   const { t } = useTranslation();
-  const policySnapshot = usePolicySnapshot();
 
   const {
     isSignedIn,
@@ -43,8 +37,6 @@ export function UploadTranscriptionPanel() {
     uploadCloudTranscriptionBaseUrl,
     setUploadCloudTranscriptionBaseUrl,
     setUploadCloudTranscriptionMode,
-    setEnterpriseTranscriptionSetupMode,
-    enterpriseTranscriptionSetupMode,
     uploadRemoteTranscriptionUrl,
     setUploadRemoteTranscriptionUrl,
     uploadRemoteTranscriptionModel,
@@ -52,7 +44,6 @@ export function UploadTranscriptionPanel() {
     selfHostedSttHeaders,
     setSelfHostedSttHeaders,
   } = useSettingsStore();
-  const managed = useManagedScopeResolution("transcription", enterpriseTranscriptionSetupMode);
   const {
     modes: transcriptionModes,
     effectiveMode: effectiveTranscriptionMode,
@@ -85,35 +76,17 @@ export function UploadTranscriptionPanel() {
         description: t("settingsPage.transcription.modes.selfHostedDesc"),
         icon: <Network className="w-4 h-4" />,
       },
-      ...(managedAvailable || isEnterpriseTranscriptionOfferable(policySnapshot)
-        ? [
-            {
-              id: "enterprise" as const,
-              label: t("settingsPage.transcription.modes.enterprise"),
-              description: t("settingsPage.transcription.modes.enterpriseDesc"),
-              icon: <ShieldCheck className="w-4 h-4" />,
-            },
-          ]
-        : []),
     ],
     "transcription",
     uploadTranscriptionMode,
     {
       byokProviders: TRANSCRIPTION_POLICY_PROVIDER_IDS,
-      enterpriseProviders: TRANSCRIPTION_ENTERPRISE_POLICY_PROVIDER_IDS,
     }
   );
   const handleTranscriptionModeSelect = (mode: InferenceMode) => {
     if (!isModeAllowed(mode)) return;
     if (mode === "openwhispr" && !isSignedIn) {
       requestSignIn();
-      return;
-    }
-    // Only the explicit enterprise controls change the setup mode dictation and meetings
-    // share. Managed setup outranks the personal mode, which stays as the user left it
-    // so "Use personal setup" returns to it.
-    if (mode === "enterprise") {
-      setEnterpriseTranscriptionSetupMode("managed");
       return;
     }
     if (mode === effectiveTranscriptionMode) return;
@@ -169,25 +142,14 @@ export function UploadTranscriptionPanel() {
 
   return (
     <div className="space-y-3">
-      <EnterpriseAudioSettings />
-      {managed.kind === "error" ? (
-        <p role="alert" className="text-sm text-destructive">
-          {managed.messageKey ? t(managed.messageKey) : managed.message}
-        </p>
-      ) : (
-        <InferenceModeSelector
-          modes={transcriptionModes}
-          activeMode={effectiveTranscriptionMode}
-          onSelect={handleTranscriptionModeSelect}
-        />
-      )}
+      <InferenceModeSelector
+        modes={transcriptionModes}
+        activeMode={effectiveTranscriptionMode}
+        onSelect={handleTranscriptionModeSelect}
+      />
 
-      {managed.kind === "manual" &&
-        effectiveTranscriptionMode === "providers" &&
-        renderTranscriptionPicker("cloud")}
-      {managed.kind === "manual" &&
-        effectiveTranscriptionMode === "local" &&
-        renderTranscriptionPicker("local")}
+      {effectiveTranscriptionMode === "providers" && renderTranscriptionPicker("cloud")}
+      {effectiveTranscriptionMode === "local" && renderTranscriptionPicker("local")}
       {effectiveTranscriptionMode === "self-hosted" && (
         <SelfHostedPanel
           service="transcription"

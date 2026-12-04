@@ -45,7 +45,6 @@ import { DictionaryWordList, type WordListSelection } from "./dictionary/Diction
 import { useDictionaryActions } from "./dictionary/useDictionaryActions";
 import { useDictionarySelection } from "./dictionary/useDictionarySelection";
 import { SelectionActionBar } from "./dictionary/SelectionActionBar";
-import { ShareWordsPopover } from "./dictionary/ShareWordsPopover";
 import {
   SharedDictionaryLocked,
   SharedDictionaryUpsell,
@@ -237,13 +236,6 @@ function DictionaryPage({
   const [importing, setImporting] = useState(false);
   const [hidingSelected, setHidingSelected] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
-  // The words the share popover is open for, and the control it opened from.
-  const [shareRequest, setShareRequest] = useState<{
-    words: string[];
-    anchor: HTMLElement;
-    scope: typeof sharingScope;
-  } | null>(null);
-  const liveShareRequest = shareRequest?.scope === sharingScope ? shareRequest : null;
   // Bottom padding the list keeps clear for the floating selection bar.
   const [selectionBarClearance, setSelectionBarClearance] = useState(56);
   // The list whose checkboxes show with nothing ticked yet ("Share from Personal").
@@ -420,12 +412,10 @@ function DictionaryPage({
 
   useEffect(() => {
     clearTicked();
-    setShareRequest(null);
     setSelectModeList((current) => (current === openList ? current : null));
   }, [openList, clearTicked]);
 
   useEffect(() => {
-    setShareRequest(null);
     setDragonFile(null);
     clearSelection();
   }, [sharingScope, clearSelection]);
@@ -443,15 +433,6 @@ function DictionaryPage({
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [selectionActive, clearSelection]);
-
-  const shareOptions = useMemo(
-    () =>
-      liveShareRequest && snapshot?.meta
-        ? shareTargetsFor(liveShareRequest.words, snapshot, workspaceName, t)
-        : [],
-    [liveShareRequest, snapshot, workspaceName, t]
-  );
-  const canShare = access === "available" && !!snapshot?.meta && snapshot.meta.scopes.length > 0;
 
   const addTargets = useMemo((): AddTargetOption[] => {
     const personal: AddTargetOption = {
@@ -679,19 +660,6 @@ function DictionaryPage({
     }
   };
 
-  const shareRequested = async (
-    targets: Parameters<typeof actions.shareWords>[1]
-  ): Promise<void> => {
-    // A confirmation retained by the popover must not cross account/workspace changes,
-    // including the render before the effect clears the pending request.
-    if (!liveShareRequest || liveShareRequest.scope !== currentSharingScope.current) return;
-    const shared = await actions.shareWords(liveShareRequest.words, targets);
-    if (liveShareRequest.scope !== currentSharingScope.current) return;
-    setShareRequest(null);
-    // Words that didn't go stay selected, so sharing them again is one click.
-    if (shared) clearSelection();
-  };
-
   const selectList = (next: ListKey): void => {
     setList(next);
     setSearch("");
@@ -823,12 +791,6 @@ function DictionaryPage({
             onHide={(row) => void actions.hideRow(row)}
             onUnhide={(row) => void actions.setRowsHidden([row], false)}
             onDeleteForEveryone={(row) => actions.requestDeleteForEveryone([row])}
-            onShare={
-              canShare
-                ? (row, anchor) =>
-                    setShareRequest({ words: [row.word], anchor, scope: sharingScope })
-                : undefined
-            }
             selection={wordListSelection}
             readOnly={readOnlyList}
             getScrollElement={getScrollElement}
@@ -880,17 +842,6 @@ function DictionaryPage({
         cancelText={t("common.cancel")}
         confirmDisabled={!dragonPreview || dragonPreview.add.length === 0}
         onConfirm={confirmDragonImport}
-      />
-
-      <ShareWordsPopover
-        open={liveShareRequest !== null}
-        onOpenChange={(open) => {
-          if (!open) setShareRequest(null);
-        }}
-        anchor={liveShareRequest?.anchor ?? null}
-        words={liveShareRequest?.words ?? []}
-        targets={shareOptions}
-        onShare={shareRequested}
       />
 
       <div
@@ -1066,21 +1017,6 @@ function DictionaryPage({
                     onSelectAll={selection.selectAll}
                     onClear={clearSelection}
                     onDelete={selectedPersonal.length > 0 ? deleteSelectedPersonal : undefined}
-                    onShare={
-                      canShare && selectedPersonal.length > 0
-                        ? (anchor) =>
-                            setShareRequest((current) =>
-                              current
-                                ? null
-                                : {
-                                    words: selectedPersonal.map((row) => row.word),
-                                    anchor,
-                                    scope: sharingScope,
-                                  }
-                            )
-                        : undefined
-                    }
-                    shareOpen={liveShareRequest !== null}
                     onHide={selectedShared.length > 0 ? () => void hideSelected() : undefined}
                     hideBusy={hidingSelected}
                     onClearanceChange={setSelectionBarClearance}
