@@ -1,15 +1,12 @@
 {
-  "appId": "com.gizmolabs.openwhispr",
+  "appId": "com.corvolabs.gransper",
   "afterPack": "scripts/afterPack.js",
   "afterSign": "scripts/afterSign.js",
-  "extraMetadata": {
-    "windowsTrayIdentity": true
-  },
-  "productName": "OpenWhispr",
+  "productName": "Gransper",
   "protocols": {
-    "name": "OpenWhispr Protocol",
+    "name": "Gransper Protocol",
     "schemes": [
-      "openwhispr"
+      "gransper"
     ]
   },
   "directories": {
@@ -119,16 +116,11 @@
         "macos-globe-listener",
         "macos-fast-paste",
         "macos-mic-listener",
-        "macos-managed-policy",
         "macos-calendar-listener",
         "macos-text-monitor",
         "macos-window-bounds",
         "macos-media-remote",
         "MediaRemoteAdapter.framework/**",
-        "linux-fast-paste",
-        "linux-system-audio-helper",
-        "linux-text-monitor",
-        "linux-key-listener*",
         "meeting-aec-helper-*",
         "windows-key-listener*",
         "windows-mic-listener*",
@@ -137,9 +129,7 @@
         "windows-fast-paste*",
         "diarization-models/**/*",
         "whisper-vad/**/*",
-        "*.dylib",
-        "*.dll",
-        "*.so*"
+        "*.dylib"
       ]
     },
     {
@@ -173,109 +163,15 @@
     "extendInfo": {
       "LSUIElement": false,
       "CFBundleIconName": "openwhispr",
-      "NSMicrophoneUsageDescription": "OpenWhispr uses the microphone to capture your voice for transcription.",
-      "NSAudioCaptureUsageDescription": "OpenWhispr uses system audio to capture other participants' audio from calls and meetings.",
-      "NSAccessibilityUsageDescription": "OpenWhispr needs accessibility permissions to paste transcribed text into other applications.",
-      "NSCalendarsUsageDescription": "OpenWhispr reads your calendar to detect upcoming meetings and link meeting notes to events.",
-      "NSCalendarsFullAccessUsageDescription": "OpenWhispr reads your calendar to detect upcoming meetings and link meeting notes to events."
+      "NSMicrophoneUsageDescription": "Gransper uses the microphone to capture your voice for transcription.",
+      "NSAudioCaptureUsageDescription": "Gransper uses system audio to capture other participants' audio from calls and meetings.",
+      "NSAccessibilityUsageDescription": "Gransper needs accessibility permissions to paste transcribed text into other applications.",
+      "NSCalendarsUsageDescription": "Gransper reads your calendar to detect upcoming meetings and link meeting notes to events.",
+      "NSCalendarsFullAccessUsageDescription": "Gransper reads your calendar to detect upcoming meetings and link meeting notes to events."
     }
-  },
-  "win": {
-    "target": [
-      "nsis"
-    ],
-    "icon": "src/assets/icon.ico",
-    "forceCodeSigning": true,
-    "azureSignOptions": {
-      "endpoint": "https://eus.codesigning.azure.net/",
-      "certificateProfileName": "openwhispr-release",
-      "codeSigningAccountName": "OpenWhispr",
-      "publisherName": "CN=Gizmo Labs Inc., O=Gizmo Labs Inc., L=Wilmington, S=Delaware, C=US"
-    }
-  },
-  "linux": {
-    "target": [
-      "AppImage",
-      "deb",
-      "rpm",
-      "tar.gz"
-    ],
-    "icon": "src/assets/icon.png",
-    "category": "Utility",
-    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}"
-  },
-  "flatpak": {
-    "runtime": "org.freedesktop.Platform",
-    "runtimeVersion": "24.08",
-    "sdk": "org.freedesktop.Sdk",
-    "useWaylandFlags": true,
-    "finishArgs": [
-      "--socket=wayland",
-      "--socket=fallback-x11",
-      "--share=network",
-      "--share=ipc",
-      "--device=dri",
-      "--socket=pulseaudio",
-      "--filesystem=home",
-      "--filesystem=xdg-documents",
-      "--filesystem=xdg-download",
-      "--talk-name=org.freedesktop.Notifications",
-      "--talk-name=org.freedesktop.portal.Desktop"
-    ]
-  },
-  "deb": {
-    "afterInstall": "resources/linux/after-install.sh",
-    "afterRemove": "resources/linux/after-remove.sh",
-    "depends": [
-      "ydotool",
-      "libpipewire-0.3-0"
-    ],
-    "fpm": [
-      "--deb-recommends",
-      "ydotoold",
-      "--deb-suggests",
-      "xdotool",
-      "--deb-suggests",
-      "wtype",
-      "--deb-recommends",
-      "wl-clipboard",
-      "--deb-recommends",
-      "xclip",
-      "--deb-suggests",
-      "xsel"
-    ]
-  },
-  "rpm": {
-    "fpm": [
-      "--after-install",
-      "resources/linux/after-install.sh",
-      "--rpm-rpmbuild-define",
-      "_build_id_links none",
-      "--rpm-tag",
-      "Recommends: ydotool",
-      "--rpm-tag",
-      "Requires: libpipewire-0.3.so.0()(64bit)",
-      "--rpm-tag",
-      "Suggests: xdotool",
-      "--rpm-tag",
-      "Suggests: wtype",
-      "--rpm-tag",
-      "Recommends: wl-clipboard",
-      "--rpm-tag",
-      "Recommends: xclip",
-      "--rpm-tag",
-      "Suggests: xsel"
-    ]
-  },
-  "nsis": {
-    "oneClick": false,
-    "allowToChangeInstallationDirectory": true,
-    "createDesktopShortcut": true,
-    "createStartMenuShortcut": true,
-    "include": "resources/nsis/installer.nsh"
   },
   "dmg": {
-    "title": "OpenWhispr",
+    "title": "Gransper",
     "icon": "src/assets/icon.icns",
     "window": {
       "width": 540,
@@ -284,8 +180,8 @@
   },
   "publish": {
     "provider": "github",
-    "owner": "OpenWhispr",
-    "repo": "openwhispr",
+    "owner": "jakebutler",
+    "repo": "gransper",
     "private": false,
     "releaseType": "draft"
   }

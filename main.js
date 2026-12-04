@@ -33,9 +33,9 @@ try {
 
 const VALID_CHANNELS = new Set(["development", "staging", "production"]);
 const DEFAULT_OAUTH_PROTOCOL_BY_CHANNEL = {
-  development: "openwhispr-dev",
-  staging: "openwhispr-staging",
-  production: "openwhispr",
+  development: "gransper-dev",
+  staging: "gransper-staging",
+  production: "gransper",
 };
 const BASE_WINDOWS_APP_ID = "com.gizmolabs.openwhispr";
 const DEFAULT_AUTH_BRIDGE_PORT = 5199;
@@ -76,7 +76,7 @@ function configureChannelUserDataPath() {
     return;
   }
 
-  const isolatedPath = path.join(app.getPath("appData"), `OpenWhispr-${APP_CHANNEL}`);
+  const isolatedPath = path.join(app.getPath("appData"), `Gransper-${APP_CHANNEL}`);
   app.setPath("userData", isolatedPath);
 }
 
@@ -137,7 +137,7 @@ const gotSingleInstanceLock = app.requestSingleInstanceLock();
 
 if (!gotSingleInstanceLock) {
   console.warn(
-    "[Startup] Could not acquire the single-instance lock; another OpenWhispr instance may already be running. Exiting."
+    "[Startup] Could not acquire the single-instance lock; another Gransper instance may already be running. Exiting."
   );
   app.exit(0);
 }
@@ -145,8 +145,8 @@ if (!gotSingleInstanceLock) {
 const isLiveWindow = (window) => window && !window.isDestroyed();
 
 // Ensure macOS menus use the proper casing for the app name
-if (process.platform === "darwin" && app.getName() !== "OpenWhispr") {
-  app.setName("OpenWhispr");
+if (process.platform === "darwin" && app.getName() !== "Gransper") {
+  app.setName("Gransper");
 }
 
 // Add global error handling for uncaught exceptions
@@ -1088,8 +1088,8 @@ async function confirmAccountSwitch({ currentEmail, incomingEmail }) {
     defaultId: 0,
     cancelId: 0,
     noLink: true,
-    title: "Switch OpenWhispr account?",
-    message: "Replace your current OpenWhispr session?",
+    title: "Switch Gransper account?",
+    message: "Replace your current Gransper session?",
     detail,
   };
   const { response } = parent
@@ -1276,13 +1276,13 @@ function startAuthBridgeServer() {
 
     if (!result.accepted) {
       res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("Sign-in request was not initiated by OpenWhispr or was declined");
+      res.end("Sign-in request was not initiated by Gransper or was declined");
       return;
     }
 
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     res.end(
-      "<html><body><h3>OpenWhispr sign-in complete.</h3><p>You can close this tab.</p></body></html>"
+      "<html><body><h3>Gransper sign-in complete.</h3><p>You can close this tab.</p></body></html>"
     );
   });
 
