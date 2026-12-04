@@ -37,7 +37,6 @@ const DEFAULT_OAUTH_PROTOCOL_BY_CHANNEL = {
   staging: "gransper-staging",
   production: "gransper",
 };
-const BASE_WINDOWS_APP_ID = "com.gizmolabs.openwhispr";
 const DEFAULT_AUTH_BRIDGE_PORT = 5199;
 
 function isElectronBinaryExec() {
@@ -348,31 +347,10 @@ function initializeCoreManagers() {
 
   debugLogger = require("./src/helpers/debugLogger");
   debugLogger.ensureFileLogging();
-  if (process.platform === "linux") {
-    // The compositing mode is settled once the GPU process has reported its info; a GPU
-    // process crash can still drop it to software later, logged below.
-    app
-      .getGPUInfo("basic")
-      .catch(() => {})
-      .then(() => {
-        debugLogger.info("Linux GPU compositing", {
-          status: app.getGPUFeatureStatus().gpu_compositing,
-          disabledForNvidia: gpuCompositingDisabledForNvidia,
-        });
-      });
-  }
   app.on("child-process-gone", (_event, details) => {
     if (details.type !== "GPU") return;
     debugLogger.warn("GPU process gone", { reason: details.reason, exitCode: details.exitCode });
   });
-  // Registration runs before app ready, when the logger cannot write its file yet.
-  if (linuxSchemeHandler?.reason) {
-    debugLogger.warn("Could not register the Linux URL scheme handler entry", {
-      protocol: OAUTH_PROTOCOL,
-      reason: linuxSchemeHandler.reason,
-      protocolRegistered,
-    });
-  }
 
   environmentManager = new EnvironmentManager();
   const uiLanguage = environmentManager.getUiLanguage(app.getLocale());

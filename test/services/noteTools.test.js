@@ -21,7 +21,6 @@ test.beforeEach(async () => {
     electronAPI: {
       getSpaces: async () => [{ id: 1, name: "Personal", kind: "private" }],
       searchNotes: async () => [NOTE],
-      searchNotes: async () => [NOTE],
       getNote: async () => NOTE,
     },
   };
@@ -87,7 +86,6 @@ test("a cloud search keeps an untitled note and strips the fence from the rest",
       { id: 1, name: "Personal", kind: "private" },
       { id: 2, name: "Team", kind: "team", cloud_space_id: "cloud-team" },
     ],
-    searchNotes: async () => [],
     searchNotes: async () => [],
   });
   const { createSearchNotesTool } = await import("../../src/services/tools/searchNotesTool.ts");

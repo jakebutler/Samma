@@ -59,16 +59,12 @@ const cloudAnswering = (rows) => async (_query, _limit, _scope, spaceId) => ({
 
 let calls;
 test.beforeEach(async () => {
-  calls = { semantic: [], keyword: [] };
+  calls = { keyword: [] };
   global.window = {
     location: { origin: "https://desktop.test" },
     electronAPI: {
       getSpaces: async () => SPACES,
       // Main is the scope's authority; these answer as if it applied none, the worst case.
-      searchNotes: async (...args) => {
-        calls.semantic.push(args);
-        return [OTHER_PRIVATE, OWN_PRIVATE, OTHER_TEAM];
-      },
       searchNotes: async (...args) => {
         calls.keyword.push(args);
         return [OTHER_PRIVATE, OWN_PRIVATE];
@@ -125,7 +121,7 @@ test("search_notes never returns another workspace's private note", async () => 
   );
   assert.doesNotMatch(JSON.stringify(result.data), /Other workspace|Beta team/);
   // Main is asked for the scope's spaces only.
-  assert.deepEqual(calls.semantic.at(-1).at(-1), SCOPE);
+  assert.deepEqual(calls.keyword.at(-1).at(-1), SCOPE);
 
   // The other workspace's teamspace can't be named, and isn't offered.
   const beta = await tool.execute({ query: "pricing", space: "Beta" });
@@ -141,10 +137,10 @@ test("search_notes never returns another workspace's private note", async () => 
     personal.data.map((found) => found.id),
     [OWN_PRIVATE.id]
   );
-  assert.deepEqual(calls.semantic.at(-1).at(-1), [1]);
+  assert.deepEqual(calls.keyword.at(-1).at(-1), [1]);
 });
 
-test("a keyword fallback keeps the same scope", async () => {
+test("a local search failure surfaces as a failed tool result", async () => {
   const createSearchNotesTool = await loadSearch();
   global.window.electronAPI.searchNotes = async () => {
     throw new Error("index down");
@@ -153,11 +149,8 @@ test("a keyword fallback keeps the same scope", async () => {
     useCloudSearch: false,
     scopeSpaceIds: SCOPE,
   }).execute({ query: "pricing" });
-  assert.deepEqual(
-    result.data.map((found) => found.id),
-    [OWN_PRIVATE.id]
-  );
-  assert.deepEqual(calls.keyword.at(-1).at(-1), SCOPE);
+  assert.equal(result.success, false);
+  assert.match(result.displayText, /Failed to search notes: index down/);
 });
 
 test("a container chat's search stays inside the scope", async () => {
@@ -169,7 +162,7 @@ test("a container chat's search stays inside the scope", async () => {
     scopeSpaceIds: SCOPE,
   }).execute({ query: "pricing" });
   assert.deepEqual(hidden.data, []);
-  assert.deepEqual(calls.semantic.at(-1).at(-1), []);
+  assert.deepEqual(calls.keyword.at(-1).at(-1), []);
 });
 
 test("cloud-first search returns the server ranking without reading the local indexes", async (t) => {
@@ -185,7 +178,7 @@ test("cloud-first search returns the server ranking without reading the local in
     result.data.map((row) => row.title),
     ["Alpha cloud plan"]
   );
-  assert.deepEqual(calls, { semantic: [], keyword: [] });
+  assert.deepEqual(calls, { keyword: [] });
   assert.deepEqual(search.mock.calls[0].arguments, [
     "pricing",
     5,
@@ -197,7 +190,7 @@ test("cloud-first search returns the server ranking without reading the local in
 });
 
 for (const cloudFails of [false, true]) {
-  test(`cloud empty/error falls back to semantic then keyword (${cloudFails})`, async (t) => {
+  test(`cloud empty/error falls back to the local keyword search (${cloudFails})`, async (t) => {
     const { NotesService } = await import("../../src/services/NotesService.ts");
     const order = [];
     t.mock.method(NotesService, "search", async () => {
@@ -205,10 +198,6 @@ for (const cloudFails of [false, true]) {
       if (cloudFails) throw new Error("offline");
       return { notes: [] };
     });
-    global.window.electronAPI.searchNotes = async () => {
-      order.push("semantic");
-      return [];
-    };
     global.window.electronAPI.searchNotes = async (...args) => {
       order.push("keyword");
       calls.keyword.push(args);
@@ -222,7 +211,7 @@ for (const cloudFails of [false, true]) {
       result.data.map((row) => row.id),
       [OWN_PRIVATE.id]
     );
-    assert.deepEqual(order, ["cloud", "semantic", "keyword"]);
+    assert.deepEqual(order, ["cloud", "keyword"]);
     assert.deepEqual(calls.keyword[0].at(-1), SCOPE);
   });
 }
@@ -264,7 +253,7 @@ test("cloud Private results preserve scope and protect the chat before content i
     protectedCalls[0].notes.map((row) => row.id),
     [11, 22]
   );
-  assert.deepEqual(calls, { semantic: [], keyword: [] });
+  assert.deepEqual(calls, { keyword: [] });
 });
 
 test("a Private cloud result cannot escape a failed privacy checkpoint", async (t) => {
@@ -421,10 +410,6 @@ test("many teamspaces still use a single ranked request with an exact allowed sc
 test("a limit past the API maximum is clamped for every strategy", async (t) => {
   const { NotesService } = await import("../../src/services/NotesService.ts");
   global.window.electronAPI.searchNotes = async (...args) => {
-    calls.semantic.push(args);
-    return [];
-  };
-  global.window.electronAPI.searchNotes = async (...args) => {
     calls.keyword.push(args);
     return [];
   };
@@ -435,7 +420,6 @@ test("a limit past the API maximum is clamped for every strategy", async (t) => 
     limit: 500,
   });
   assert.equal(search.mock.calls[0].arguments[1], 50);
-  assert.equal(calls.semantic[0][1], 50);
   assert.equal(calls.keyword[0][1], 50);
 });
 
