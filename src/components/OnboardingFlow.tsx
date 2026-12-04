@@ -138,9 +138,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     clearSession,
   } = useOnboardingSession();
 
-
-
-
   const handleLogout = useCallback(async () => {
     await signOut();
     resetOnboardingProgress(localStorage);
@@ -518,10 +515,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
       setActivationMode("push");
     }
   }, [currentStepId, hotkeyModeLoaded, setActivationMode, supportsPushToTalk]);
-
-
-
-
 
   useEffect(() => {
     if (session.currentStepId !== currentStepId) {

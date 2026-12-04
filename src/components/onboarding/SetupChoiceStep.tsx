@@ -151,11 +151,7 @@ export default function SetupChoiceStep({
       ...(parakeetUnsupported ? [] : Object.keys(getParakeetModels())),
     ].map((id) => ({ id })),
   });
-  const {
-    local: localAllowed,
-    byok: byokAllowed,
-    selfHosted: selfHostedAllowed,
-  } = availability;
+  const { local: localAllowed, byok: byokAllowed, selfHosted: selfHostedAllowed } = availability;
   const moreOptionsAllowed = byokAllowed || selfHostedAllowed;
 
   const moreSetupOptions: MoreSetupOption[] = [];
@@ -274,9 +270,6 @@ export default function SetupChoiceStep({
             </CardAction>
           </SetupCard>
         )}
-
-
-
       </div>
 
       {/* Frame 25: BYOK and self-hosted are not cards in the spec — they live

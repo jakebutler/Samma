@@ -222,9 +222,7 @@ export function getOnboardingRoute(context: OnboardingRouteContext): OnboardingS
   const route = [
     "permissions",
     "dictation-hotkey",
-    ...(context.agentAllowed
-      ? (["assistant-hotkey", "assistant-demo"] as OnboardingStepId[])
-      : []),
+    ...(context.agentAllowed ? (["assistant-hotkey", "assistant-demo"] as OnboardingStepId[]) : []),
     ...(context.skipSetupChoice ? [] : (["setup-choice"] as OnboardingStepId[])),
   ] as OnboardingStepId[];
 
