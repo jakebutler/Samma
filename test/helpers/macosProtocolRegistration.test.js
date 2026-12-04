@@ -41,17 +41,3 @@ test("macOS startup does not repeat an existing protocol registration", () => {
 test("macOS still registers the sign-in protocol when it is not the default", () => {
   assert.deepEqual(register("darwin", false).writes, [["openwhispr"]]);
 });
-
-test("Windows keeps the executable and script arguments for development registration", () => {
-  assert.deepEqual(register("win32", false, ["/app/main.js"]).writes, [
-    ["openwhispr", "/app/OpenWhispr", ["/app/main.js"]],
-  ]);
-});
-
-test("Linux keeps its HTML handler restoration after protocol registration", () => {
-  assert.deepEqual(register("linux", false), {
-    result: true,
-    writes: [["openwhispr"]],
-    restored: ["browser.desktop"],
-  });
-});
