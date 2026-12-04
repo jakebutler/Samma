@@ -196,7 +196,6 @@ export function createUpdateNoteTool(scope: NoteScope): ToolDefinition {
           };
         }
 
-
         const suffix = folderCreated ? ` (moved to new folder "${folderName}")` : "";
         return {
           success: true,

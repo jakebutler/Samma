@@ -577,8 +577,7 @@ export function useDictionaryActions({
       return "failed";
     };
     try {
-      const results = await Promise.all([
-      ]);
+      const results = await Promise.all([]);
       if (results.includes("synced") && !results.includes("failed")) {
         useSharedDictionaryStore.getState().markSynced(generation);
       }

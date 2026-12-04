@@ -5516,7 +5516,6 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
           model: null,
         });
       }
-
     } catch (error) {
       logger.error(
         "Failed to save discarded transcription record",
