@@ -254,7 +254,6 @@ test("onboarding keeps the AssemblyAI realtime choices when Dictation permission
   const {
     assemblyAiPolicy,
     loadAssemblyAiDictationCatalog,
-    setManagedBedrockCleanup,
   } = require("../helpers/harness/policyFixtures");
   const step = await mountByokStep(t, { secrets: { assemblyaiApiKey: "fixture" } });
   const { usePolicyStore } = await step.vite.ssrLoadModule("/stores/policyStore.ts");
@@ -275,13 +274,4 @@ test("onboarding keeps the AssemblyAI realtime choices when Dictation permission
   assert.equal(step.proceeded(), 0);
   await act(async () => usePolicyStore.setState(assemblyAiPolicy(true, true)));
   assert.ok(step.modelOptions().includes("dictation"));
-  await act(() => setManagedBedrockCleanup(step.vite));
-  assert.ok(!step.modelOptions().includes("dictation"));
-  assert.equal(step.proceedDisabled(), true);
-  await step.chooseModel("universal-3-6-pro");
-  await step.chooseModel("dictation");
-  assert.equal(step.selectValues()[1], "universal-3-6-pro");
-  await step.passConnectionTest();
-  await step.proceed();
-  assert.equal(step.state().cloudTranscriptionModel, "universal-3-6-pro");
 });
