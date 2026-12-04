@@ -1,26 +1,20 @@
-import { getSettings } from "../stores/settingsStore";
+// Local-only fork: managed enterprise transcription was deleted with the
+// cloud-account surface. The gates below keep their callers' shapes and resolve
+// to the personal lanes — nothing is ever "managed".
 import {
   isAssemblyAiRewriteAllowedByPolicy,
   isByokTranscriptionAllowed,
 } from "../stores/policyRules";
 import { usePolicyStore } from "../stores/policyStore";
 import type { ManagedTranscriptionResolution } from "../helpers/transcriptionRoute";
-import {
-  getManagedScopeResolution,
-  useEnterpriseIdentityStore,
-} from "../stores/enterpriseIdentityStore";
 
 export function canUseAssemblyAiRewrite(): boolean {
-  return (
-    isAssemblyAiRewriteAllowedByPolicy(usePolicyStore.getState()) &&
-    getManagedScopeResolution("dictationCleanup", getSettings().enterpriseSetupMode).kind ===
-      "manual"
-  );
+  return isAssemblyAiRewriteAllowedByPolicy(usePolicyStore.getState());
 }
 
 // Admission mirrors main: an optional managed cleanup can still process the verbatim transcript.
 export function allowsPersonalDictationCleanup(): boolean {
-  return getManagedScopeResolution("dictationCleanup", "manual").kind === "manual";
+  return true;
 }
 
 export function isByokTranscriptionModelAllowed(provider: string, model?: string): boolean {
@@ -33,63 +27,19 @@ export function isByokTranscriptionModelAllowed(provider: string, model?: string
 }
 
 /**
- * True when managed STT resolves for this user. Dictation gates OR this with
- * the personal-selection policy check: a policy that only allows the
- * enterprise mode blocks every personal setting, yet dictation must proceed
- * through the managed route.
+ * Formerly true when managed STT resolved for the user. No managed route
+ * exists in this fork, so it is always false.
  */
 export function isManagedTranscriptionActive(): boolean {
-  return getManagedTranscriptionResolution()?.kind === "managed";
+  return false;
 }
 
 /**
- * Managed enterprise STT outcome for the current user, as a
- * `TranscriptionRouteInput.managed` value. Undefined means no managed
- * transcription applies and personal routing proceeds; the context mirrors
- * `getEnterpriseCallSettings` so the main process can re-validate it.
+ * Formerly the managed enterprise STT outcome. Undefined always: personal
+ * routing proceeds.
  */
 export function getManagedTranscriptionResolution(
-  operation: "batch" | "realtime" = "batch"
+  _operation: "batch" | "realtime" = "batch"
 ): ManagedTranscriptionResolution | undefined {
-  const settings = getSettings();
-  const state = useEnterpriseIdentityStore.getState();
-  const resolution = getManagedScopeResolution(
-    "transcription",
-    settings.enterpriseTranscriptionSetupMode,
-    operation
-  );
-  if (resolution.kind === "error") {
-    return {
-      kind: "error",
-      message: resolution.message,
-      code: resolution.code,
-      messageKey: resolution.messageKey,
-    };
-  }
-  if (
-    resolution.kind !== "managed" ||
-    !["azure", "openai-compatible"].includes(resolution.provider) ||
-    !state.config ||
-    !state.accountId ||
-    !state.workspaceId ||
-    state.authGeneration == null
-  ) {
-    return undefined;
-  }
-  return {
-    kind: "managed",
-    provider: resolution.provider as "azure" | "openai-compatible",
-    deployment: resolution.model,
-    context: {
-      accountId: state.accountId,
-      workspaceId: state.workspaceId,
-      authGeneration: state.authGeneration,
-      setupMode: settings.enterpriseTranscriptionSetupMode,
-      inferenceScope: "transcription",
-      provider: resolution.provider as "azure" | "openai-compatible",
-      generation: state.config.generation,
-      providerVersion: resolution.record.version,
-      operation,
-    },
-  };
+  return undefined;
 }
