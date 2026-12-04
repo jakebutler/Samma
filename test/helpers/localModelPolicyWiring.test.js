@@ -257,43 +257,6 @@ for (const [label, policy] of [
   });
 }
 
-test("a denial from the rotated credential's re-resolve aborts work and stops the server", async (t) => {
-  const app = await signedIn(t, { policy: unmanaged });
-  const job = await app.gate.authorize("transcription", "base");
-  app.target._activeLocalMeetingLease = await app.gate.authorize("transcription", "base");
-  const answer = deferred();
-  policyFetch = () => answer.promise;
-
-  app.tokenChanged({ token: "token-rotated", generation: 2 });
-  await settle();
-  assert.equal(app.stops(), 0);
-
-  answer.resolve(managed([]));
-  await settle();
-
-  assert.equal(job.signal.reason?.code, "POLICY_MODEL_BLOCKED");
-  assert.equal(app.whisperServer.stops, 1);
-  assert.equal(app.parakeetServer.stops, 1);
-  assert.equal(app.stoppedMeetings[0], "POLICY_MODEL_BLOCKED");
-});
-
-test("an unresolved verdict never stops a server, even with none ever held", async (t) => {
-  fs.rmSync(path.join(userDataDirectory, "workspace-policy.json"), { force: true });
-  tokenState = { token: "token-a", generation: 1 };
-  const app = build();
-  t.after(() => app.teardown());
-  policyFetch = async () => json({ code: "POLICY_UNRESOLVABLE" }, 409);
-
-  await assert.rejects(app.gate.resolve(), { code: "POLICY_UNRESOLVABLE" });
-  app.tokenChanged({ token: "token-b", generation: 2 });
-  await settle();
-
-  assert.equal(app.stops(), 0);
-  assert.equal(app.gate.failure("transcription", "base").code, "POLICY_UNRESOLVABLE");
-});
-
-// Nothing says this identity is managed (no device policy, no server calling
-// its policy unresolvable), so its failed lookup restricts nothing.
 test("a failed lookup with nothing held leaves an unmanaged user every local feature", async (t) => {
   tokenState = { token: "token-never-held", generation: 1 };
   const app = build();
@@ -312,36 +275,6 @@ test("a failed lookup with nothing held leaves an unmanaged user every local fea
   assert.equal(await app.target._audioFeaturePolicy.resolve("meeting"), null);
   assert.equal(await app.target._audioFeaturePolicy.resolve("upload"), null);
   assert.equal(await handlers.get("capture-screen-context")({ sender: {} }), screen);
-});
-
-test("switching accounts cancels old-account work before the new verdict, which then decides", async (t) => {
-  const app = await signedIn(t, { policy: unmanaged });
-  const oldAccountJob = await app.gate.authorize("transcription", "base");
-  const delayedOldAnswer = deferred();
-  policyFetch = () => delayedOldAnswer.promise;
-  advanceClock(SIXTEEN_MINUTES);
-  void app.gate.resolve();
-  await settle();
-
-  const newAnswer = deferred();
-  policyFetch = () => newAnswer.promise;
-  app.tokenChanged({ token: "token-of-b", generation: 2 });
-  await settle();
-  assert.equal(oldAccountJob.signal.aborted, false, "a new bearer alone isn't a known switch");
-
-  await app.setScope("account-b");
-  assert.equal(oldAccountJob.signal.reason?.code, "POLICY_UNRESOLVABLE");
-  assert.equal(app.stops(), 0, "nothing is known about account B yet");
-
-  // Account A's answer, arriving late, can't authorize account B.
-  delayedOldAnswer.resolve(unmanaged());
-  await settle();
-  assert.equal(app.gate.failure("transcription", "base").code, "POLICY_UNRESOLVABLE");
-
-  newAnswer.resolve(managed([]));
-  await settle();
-  assert.equal(app.gate.failure("transcription", "base").code, "POLICY_MODEL_BLOCKED");
-  assert.equal(app.whisperServer.stops, 1);
 });
 
 test("clearing a session that never existed leaves a guest's running work alone", async (t) => {
@@ -381,93 +314,6 @@ test("signing out cancels running work; the guest it leaves can start new work",
   assert.equal(fetchedHeaders.length, 0);
 });
 
-test("a guest signing in keeps running work until the account's verdict decides it", async (t) => {
-  tokenState = { token: null, generation: 0 };
-  fs.rmSync(path.join(userDataDirectory, "workspace-policy.json"), { force: true });
-  const app = build();
-  t.after(() => app.teardown());
-  await app.gate.resolve();
-  const guestJob = await app.gate.authorize("transcription", "base");
-  const answer = deferred();
-  policyFetch = () => answer.promise;
-
-  app.tokenChanged({ token: "token-a", generation: 1 });
-  await app.setScope("account-a");
-  await settle();
-  assert.equal(guestJob.signal.aborted, false);
-  assert.equal(app.stops(), 0);
-  assert.deepEqual(app.stoppedMeetings, [], "a guest's meeting keeps recording");
-
-  answer.resolve(managed([]));
-  await settle();
-  assert.equal(guestJob.signal.reason?.code, "POLICY_MODEL_BLOCKED");
-  assert.equal(app.whisperServer.stops, 1);
-});
-
-test("a blackholed network answers from the held verdict; the refresh's denial still lands", async (t) => {
-  const app = await signedIn(t, { policy: unmanaged });
-  const job = await app.gate.authorize("transcription", "base");
-  const answer = deferred();
-  let requests = 0;
-  policyFetch = () => {
-    requests++;
-    return answer.promise;
-  };
-
-  advanceClock(SIXTEEN_MINUTES);
-  const startedAt = performance.now();
-  app.gate.release(await app.gate.authorize("transcription", "base"));
-  app.gate.release(await app.gate.authorize("transcription", "base"));
-  assert.ok(performance.now() - startedAt < 100);
-  await settle();
-  assert.equal(requests, 1);
-  assert.equal(job.signal.aborted, false);
-
-  answer.resolve(managed([]));
-  await settle();
-  assert.equal(job.signal.reason?.code, "POLICY_MODEL_BLOCKED");
-  assert.equal(app.whisperServer.stops, 1);
-});
-
-test("offline, a rotated token keeps its account's verdict; another account gets nothing", async (t) => {
-  const app = await signedIn(t, { policy: () => managed(["base"]) });
-  policyFetch = async () => {
-    throw new Error("offline");
-  };
-
-  app.tokenChanged({ token: "token-rotated", generation: 2 });
-  await app.setScope("account-a");
-  await settle();
-  app.gate.release(await app.gate.authorize("transcription", "base"));
-  await assert.rejects(app.gate.authorize("transcription", "small"), {
-    code: "POLICY_MODEL_BLOCKED",
-  });
-
-  // Nothing held, and nothing saying it is managed: B is unmanaged, not A.
-  app.tokenChanged({ token: "token-of-b", generation: 3 });
-  await app.setScope("account-b");
-  await settle();
-  app.gate.release(await app.gate.authorize("transcription", "small"));
-});
-
-test("the periodic refresh fetches when signed in and makes no request for a proven guest", async (t) => {
-  const app = await signedIn(t, { policy: unmanaged });
-  fetchedHeaders.length = 0;
-  // Past the attempt throttle, but well inside the five-minute freshness window.
-  advanceClock(60_000);
-  await app.gate.resolve({ refresh: true });
-  assert.equal(fetchedHeaders.length, 1);
-
-  tokenState = { token: null, generation: 10 };
-  const guest = build();
-  t.after(() => guest.teardown());
-  fetchedHeaders.length = 0;
-  await guest.gate.resolve({ refresh: true });
-  await guest.gate.resolve({ refresh: true });
-  assert.equal(fetchedHeaders.length, 0);
-  assert.equal(guest.gate.failure("transcription", "base"), null);
-});
-
 test("no first policy answer is taken while registering handlers", async (t) => {
   tokenState = { token: null, generation: 20 };
   const app = build();
@@ -478,27 +324,6 @@ test("no first policy answer is taken while registering handlers", async (t) => 
     "POLICY_UNRESOLVABLE",
     "a session waiting for its bearer migration isn't a proven guest yet"
   );
-});
-
-test("with no window, a cookie session in the default session isn't a proven guest", async (t) => {
-  electronStub.session.defaultSession = {
-    cookies: { get: async () => [{ name: "openwhispr.session_token", value: "legacy" }] },
-  };
-  t.after(() => {
-    delete electronStub.session.defaultSession;
-  });
-  tokenState = { token: null, generation: 30 };
-  const app = build();
-  t.after(() => app.teardown());
-  policyFetch = async () => managed([]);
-  fetchedHeaders.length = 0;
-
-  const IPCHandlers = require(handlersModulePath);
-  (IPCHandlers.default || IPCHandlers).prototype.loadLocalModelPolicy.call(app.target);
-  await settle();
-
-  assert.equal(fetchedHeaders[0]?.Cookie, "openwhispr.session_token=legacy");
-  assert.equal(app.gate.failure("transcription", "base").code, "POLICY_MODEL_BLOCKED");
 });
 
 test("cookies with no session in them prove a guest, without asking the API", async (t) => {
@@ -591,76 +416,6 @@ test("a credential read that fails isn't the server's verdict, so it locks no on
 
   assert.equal(app.target.effectivePolicyManager.getCurrent().managed, false);
   assert.equal(app.gate.failure("transcription", "base"), null);
-});
-
-test("a credential read that fails for an account last seen managed fails closed", async (t) => {
-  const app = await signedIn(t, { policy: () => managed(["base"]) });
-  electronStub.session.defaultSession = {
-    cookies: {
-      get: async ({ url }) => {
-        if (url) return [];
-        throw new Error("cookie store locked");
-      },
-    },
-  };
-  t.after(() => {
-    delete electronStub.session.defaultSession;
-  });
-  // The bearer is gone while the account is still in scope, so main reads cookies.
-  tokenState = { token: null, generation: 2 };
-
-  const current = await app.target.refreshEffectivePolicy();
-
-  assert.equal(current.code, "POLICY_CREDENTIALS_UNREADABLE");
-  assert.equal(current.managed, true);
-  assert.equal(productOperationAllowed(current, "1.11.1", "transcribe-local-whisper"), false);
-});
-
-test("a managed account's rotated token whose first lookup fails refuses new work, stops none", async (t) => {
-  const app = await signedIn(t, { policy: () => managed(["base"]) });
-  const meeting = await app.gate.authorize("transcription", "base");
-  app.target._activeLocalMeetingLease = meeting;
-  let remoteStops = 0;
-  app.target._stopRemoteProductWork = () => remoteStops++;
-  policyFetch = async () => json({}, 500);
-
-  // Before set-active-account-scope, so the binding still names the old token.
-  app.tokenChanged({ token: "token-rotated", generation: 2 });
-  await settle();
-
-  const current = app.target.effectivePolicyManager.getCurrent();
-  assert.equal(current.success, false);
-  assert.equal(current.managed, true);
-  // A token rotation alone interrupts nothing running.
-  assert.deepEqual(app.stoppedMeetings, []);
-  assert.equal(remoteStops, 0);
-  assert.equal(meeting.signal.aborted, false);
-  await assert.rejects(app.gate.authorize("transcription", "small"), {
-    code: "POLICY_UNRESOLVABLE",
-  });
-  assert.equal(
-    (await app.target._audioFeaturePolicy.resolve("meeting"))?.code,
-    "POLICY_UNRESOLVABLE"
-  );
-  assert.equal(
-    (await handlers.get("cloud-transcribe")({ sender: {} }, new Uint8Array([1]))).code,
-    "DEVICE_POLICY_BLOCKED"
-  );
-});
-
-test("a rotated token the server calls unresolvable stops the running meeting", async (t) => {
-  const app = await signedIn(t, { policy: () => managed(["base"]) });
-  app.target._activeLocalMeetingLease = await app.gate.authorize("transcription", "base");
-  let remoteStops = 0;
-  app.target._stopRemoteProductWork = () => remoteStops++;
-  policyFetch = async () => json({ code: "POLICY_UNRESOLVABLE" }, 500);
-
-  app.tokenChanged({ token: "token-rotated", generation: 2 });
-  await settle();
-
-  assert.equal(app.target.effectivePolicyManager.getCurrent().status, "error");
-  assert.deepEqual(app.stoppedMeetings, ["POLICY_UNRESOLVABLE"]);
-  assert.ok(remoteStops > 0);
 });
 
 test("a device policy's local model allow-list applies to a guest", async (t) => {

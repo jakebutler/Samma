@@ -12,12 +12,15 @@ function createWorkspacePolicyManager({ getValidatedAccountId } = {}) {
     // Nothing is ever held: no prior workspace verdict exists to fail closed on.
     heldPolicy: () => null,
     // The verdict every consumer understands as "no workspace policy applies".
+    // Callers fence with expectedAuthGeneration (the original stamped the token
+    // store's generation here) — echoing it back is what makes the snapshot
+    // current for the identity that asked.
     getPolicy: async (request = {}) => ({
       success: true,
       accountId: isValidatedAccount(request)
         ? request.accountId
         : (getValidatedAccountId?.() ?? null),
-      authGeneration: request.authGeneration ?? null,
+      authGeneration: request.expectedAuthGeneration ?? request.authGeneration ?? null,
       managed: false,
       policy: null,
       policyUpdatedAt: null,

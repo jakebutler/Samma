@@ -1,235 +1,67 @@
+// Local-only fork: managed-enterprise identity was deleted with the
+// cloud-account surface. The store survives as a shape-compatible shim that
+// resolves every scope to the personal route. These tests pin that contract
+// for its callers (chat routing, dictation scopes, the managed-provider
+// picker); the managed sign-in, polling, and provider-envelope behaviors
+// they replaced are deleted with the rest of the cloud-account surface.
+
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createRendererServer, installBrowserGlobals } = require("../lib/rendererTestHarness");
 
-const RECHECK = 15 * 60 * 1000;
-const identity = { accountId: "account-a", workspaceId: "workspace-a", authGeneration: 1 };
-const refused = (code) => ({
-  ...identity,
-  success: false,
-  status: "error",
-  code,
-  error: "refused",
-  enforcementRequired: false,
-  enforcedScopes: [],
-  enforcedAudioOperations: [],
-});
-// An Enterprise workspace whose administrator has set up no provider yet.
-const enterprise = {
-  ...identity,
-  success: true,
-  status: "network",
-  config: { workspaceId: "workspace-a", version: 1, generation: 1, providers: [] },
-};
-
-// The store after its first answer for an account no policy manages, with its
-// five-minute timer, focus listener and main's broadcasts in the test's hands.
-async function boot(t, firstAnswer = refused("ENTERPRISE_REQUIRED")) {
-  const h = { answer: firstAnswer, requests: 0, now: Date.parse("2026-11-19T12:00:00.000Z") };
-  installBrowserGlobals(t, {
-    window: {
-      addEventListener: (type, listener) => type === "focus" && (h.focus = listener),
-      setInterval: (callback) => ((h.tick = callback), 1),
-      setTimeout: (callback, delay) => ((h.expiry = { callback, delay }), 2),
-      clearTimeout: () => {
-        h.expiry = undefined;
-      },
-      electronAPI: {
-        onManagedEnterpriseConfigChanged: (callback) => ((h.notify = callback), () => {}),
-        onEnterpriseAudioTestRequested: (callback) => ((h.link = callback), () => {}),
-        getManagedEnterpriseConfig: async () => {
-          h.requests += 1;
-          return h.answer;
-        },
-      },
-    },
-  });
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-identity-polling-" });
-  h.policy = (await vite.ssrLoadModule("/stores/policyStore.ts")).usePolicyStore;
-  const { useEnterpriseIdentityStore, refreshEnterpriseIdentityForUse, getManagedScopeResolution } =
-    await vite.ssrLoadModule("/stores/enterpriseIdentityStore.ts");
-  h.beforeUse = refreshEnterpriseIdentityForUse;
-  h.resolve = getManagedScopeResolution;
-  h.store = useEnterpriseIdentityStore;
-  t.mock.method(Date, "now", () => h.now);
-  h.policy.setState({ status: "unmanaged" });
-  await useEnterpriseIdentityStore.getState().refresh("account-a", "workspace-a", 1);
-  // Lets the answer to a request the timer or a listener started land.
-  h.settle = () => new Promise((resolve) => setImmediate(resolve));
-  return h;
+async function loadStore(t, prefix) {
+  const vite = await createRendererServer(t, { cachePrefix: `ow-enterprise-shim-${prefix}-` });
+  return vite.ssrLoadModule("/stores/enterpriseIdentityStore.ts");
 }
 
-test("an idle non-Enterprise workspace rechecks at the refusal expiry between periodic ticks", async (t) => {
-  const h = await boot(t);
-  h.tick();
-  h.focus();
-  h.now += RECHECK - 1;
-  h.tick();
-  assert.equal(h.requests, 1);
-
-  assert.equal(h.expiry.delay, 1);
-  h.now += 1;
-  h.expiry.callback();
-  assert.equal(h.requests, 2);
-  await h.settle();
-  h.tick();
-  h.focus();
-  assert.equal(h.requests, 2);
-});
-
-test("an account a policy starts managing asks at once and keeps the five-minute refresh", async (t) => {
-  const h = await boot(t);
-  h.tick();
-  assert.equal(h.requests, 1);
-
-  h.policy.setState({ status: "managed" });
-  assert.equal(h.requests, 2);
-  await h.settle();
-  h.tick();
-  assert.equal(h.requests, 3);
-});
-
-test("an administrator's device-test link asks at once", async (t) => {
-  const h = await boot(t);
-  h.tick();
-  assert.equal(h.requests, 1);
-
-  h.link();
-  assert.equal(h.requests, 2);
-});
-
-test("an outage or an Enterprise workspace keeps the refresh; another window's answer ends it", async (t) => {
-  const h = await boot(t, refused("MANAGED_CONFIG_FAILED"));
-  h.tick();
-  await h.settle();
-  h.answer = enterprise;
-  h.focus();
-  await h.settle();
-  h.tick();
-  await h.settle();
-  assert.equal(h.requests, 4);
-
-  h.notify({ ...refused("ENTERPRISE_REQUIRED"), config: null });
-  h.tick();
-  h.focus();
-  assert.equal(h.requests, 4);
-});
-
-test("active use and focus share a five-minute recheck even while the idle timer can wait", async (t) => {
-  const h = await boot(t);
-  h.now += 5 * 60_000 - 1;
-  h.focus();
-  await h.beforeUse();
-  assert.equal(h.requests, 1);
-
-  h.now += 1;
-  h.tick();
-  assert.equal(h.requests, 1);
-  const reply = Promise.withResolvers();
-  h.answer = reply.promise;
-  h.focus();
-  const routing = h.beforeUse();
-  assert.ok(routing);
-  assert.equal(h.requests, 2);
-  reply.resolve({
-    ...enterprise,
-    config: {
-      ...enterprise.config,
-      providers: [
-        {
-          provider: "bedrock",
-          mode: "managed_required",
-          allowManualSetup: false,
-          version: 1,
-          config: { scopeDefaults: { dictationCleanup: "managed-model" } },
-        },
-      ],
-    },
+test("the store is permanently idle with no account, workspace, or config", async (t) => {
+  installBrowserGlobals(t);
+  const mod = await loadStore(t, "state");
+  const state = mod.useEnterpriseIdentityStore.getState();
+  assert.deepEqual(state, {
+    status: "idle",
+    accountId: null,
+    workspaceId: null,
+    authGeneration: null,
+    config: null,
+    clear: state.clear,
   });
-  await routing;
-  assert.equal(h.resolve("dictationCleanup", "manual").kind, "managed");
+  state.clear();
+  assert.equal(mod.useEnterpriseIdentityStore.getState().status, "idle");
 });
 
-test("a transient failure after a device-test link restores ordinary focus retries", async (t) => {
-  const h = await boot(t);
-  h.answer = refused("MANAGED_CONFIG_FAILED");
-  h.link();
-  await h.settle();
-  h.answer = enterprise;
-  h.focus();
-  assert.equal(h.requests, 3);
+test("there is never a managed refresh to await before use", async (t) => {
+  const mod = await loadStore(t, "refresh");
+  assert.equal(mod.refreshEnterpriseIdentityForUse(), undefined);
 });
 
-test("a policy that recovers from an error into managed fetches providers immediately", async (t) => {
-  const h = await boot(t);
-  h.policy.setState({ status: "error" });
-  h.policy.setState({ status: "managed" });
-  assert.equal(h.requests, 2);
+test("every scope resolves to the manual, personal route", async (t) => {
+  const mod = await loadStore(t, "route");
+  for (const scope of ["dictationCleanup", "dictationAgent", "dictationTranslation"]) {
+    assert.deepEqual(mod.getManagedScopeResolution(scope, "auto"), { kind: "manual" });
+    assert.deepEqual(mod.useManagedScopeResolution(scope, "auto"), { kind: "manual" });
+    assert.equal(mod.inferenceRoutingKey(scope), mod.PERSONAL_INFERENCE_ROUTE);
+  }
+  assert.equal(mod.effectiveSetupMode("auto"), "manual");
 });
 
-test("changing workspace while an active route checks its provider cancels that operation", async (t) => {
-  const h = await boot(t);
-  h.now += 5 * 60_000;
-  const reply = Promise.withResolvers();
-  h.answer = reply.promise;
-  const routing = h.beforeUse();
-  h.store.getState().clear();
-  reply.resolve(enterprise);
-  await assert.rejects(routing, { name: "AbortError" });
+test("route-currentness only accepts the personal route", async (t) => {
+  const mod = await loadStore(t, "current");
+  assert.equal(mod.isInferenceRouteCurrent(mod.PERSONAL_INFERENCE_ROUTE, "dictationAgent"), true);
+  assert.equal(mod.isInferenceRouteCurrent("workspace-x", "dictationAgent"), false);
+  const stillTrue = mod.captureInferenceOwner(["dictationCleanup", "dictationAgent"]);
+  assert.equal(stillTrue(), true);
+  let fired = 0;
+  const unsubscribe = mod.subscribeInferenceRouteChange(() => fired++);
+  unsubscribe();
+  assert.equal(fired, 0);
 });
 
-test("an unseen workspace waits for its first provider envelope before choosing a text route", async (t) => {
-  const h = await boot(t);
-  const response = Promise.withResolvers();
-  h.answer = response.promise;
-  const refresh = h.store.getState().refresh("account-a", "workspace-b", 1);
-  const routing = h.beforeUse();
-  assert.ok(routing);
-  response.resolve({
-    ...enterprise,
-    workspaceId: "workspace-b",
-    config: {
-      ...enterprise.config,
-      workspaceId: "workspace-b",
-      providers: [
-        {
-          provider: "anthropic",
-          mode: "managed_required",
-          allowManualSetup: false,
-          version: 1,
-          config: { allowedModels: ["company"], scopeDefaults: { dictationCleanup: "company" } },
-        },
-      ],
-    },
-  });
-  await Promise.all([routing, refresh]);
-  assert.equal(h.resolve("dictationCleanup", "manual").provider, "anthropic");
-});
-
-test("a routine refresh of an answered workspace never holds a request back", async (t) => {
-  const h = await boot(t, enterprise);
-  const response = Promise.withResolvers();
-  h.answer = response.promise;
-  // A poll or focus refresh keeps the answer it already holds.
-  const polling = h.store.getState().refresh("account-a", "workspace-a", 1, true);
-  assert.equal(h.beforeUse(), undefined);
-  response.resolve(enterprise);
-  await polling;
-});
-
-test("a token rotation while a first answer loads does not cancel the request", async (t) => {
-  const h = await boot(t, enterprise);
-  const first = Promise.withResolvers();
-  h.answer = first.promise;
-  const refresh = h.store.getState().refresh("account-a", "workspace-b", 1);
-  const routing = h.beforeUse();
-  assert.ok(routing);
-  const rotated = h.store.getState().refresh("account-a", "workspace-b", 2);
-  first.resolve({
-    ...enterprise,
-    workspaceId: "workspace-b",
-    config: { ...enterprise.config, workspaceId: "workspace-b" },
-  });
-  await Promise.all([refresh, rotated]);
-  await routing;
+test("dictation inference scopes are unchanged for retained callers", async (t) => {
+  const mod = await loadStore(t, "scopes");
+  assert.deepEqual([...mod.DICTATION_INFERENCE_SCOPES], [
+    "dictationCleanup",
+    "dictationAgent",
+    "dictationTranslation",
+  ]);
 });
