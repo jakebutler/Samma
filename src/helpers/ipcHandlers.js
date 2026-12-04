@@ -14268,6 +14268,18 @@ class IPCHandlers {
       affiliateLinks.resolveLink(link, generation)
     );
 
+    ipcMain.handle("get-stt-config", () => {
+      // Local-mode STT config. Upstream fetched this from OpenWhispr Cloud
+      // (server-driven managed streaming routes plus the hosted Fourier
+      // pilot); the Gransper hard fork has no cloud, so the handler answers
+      // with the static local-only shape. The renderer's recording-start path
+      // invokes this unconditionally before deciding the dictation route
+      // (#1673 flow); every managed route checks a field this config omits
+      // (streamingProvider, dictation.mode, optionalBatchModels), so callers
+      // fall through to the local/batch routing that Gransper ships.
+      return { success: true, managed: false };
+    });
+
     // Answers at once: only the device read gates a window, and the
     // workspace verdict arrives by broadcast.
     ipcMain.handle("get-effective-policy", (event, options) => {
