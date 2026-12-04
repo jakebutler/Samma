@@ -137,8 +137,7 @@ export function useTranscriptionContextAllowed(context: TranscriptionPolicyConte
   );
   // Managed audio outranks the personal selection, which a restricted model list
   // may refuse. A meeting's setup error still reaches the start, which reports it.
-  const usesManagedRoute =
-    managed.kind === "managed" || (context === "meeting" && managed.kind === "error");
+  const usesManagedRoute = context === "meeting" && managed.kind === "error";
   const featureAllowed = isAudioFeatureAllowed(snapshot, context);
   return useSettingsStore((settings) => {
     if (!featureAllowed) return false;

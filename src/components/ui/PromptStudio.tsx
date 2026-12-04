@@ -83,8 +83,7 @@ export default function PromptStudio({ className = "", kind = "cleanup" }: Promp
 
   const isCloudMode = selectIsCloudCleanupMode(effectiveSettings);
   const useCleanupModel = effectiveSettings.useCleanupModel;
-  const cleanupModel =
-    managedCleanup.kind === "managed" ? managedCleanup.model : effectiveSettings.cleanupModel;
+  const cleanupModel = effectiveSettings.cleanupModel;
 
   const isCloudDictationAgent = selectIsCloudDictationAgentMode(effectiveSettings);
   const useDictationAgent = effectiveSettings.useDictationAgent;
@@ -455,15 +454,7 @@ export default function PromptStudio({ className = "", kind = "cleanup" }: Promp
               : isAgent
                 ? isCloudDictationAgent
                 : isCloudMode;
-            const testModel = isTranslate
-              ? managedTranslation.kind === "managed"
-                ? managedTranslation.model
-                : translationModel
-              : isAgent
-                ? managedAgent.kind === "managed"
-                  ? managedAgent.model
-                  : dictationAgentModel
-                : cleanupModel;
+            const testModel = isTranslate ? translationModel : isAgent ? dictationAgentModel : cleanupModel;
             const agentDisplayProvider = isAgent
               ? resolveDictationAgentInference(
                   {
@@ -487,11 +478,7 @@ export default function PromptStudio({ className = "", kind = "cleanup" }: Promp
                 ).displayProvider
               : "";
             const cleanupDisplayProvider =
-              managedCleanup.kind === "managed"
-                ? managedCleanup.provider
-                : managedCleanup.kind === "error"
-                  ? "enterprise"
-                  : "";
+              managedCleanup.kind === "error" ? "enterprise" : "";
             const scopeProvider = isTranslate
               ? translationDisplayProvider
               : isAgent

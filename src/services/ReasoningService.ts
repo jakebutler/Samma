@@ -318,25 +318,7 @@ class ReasoningService extends BaseReasoningService {
         messageKey: managed.messageKey,
       });
     }
-    if (managed.kind !== "managed") {
-      return { model, provider, config: { ...config, inferenceScope }, isManaged: false };
-    }
-    return {
-      model: managed.model,
-      provider: managed.provider as P,
-      config: {
-        ...config,
-        inferenceScope:
-          inferenceScope === "dictationAgentVision" && managed.provider === "anthropic"
-            ? "dictationAgent"
-            : inferenceScope,
-        provider: managed.provider,
-        lanUrl: undefined,
-        baseUrl: undefined,
-        customApiKey: undefined,
-      },
-      isManaged: true,
-    };
+    return { model, provider, config: { ...config, inferenceScope }, isManaged: false };
   }
 
   private async getApiKey(
@@ -1927,10 +1909,6 @@ class ReasoningService extends BaseReasoningService {
       // A held managed scope still runs its route, which reports the policy
       // message: a command is never pasted as text, nor cleanup/translation skipped silently.
       if (managedResolutions.some((managed) => managed.kind === "error")) return true;
-      if (managedResolutions.some((managed) => managed.kind === "managed")) {
-        logger.logReasoning("API_KEY_CHECK", { managedEnterprise: true });
-        return true;
-      }
 
       if (isCloudCleanupMode()) {
         logger.logReasoning("API_KEY_CHECK", { cloudCleanupMode: true });

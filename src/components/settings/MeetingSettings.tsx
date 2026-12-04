@@ -92,8 +92,6 @@ export function MeetingTranscriptionPanel() {
   useRegistryVersion();
   const { t } = useTranslation();
   const policySnapshot = usePolicySnapshot();
-  const enterprise = useManagedScopeResolution("transcription", "managed", "realtime");
-  const enterpriseAvailable = enterprise.kind === "managed";
 
   const settings = useSettingsStore();
   const {
@@ -117,9 +115,6 @@ export function MeetingTranscriptionPanel() {
     enterpriseTranscriptionSetupMode,
     "realtime"
   );
-  const managedActive = managed.kind === "managed";
-  const managedRequired =
-    managedActive && (managed.mode === "managed_required" || !managed.allowManualSetup);
   const {
     modes: transcriptionModes,
     effectiveMode: effectiveTranscriptionMode,
@@ -146,16 +141,6 @@ export function MeetingTranscriptionPanel() {
         description: t("settingsPage.transcription.modes.localDesc"),
         icon: <Cpu className="w-4 h-4" />,
       },
-      ...(enterpriseAvailable
-        ? [
-            {
-              id: "enterprise" as const,
-              label: t("settingsPage.transcription.modes.enterprise"),
-              description: t("settingsPage.transcription.modes.enterpriseDesc"),
-              icon: <ShieldCheck className="w-4 h-4" />,
-            },
-          ]
-        : []),
       {
         id: "self-hosted",
         label: t("settingsPage.transcription.modes.selfHosted"),
@@ -223,29 +208,6 @@ export function MeetingTranscriptionPanel() {
   return (
     <div className="space-y-3">
       <EnterpriseAudioSettings />
-      {managedActive && (
-        <div className="rounded-lg border border-primary/20 bg-primary/[0.03] p-3">
-          <p className="text-sm font-medium">
-            {t("settingsPage.aiModels.managedEnterprise.title")}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {enterpriseProviderName(managed.provider)} · {managed.model}
-          </p>
-          {!managedRequired && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="mt-2"
-              onClick={() =>
-                useSettingsStore.getState().setEnterpriseTranscriptionSetupMode("manual")
-              }
-            >
-              {t("settingsPage.aiModels.managedEnterprise.usePersonalSetup")}
-            </Button>
-          )}
-        </div>
-      )}
       {emptyListIsEnterpriseOnly && (
         <p className="text-sm text-muted-foreground">
           {t("settingsPage.transcription.meetingEnterpriseOnly")}
@@ -257,17 +219,13 @@ export function MeetingTranscriptionPanel() {
         </p>
       ) : (
         <InferenceModeSelector
-          modes={
-            managedActive
-              ? transcriptionModes.filter((mode) => mode.id === "enterprise")
-              : transcriptionModes
-          }
-          activeMode={managedActive ? "enterprise" : effectiveTranscriptionMode}
+          modes={transcriptionModes}
+          activeMode={effectiveTranscriptionMode}
           onSelect={handleTranscriptionModeSelect}
         />
       )}
 
-      {managed.kind === "manual" && effectiveTranscriptionMode === "openwhispr" && !isSignedIn && (
+      {effectiveTranscriptionMode === "openwhispr" && !isSignedIn && (
         <p className="text-sm text-muted-foreground">
           {t("settingsPage.transcription.meetingCloudSignedOut")}{" "}
           <Button variant="link" className="h-auto p-0" onClick={requestSignIn}>

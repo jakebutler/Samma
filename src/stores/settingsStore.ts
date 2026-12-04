@@ -37,6 +37,7 @@ import {
   inheritsFallbackEndpoint,
 } from "../helpers/reasoningRouting";
 import { findStaleLocalModelKeys } from "../helpers/localModelSelections";
+import type { EnterpriseSetupMode } from "../types/enterpriseIdentity";
 import {
   INFERENCE_SCOPES,
   type InferenceScope,
@@ -1507,6 +1508,14 @@ export interface SettingsState
   setCortiEnvironment: (value: string) => void;
   setCortiTenant: (value: string) => void;
 
+  // Managed-enterprise setup modes. The local-only fork has no managed
+  // provider, so these read "manual" everywhere; the setters persist for
+  // callers the fork keeps (a no-managed resolution ignores the value).
+  enterpriseSetupMode: EnterpriseSetupMode;
+  enterpriseTranscriptionSetupMode: EnterpriseSetupMode;
+  setEnterpriseSetupMode: (value: EnterpriseSetupMode) => void;
+  setEnterpriseTranscriptionSetupMode: (value: EnterpriseSetupMode) => void;
+
   // Enterprise BYOK providers (user's own corporate keys)
   bedrockAuthMode: string;
   bedrockRegion: string;
@@ -1934,6 +1943,9 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   elevenlabsApiKey: "",
   customTranscriptionApiKey: "",
   cleanupCustomApiKey: "",
+
+  enterpriseSetupMode: "manual" as EnterpriseSetupMode,
+  enterpriseTranscriptionSetupMode: "manual" as EnterpriseSetupMode,
 
   // Enterprise BYOK providers
   bedrockAuthMode: readString("bedrockAuthMode", "sso"),
@@ -2745,6 +2757,12 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     set({ vertexApiKey: key });
     debouncedSaveSecret("vertexApiKey", key);
   },
+  setEnterpriseSetupMode: createStringSetter("enterpriseSetupMode") as (
+    value: EnterpriseSetupMode
+  ) => void,
+  setEnterpriseTranscriptionSetupMode: createStringSetter("enterpriseTranscriptionSetupMode") as (
+    value: EnterpriseSetupMode
+  ) => void,
 
   setDictationKey: (key: string) => {
     if (isBrowser) localStorage.setItem("dictationKey", key);

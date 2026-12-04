@@ -53,10 +53,6 @@ export function UploadTranscriptionPanel() {
     setSelfHostedSttHeaders,
   } = useSettingsStore();
   const managed = useManagedScopeResolution("transcription", enterpriseTranscriptionSetupMode);
-  const managedActive = managed.kind === "managed";
-  const managedAvailable = useManagedScopeResolution("transcription", "managed").kind === "managed";
-  const managedRequired =
-    managedActive && (managed.mode === "managed_required" || !managed.allowManualSetup);
   const {
     modes: transcriptionModes,
     effectiveMode: effectiveTranscriptionMode,
@@ -174,39 +170,14 @@ export function UploadTranscriptionPanel() {
   return (
     <div className="space-y-3">
       <EnterpriseAudioSettings />
-      {managedActive && (
-        <div className="rounded-lg border border-primary/20 bg-primary/[0.03] p-3">
-          <p className="text-sm font-medium">
-            {t("settingsPage.aiModels.managedEnterprise.title")}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {enterpriseProviderName(managed.provider)} · {managed.model}
-          </p>
-          {!managedRequired && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="mt-2"
-              onClick={() => setEnterpriseTranscriptionSetupMode("manual")}
-            >
-              {t("settingsPage.aiModels.managedEnterprise.usePersonalSetup")}
-            </Button>
-          )}
-        </div>
-      )}
       {managed.kind === "error" ? (
         <p role="alert" className="text-sm text-destructive">
           {managed.messageKey ? t(managed.messageKey) : managed.message}
         </p>
       ) : (
         <InferenceModeSelector
-          modes={
-            managedActive
-              ? transcriptionModes.filter((mode) => mode.id === "enterprise")
-              : transcriptionModes
-          }
-          activeMode={managedActive ? "enterprise" : effectiveTranscriptionMode}
+          modes={transcriptionModes}
+          activeMode={effectiveTranscriptionMode}
           onSelect={handleTranscriptionModeSelect}
         />
       )}
@@ -217,7 +188,7 @@ export function UploadTranscriptionPanel() {
       {managed.kind === "manual" &&
         effectiveTranscriptionMode === "local" &&
         renderTranscriptionPicker("local")}
-      {managed.kind === "manual" && effectiveTranscriptionMode === "self-hosted" && (
+      {effectiveTranscriptionMode === "self-hosted" && (
         <SelfHostedPanel
           service="transcription"
           url={uploadRemoteTranscriptionUrl}

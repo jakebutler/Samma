@@ -457,13 +457,8 @@ export default function PersonalNotesView({
     useShallow((settings) => {
       const effectiveSettings = selectPolicyEffectiveSettings(settings, policyState);
       return {
-        isCloudMode:
-          managedNoteFormatting.kind === "manual" &&
-          selectIsCloudNoteFormattingMode(effectiveSettings),
-        modelId:
-          managedNoteFormatting.kind === "managed"
-            ? managedNoteFormatting.model
-            : selectResolvedNoteFormatting(effectiveSettings).model,
+        isCloudMode: selectIsCloudNoteFormattingMode(effectiveSettings),
+        modelId: selectResolvedNoteFormatting(effectiveSettings).model,
       };
     })
   );

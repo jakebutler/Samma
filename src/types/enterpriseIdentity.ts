@@ -20,3 +20,7 @@ export interface ManagedEnterpriseRequestContext {
   providerVersion: number;
   operation?: "batch" | "realtime";
 }
+
+export type ManagedEnterpriseScopeResolution =
+  | { kind: "manual" }
+  | { kind: "error"; code: string; message: string; messageKey?: string };

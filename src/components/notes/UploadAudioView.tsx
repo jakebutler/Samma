@@ -368,10 +368,9 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
     (s) => s.enterpriseTranscriptionSetupMode
   );
   const managed = useManagedScopeResolution("transcription", enterpriseTranscriptionSetupMode);
-  const managedActive = managed.kind === "managed";
 
   const isOpenWhisprCloud =
-    !managedActive && isSignedIn && cloudTranscriptionMode === "openwhispr" && !useLocalWhisper;
+    isSignedIn && cloudTranscriptionMode === "openwhispr" && !useLocalWhisper;
 
   // Mode detection
   const isSelfHosted = transcriptionMode === "self-hosted" && !useLocalWhisper;
@@ -381,7 +380,6 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
   // and progress is per piece.
   const uploadInPieces =
     isByok &&
-    !managedActive &&
     ((!isSelfHosted && cloudTranscriptionProvider === "sarvam") ||
       uploadsInChunks(
         resolveTranscriptionRoute({
@@ -396,7 +394,7 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
       ));
   // Managed audio never reaches the saved personal provider, so its diarize notes don't apply.
   const byokDiarizeProvider =
-    isByok && !managedActive && !isSelfHosted ? cloudTranscriptionProvider : null;
+    isByok && !isSelfHosted ? cloudTranscriptionProvider : null;
 
   // Mode-aware file size validation
   // Local: no limits at all
@@ -412,7 +410,7 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
   let isLargeFile = false;
 
   if (file) {
-    if (managedActive || useLocalWhisper) {
+    if (useLocalWhisper) {
       // Managed audio is prepared/chunked to its endpoint cap; local decoding has no size limit.
     } else if (isSelfHosted || cloudTranscriptionProvider === "custom" || uploadInPieces) {
       // Self-hosted / custom endpoints set their own limits; OpenRouter and Sarvam
@@ -493,10 +491,6 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
   useEffect(() => {
     let cancelled = false;
     const checkProviderReady = async (): Promise<void> => {
-      if (managedActive) {
-        setProviderReady(true);
-        return;
-      }
       if (isOpenWhisprCloud) {
         setProviderReady(true);
         return;
@@ -564,7 +558,6 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
       cancelled = true;
     };
   }, [
-    managedActive,
     isOpenWhisprCloud,
     isSelfHosted,
     remoteTranscriptionUrl,
@@ -592,8 +585,6 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
   ]);
 
   const getActiveModelLabel = (): string => {
-    if (managed.kind === "managed")
-      return `${enterpriseProviderName(managed.provider)} · ${managed.model}`;
     if (isOpenWhisprCloud) return t("notes.upload.openwhisprCloud");
     if (useLocalWhisper) {
       if (uploadChoiceRefusal) return t("models.policy.chooseModel");
@@ -645,7 +636,6 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
 
   // Batch counterpart of the single-file size gating above; returns keys under notes.upload.*.
   const getBatchSizeErrorKey = (sizeBytes: number): string | null => {
-    if (managedActive) return null;
     if (
       useLocalWhisper ||
       isSelfHosted ||
@@ -823,7 +813,7 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
 
     // Managed, OpenRouter and Sarvam uploads go out in pieces, and a single piece
     // reports nothing until it is done, so the simulated bar covers it.
-    const uploadsPieces = managedActive || uploadInPieces;
+    const uploadsPieces = uploadInPieces;
     const useChunkProgress = uploadsPieces || (isOpenWhisprCloud && isLargeFile);
 
     if (useChunkProgress) {
@@ -1130,10 +1120,6 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
   };
 
   const getTranscribingLabel = (): string => {
-    if (managed.kind === "managed")
-      return t("notes.upload.transcribingProvider", {
-        provider: enterpriseProviderName(managed.provider),
-      });
     if (isOpenWhisprCloud) return t("notes.upload.transcribingCloud");
     if (useLocalWhisper) return t("notes.upload.transcribingLocal");
     if (isSelfHosted) {
@@ -1475,7 +1461,7 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
                     </p>
                   )}
 
-                  {diarizationEnabled && (isOpenWhisprCloud || managedActive) && (
+                  {diarizationEnabled && isOpenWhisprCloud && (
                     <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                       {t("notes.upload.diarizationRunsLocally")}
                     </p>
