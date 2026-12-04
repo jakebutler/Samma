@@ -102,8 +102,6 @@ function MainApp() {
     policyStatus === "managed" ||
     policyStatus === "unmanaged" ||
     policyStatus === "error";
-  const autoSyncReady = authLoaded && policyResolved && !localOnly;
-
   const [showOnboarding, setShowOnboarding] = useState(false);
   const policyAccountId = usePolicyStore((state) => state.accountId);
   const lastResolvedPolicyAccount = useRef(null);
@@ -145,17 +143,7 @@ function MainApp() {
         import("./components/OnboardingFlow.tsx").catch(() => {});
       }
     }
-
-    // Sync starts only after auth settles, so a new bearer token cannot touch
-    // the previous account's rows while validation is still running. A failed
-    // (guest/offline) resolution also counts as settled: canSync() then no-ops
-    // because no validated auth context exists.
-    if (autoSyncReady) {
-      import("./services/SyncService.js")
-        .then(({ syncService }) => syncService.startAutoSync())
-        .catch(() => {});
-    }
-  }, [autoSyncReady, isControlPanel]);
+  }, [isControlPanel]);
 
   useEffect(() => {
     if (!authLoaded) return;

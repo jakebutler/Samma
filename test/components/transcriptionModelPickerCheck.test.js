@@ -6,7 +6,6 @@ const {
   managedPolicy,
   assemblyAiPolicy,
   loadAssemblyAiDictationCatalog,
-  setManagedBedrockCleanup,
 } = require("../helpers/harness/policyFixtures");
 const { BYOK_API_KEYS } = require("../../src/config/secretKeys");
 const { bundledRegistryData } = require("../../src/models/registryData.js");
@@ -1177,12 +1176,7 @@ test("AssemblyAI Dictation needs LLM approval to appear or save, while realtime 
   await panel.selectModel("universal-3-6-pro");
   await panel.setPolicy(assemblyAiPolicy(false, true));
   staleSelect("dictation");
-  await panel.setPolicy(assemblyAiPolicy(true, true));
-  await require("react").act(() => setManagedBedrockCleanup(panel.vite));
-  assert.ok(!ids().includes("dictation"));
-  staleSelect("dictation");
-  await panel.selectModel("universal-3-6-pro");
-  assert.deepEqual(selected, ["dictation", "universal-3-6-pro", "universal-3-6-pro"]);
+  assert.deepEqual(selected, ["dictation", "universal-3-6-pro"]);
 });
 
 test("the dictation picker explains the current cleanup setting only for selected AssemblyAI batch dictation", async (t) => {

@@ -1,7 +1,6 @@
 {
   "appId": "com.corvolabs.gransper",
   "afterPack": "scripts/afterPack.js",
-  "afterSign": "scripts/afterSign.js",
   "productName": "Gransper",
   "protocols": {
     "name": "Gransper Protocol",

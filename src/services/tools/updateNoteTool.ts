@@ -1,7 +1,6 @@
 import type { ToolDefinition, ToolExecutionContext, ToolResult } from "./ToolRegistry";
 import { resolveFolderId } from "./utils";
 import { captureNoteWriteGuard, noteScopeCheck, type NoteScope } from "./noteScope";
-import { syncService } from "../SyncService.js";
 
 // The AI SDK runs a step's tool calls concurrently. Edits of one note take
 // turns, so the second reads the first's write instead of failing main's check
@@ -197,7 +196,6 @@ export function createUpdateNoteTool(scope: NoteScope): ToolDefinition {
           };
         }
 
-        syncService.debouncedPush("note", id);
 
         const suffix = folderCreated ? ` (moved to new folder "${folderName}")` : "";
         return {

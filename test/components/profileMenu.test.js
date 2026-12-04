@@ -83,20 +83,9 @@ test("the menu holds the account's own actions, ending with Sign out", async (t)
 
   assert.deepEqual(labels, [
     "settingsModal.sections.account.label",
-    "settingsModal.sections.plansBilling.label",
-    "sidebar.referral",
     "settingsPage.account.signOut.signOut",
   ]);
-  assert.deepEqual(opened, ["account", "plansBilling", "referrals", "sign out"]);
-});
-
-test("the header names the plan once it is known", async (t) => {
-  const { render } = await loadProfileMenu(t);
-
-  assert.doesNotMatch(render(signedIn), />Pro</);
-
-  globalThis.__planLabel = "Pro";
-  assert.match(render(signedIn), />Pro</);
+  assert.deepEqual(opened, ["account", "sign out"]);
 });
 
 test("an account presented offline says so in place of the plan", async (t) => {

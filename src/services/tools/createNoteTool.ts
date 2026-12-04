@@ -1,6 +1,5 @@
 import type { ToolDefinition, ToolExecutionContext, ToolResult } from "./ToolRegistry";
 import { resolveFolderId, resolveSpace } from "./utils";
-import { syncService } from "../SyncService.js";
 import i18n from "../../i18n";
 import { captureNoteWriteGuard, type NoteScope } from "./noteScope";
 
@@ -134,7 +133,6 @@ export function createCreateNoteTool(scope: NoteScope): ToolDefinition {
         }
 
         await scope.protectNotes?.([result.note]);
-        syncService.debouncedPush("note", result.note.id);
 
         const suffix = folderCreated ? ` in new folder "${folderName}"` : "";
         return {
