@@ -1579,59 +1579,6 @@ test("the copy-link segment opens sharing in place for Private and team notes", 
   await unmount();
 });
 
-test("a Private note's share flag follows server visibility independently of its audience", async (t) => {
-  globalThis.__noteEditorAuth = {
-    isSignedIn: true,
-    user: { id: "me", name: "Me", email: "me@example.com" },
-  };
-  const invited = { visibility: "invited", token_prefix: "ow_share_abc1234" };
-  const owner = { my_permission: "owner", can_manage_access: true, grants: [] };
-  globalThis.__noteEditorShareSettings = {
-    "nobody-left": { share: invited, invitations: [], access: owner },
-    "shared-elsewhere": {
-      share: invited,
-      invitations: [{ id: "inv-1", email: "guest@example.com" }],
-      access: owner,
-    },
-    "sharing-stopped": {
-      share: { visibility: "private", token_prefix: null },
-      invitations: [],
-      access: owner,
-    },
-  };
-  t.after(() => {
-    delete globalThis.__noteEditorAuth;
-    delete globalThis.__noteEditorShareSettings;
-  });
-  const { render, unmount, vite } = await loadNoteEditor(t);
-  const { loadSpaces } = await vite.ssrLoadModule("/stores/noteStore.ts");
-  globalThis.window.electronAPI.getSpaces = async () => [
-    { id: 2, kind: "private", cloud_space_id: null, workspace_id: "ws-1", teams: [] },
-  ];
-  await loadSpaces();
-  const written = [];
-  globalThis.window.electronAPI.updateNoteShareState = async (id, state) =>
-    written.push({ id, state });
-  const settle = () => React.act(() => new Promise((resolve) => setImmediate(resolve)));
-
-  for (const [cloudId, isShared] of [
-    ["nobody-left", 0],
-    ["shared-elsewhere", 0],
-    ["sharing-stopped", 1],
-  ]) {
-    await render(undefined, {
-      note: { ...NOTE, space_id: 2, cloud_id: cloudId, owner_user_id: "me", is_shared: isShared },
-    });
-    await settle();
-  }
-
-  assert.deepEqual(written, [
-    { id: NOTE.id, state: { is_shared: 1 } },
-    { id: NOTE.id, state: { is_shared: 1 } },
-    { id: NOTE.id, state: { is_shared: 0, share_token: null } },
-  ]);
-  await unmount();
-});
 
 test("speaker corrections and recording protect the open note before asynchronous work", async (t) => {
   const edits = [];

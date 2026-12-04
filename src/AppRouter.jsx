@@ -15,7 +15,6 @@ import {
 import { useAuth } from "./hooks/useAuth";
 import { useControlPanelWindowDrag } from "./hooks/useControlPanelWindowDrag";
 import { useTheme } from "./hooks/useTheme";
-import { mirrorActiveAccountScope } from "./lib/accountScopeMirror";
 import { usePolicyStore } from "./stores/policyStore";
 import { useSettingsStore } from "./stores/settingsStore";
 import { signOut } from "./lib/auth";
@@ -157,13 +156,6 @@ function MainApp() {
         .catch(() => {});
     }
   }, [autoSyncReady, isControlPanel]);
-
-  useEffect(() => {
-    // The dictation window cannot resolve a session (see mirrorActiveAccountScope),
-    // so its policy and managed identity follow the main process's account scope.
-    if (!isDictationPanel) return;
-    return mirrorActiveAccountScope();
-  }, [isDictationPanel]);
 
   useEffect(() => {
     if (!authLoaded) return;

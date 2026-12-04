@@ -12,7 +12,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
-import { Eye, EyeOff, Pencil, Trash2, Users } from "../icons";
+import { Eye, EyeOff, Pencil, Trash2 } from "../icons";
 import { Input } from "../ui/input";
 import { Tooltip } from "../ui/tooltip";
 import { cn } from "../lib/utils";
@@ -54,9 +54,6 @@ interface DictionaryWordListProps {
   onHide: (row: DictionaryRow) => void;
   onDeleteForEveryone: (row: DictionaryRow) => void;
   onUnhide: (row: DictionaryRow) => void;
-  // Personal rows only show Share once there is somewhere to share to. The
-  // anchor is the clicked icon, which the share popover opens from.
-  onShare?: (row: DictionaryRow, anchor: HTMLElement) => void;
   // Lists without bulk actions (Hidden) have no checkboxes.
   selection?: WordListSelection;
   // A paused list's words can be read, not changed: the rows have no actions.
@@ -227,7 +224,6 @@ export function DictionaryWordList({
   onHide,
   onDeleteForEveryone,
   onUnhide,
-  onShare,
   selection,
   readOnly = false,
   getScrollElement,
@@ -377,19 +373,9 @@ export function DictionaryWordList({
         ),
       ];
     }
+    // Personal rows keep edit/delete only — sharing left with the cloud accounts.
     if (row.kind === "personal") {
-      const share = onShare
-        ? [
-            action(
-              "dictionary.shared.actions.share",
-              "dictionary.shared.actions.shareWord",
-              <Users size={13} />,
-              (anchor) => onShare(row, anchor)
-            ),
-          ]
-        : [];
       return [
-        ...share,
         edit,
         action(
           "dictionary.shared.actions.delete",

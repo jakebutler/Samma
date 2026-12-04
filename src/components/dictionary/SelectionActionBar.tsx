@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, X } from "../icons";
+import { X } from "../icons";
 import { cn } from "../lib/utils";
 
 // The bar is 40px on one line and taller when its buttons wrap on a narrow window.
@@ -14,10 +14,8 @@ interface SelectionActionBarProps {
   allShownSelected: boolean;
   onSelectAll: () => void;
   onClear: () => void;
-  // Personal words in the selection: Delete, and Share once there's a list to share to.
+  // Personal words in the selection: Delete.
   onDelete?: () => void;
-  onShare?: (anchor: HTMLElement) => void;
-  shareOpen?: boolean;
   // Shared words in the selection.
   onHide?: () => void;
   // While a Hide for me is in flight, so a second click doesn't send it again.
@@ -66,8 +64,6 @@ export function SelectionActionBar({
   onSelectAll,
   onClear,
   onDelete,
-  onShare,
-  shareOpen = false,
   onHide,
   hideBusy = false,
   onDeleteForEveryone,
@@ -122,18 +118,6 @@ export function SelectionActionBar({
         )}
         {onDelete && (
           <QuietButton onClick={onDelete}>{t("dictionary.shared.actions.delete")}</QuietButton>
-        )}
-        {onShare && (
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            aria-expanded={shareOpen}
-            onClick={(event) => onShare(event.currentTarget)}
-            className={cn(SOLID_BUTTON_CLASS, "text-foreground")}
-          >
-            {t("dictionary.shared.selection.shareWith")}
-            <ChevronDown size={11} />
-          </button>
         )}
         {onDeleteForEveryone && (
           <button

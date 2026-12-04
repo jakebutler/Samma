@@ -396,34 +396,17 @@ test("a verdict landing before the rules load isn't read as a denial, and is app
   assert.deepEqual(decisions, [null]);
 });
 
-// The gate's five-minute timer over a real policy manager. Each tick lands just inside the
-// manager's freshness window, where the last answer still reads as fresh, and returns how
-// many requests have reached the server.
-async function periodicRefresh(t, data) {
-  const fs = require("node:fs");
-  const os = require("node:os");
-  const path = require("node:path");
+// The gate's five-minute timer over the local-only policy manager (a permanent
+// "unmanaged, unrestricted" verdict that never touches the network). Ticks must
+// keep the gate authorized without erroring, forever.
+async function periodicRefresh(t) {
   const { createLocalModelPolicyGate } = require("../../src/helpers/localModelPolicyGate");
   const { createWorkspacePolicyManager } = require("../../src/helpers/workspacePolicyManager");
-  const tempDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "policy-refresh-"));
-  t.after(() => fs.rmSync(tempDirectory, { recursive: true, force: true }));
 
   const FIVE_MINUTES = 5 * 60 * 1000;
-  let clock = 0;
-  let fetches = 0;
-  const manager = createWorkspacePolicyManager({
-    cachePath: path.join(tempDirectory, "workspace-policy.json"),
-    getApiUrl: () => "https://api.openwhispr.test",
-    getAppVersion: () => "1.11.1",
-    proxyFetch: async () => {
-      fetches++;
-      return new Response(JSON.stringify({ data }), { status: 200 });
-    },
-    tokenStore: { getState: () => ({ token: "token", generation: 1 }) },
-    now: () => clock,
-  });
+  const manager = createWorkspacePolicyManager({ getValidatedAccountId: () => "local-account" });
   const gate = createLocalModelPolicyGate({
-    getPolicy: (options) => manager.getPolicy({ expectedAuthGeneration: 1, ...options }),
+    getPolicy: (options) => manager.getPolicy({ ...options }),
     getIdentity: () => 1,
     getAppVersion: () => "1.11.1",
   });
@@ -432,29 +415,19 @@ async function periodicRefresh(t, data) {
   const timer = gate.startPeriodicRefresh(FIVE_MINUTES);
   t.after(() => clearInterval(timer));
 
-  await gate.resolve();
-  assert.equal(fetches, 1);
+  const lease = await gate.authorize("transcription", "base");
+  gate.release(lease);
   return async () => {
-    clock += FIVE_MINUTES - 1000;
     t.mock.timers.tick(FIVE_MINUTES);
     await settle();
-    return fetches;
+    const nextLease = await gate.authorize("transcription", "base");
+    gate.release(nextLease);
   };
 }
 
-test("the periodic refresh reads a managed verdict on every tick, inside the policy manager's freshness window", async (t) => {
-  const tick = await periodicRefresh(t, {
-    managed: true,
-    policy: managedPolicy(),
-    policyUpdatedAt: "2026-08-05T00:00:00.000Z",
-  });
-  for (let fetches = 2; fetches <= 6; fetches++) assert.equal(await tick(), fetches);
-});
-
-test("the periodic refresh reads an unmanaged verdict only once it is fifteen minutes old", async (t) => {
-  const tick = await periodicRefresh(t, { managed: false, policy: null, policyUpdatedAt: null });
-  assert.deepEqual([await tick(), await tick(), await tick()], [1, 1, 1]);
-  assert.equal(await tick(), 2);
+test("the periodic refresh keeps the gate authorized against the permanent unmanaged verdict", async (t) => {
+  const tick = await periodicRefresh(t);
+  for (let ticked = 1; ticked <= 5; ticked++) await tick();
 });
 
 test("a lookup replaced for the same credential answers from its replacement", async () => {
