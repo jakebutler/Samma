@@ -1,40 +1,9 @@
 const path = require("path");
-const { getLinuxSessionInfo } = require("./linuxSession");
 const { ASSISTANT_PANEL_SIZE_LIMITS } = require("./voiceSurfaceGeometry");
 
-const FOCUSLESS_OVERLAY_ROLES = new Set(["main", "notification"]);
-
-function usesGnomeOverlayPolicy(linuxSession) {
-  return (
-    linuxSession.isWayland &&
-    (linuxSession.isGnome || /ubuntu|unity/.test(linuxSession.desktopEnv || ""))
-  );
-}
-
-function resolveOverlayWindowType({ role, platform, linuxSession }) {
-  if (platform === "darwin") return "panel";
-  if (platform !== "linux") return "normal";
-
-  // Sway asks wlroots whether an unmanaged XWayland surface wants focus.
-  // "toolbar" opts in; "notification" keeps the existing text field focused.
-  if (linuxSession.isSway && linuxSession.xwaylandAvailable && FOCUSLESS_OVERLAY_ROLES.has(role)) {
-    return "notification";
-  }
-
-  if (linuxSession.isKde || (role === "main" && usesGnomeOverlayPolicy(linuxSession))) {
-    return "normal";
-  }
-  return "toolbar";
-}
-
-const linuxSession = getLinuxSessionInfo();
 const OVERLAY_WINDOW_TYPES = {
-  main: resolveOverlayWindowType({ role: "main", platform: process.platform, linuxSession }),
-  notification: resolveOverlayWindowType({
-    role: "notification",
-    platform: process.platform,
-    linuxSession,
-  }),
+  main: "panel",
+  notification: "panel",
 };
 
 const ASSISTANT_WINDOW_SIZE = {
@@ -400,13 +369,6 @@ class WindowPositionUtil {
       if (window.isVisible()) {
         window.setAlwaysOnTop(true, level, 1);
       }
-    } else if (process.platform === "win32") {
-      window.setAlwaysOnTop(true, "pop-up-menu");
-    } else if (usesGnomeOverlayPolicy(linuxSession)) {
-      window.setAlwaysOnTop(true, "floating");
-    } else {
-      // KDE XWayland and other Linux — "screen-saver" is the strongest z-level
-      window.setAlwaysOnTop(true, "screen-saver");
     }
   }
 }
@@ -426,5 +388,4 @@ module.exports = {
   resolveHorizontalWindowDirection,
   WINDOW_SIZES,
   WindowPositionUtil,
-  resolveOverlayWindowType,
 };
