@@ -38,36 +38,6 @@ export function useMainProcessNotifications({
       });
     };
     const unsubscribeFailed = window.electronAPI?.onHotkeyRegistrationFailed?.(showHotkeyFailure);
-    // evdev can reject several restored shortcuts before this window mounts.
-    const takeLinuxRefusals = async () => {
-      const refusals = await window.electronAPI?.takeLinuxHotkeyRefusals?.();
-      refusals?.forEach(showHotkeyFailure);
-    };
-    const unsubscribeLinuxRefusals = window.electronAPI?.onLinuxHotkeyUnrecognized?.(() => {
-      void takeLinuxRefusals();
-    });
-    void takeLinuxRefusals();
-
-    // Recorded when the helper was blocked and dictation switched to a Tap
-    // shortcut, often before this window listens, so it is taken from main on
-    // mount and on the push. Taking it clears it, so it shows once even if this
-    // effect was cleaned up meanwhile (StrictMode remounts). Without a shortcut,
-    // the hotkey failure toast above already explains it.
-    const takeListenerBlockedNotice = async () => {
-      const notice = await window.electronAPI?.getPendingWindowsListenerBlocked?.();
-      if (!notice?.hotkey) return;
-      toast({
-        title: t("app.toasts.keyListenerBlocked.title"),
-        description: notice.message,
-        duration: 12000,
-      });
-    };
-    void takeListenerBlockedNotice();
-    const unsubscribeListenerBlocked = window.electronAPI?.onWindowsPushToTalkUnavailable?.(
-      (data) => {
-        if (data.reason === "startup_failed") void takeListenerBlockedNotice();
-      }
-    );
 
     const showGpuFallbackToast = () => {
       let toastId: string;
@@ -126,8 +96,6 @@ export function useMainProcessNotifications({
     return () => {
       unsubscribeFallback?.();
       unsubscribeFailed?.();
-      unsubscribeLinuxRefusals?.();
-      unsubscribeListenerBlocked?.();
       unsubscribeCudaFallback?.();
       unsubscribeGpuFallback?.();
       unsubscribeCorrections?.();

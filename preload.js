@@ -113,10 +113,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
     "agent-recording-changed",
     (callback) => (_event, recording) => callback(recording)
   ),
-  markMacAccessibilityFeaturesReady: (expectedAccountScope) =>
-    expectedAccountScope
-      ? ipcRenderer.send("mac-accessibility-features-ready", expectedAccountScope)
-      : ipcRenderer.send("mac-accessibility-features-ready"),
   beginOnboardingDemo: (session) => ipcRenderer.invoke("onboarding-demo-begin", session),
   endOnboardingDemo: (id) => ipcRenderer.invoke("onboarding-demo-end", id),
   stopOnboardingDemo: (id) => ipcRenderer.invoke("onboarding-demo-stop", id),
@@ -866,19 +862,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
   clearManagedEnterpriseIdentity: (options) =>
     ipcRenderer.invoke("clear-managed-enterprise-identity", options),
   managedTranscribe: (data) => ipcRenderer.invoke("managed-transcribe", data),
-  getPendingEnterpriseAudioTest: (consume = false) =>
-    ipcRenderer.invoke("get-pending-enterprise-audio-test", consume),
-  claimEnterpriseAudioTest: () => ipcRenderer.invoke("claim-enterprise-audio-test"),
-  onEnterpriseAudioTestRequested: registerListener(
-    "enterprise-audio-test-requested",
-    (callback) => () => callback()
-  ),
-  enterpriseAudioImportBootstrap: (data) =>
-    ipcRenderer.invoke("enterprise-audio-import-bootstrap", data),
-  enterpriseAudioStatus: (data) => ipcRenderer.invoke("enterprise-audio-status", data),
-  enterpriseAudioSaveCredential: (data) =>
-    ipcRenderer.invoke("enterprise-audio-save-credential", data),
-  enterpriseAudioTest: (data) => ipcRenderer.invoke("enterprise-audio-test", data),
 
   // llama.cpp
   llamaCppCheck: () => ipcRenderer.invoke("llama-cpp-check"),
@@ -1241,21 +1224,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
     ipcRenderer.on("dictation-key-active", listener);
     return () => ipcRenderer.removeListener("dictation-key-active", listener);
   },
-  onWindowsPushToTalkUnavailable: registerListener(
-    "windows-ptt-unavailable",
-    (callback) => (_event, data) => callback(data)
-  ),
-  getPendingWindowsListenerBlocked: () =>
-    ipcRenderer.invoke("get-pending-windows-listener-blocked"),
-  onLinuxHotkeyUnrecognized: registerListener(
-    "linux-hotkey-unrecognized",
-    (callback) => (_event, hotkey) => callback(hotkey)
-  ),
-  takeLinuxHotkeyRefusals: () => ipcRenderer.invoke("take-linux-hotkey-refusals"),
-  onLinuxPttPermissionDenied: registerListener(
-    "linux-ptt-permission-denied",
-    (callback) => () => callback()
-  ),
 
   // Settings shortcut (Cmd+, / Ctrl+,)
   onShowSettings: registerListener("show-settings", (callback) => () => callback()),

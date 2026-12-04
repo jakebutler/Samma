@@ -187,8 +187,6 @@ let disposeRegistryIpc = null;
 const UpdateManager = require("./src/updater");
 const GlobeKeyManager = require("./src/helpers/globeKeyManager");
 const DevServerManager = require("./src/helpers/devServerManager");
-const WindowsKeyManager = require("./src/helpers/windowsKeyManager");
-const LinuxKeyManager = require("./src/helpers/linuxKeyManager");
 const TextEditMonitor = require("./src/helpers/textEditMonitor");
 const SelectionManager = require("./src/helpers/selectionManager");
 const { PermissionGuideManager } = require("./src/helpers/permissionGuideManager");
@@ -213,8 +211,6 @@ const {
   createExcludedProcessIdProvider,
 } = require("./src/helpers/electronProcessIds");
 const AudioTapManager = require("./src/helpers/audioTapManager");
-const LinuxPortalAudioManager = require("./src/helpers/linuxPortalAudioManager");
-const WindowsLoopbackAudioManager = require("./src/helpers/windowsLoopbackAudioManager");
 const MeetingAecManager = require("./src/helpers/meetingAecManager");
 const MeetingDetectionEngine = require("./src/helpers/meetingDetectionEngine");
 const { createManagedMeetingPolicy } = require("./src/helpers/managedMeetingPolicy");
@@ -223,7 +219,6 @@ const { createMeetingAuditLog } = require("./src/helpers/meetingAuditLog");
 const { installManagedNetworkGuard } = require("./src/helpers/devicePolicyNetwork");
 const { applyOpenWhisprOriginHeader } = require("./src/helpers/sessionHeaders");
 const { i18nMain, changeLanguage } = require("./src/helpers/i18nMain");
-const { ensureYdotool } = require("./src/helpers/ensureYdotool");
 const sidecarRegistry = require("./src/helpers/sidecarRegistry");
 const { reapStaleSidecars } = require("./src/helpers/sidecarReaper");
 const { resolvePrewarmModel } = require("./src/helpers/localServerPolicy");
@@ -244,8 +239,6 @@ let updateManager = null;
 let managedDevicePolicy = null;
 let meetingAuditLog = null;
 let globeKeyManager = null;
-let windowsKeyManager = null;
-let linuxKeyManager = null;
 let textEditMonitor = null;
 let selectionManager = null;
 let whisperCudaManager = null;
@@ -256,14 +249,10 @@ let appleCalendarManager = null;
 let calendarReminderScheduler = null;
 let meetingDetectionEngine = null;
 let audioTapManager = null;
-let linuxPortalAudioManager = null;
-let windowsLoopbackAudioManager = null;
 let meetingAecManager = null;
 let ipcHandlers = null;
 let cliBridge = null;
 let globeKeyAlertShown = false;
-let macAccessibilityFeaturesReady = false;
-let startMacAccessibilityFeatures = null;
 let authBridgeServer = null;
 let pendingNoteCloudId = null;
 let pendingNoteRetryTimer = null;
@@ -309,17 +298,6 @@ function setupProductionPath() {
 }
 
 // Phase 1: Initialize managers + IPC handlers before window content loads
-// Best-effort cleanup of the orphaned portal restore-token file older builds wrote. See PR #904.
-const LINUX_RESTORE_TOKEN_FILENAME = ".linux-system-audio-restore-token.json";
-
-function cleanupOrphanedLinuxRestoreToken() {
-  if (process.platform !== "linux") return;
-  try {
-    const fs = require("fs");
-    fs.unlinkSync(path.join(app.getPath("userData"), LINUX_RESTORE_TOKEN_FILENAME));
-  } catch {}
-}
-
 function syncAutoStartEntry() {
   try {
     if (autoStart.syncAutoStartEntry()) {
@@ -549,11 +527,7 @@ function initializeCoreManagers() {
       // The capture-helper managers are created a few lines below; the provider
       // is only invoked on mic events, long after initialization completes.
       createExcludedProcessIdProvider(() =>
-        collectAudioCaptureHelperPids([
-          audioTapManager,
-          linuxPortalAudioManager,
-          windowsLoopbackAudioManager,
-        ])
+        collectAudioCaptureHelperPids([audioTapManager])
       ),
       () => meetingProcessDetector.getDetectedProcesses().length > 0,
       resolveCaptureApps
@@ -571,31 +545,15 @@ function initializeCoreManagers() {
     getPolicy: (options) => ipcHandlers?.getUpdatePolicy?.(options) ?? { success: false },
   });
   updateManager.setWindowManager(windowManager);
-  windowsKeyManager = new WindowsKeyManager();
-  linuxKeyManager = new LinuxKeyManager();
   textEditMonitor = new TextEditMonitor();
   selectionManager = new SelectionManager({ clipboardManager, textEditMonitor });
   audioTapManager = new AudioTapManager();
-  linuxPortalAudioManager = new LinuxPortalAudioManager();
-  windowsLoopbackAudioManager = new WindowsLoopbackAudioManager();
-  // Warm the capability cache off the hot path so the first meeting start
-  // doesn't pay the probe spawn. No-ops on non-Windows.
-  windowsLoopbackAudioManager.getCapability().catch(() => {});
-  cleanupOrphanedLinuxRestoreToken();
   syncAutoStartEntry();
   meetingAecManager = new MeetingAecManager();
   windowManager.textEditMonitor = textEditMonitor;
   windowManager.selectionManager = selectionManager;
-  windowManager.windowsKeyManager = windowsKeyManager;
-  windowManager.linuxKeyManager = linuxKeyManager;
   windowManager.permissionGuide = new PermissionGuideManager(windowManager);
   windowManager.agentWindow = new AgentWindowManager(windowManager);
-  if (process.platform === "linux") {
-    windowManager.hotkeyManager.nativeListenerProbe = (hotkey) =>
-      linuxKeyManager.checkAvailability(hotkey);
-  } else if (process.platform === "win32") {
-    windowManager.hotkeyManager.nativeListenerProbe = () => windowsKeyManager.checkAvailability();
-  }
 
   // IPC handlers must be registered before window content loads
   ipcHandlers = new IPCHandlers({
@@ -607,8 +565,6 @@ function initializeCoreManagers() {
     diarizationManager,
     windowManager,
     updateManager,
-    windowsKeyManager,
-    linuxKeyManager,
     textEditMonitor,
     selectionManager,
     whisperCudaManager,
@@ -622,8 +578,6 @@ function initializeCoreManagers() {
     managedDevicePolicy,
     meetingAuditLog,
     audioTapManager,
-    linuxPortalAudioManager,
-    windowsLoopbackAudioManager,
     meetingAecManager,
     getTrayManager: () => trayManager,
     oauthProtocolRegistered: protocolRegistered,
@@ -645,13 +599,6 @@ function registerSidecars() {
 
 // Phase 2: Non-critical setup after windows are visible
 function initializeDeferredManagers() {
-  ensureYdotool().catch((err) => {
-    require("./src/helpers/debugLogger").warn(
-      "ydotool setup error",
-      { error: err?.message },
-      "clipboard"
-    );
-  });
   if (process.platform !== "darwin") {
     clipboardManager.preWarmAccessibility();
   }
@@ -693,33 +640,6 @@ function initializeDeferredManagers() {
   meetingDetectionEngine.start();
 }
 
-let pendingEnterpriseAudioTest = null;
-// The control panel acts on each link once, so a link it can't use never
-// reopens Settings on a later mount; Settings still reads it until consumed.
-let enterpriseAudioTestClaimed = false;
-ipcMain.handle("get-pending-enterprise-audio-test", (_event, consume = false) => {
-  const pending = pendingEnterpriseAudioTest;
-  if (consume) pendingEnterpriseAudioTest = null;
-  return pending;
-});
-ipcMain.handle("claim-enterprise-audio-test", () => {
-  if (enterpriseAudioTestClaimed) return null;
-  enterpriseAudioTestClaimed = true;
-  return pendingEnterpriseAudioTest;
-});
-function handleEnterpriseAudioLink(url) {
-  const request = require("./src/helpers/enterpriseAudioDeepLink").parseEnterpriseAudioDeepLink(
-    url,
-    OAUTH_PROTOCOL
-  );
-  if (!request) return false;
-  pendingEnterpriseAudioTest = request;
-  enterpriseAudioTestClaimed = false;
-  void windowManager?.showControlPanel();
-  windowManager?.controlPanelWindow?.webContents.send("enterprise-audio-test-requested");
-  return true;
-}
-
 app.on("open-url", (event, url) => {
   event.preventDefault();
   if (!url.startsWith(`${OAUTH_PROTOCOL}://`)) return;
@@ -729,8 +649,6 @@ app.on("open-url", (event, url) => {
     handleUpgradeDeepLink();
     return;
   }
-
-  if (handleEnterpriseAudioLink(url)) return;
 
   if (isNoteDeepLink(url)) {
     void handleNoteDeepLink(url);
@@ -798,33 +716,6 @@ ipcMain.handle("get-pending-invitation-token", () => {
   pendingInvitationDeepLinkToken = null;
   return token;
 });
-
-// A blocked Windows key listener is usually found while the dictation window is
-// still loading, before it listens. The window takes the notice once it mounts.
-let pendingWindowsListenerBlocked = null;
-
-ipcMain.handle("get-pending-windows-listener-blocked", () => {
-  const notice = pendingWindowsListenerBlocked;
-  pendingWindowsListenerBlocked = null;
-  return notice;
-});
-
-// The listener can reject several saved shortcuts before the pill mounts.
-const pendingLinuxHotkeyRefusals = [];
-const reportedLinuxHotkeyRefusals = new Set();
-function reportLinuxHotkeyRefusal(hotkey, error) {
-  // The startup probe and the running listener can both discover the same key.
-  if (reportedLinuxHotkeyRefusals.has(hotkey)) return;
-  reportedLinuxHotkeyRefusals.add(hotkey);
-  pendingLinuxHotkeyRefusals.push({ hotkey, error });
-  for (const browserWindow of BrowserWindow.getAllWindows()) {
-    if (isLiveWindow(browserWindow)) {
-      browserWindow.webContents.send("linux-hotkey-unrecognized", hotkey);
-    }
-  }
-}
-
-ipcMain.handle("take-linux-hotkey-refusals", () => pendingLinuxHotkeyRefusals.splice(0));
 
 function isNoteDeepLink(url) {
   return url.slice(`${OAUTH_PROTOCOL}://`.length).startsWith("notes/");
@@ -1293,7 +1184,6 @@ async function dropUnsupportedStartupHold() {
     : manager.getCurrentHotkey();
   const failure = manager.getHoldFailure(hotkey);
   if (failure) {
-    if (failure.reason === "unrecognized_key") reportLinuxHotkeyRefusal(hotkey, failure.error);
     const changed = await windowManager.setActivationModeCache("tap");
     if (changed) {
       windowManager.resetWindowsPushState();
@@ -1411,20 +1301,12 @@ async function startApp() {
         if (success) {
           environmentManager.saveActivationMode(effectiveMode);
         } else {
-          const listenerStartupFailed =
-            process.platform === "win32" &&
-            windowsKeyManager?.checkAvailability().reason === "startup_failed";
-          // The renderer optimistically saved the requested mode. A session-only
-          // Linux fallback must keep the saved Hold when a retry is refused.
-          const linuxSessionFallback =
-            process.platform === "linux" &&
-            effectiveMode !== environmentManager.getActivationMode();
           for (const browserWindow of BrowserWindow.getAllWindows()) {
             if (!browserWindow.isDestroyed()) {
               browserWindow.webContents.send("setting-updated", {
                 key: "activationMode",
                 value: effectiveMode,
-                persist: !listenerStartupFailed && !linuxSessionFallback,
+                persist: true,
               });
             }
           }
@@ -1488,8 +1370,6 @@ async function startApp() {
   const initialProtocolUrl = process.argv.find((arg) => arg.startsWith(`${OAUTH_PROTOCOL}://`));
   if (initialProtocolUrl && handleAffiliateDeepLink(initialProtocolUrl)) {
     await flushPendingNoteDeepLink();
-  } else if (initialProtocolUrl && handleEnterpriseAudioLink(initialProtocolUrl)) {
-    // The renderer consumes the saved setup request after settings mount.
   } else if (initialProtocolUrl && isNoteDeepLink(initialProtocolUrl)) {
     await handleNoteDeepLink(initialProtocolUrl);
   } else {
@@ -2012,7 +1892,7 @@ async function startApp() {
     };
 
     let accessibilityFeaturesStarted = false;
-    startMacAccessibilityFeatures = () => {
+    const startMacAccessibilityFeatures = () => {
       if (accessibilityFeaturesStarted) return;
       accessibilityFeaturesStarted = true;
       clipboardManager.preWarmAccessibility();
@@ -2020,10 +1900,6 @@ async function startApp() {
       globeKeyManager.start();
       setTimeout(checkAndNotifyAccessibility, 3000);
     };
-
-    if (macAccessibilityFeaturesReady) {
-      startMacAccessibilityFeatures();
-    }
 
     hotkeyManager.on("hotkey-loaded", syncMacNativeHotkeyConfiguration);
 
@@ -2062,167 +1938,7 @@ async function startApp() {
       syncMacNativeHotkeyConfiguration();
     });
   }
-
-  // Windows and Linux share the same native low-level key listener model: one hook
-  // process per watched key (Electron globalShortcut can't see modifier-only or
-  // right-side-modifier combos), routed to the owning slot here. macOS is handled
-  // separately above via globeKeyManager.
-  if (process.platform === "win32" || process.platform === "linux") {
-    const isWindows = process.platform === "win32";
-    const nativeKeyManager = isWindows ? windowsKeyManager : linuxKeyManager;
-    debugLogger.debug("[Push-to-Talk] Native key listener setup starting");
-
-    // Dictation supports push-to-talk and needs the overlay window; meeting
-    // drives other windows (matching their globalShortcut callbacks and macOS).
-    const dispatchNativeKeyDown = (key) => {
-      hotkeyManager.logHotkeyEvent("native-listener", "down", key);
-      if (hotkeyManager.slotHasHotkey("dictation", key)) {
-        if (!isLiveWindow(windowManager.mainWindow)) return;
-        if (windowManager.getActivationMode() === "push") {
-          windowManager.startWindowsPushToTalk(key);
-        } else {
-          windowManager.sendToggleDictation();
-        }
-        return;
-      }
-      if (hotkeyManager.slotHasHotkey("voiceAgent", key)) {
-        windowManager.sendToggleVoiceAgent();
-      } else if (hotkeyManager.slotHasHotkey("translation", key)) {
-        windowManager.sendToggleTranslation();
-      } else if (hotkeyManager.slotHasHotkey("meeting", key)) {
-        windowManager.startManualMeeting({ activate: false, startSource: "hotkey" });
-      }
-    };
-
-    // Only dictation drives push-to-talk, so only its key-up matters.
-    const dispatchNativeKeyUp = (key) => {
-      hotkeyManager.logHotkeyEvent("native-listener", "up", key);
-      if (!hotkeyManager.slotHasHotkey("dictation", key)) return;
-      if (windowManager.winPushState?.active) {
-        windowManager.handleWindowsPushKeyUp(key);
-      } else if (
-        isLiveWindow(windowManager.mainWindow) &&
-        windowManager.getActivationMode() === "push"
-      ) {
-        windowManager.handleWindowsPushKeyUp(key);
-      }
-    };
-
-    nativeKeyManager.on("key-down", dispatchNativeKeyDown);
-    nativeKeyManager.on("key-up", dispatchNativeKeyUp);
-
-    nativeKeyManager.on("error", (error) => {
-      debugLogger.warn("[Push-to-Talk] Native key listener error", { error: error.message });
-      if (isWindows && isLiveWindow(windowManager.mainWindow)) {
-        windowManager.mainWindow.webContents.send("windows-ptt-unavailable", {
-          reason: "error",
-          message: error.message,
-        });
-      }
-    });
-
-    nativeKeyManager.on("unavailable", () => {
-      debugLogger.debug(
-        "[Push-to-Talk] Native key listener unavailable - falling back to toggle mode"
-      );
-      if (isWindows && isLiveWindow(windowManager.mainWindow)) {
-        windowManager.mainWindow.webContents.send("windows-ptt-unavailable", {
-          reason: "binary_not_found",
-          message: i18nMain.t("windows.pttUnavailable"),
-        });
-      }
-    });
-
-    nativeKeyManager.on("ready", () => {
-      debugLogger.debug("[Push-to-Talk] Native key listener ready and listening");
-    });
-
-    if (isWindows) {
-      nativeKeyManager.once("startup-failed", async () => {
-        if (windowManager.isQuitting || !isLiveWindow(windowManager.mainWindow)) return;
-        try {
-          await dropUnsupportedStartupHold();
-          const hotkey = hotkeyManager.useWindowsDictationTapFallback();
-          const notice = {
-            reason: "startup_failed",
-            hotkey,
-            message: hotkey
-              ? i18nMain.t("windows.listenerBlocked", { hotkey })
-              : i18nMain.t("windows.pttUnavailable"),
-          };
-          pendingWindowsListenerBlocked = notice;
-          for (const browserWindow of BrowserWindow.getAllWindows()) {
-            if (isLiveWindow(browserWindow)) {
-              browserWindow.webContents.send("windows-ptt-unavailable", notice);
-            }
-          }
-        } catch (error) {
-          debugLogger.warn("[Push-to-Talk] Windows hotkey fallback failed", {
-            error: error.message,
-          });
-        }
-      });
-    } else {
-      nativeKeyManager.on("permission-denied", () => {
-        debugLogger.warn(
-          "[Push-to-Talk] Linux key listener has no permission to access input devices"
-        );
-        // GNOME, KDE and Hyprland run this listener only as a spare release
-        // source in Hold; their own shortcut still presses and releases.
-        if (!hotkeyManager.reliesOnLinuxKeyListener()) return;
-        // Settings owns the recovery (toast, Hold disabled, back to Tap) and it
-        // renders in the control panel, not the pill this event used to reach.
-        for (const browserWindow of BrowserWindow.getAllWindows()) {
-          if (!browserWindow.isDestroyed()) {
-            browserWindow.webContents.send("linux-ptt-permission-denied");
-          }
-        }
-      });
-
-      // A desktop backend still owns the press and release. With evdev, keep
-      // working alternates and leave Hold only if the primary can no longer hold.
-      nativeKeyManager.on("unrecognized-key", (key) => {
-        if (!hotkeyManager.reliesOnLinuxKeyListener()) return;
-        if (windowManager.getActivationMode() !== "push") return;
-        if (!hotkeyManager.slotHasHotkey("dictation", key)) return;
-        reportLinuxHotkeyRefusal(key, hotkeyManager.getPushToTalkUnavailableReason(key));
-        dropUnsupportedStartupHold().catch((err) => {
-          debugLogger.warn("[Push-to-Talk] Leaving Hold for an unrecognized key failed", {
-            error: err.message,
-          });
-        });
-      });
-    }
-
-    windowManager.initializeNativeKeyListeners().catch((err) => {
-      debugLogger.warn("[Push-to-Talk] Native key listener startup failed", {
-        error: err.message,
-      });
-    });
-
-    ipcMain.on("hotkey-changed", () => {
-      windowManager.resetWindowsPushState();
-      windowManager.reconcileNativeKeyListeners();
-    });
-  }
 }
-
-ipcMain.on("mac-accessibility-features-ready", (_event, expectedAccountScope) => {
-  if (process.platform !== "darwin") return;
-  if (expectedAccountScope) {
-    const accountScopeBinding = require("./src/helpers/accountScopeBinding");
-    const currentAccountScope = accountScopeBinding.resolveActiveAccountScope({
-      ...require("./src/helpers/tokenStore").getState(),
-      binding: accountScopeBinding.read(),
-    });
-    if (!accountScopeBinding.matchesActiveAccountScope(expectedAccountScope, currentAccountScope)) {
-      debugLogger.info("[Accessibility] Ignoring stale account-scoped readiness signal");
-      return;
-    }
-  }
-  macAccessibilityFeaturesReady = true;
-  startMacAccessibilityFeatures?.();
-});
 
 // Listen for usage limit reached from dictation overlay, forward to control panel
 ipcMain.on("limit-reached", (_event, data) => {
@@ -2258,7 +1974,6 @@ if (gotSingleInstanceLock) {
     const url = commandLine.find((arg) => arg.startsWith(`${OAUTH_PROTOCOL}://`));
     if (url) {
       if (handleAffiliateDeepLink(url)) return;
-      if (handleEnterpriseAudioLink(url)) return;
       if (url.includes("upgrade-success")) {
         handleUpgradeDeepLink();
       } else if (isNoteDeepLink(url)) {
@@ -2434,16 +2149,12 @@ function performSyncTeardown() {
     globalShortcut.unregisterAll();
   }
   if (globeKeyManager) globeKeyManager.stop();
-  if (windowsKeyManager) windowsKeyManager.stop();
-  if (linuxKeyManager) linuxKeyManager.stop();
   if (meetingDetectionEngine) meetingDetectionEngine.stop();
   if (googleCalendarManager) googleCalendarManager.stop();
   if (microsoftCalendarManager) microsoftCalendarManager.stop();
   if (appleCalendarManager) appleCalendarManager.stop();
   if (calendarReminderScheduler) calendarReminderScheduler.stop();
   if (audioTapManager) audioTapManager.stop().catch(() => {});
-  if (linuxPortalAudioManager) linuxPortalAudioManager.stop().catch(() => {});
-  if (windowsLoopbackAudioManager) windowsLoopbackAudioManager.stop().catch(() => {});
   if (meetingAecManager) meetingAecManager.stop().catch(() => {});
   if (ipcHandlers) ipcHandlers._cleanupTextEditMonitor();
   if (textEditMonitor) textEditMonitor.stopMonitoring();

@@ -3026,24 +3026,12 @@ declare global {
         callback: (data: { key: string; value: unknown; persist?: boolean }) => void
       ) => () => void;
       onDictationKeyActive?: (callback: (key: string) => void) => () => void;
-      onWindowsPushToTalkUnavailable?: (
-        callback: (data: { reason: string; message: string; hotkey?: string | null }) => void
-      ) => () => void;
-      getPendingWindowsListenerBlocked?: () => Promise<{
-        reason: string;
-        message: string;
-        hotkey: string | null;
-      } | null>;
-      onLinuxHotkeyUnrecognized?: (callback: (hotkey: string) => void) => () => void;
-      takeLinuxHotkeyRefusals?: () => Promise<{ hotkey: string; error: string }[]>;
-      onLinuxPttPermissionDenied?: (callback: () => void) => () => void;
 
       // Settings shortcut (Cmd+, / Ctrl+,)
       onShowSettings?: (callback: () => void) => () => void;
       getPendingSettingsSection?: () => Promise<string | null>;
 
       // Accessibility permission events (macOS)
-      markMacAccessibilityFeaturesReady?: (expectedAccountScope?: ActiveAccountScope) => void;
       onAccessibilityMissing?: (callback: () => void) => () => void;
       checkAccessibilityTrusted?: () => Promise<boolean>;
 
