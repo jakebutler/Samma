@@ -1534,20 +1534,6 @@ export default function SettingsPage({
   }, []);
 
   useEffect(() => {
-    const cleanup = window.electronAPI?.onLinuxPttPermissionDenied?.(() => {
-      setLinuxPttAvailable(false);
-      toast({
-        title: t("settingsPage.general.hotkey.linuxPttPermissionTitle"),
-        description: t("settingsPage.general.hotkey.linuxPttPermissionDescription"),
-        variant: "destructive",
-        duration: 15000,
-      });
-      setActivationMode("tap");
-    });
-    return () => cleanup?.();
-  }, [toast, t, setActivationMode]);
-
-  useEffect(() => {
     if (installInitiated) {
       if (installTimeoutRef.current) {
         clearTimeout(installTimeoutRef.current);
