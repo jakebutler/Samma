@@ -1,15 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Sliders,
-  Mic,
-  Brain,
-  Wrench,
-  Keyboard,
-  Shield,
-  SquareSparkle,
-  HelpCircle,
-} from "./icons";
+import { Sliders, Mic, Brain, Wrench, Keyboard, Shield, SquareSparkle, HelpCircle } from "./icons";
 import SidebarModal, { type SidebarItem } from "./ui/SidebarModal";
 import SettingsPage from "./SettingsPage";
 import {
@@ -49,7 +40,10 @@ export default function SettingsModal({
   const { t } = useTranslation();
 
   // Local-only: the nav is static, so deep links resolve immediately.
-  const nav = useMemo(() => buildSettingsNav({ isSignedIn: false, hasWorkspace: false, canManageSettings: false }), []);
+  const nav = useMemo(
+    () => buildSettingsNav({ isSignedIn: false, hasWorkspace: false, canManageSettings: false }),
+    []
+  );
 
   const resolveSection = (section: string | undefined): SettingsSectionType =>
     resolveSettingsSection(section, nav);

@@ -1,10 +1,7 @@
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { Cloud, Key, Cpu, Network } from "../icons";
-import {
-  TRANSCRIPTION_POLICY_PROVIDER_IDS,
-  useSettingsStore,
-} from "../../stores/settingsStore";
+import { TRANSCRIPTION_POLICY_PROVIDER_IDS, useSettingsStore } from "../../stores/settingsStore";
 import { usePolicyModeOptions } from "../../hooks/usePolicy";
 import { requestSignIn } from "../../utils/requestSignIn";
 import { InferenceModeSelector } from "../ui/SettingsSection";

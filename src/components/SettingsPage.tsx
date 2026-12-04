@@ -120,10 +120,7 @@ import { useUsage } from "../hooks/useUsage";
 import { cn } from "./lib/utils";
 import { GRADIENT_CIRCLE } from "./ui/gradientCircle";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
-import {
-  loadFolders,
-  initializeNotesTree,
-} from "../stores/noteStore.js";
+import { loadFolders, initializeNotesTree } from "../stores/noteStore.js";
 import { formatBytes } from "../utils/formatBytes";
 import { discardPendingLocalSetup } from "./onboarding/pendingLocalModels";
 import {

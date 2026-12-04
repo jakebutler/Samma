@@ -18,7 +18,11 @@ interface UseWorkspaceResult {
  */
 export function useWorkspace(): UseWorkspaceResult {
   const workspaces = useMemo<Workspace[]>(() => [], []);
-  const setActive = useMemo(() => (_id: string | null): void => {}, []);
+  const setActive = useMemo(
+    () =>
+      (_id: string | null): void => {},
+    []
+  );
   const refresh = useMemo(() => async (): Promise<void> => {}, []);
   return {
     workspaces,

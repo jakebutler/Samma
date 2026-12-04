@@ -520,7 +520,9 @@ class SelectionManager {
     const sentinel = `__GRANSPER_SELECTION_${crypto.randomUUID()}__`;
     this.clipboardManager._writeClipboardTextAll(sentinel);
     const afterWrite = this.clipboardManager._readClipboardTextAll();
-    const baseline = new Set(afterWrite.includes(sentinel) ? afterWrite : [...beforeWrite, ...afterWrite]);
+    const baseline = new Set(
+      afterWrite.includes(sentinel) ? afterWrite : [...beforeWrite, ...afterWrite]
+    );
 
     const copyResult = await sendCopy();
     if (!copyResult?.success || !copyResult.target) {

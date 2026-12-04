@@ -256,7 +256,6 @@ export default function ControlPanelSidebar({
           <HelpCircle size={16} className={rowIconClass} />
           <span className={rowLabelClass}>{t("sidebar.getHelp")}</span>
         </button>
-
       </div>
     </div>
   );

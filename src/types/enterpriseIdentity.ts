@@ -22,5 +22,4 @@ export interface ManagedEnterpriseRequestContext {
 }
 
 export type ManagedEnterpriseScopeResolution =
-  | { kind: "manual" }
-  | { kind: "error"; code: string; message: string; messageKey?: string };
+  { kind: "manual" } | { kind: "error"; code: string; message: string; messageKey?: string };

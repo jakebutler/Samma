@@ -134,8 +134,6 @@ class ClipboardManager {
     );
   }
 
-
-
   _saveClipboard() {
     const formats = clipboard.availableFormats();
     const data = {};
@@ -643,7 +641,6 @@ class ClipboardManager {
       }, 3000);
     });
   }
-
 
   requestPostEventAccess() {
     return queryPostEventAccess(true);

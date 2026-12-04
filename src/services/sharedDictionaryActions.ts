@@ -57,7 +57,12 @@ export async function addSharedWords(
   _workspaceId: string | null,
   _target: ShareTarget,
   _words: string[]
-): Promise<{ added: string[]; alreadyPresent: string[]; rejected: string[]; failed: ActionFailure | null }> {
+): Promise<{
+  added: string[];
+  alreadyPresent: string[];
+  rejected: string[];
+  failed: ActionFailure | null;
+}> {
   void throwSharedUnavailable();
   return { added: [], alreadyPresent: [], rejected: [], failed: null };
 }

@@ -393,8 +393,7 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
         })
       ));
   // Managed audio never reaches the saved personal provider, so its diarize notes don't apply.
-  const byokDiarizeProvider =
-    isByok && !isSelfHosted ? cloudTranscriptionProvider : null;
+  const byokDiarizeProvider = isByok && !isSelfHosted ? cloudTranscriptionProvider : null;
 
   // Mode-aware file size validation
   // Local: no limits at all

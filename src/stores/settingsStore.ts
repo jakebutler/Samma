@@ -3240,9 +3240,7 @@ if (isBrowser) {
 // Route cleanup to Cloud on this, never on cleanupCloudMode alone: picking a local
 // model or the notes onboarding mode toggle sets cleanupMode and leaves that field stale.
 export const selectIsCloudCleanupMode = (state: SettingsState) =>
-  state.isSignedIn &&
-  state.cleanupMode === "openwhispr" &&
-  state.cleanupCloudMode === "openwhispr";
+  state.isSignedIn && state.cleanupMode === "openwhispr" && state.cleanupCloudMode === "openwhispr";
 
 // The calendar tools read the shared provider-deduped events table, so any
 // connected provider enables them.

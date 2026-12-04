@@ -553,8 +553,7 @@ class HotkeyManager extends EventEmitter {
       const otherHotkeys = otherSlot.hotkeys || [];
       const otherAccelerators = otherSlot.accelerators || [];
       const match =
-        otherHotkeys.includes(hotkey) ||
-        (accelerator && otherAccelerators.includes(accelerator));
+        otherHotkeys.includes(hotkey) || (accelerator && otherAccelerators.includes(accelerator));
       if (match) {
         debugLogger.warn(
           `[HotkeyManager] Hotkey "${hotkey}" conflicts with slot "${otherSlotName}"`
