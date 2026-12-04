@@ -9162,7 +9162,6 @@ class IPCHandlers {
       }
     };
 
-
     handleRemoteProduct("cloud-transcribe", async (event, audioBuffer, opts = {}) => {
       const sender = event.sender;
       const senderId = sender.id;
@@ -14274,7 +14273,6 @@ class IPCHandlers {
     });
 
     handleRemoteFile("transcribe-audio-file-cloud", async (cancel, event, filePath, opts = {}) => {
-
       const requestId = typeof opts?.requestId === "string" ? opts.requestId : null;
       const purpose = audioFilePurpose(filePath, opts.purpose);
       return runAudioJob(event, purpose, cancel, async (signal) => {

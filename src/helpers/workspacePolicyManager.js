@@ -14,7 +14,9 @@ function createWorkspacePolicyManager({ getValidatedAccountId } = {}) {
     // The verdict every consumer understands as "no workspace policy applies".
     getPolicy: async (request = {}) => ({
       success: true,
-      accountId: isValidatedAccount(request) ? request.accountId : (getValidatedAccountId?.() ?? null),
+      accountId: isValidatedAccount(request)
+        ? request.accountId
+        : (getValidatedAccountId?.() ?? null),
       authGeneration: request.authGeneration ?? null,
       managed: false,
       policy: null,
