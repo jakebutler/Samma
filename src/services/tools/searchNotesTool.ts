@@ -313,6 +313,6 @@ async function executeCloudSearch(
   return {
     success: true,
     data: results,
-    displayText: summaryText(results.length, query, space, true),
+    displayText: summaryText(results.length, query, space),
   };
 }
