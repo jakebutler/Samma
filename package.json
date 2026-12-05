@@ -57,7 +57,7 @@
     "format": "npm run format:js",
     "format:check": "eslint . && cd src && eslint . && prettier --check \"**/*.{js,jsx,ts,tsx,json,css,md}\"",
     "lint": "eslint . && cd src && eslint .",
-    "test": "node --import tsx --test \"test/**/*.test.js\" \"model-registry/test/*.test.cjs\"",
+    "test": "node --import tsx --test --test-timeout=300000 \"test/**/*.test.js\" \"model-registry/test/*.test.cjs\"",
     "eval:fetch-datasets": "node scripts/eval/fetch-ami.js",
     "eval:generate-fixtures": "node scripts/eval/generate-fixtures.js",
     "eval:transcription": "node scripts/eval/run-transcription-eval.js",
