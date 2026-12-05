@@ -310,6 +310,124 @@ const USER_INTERVIEW_SECTIONS = [
   },
 ];
 
+const TECH_REVIEW_CONTEXT =
+  "A technical or design review. Keep what was proposed separate from what was decided, and record the rationale behind each decision so people who missed the meeting can follow it.";
+
+const TECH_REVIEW_SECTIONS = [
+  {
+    heading: "Summary",
+    instruction: "2–4 bullets: what was proposed, the room's verdict, and what happens next.",
+  },
+  {
+    heading: "Proposal Reviewed",
+    instruction:
+      "The design, change, or approach under review, with enough context that someone who missed the meeting understands what was on the table.",
+  },
+  {
+    heading: "Decisions Made",
+    instruction:
+      "Only decisions explicitly made or clearly agreed, each with the rationale the discussion gave it.",
+  },
+  {
+    heading: "Open Concerns",
+    instruction:
+      "Concerns and objections raised that the discussion did not settle, with who raised each.",
+  },
+  ACTION_ITEMS_SECTION,
+  {
+    heading: "Open Questions",
+    instruction: "Unresolved questions parked for later, and what answering each needs.",
+  },
+];
+
+const DISCOVERY_SUPPORT_CONTEXT =
+  "A customer discovery or support conversation. Keep the customer's own words distinct from the interviewer's or agent's framing, and never present a suggestion as something the customer asked for.";
+
+// The spec's standup/1:1 report: updates by person, blockers, decisions,
+// action items, follow-ups for next time.
+const GRANSPER_STANDUP_SECTIONS = [
+  {
+    heading: "Summary",
+    instruction: "1–2 bullets on the team's overall progress and anything that needs attention.",
+  },
+  {
+    heading: "Updates by Person",
+    instruction:
+      "One subheading per person, named by their label, with what they finished and what they are doing next.",
+  },
+  {
+    heading: "Blockers",
+    instruction: "Each blocker, who it affects, and who offered to help.",
+  },
+  {
+    heading: "Decisions",
+    instruction: "Only decisions that were explicitly made or clearly agreed.",
+  },
+  ACTION_ITEMS_SECTION,
+  {
+    heading: "Follow-ups for Next Time",
+    instruction: "What each person should come back with at the next meeting.",
+  },
+];
+
+// The spec's sales/prospect report: what was asked, pains stated (quotes),
+// objections plus our answers, next step with its owner, and a follow-up
+// email draft ready to paste.
+const GRANSPER_SALES_SECTIONS = [
+  {
+    heading: "Summary of What Was Asked",
+    instruction: "What the prospect wanted to learn or decide in this call.",
+  },
+  {
+    heading: "Pains Stated",
+    instruction:
+      "What they are trying to solve, with short verbatim quotes where they are telling; attribute quotes by speaker label.",
+  },
+  {
+    heading: "Objections and Our Answers",
+    instruction: "Each objection or concern raised, and how it was answered if it was.",
+  },
+  {
+    heading: "Next Step and Owner",
+    instruction:
+      "The concrete next step agreed, and who owns it; use \"You\" or \"Them\" only when no name is available.",
+  },
+  {
+    heading: "Follow-up Email Draft",
+    instruction:
+      "A short follow-up email ready to paste: subject line, a two-sentence recap, the agreed next step, and any materials promised. Use [brackets] for anything the material does not supply, such as a recipient name.",
+  },
+];
+
+const DISCOVERY_SUPPORT_SECTIONS = [
+  {
+    heading: "Summary",
+    instruction: "2–4 bullets: who they are, the biggest pains, and the suggested next touchpoint.",
+  },
+  {
+    heading: "Who They Are",
+    instruction: "Their company, role, and context relevant to the conversation.",
+  },
+  {
+    heading: "Pains",
+    instruction:
+      "Problems they described in their own words, with short verbatim quotes where they are telling; attribute quotes by speaker label.",
+  },
+  {
+    heading: "Current Workarounds",
+    instruction: "How they handle the problem today, including tools, spreadsheets, and manual steps.",
+  },
+  {
+    heading: "Feature Requests Logged",
+    instruction:
+      "Specific asks, each with the underlying need the conversation surfaced; keep asks the customer made distinct from ones implied.",
+  },
+  {
+    heading: "Suggested Next Touchpoint",
+    instruction: "The follow-up agreed or suggested, with its owner when the material names one.",
+  },
+];
+
 const FOLLOW_UP_EMAIL_BODY = `RULES:
 - Use only information supported by the material. Do not invent facts, decisions, owners, deadlines, or names.
 - Preserve the exact names of people, clients, projects, products, numbers, dates, and documents.
@@ -654,9 +772,53 @@ export const BUILTIN_ACTIONS = [
     sections: USER_INTERVIEW_SECTIONS,
     sortOrder: 12,
   }),
+  // Gransper's typed after-action reports (build spec, section 04). The
+  // meeting-type classifier resolves a meeting note to one of these; their
+  // keys are the stable ids the classifier maps to.
+  builtinTemplate({
+    key: "gransperStandup",
+    name: "Standup / 1:1 report",
+    description: "Updates by person, blockers, decisions, and action items",
+    prompt: STAND_UP_CONTEXT,
+    sections: GRANSPER_STANDUP_SECTIONS,
+    sortOrder: 20,
+  }),
+  builtinTemplate({
+    key: "gransperTechReview",
+    name: "Tech / design review report",
+    description: "Proposal reviewed, decisions with rationale, concerns, and open questions",
+    prompt: TECH_REVIEW_CONTEXT,
+    sections: TECH_REVIEW_SECTIONS,
+    sortOrder: 21,
+  }),
+  builtinTemplate({
+    key: "gransperSalesReport",
+    name: "Sales / prospect report",
+    description: "What was asked, pains, objections, and the next step with its owner",
+    prompt: SALES_CALL_CONTEXT,
+    sections: GRANSPER_SALES_SECTIONS,
+    sortOrder: 22,
+  }),
+  builtinTemplate({
+    key: "gransperDiscoveryReport",
+    name: "Discovery / support report",
+    description: "Who they are, pains in their words, workarounds, and logged requests",
+    prompt: DISCOVERY_SUPPORT_CONTEXT,
+    sections: DISCOVERY_SUPPORT_SECTIONS,
+    sortOrder: 23,
+  }),
 ];
 
 // A flat Detailed Notes prompt (one the user edited before templates had
 // sections) is a complete instruction set and must not be wrapped in the
 // generic system prompts.
 export const STANDALONE_PROMPT_KEYS = new Set([DETAILED_NOTES_KEY]);
+
+// The typed after-action report each meeting type generates (build spec,
+// section 04). "general" has no entry: it keeps generic notes only.
+export const MEETING_TYPE_TEMPLATE_KEYS = {
+  standup_1on1: "notes.actions.builtin.gransperStandup",
+  tech_design_review: "notes.actions.builtin.gransperTechReview",
+  sales_prospect: "notes.actions.builtin.gransperSalesReport",
+  discovery_support: "notes.actions.builtin.gransperDiscoveryReport",
+};
