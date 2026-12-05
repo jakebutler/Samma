@@ -13,6 +13,7 @@ const MAIN_NODE_MODULES = "/Users/jacobbutler/GransperBuild/node_modules";
 const WHISPER_MODEL = process.env.WHISPER_MODEL || path.join(process.env.HOME, ".cache/openwhispr/whisper-models/ggml-base.bin");
 const PARAKEET_DIR = path.join(process.env.HOME, ".cache/openwhispr/parakeet-models/parakeet-unified-en-0.6b");
 const DIAR_DIR = path.join(process.env.HOME, ".cache/openwhispr/diarization-models");
+const MOONSHINE_DIR = path.join(ROOT, "eval/data/bench/models/sherpa-onnx-moonshine-base-en-quantized-2026-02-27");
 const AUDIO = (m) => path.join(ROOT, "eval/data/ami/audio", `${m}.Mix-Headset.wav`);
 const OUT = path.join(ROOT, "eval/data/bench");
 const MEETINGS = ["IS1001a", "ES2004a"];
@@ -141,6 +142,49 @@ async function runParakeet(meeting) {
   } catch (e) { console.error("sherpa stderr tail:", stderr.slice(-800)); throw e; } finally { proc.kill("SIGTERM"); }
 }
 
+async function runMoonshine(meeting) {
+  const { samples, sampleRate } = decodeWav(fs.readFileSync(AUDIO(meeting)));
+  const f32 = toFloat32(samples);
+  const port = 8179;
+  const args = [
+    `--moonshine-encoder=${path.join(MOONSHINE_DIR, "encoder_model.ort")}`,
+    `--moonshine-merged-decoder=${path.join(MOONSHINE_DIR, "decoder_model_merged.ort")}`,
+    `--tokens=${path.join(MOONSHINE_DIR, "tokens.txt")}`,
+    `--port=${port}`, "--num-threads=4", "--num-work-threads=2",
+  ];
+  const proc = spawn(path.join(BIN, "sherpa-onnx-ws-darwin-arm64"), args, { stdio: ["ignore", "ignore", "pipe"] });
+  let stderr = ""; proc.stderr.on("data", (d) => (stderr += d));
+  try {
+    const t0 = Date.now();
+    for (;;) {
+      const up = await new Promise((resolve) => {
+        const WebSocket = require(path.join(MAIN_NODE_MODULES, "ws"));
+        const ws = new WebSocket(`ws://127.0.0.1:${port}`);
+        ws.on("open", () => { ws.close(); resolve(true); });
+        ws.on("error", () => resolve(false));
+      });
+      if (up) break;
+      if (Date.now() - t0 > 60000) throw new Error(`sherpa moonshine ws server did not start; stderr: ${stderr.slice(-400)}`);
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    // Moonshine ONNX graphs hard-fail (empty output) on inputs beyond ~10s;
+    // 9s is the largest verified working window. Emission path is unchanged.
+    const chunkSec = Number(process.env.MOONSHINE_CHUNK_SEC || 9);
+    const chunkSamples = chunkSec * sampleRate;
+    const started = Date.now();
+    const texts = [];
+    for (let off = 0; off < f32.length; off += chunkSamples) {
+      const chunk = f32.subarray(off, Math.min(off + chunkSamples, f32.length));
+      const t = await parakeetChunk(`ws://127.0.0.1:${port}`, chunk, sampleRate);
+      if (t) texts.push(t);
+    }
+    const elapsedMs = Date.now() - started;
+    const text = texts.join(" ").replace(/\s+/g, " ").trim();
+    fs.writeFileSync(path.join(OUT, `${meeting}.moonshine.json`), JSON.stringify({ engine: "sherpa-onnx moonshine-base-en-quantized v2 (closest available to moonshine-medium; no medium ONNX conversion exists)", elapsedMs, text }, null, 2));
+    console.log(`moonshine ${meeting}: ${text.split(/\s+/).length} words in ${(elapsedMs / 1000).toFixed(1)}s`);
+  } catch (e) { console.error("sherpa moonshine stderr tail:", stderr.slice(-800)); throw e; } finally { proc.kill("SIGTERM"); }
+}
+
 async function runDiarize(meeting) {
   const args = [
     `--segmentation.pyannote-model=${path.join(DIAR_DIR, "sherpa-onnx-pyannote-segmentation-3-0/model.onnx")}`,
@@ -207,6 +251,7 @@ async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   if (cmd === "whisper") return runWhisper(meeting);
   if (cmd === "parakeet") return runParakeet(meeting);
+  if (cmd === "moonshine") return runMoonshine(meeting);
   if (cmd === "diarize") return runDiarize(meeting);
   if (cmd === "emit") return emitHypothesis(meeting, process.argv[4]);
   throw new Error(`unknown command ${cmd}`);
