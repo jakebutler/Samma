@@ -14280,6 +14280,17 @@ class IPCHandlers {
       return { success: true, managed: false };
     });
 
+    ipcMain.handle("get-note-recording-config", () => {
+      // Local-mode note-recording config. Upstream fetched the managed
+      // streaming-provider list from OpenWhispr Cloud; the Gransper hard fork
+      // has no cloud, so the handler answers with an empty provider list. The
+      // renderer's streamingProvidersStore seeds its zustand store from this
+      // answer (meetingRecordingStore routes managed streaming through it),
+      // and an empty list is the correct local-only answer: recording falls
+      // through to the local transcription path.
+      return { success: true, providers: [] };
+    });
+
     // Answers at once: only the device read gates a window, and the
     // workspace verdict arrives by broadcast.
     ipcMain.handle("get-effective-policy", (event, options) => {
