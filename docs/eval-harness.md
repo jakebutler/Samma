@@ -11,6 +11,12 @@ error rate) over three sources of truth:
 3. **ICSI Meeting Corpus excerpts** (downloaded at test time, never committed) —
    a second real meeting corpus (different site, decade, and microphone
    conditions) with word-level references, used as an out-of-sample check.
+4. **DiPCo Dinner Party Corpus sessions** (downloaded at test time, never
+   committed) — real **far-field** meeting audio (a single distant
+   microphone channel), used to test whether headset-corpus engine rankings
+   survive distant-mic conditions. Reference transcripts are known to be
+   imperfect: treat DiPCo WERs as **indicative** and compare engines on
+   relative ordering, not absolute scores.
 
 ## Quick start
 
@@ -19,6 +25,7 @@ npm run eval:generate-fixtures   # regenerate/refresh eval/fixtures (determinist
 npm run eval:transcription       # run the fixture suite, print + write a report
 npm run eval:transcription -- --suite=ami          # AMI only (downloads on first run)
 npm run eval:transcription -- --suite=icsi         # ICSI only (downloads on first run)
+npm run eval:transcription -- --suite=dipco        # DiPCo far-field only (downloads on first run)
 npm run eval:transcription -- --suite=all          # all three suites
 npm run eval:transcription -- --out=eval/reports/my-run.json
 npm run eval:fetch-datasets      # download/verify AMI + ICSI data without scoring
@@ -39,6 +46,7 @@ scripts/eval/
   run-transcription-eval.js scoring runner (CLI, table + JSON report)
   ami-pins.js               pinned AMI files: URLs + SHA-256 digests
   icsi-pins.js              pinned ICSI files: URLs + SHA-256 digests
+  dipco-pins.js             pinned DiPCo files: URLs + SHA-256 digests
   lib/
     wav.js                  16-bit PCM WAV encode/decode
     synth.js                deterministic tone-based audio synthesis
@@ -185,6 +193,19 @@ exposes no static per-file URLs. Word/turn references come from the official
 Transcript times are on the interaction-mix clock — verified: the latest word
 end sits just inside each meeting's audio duration. ICSI headset channel
 letters map to `SPEAKER_<letter>` exactly like the AMI path.
+
+**DiPCo Dinner Party Corpus (3 sessions, far-field, ~90 min total):** S01,
+S07, S08, using the U01 array channel 1 as the single distant microphone
+(S06 was skipped: it has no U01.CH1 recording). Audio is downloaded from
+the official Zenodo release (record 8122551, CDLA-Permissive 1.0, no
+registration required) and SHA-256-pinned in `lib/dipco-pins.js` alongside
+the session timing JSON. Word/turn references are derived from DiPCo's
+released transcript groups: each group's words share the group start time,
+so word timings are interpolated within groups, preferring U01 timestamps.
+These references are **not** hand-verified transcriptions — the corpus
+ships raw released transcripts — so scores are indicative (see the suite
+list above). The harness scoring/normalization path is untouched: the
+loader emits the same gold transcript JSON as the AMI/ICSI suites.
 
 ## What is verified where
 

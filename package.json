@@ -68,7 +68,8 @@
     "clean": "node cleanup.js",
     "model-registry:verify": "node scripts/sync-model-registry.mjs --check && node model-registry/scripts/validate.cjs && node model-registry/scripts/check-compat.cjs",
     "model-registry:sync": "node scripts/sync-model-registry.mjs",
-    "model-registry:pin-release": "node scripts/sync-model-registry.mjs --pin-release"
+    "model-registry:pin-release": "node scripts/sync-model-registry.mjs --pin-release",
+    "eval:fetch-dipco": "node scripts/eval/fetch-dipco.js"
   },
   "keywords": [
     "dictation",
