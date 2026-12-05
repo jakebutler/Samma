@@ -4,9 +4,7 @@
   "productName": "Gransper",
   "protocols": {
     "name": "Gransper Protocol",
-    "schemes": [
-      "gransper"
-    ]
+    "schemes": ["gransper"]
   },
   "directories": {
     "output": "dist"
@@ -96,10 +94,7 @@
     {
       "from": "src/assets",
       "to": "src/assets",
-      "filter": [
-        "**/*",
-        "!fonts/yowza/**"
-      ]
+      "filter": ["**/*", "!fonts/yowza/**"]
     },
     {
       "from": "resources/bin/",
@@ -142,10 +137,7 @@
   ],
   "mac": {
     "category": "public.app-category.productivity",
-    "target": [
-      "dmg",
-      "zip"
-    ],
+    "target": ["dmg", "zip"],
     "icon": "src/assets/icon.icns",
     "gatekeeperAssess": false,
     "hardenedRuntime": true,
@@ -161,7 +153,7 @@
     ],
     "extendInfo": {
       "LSUIElement": false,
-      "CFBundleIconName": "openwhispr",
+      "CFBundleIconName": "gransper",
       "NSMicrophoneUsageDescription": "Gransper uses the microphone to capture your voice for transcription.",
       "NSAudioCaptureUsageDescription": "Gransper uses system audio to capture other participants' audio from calls and meetings.",
       "NSAccessibilityUsageDescription": "Gransper needs accessibility permissions to paste transcribed text into other applications.",
