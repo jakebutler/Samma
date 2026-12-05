@@ -1,0 +1,206 @@
+{
+  "case": "overlap-two-speaker",
+  "source": "synthetic",
+  "license": "Synthetic fixture, generated in-repo (scripts/eval/generate-fixtures.js). No third-party audio.",
+  "sampleRate": 16000,
+  "durationSec": 6.984,
+  "words": [
+    {
+      "word": "i",
+      "start": 0.7,
+      "end": 0.821,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "think",
+      "start": 0.881,
+      "end": 1.046,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "we",
+      "start": 1.1059999999999999,
+      "end": 1.238,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "should",
+      "start": 1.2979999999999998,
+      "end": 1.4739999999999998,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "keep",
+      "start": 1.5339999999999998,
+      "end": 1.6879999999999997,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "the",
+      "start": 1.7479999999999998,
+      "end": 1.8909999999999998,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "design",
+      "start": 1.9509999999999998,
+      "end": 2.127,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "simple",
+      "start": 2.187,
+      "end": 2.363,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "for",
+      "start": 2.423,
+      "end": 2.566,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "the",
+      "start": 2.626,
+      "end": 2.769,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "first",
+      "start": 2.8289999999999997,
+      "end": 2.9939999999999998,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "release",
+      "start": 3.054,
+      "end": 3.2409999999999997,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "agreed",
+      "start": 2.0409999999999995,
+      "end": 2.2169999999999996,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "let's",
+      "start": 2.2769999999999992,
+      "end": 2.430999999999999,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "not",
+      "start": 2.490999999999999,
+      "end": 2.6339999999999995,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "block",
+      "start": 2.693999999999999,
+      "end": 2.858999999999999,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "on",
+      "start": 2.918999999999999,
+      "end": 3.0509999999999993,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "the",
+      "start": 3.1109999999999993,
+      "end": 3.2539999999999996,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "details",
+      "start": 3.313999999999999,
+      "end": 3.500999999999999,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "fine",
+      "start": 4.200999999999999,
+      "end": 4.354999999999999,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "i",
+      "start": 4.414999999999999,
+      "end": 4.536,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "will",
+      "start": 4.595999999999999,
+      "end": 4.749999999999999,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "write",
+      "start": 4.81,
+      "end": 4.975,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "up",
+      "start": 5.034999999999999,
+      "end": 5.166999999999999,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "the",
+      "start": 5.226999999999999,
+      "end": 5.369999999999999,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "summary",
+      "start": 5.43,
+      "end": 5.617,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "notes",
+      "start": 5.677,
+      "end": 5.842,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "after",
+      "start": 5.901999999999999,
+      "end": 6.066999999999999,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "the",
+      "start": 6.126999999999999,
+      "end": 6.269999999999999,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "call",
+      "start": 6.329999999999999,
+      "end": 6.483999999999999,
+      "speaker": "SPEAKER_0"
+    }
+  ],
+  "segments": [
+    {
+      "start": 0.7,
+      "end": 3.2409999999999997,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "start": 2.0409999999999995,
+      "end": 3.500999999999999,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "start": 4.200999999999999,
+      "end": 6.484,
+      "speaker": "SPEAKER_0"
+    }
+  ]
+}
