@@ -335,3 +335,7 @@ src/models/registryBundle.json
 resources/macos-parakeet-coreml/.build/
 resources/bin/parakeet-coreml-darwin-arm64
 resources/bin/.parakeet-coreml.*.hash
+
+# Eval harness datasets and reports (fetched at test time, never committed)
+eval/data/
+eval/reports/
