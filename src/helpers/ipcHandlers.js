@@ -2678,7 +2678,9 @@ class IPCHandlers {
       const isCurrent = () => {
         if (this.databaseManager.accountChangedSince(command?.spokenAt)) return false;
         if (!workspaceSignal) return true;
-        return !workspaceSignal.aborted && command.workspaceId === dictationWorkspace();
+        // Local-only: there are no workspaces to re-check, only the dispatch
+        // signal's liveness.
+        return !workspaceSignal.aborted;
       };
       if (!isCurrent()) return false;
       return this.windowManager.agentWindow?.deliverCommand(command, { isCurrent }) ?? false;

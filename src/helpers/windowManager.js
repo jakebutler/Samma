@@ -490,9 +490,6 @@ class WindowManager {
   }
 
   _setResizedMainWindowBounds(bounds) {
-    // A Windows shape measured at the old size would cover the wrong part of
-    // the resized window, or none of it, until the resize event clears it.
-    if (process.platform === "win32") this._win32MainWindowShape().prepareResize(bounds);
     this.mainWindow.setBounds(bounds);
   }
 
@@ -1931,14 +1928,6 @@ class WindowManager {
             win.isVisible() && !win.isMinimized()
           );
         });
-      }
-    }
-
-    if (process.platform === "win32") {
-      const shape = this._win32MainWindowShape();
-      win.on("hide", () => shape.set(null));
-      for (const event of ["resize", "move"]) {
-        win.on(event, shape.revalidate);
       }
     }
 

@@ -2,7 +2,6 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const Module = require("node:module");
 const { EventEmitter } = require("node:events");
-let applyInputRegion;
 
 // Load the real WindowManager with the module surface it touches at require
 // time. setMainWindowInteractivity only reads `this.mainWindow`, so the tests
@@ -28,10 +27,7 @@ Module._load = function loadWindowManagerWithStubs(request, parent, isMain) {
   }
   if (request === "./linuxWindowInputRegion") {
     return {
-      createLinuxWindowInputRegion: () => ({
-        set: (region) => applyInputRegion(region),
-        stop: () => undefined,
-      }),
+      createLinuxWindowInputRegion: () => ({ set: () => undefined, stop: () => undefined }),
     };
   }
   if (request === "./hotkeyManager") return class {};
@@ -198,4 +194,3 @@ test("Linux native visibility reports hide, show, minimize and restore to the re
     Object.defineProperty(process, "platform", original);
   }
 });
-
