@@ -3,6 +3,7 @@
 //
 //   npm run eval:transcription                 # fixtures only (offline, safe for PR CI)
 //   npm run eval:transcription -- --suite=ami  # pinned AMI meetings (needs eval:fetch-datasets first)
+//   npm run eval:transcription -- --suite=icsi # pinned ICSI meetings (needs eval:fetch-datasets first)
 //   npm run eval:transcription -- --suite=all
 //   npm run eval:transcription -- --hypothesis-dir=<dir> [--out=report.json]
 //
@@ -23,12 +24,16 @@ const { readTranscript } = require("./lib/gold");
 const { buildNoiseHypothesis } = require("./lib/perturb");
 const { FIXTURE_SPECS, buildFixture } = require("./lib/fixtures");
 const { AMI_MEETINGS } = require("./lib/ami-pins");
+const { ICSI_MEETINGS } = require("./lib/icsi-pins");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const FIXTURES_DIR = path.join(REPO_ROOT, "eval", "fixtures");
 const AMI_DATA_DIR = path.join(REPO_ROOT, "eval", "data", "ami");
 const AMI_AUDIO_DIR = path.join(AMI_DATA_DIR, "audio");
 const AMI_REFERENCES_DIR = path.join(AMI_DATA_DIR, "references");
+const ICSI_DATA_DIR = path.join(REPO_ROOT, "eval", "data", "icsi");
+const ICSI_AUDIO_DIR = path.join(ICSI_DATA_DIR, "audio");
+const ICSI_REFERENCES_DIR = path.join(ICSI_DATA_DIR, "references");
 
 /**
  * @typedef {{ caseId: string, audioPath: string | null, gold: object }} EvalCase
@@ -36,7 +41,7 @@ const AMI_REFERENCES_DIR = path.join(AMI_DATA_DIR, "references");
 
 /**
  * @param {string[]} argv
- * @returns {{ suite: "fixtures" | "ami" | "all", hypothesisDir: string | null, collarSec: number, out: string | null }}
+ * @returns {{ suite: "fixtures" | "ami" | "icsi" | "all", hypothesisDir: string | null, collarSec: number, out: string | null }}
  */
 function parseArgs(argv) {
   const args = { suite: "fixtures", hypothesisDir: null, collarSec: 0.25, out: null };
@@ -83,6 +88,20 @@ function loadAmiCases() {
     if (!fs.existsSync(audioPath) || !fs.existsSync(transcriptPath)) {
       throw new Error(
         `AMI data for ${pin.meeting} not found — run npm run eval:fetch-datasets first (needs network)`,
+      );
+    }
+    return { caseId: pin.meeting, audioPath, gold: readTranscript(transcriptPath) };
+  });
+}
+
+/** @returns {EvalCase[]} */
+function loadIcsiCases() {
+  return ICSI_MEETINGS.map((pin) => {
+    const audioPath = path.join(ICSI_AUDIO_DIR, `${pin.meeting}.interaction.wav`);
+    const transcriptPath = path.join(ICSI_REFERENCES_DIR, pin.meeting, "transcript.json");
+    if (!fs.existsSync(audioPath) || !fs.existsSync(transcriptPath)) {
+      throw new Error(
+        `ICSI data for ${pin.meeting} not found — run npm run eval:fetch-datasets first (needs network)`,
       );
     }
     return { caseId: pin.meeting, audioPath, gold: readTranscript(transcriptPath) };
@@ -149,14 +168,15 @@ function round3(value) {
 
 function main() {
   const args = parseArgs(process.argv.slice(2));
-  const suites = args.suite === "all" ? ["fixtures", "ami"] : [args.suite];
+  const suites = args.suite === "all" ? ["fixtures", "ami", "icsi"] : [args.suite];
   /** @type {EvalCase[]} */
   let cases = [];
   try {
     for (const suite of suites) {
       if (suite === "fixtures") cases = cases.concat(loadFixtureCases());
       else if (suite === "ami") cases = cases.concat(loadAmiCases());
-      else throw new Error(`unknown suite "${suite}" (fixtures | ami | all)`);
+      else if (suite === "icsi") cases = cases.concat(loadIcsiCases());
+      else throw new Error(`unknown suite "${suite}" (fixtures | ami | icsi | all)`);
     }
   } catch (error) {
     console.error(error.message);
