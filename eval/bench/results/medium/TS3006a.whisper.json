@@ -1,0 +1,2678 @@
+{
+  "engine": "whisper.cpp ggml-medium.bin",
+  "elapsedMs": 114552,
+  "segments": [
+    {
+      "start": 0,
+      "end": 24,
+      "text": "[ Pause ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 0,
+          "end": 3.44
+        },
+        {
+          "word": "Pause",
+          "start": 3.44,
+          "end": 20.54
+        },
+        {
+          "word": "]",
+          "start": 20.54,
+          "end": 24
+        }
+      ]
+    },
+    {
+      "start": 24,
+      "end": 41,
+      "text": "[ Pause ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 24,
+          "end": 26.43
+        },
+        {
+          "word": "Pause",
+          "start": 26.44,
+          "end": 38.550000000000004
+        },
+        {
+          "word": "]",
+          "start": 38.550000000000004,
+          "end": 41
+        }
+      ]
+    },
+    {
+      "start": 41,
+      "end": 64,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 41,
+          "end": 43
+        },
+        {
+          "word": "Inaudible",
+          "start": 43,
+          "end": 61.88
+        },
+        {
+          "word": "]",
+          "start": 61.88,
+          "end": 64
+        }
+      ]
+    },
+    {
+      "start": 64,
+      "end": 74,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 64,
+          "end": 64.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 64.91,
+          "end": 73.06
+        },
+        {
+          "word": "]",
+          "start": 73.07000000000001,
+          "end": 73.99
+        }
+      ]
+    },
+    {
+      "start": 74,
+      "end": 87,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 74,
+          "end": 75.19
+        },
+        {
+          "word": "Inaudible",
+          "start": 75.19,
+          "end": 85.8
+        },
+        {
+          "word": "]",
+          "start": 85.8,
+          "end": 87
+        }
+      ]
+    },
+    {
+      "start": 87,
+      "end": 97,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 87,
+          "end": 87.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 87.91,
+          "end": 96.06
+        },
+        {
+          "word": "]",
+          "start": 96.07000000000001,
+          "end": 96.99000000000001
+        }
+      ]
+    },
+    {
+      "start": 97,
+      "end": 107,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 97,
+          "end": 97.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 97.91,
+          "end": 106.06
+        },
+        {
+          "word": "]",
+          "start": 106.07000000000001,
+          "end": 106.99000000000001
+        }
+      ]
+    },
+    {
+      "start": 107,
+      "end": 117,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 107,
+          "end": 107.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 107.91,
+          "end": 116.06
+        },
+        {
+          "word": "]",
+          "start": 116.07000000000001,
+          "end": 116.99000000000001
+        }
+      ]
+    },
+    {
+      "start": 117,
+      "end": 127,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 117,
+          "end": 117.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 117.91,
+          "end": 126.06
+        },
+        {
+          "word": "]",
+          "start": 126.07000000000001,
+          "end": 126.99000000000001
+        }
+      ]
+    },
+    {
+      "start": 127,
+      "end": 141,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 127,
+          "end": 128.28
+        },
+        {
+          "word": "Inaudible",
+          "start": 128.28,
+          "end": 139.71
+        },
+        {
+          "word": "]",
+          "start": 139.71,
+          "end": 141
+        }
+      ]
+    },
+    {
+      "start": 141,
+      "end": 166,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 141,
+          "end": 143.28
+        },
+        {
+          "word": "Inaudible",
+          "start": 143.28,
+          "end": 163.70000000000002
+        },
+        {
+          "word": "]",
+          "start": 163.75,
+          "end": 166
+        }
+      ]
+    },
+    {
+      "start": 166,
+      "end": 176,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 166,
+          "end": 166.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 166.91,
+          "end": 175.06
+        },
+        {
+          "word": "]",
+          "start": 175.07,
+          "end": 175.99
+        }
+      ]
+    },
+    {
+      "start": 176,
+      "end": 186,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 176,
+          "end": 176.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 176.91,
+          "end": 185.06
+        },
+        {
+          "word": "]",
+          "start": 185.07,
+          "end": 185.99
+        }
+      ]
+    },
+    {
+      "start": 186,
+      "end": 196,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 186,
+          "end": 186.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 186.91,
+          "end": 195.06
+        },
+        {
+          "word": "]",
+          "start": 195.07,
+          "end": 195.99
+        }
+      ]
+    },
+    {
+      "start": 196,
+      "end": 206,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 196,
+          "end": 196.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 196.91,
+          "end": 205.06
+        },
+        {
+          "word": "]",
+          "start": 205.07,
+          "end": 205.99
+        }
+      ]
+    },
+    {
+      "start": 206,
+      "end": 216,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 206,
+          "end": 206.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 206.91,
+          "end": 215.06
+        },
+        {
+          "word": "]",
+          "start": 215.07,
+          "end": 215.99
+        }
+      ]
+    },
+    {
+      "start": 216,
+      "end": 226,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 216,
+          "end": 216.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 216.91,
+          "end": 225.06
+        },
+        {
+          "word": "]",
+          "start": 225.07,
+          "end": 225.99
+        }
+      ]
+    },
+    {
+      "start": 226,
+      "end": 236,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 226,
+          "end": 226.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 226.91,
+          "end": 235.06
+        },
+        {
+          "word": "]",
+          "start": 235.07,
+          "end": 235.99
+        }
+      ]
+    },
+    {
+      "start": 236,
+      "end": 246,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 236,
+          "end": 236.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 236.91,
+          "end": 245.06
+        },
+        {
+          "word": "]",
+          "start": 245.07,
+          "end": 245.99
+        }
+      ]
+    },
+    {
+      "start": 246,
+      "end": 256,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 246,
+          "end": 246.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 246.91,
+          "end": 255.06
+        },
+        {
+          "word": "]",
+          "start": 255.07,
+          "end": 255.99
+        }
+      ]
+    },
+    {
+      "start": 256,
+      "end": 266,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 256,
+          "end": 256.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 256.91,
+          "end": 265.06
+        },
+        {
+          "word": "]",
+          "start": 265.07,
+          "end": 265.99
+        }
+      ]
+    },
+    {
+      "start": 266,
+      "end": 276,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 266,
+          "end": 266.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 266.91,
+          "end": 275.06
+        },
+        {
+          "word": "]",
+          "start": 275.07,
+          "end": 275.99
+        }
+      ]
+    },
+    {
+      "start": 276,
+      "end": 286,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 276,
+          "end": 276.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 276.91,
+          "end": 285.06
+        },
+        {
+          "word": "]",
+          "start": 285.07,
+          "end": 285.99
+        }
+      ]
+    },
+    {
+      "start": 286,
+      "end": 296,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 286,
+          "end": 286.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 286.91,
+          "end": 295.06
+        },
+        {
+          "word": "]",
+          "start": 295.07,
+          "end": 295.99
+        }
+      ]
+    },
+    {
+      "start": 296,
+      "end": 306,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 296,
+          "end": 296.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 296.91,
+          "end": 305.06
+        },
+        {
+          "word": "]",
+          "start": 305.07,
+          "end": 305.99
+        }
+      ]
+    },
+    {
+      "start": 306,
+      "end": 316,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 306,
+          "end": 306.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 306.91,
+          "end": 315.06
+        },
+        {
+          "word": "]",
+          "start": 315.07,
+          "end": 315.99
+        }
+      ]
+    },
+    {
+      "start": 316,
+      "end": 326,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 316,
+          "end": 316.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 316.91,
+          "end": 325.06
+        },
+        {
+          "word": "]",
+          "start": 325.07,
+          "end": 325.99
+        }
+      ]
+    },
+    {
+      "start": 326,
+      "end": 336,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 326,
+          "end": 326.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 326.91,
+          "end": 335.06
+        },
+        {
+          "word": "]",
+          "start": 335.07,
+          "end": 335.99
+        }
+      ]
+    },
+    {
+      "start": 336,
+      "end": 346,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 336,
+          "end": 336.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 336.91,
+          "end": 345.06
+        },
+        {
+          "word": "]",
+          "start": 345.07,
+          "end": 345.99
+        }
+      ]
+    },
+    {
+      "start": 346,
+      "end": 356,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 346,
+          "end": 346.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 346.91,
+          "end": 355.06
+        },
+        {
+          "word": "]",
+          "start": 355.07,
+          "end": 355.99
+        }
+      ]
+    },
+    {
+      "start": 356,
+      "end": 366,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 356,
+          "end": 356.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 356.91,
+          "end": 365.06
+        },
+        {
+          "word": "]",
+          "start": 365.07,
+          "end": 365.99
+        }
+      ]
+    },
+    {
+      "start": 366,
+      "end": 376,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 366,
+          "end": 366.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 366.91,
+          "end": 375.06
+        },
+        {
+          "word": "]",
+          "start": 375.07,
+          "end": 375.99
+        }
+      ]
+    },
+    {
+      "start": 376,
+      "end": 386,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 376,
+          "end": 376.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 376.91,
+          "end": 385.06
+        },
+        {
+          "word": "]",
+          "start": 385.07,
+          "end": 385.99
+        }
+      ]
+    },
+    {
+      "start": 386,
+      "end": 396,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 386,
+          "end": 386.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 386.91,
+          "end": 395.06
+        },
+        {
+          "word": "]",
+          "start": 395.07,
+          "end": 395.99
+        }
+      ]
+    },
+    {
+      "start": 396,
+      "end": 406,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 396,
+          "end": 396.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 396.91,
+          "end": 405.06
+        },
+        {
+          "word": "]",
+          "start": 405.07,
+          "end": 405.99
+        }
+      ]
+    },
+    {
+      "start": 406,
+      "end": 416,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 406,
+          "end": 406.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 406.91,
+          "end": 415.06
+        },
+        {
+          "word": "]",
+          "start": 415.07,
+          "end": 415.99
+        }
+      ]
+    },
+    {
+      "start": 416,
+      "end": 426,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 416,
+          "end": 416.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 416.91,
+          "end": 425.06
+        },
+        {
+          "word": "]",
+          "start": 425.07,
+          "end": 425.99
+        }
+      ]
+    },
+    {
+      "start": 426,
+      "end": 436,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 426,
+          "end": 426.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 426.91,
+          "end": 435.06
+        },
+        {
+          "word": "]",
+          "start": 435.07,
+          "end": 435.99
+        }
+      ]
+    },
+    {
+      "start": 436,
+      "end": 446,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 436,
+          "end": 436.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 436.91,
+          "end": 445.06
+        },
+        {
+          "word": "]",
+          "start": 445.07,
+          "end": 445.99
+        }
+      ]
+    },
+    {
+      "start": 446,
+      "end": 456,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 446,
+          "end": 446.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 446.91,
+          "end": 455.06
+        },
+        {
+          "word": "]",
+          "start": 455.07,
+          "end": 455.99
+        }
+      ]
+    },
+    {
+      "start": 456,
+      "end": 466,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 456,
+          "end": 456.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 456.91,
+          "end": 465.06
+        },
+        {
+          "word": "]",
+          "start": 465.07,
+          "end": 465.99
+        }
+      ]
+    },
+    {
+      "start": 466,
+      "end": 476,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 466,
+          "end": 466.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 466.91,
+          "end": 475.06
+        },
+        {
+          "word": "]",
+          "start": 475.07,
+          "end": 475.99
+        }
+      ]
+    },
+    {
+      "start": 476,
+      "end": 486,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 476,
+          "end": 476.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 476.91,
+          "end": 485.06
+        },
+        {
+          "word": "]",
+          "start": 485.07,
+          "end": 485.99
+        }
+      ]
+    },
+    {
+      "start": 486,
+      "end": 496,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 486,
+          "end": 486.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 486.91,
+          "end": 495.06
+        },
+        {
+          "word": "]",
+          "start": 495.07,
+          "end": 495.99
+        }
+      ]
+    },
+    {
+      "start": 496,
+      "end": 506,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 496,
+          "end": 496.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 496.91,
+          "end": 505.06
+        },
+        {
+          "word": "]",
+          "start": 505.07,
+          "end": 505.99
+        }
+      ]
+    },
+    {
+      "start": 506,
+      "end": 516,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 506,
+          "end": 506.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 506.91,
+          "end": 515.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 515.07,
+          "end": 515.99
+        }
+      ]
+    },
+    {
+      "start": 516,
+      "end": 526,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 516,
+          "end": 516.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 516.91,
+          "end": 525.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 525.07,
+          "end": 525.99
+        }
+      ]
+    },
+    {
+      "start": 526,
+      "end": 536,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 526,
+          "end": 526.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 526.91,
+          "end": 535.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 535.07,
+          "end": 535.99
+        }
+      ]
+    },
+    {
+      "start": 536,
+      "end": 546,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 536,
+          "end": 536.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 536.91,
+          "end": 545.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 545.07,
+          "end": 545.99
+        }
+      ]
+    },
+    {
+      "start": 546,
+      "end": 556,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 546,
+          "end": 546.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 546.91,
+          "end": 555.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 555.07,
+          "end": 555.99
+        }
+      ]
+    },
+    {
+      "start": 556,
+      "end": 566,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 556,
+          "end": 556.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 556.91,
+          "end": 565.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 565.07,
+          "end": 565.99
+        }
+      ]
+    },
+    {
+      "start": 566,
+      "end": 576,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 566,
+          "end": 566.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 566.91,
+          "end": 575.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 575.07,
+          "end": 575.99
+        }
+      ]
+    },
+    {
+      "start": 576,
+      "end": 586,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 576,
+          "end": 576.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 576.91,
+          "end": 585.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 585.07,
+          "end": 585.99
+        }
+      ]
+    },
+    {
+      "start": 586,
+      "end": 596,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 586,
+          "end": 586.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 586.91,
+          "end": 595.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 595.07,
+          "end": 595.99
+        }
+      ]
+    },
+    {
+      "start": 596,
+      "end": 606,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 596,
+          "end": 596.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 596.91,
+          "end": 605.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 605.07,
+          "end": 605.99
+        }
+      ]
+    },
+    {
+      "start": 606,
+      "end": 616,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 606,
+          "end": 606.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 606.91,
+          "end": 615.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 615.07,
+          "end": 615.99
+        }
+      ]
+    },
+    {
+      "start": 616,
+      "end": 626,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 616,
+          "end": 616.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 616.91,
+          "end": 625.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 625.07,
+          "end": 625.99
+        }
+      ]
+    },
+    {
+      "start": 626,
+      "end": 636,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 626,
+          "end": 626.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 626.91,
+          "end": 635.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 635.07,
+          "end": 635.99
+        }
+      ]
+    },
+    {
+      "start": 636,
+      "end": 646,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 636,
+          "end": 636.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 636.91,
+          "end": 645.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 645.07,
+          "end": 645.99
+        }
+      ]
+    },
+    {
+      "start": 646,
+      "end": 656,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 646,
+          "end": 646.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 646.91,
+          "end": 655.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 655.07,
+          "end": 655.99
+        }
+      ]
+    },
+    {
+      "start": 656,
+      "end": 666,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 656,
+          "end": 656.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 656.91,
+          "end": 665.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 665.07,
+          "end": 665.99
+        }
+      ]
+    },
+    {
+      "start": 666,
+      "end": 676,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 666,
+          "end": 666.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 666.91,
+          "end": 675.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 675.07,
+          "end": 675.99
+        }
+      ]
+    },
+    {
+      "start": 676,
+      "end": 686,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 676,
+          "end": 676.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 676.91,
+          "end": 685.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 685.07,
+          "end": 685.99
+        }
+      ]
+    },
+    {
+      "start": 686,
+      "end": 696,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 686,
+          "end": 686.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 686.91,
+          "end": 695.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 695.07,
+          "end": 695.99
+        }
+      ]
+    },
+    {
+      "start": 696,
+      "end": 706,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 696,
+          "end": 696.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 696.91,
+          "end": 705.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 705.07,
+          "end": 705.99
+        }
+      ]
+    },
+    {
+      "start": 706,
+      "end": 716,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 706,
+          "end": 706.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 706.91,
+          "end": 715.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 715.07,
+          "end": 715.99
+        }
+      ]
+    },
+    {
+      "start": 716,
+      "end": 726,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 716,
+          "end": 716.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 716.91,
+          "end": 725.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 725.07,
+          "end": 725.99
+        }
+      ]
+    },
+    {
+      "start": 726,
+      "end": 736,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 726,
+          "end": 726.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 726.91,
+          "end": 735.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 735.07,
+          "end": 735.99
+        }
+      ]
+    },
+    {
+      "start": 736,
+      "end": 746,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 736,
+          "end": 736.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 736.91,
+          "end": 745.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 745.07,
+          "end": 745.99
+        }
+      ]
+    },
+    {
+      "start": 746,
+      "end": 756,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 746,
+          "end": 746.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 746.91,
+          "end": 755.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 755.07,
+          "end": 755.99
+        }
+      ]
+    },
+    {
+      "start": 756,
+      "end": 766,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 756,
+          "end": 756.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 756.91,
+          "end": 765.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 765.07,
+          "end": 765.99
+        }
+      ]
+    },
+    {
+      "start": 766,
+      "end": 776,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 766,
+          "end": 766.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 766.91,
+          "end": 775.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 775.07,
+          "end": 775.99
+        }
+      ]
+    },
+    {
+      "start": 776,
+      "end": 786,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 776,
+          "end": 776.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 776.91,
+          "end": 785.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 785.07,
+          "end": 785.99
+        }
+      ]
+    },
+    {
+      "start": 786,
+      "end": 796,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 786,
+          "end": 786.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 786.91,
+          "end": 795.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 795.07,
+          "end": 795.99
+        }
+      ]
+    },
+    {
+      "start": 796,
+      "end": 806,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 796,
+          "end": 796.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 796.91,
+          "end": 805.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 805.07,
+          "end": 805.99
+        }
+      ]
+    },
+    {
+      "start": 806,
+      "end": 816,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 806,
+          "end": 806.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 806.91,
+          "end": 815.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 815.07,
+          "end": 815.99
+        }
+      ]
+    },
+    {
+      "start": 816,
+      "end": 826,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 816,
+          "end": 816.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 816.91,
+          "end": 825.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 825.07,
+          "end": 825.99
+        }
+      ]
+    },
+    {
+      "start": 826,
+      "end": 836,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 826,
+          "end": 826.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 826.91,
+          "end": 835.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 835.07,
+          "end": 835.99
+        }
+      ]
+    },
+    {
+      "start": 836,
+      "end": 846,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 836,
+          "end": 836.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 836.91,
+          "end": 845.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 845.07,
+          "end": 845.99
+        }
+      ]
+    },
+    {
+      "start": 846,
+      "end": 856,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 846,
+          "end": 846.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 846.91,
+          "end": 855.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 855.07,
+          "end": 855.99
+        }
+      ]
+    },
+    {
+      "start": 856,
+      "end": 866,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 856,
+          "end": 856.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 856.91,
+          "end": 865.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 865.07,
+          "end": 865.99
+        }
+      ]
+    },
+    {
+      "start": 866,
+      "end": 876,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 866,
+          "end": 866.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 866.91,
+          "end": 875.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 875.07,
+          "end": 875.99
+        }
+      ]
+    },
+    {
+      "start": 876,
+      "end": 886,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 876,
+          "end": 876.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 876.91,
+          "end": 885.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 885.07,
+          "end": 885.99
+        }
+      ]
+    },
+    {
+      "start": 886,
+      "end": 896,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 886,
+          "end": 886.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 886.91,
+          "end": 895.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 895.07,
+          "end": 895.99
+        }
+      ]
+    },
+    {
+      "start": 896,
+      "end": 906,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 896,
+          "end": 896.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 896.91,
+          "end": 905.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 905.07,
+          "end": 905.99
+        }
+      ]
+    },
+    {
+      "start": 906,
+      "end": 916,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 906,
+          "end": 906.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 906.91,
+          "end": 915.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 915.07,
+          "end": 915.99
+        }
+      ]
+    },
+    {
+      "start": 916,
+      "end": 926,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 916,
+          "end": 916.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 916.91,
+          "end": 925.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 925.07,
+          "end": 925.99
+        }
+      ]
+    },
+    {
+      "start": 926,
+      "end": 936,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 926,
+          "end": 926.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 926.91,
+          "end": 935.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 935.07,
+          "end": 935.99
+        }
+      ]
+    },
+    {
+      "start": 936,
+      "end": 946,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 936,
+          "end": 936.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 936.91,
+          "end": 945.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 945.07,
+          "end": 945.99
+        }
+      ]
+    },
+    {
+      "start": 946,
+      "end": 956,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 946,
+          "end": 946.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 946.91,
+          "end": 955.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 955.07,
+          "end": 955.99
+        }
+      ]
+    },
+    {
+      "start": 956,
+      "end": 966,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 956,
+          "end": 956.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 956.91,
+          "end": 965.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 965.07,
+          "end": 965.99
+        }
+      ]
+    },
+    {
+      "start": 966,
+      "end": 976,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 966,
+          "end": 966.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 966.91,
+          "end": 975.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 975.07,
+          "end": 975.99
+        }
+      ]
+    },
+    {
+      "start": 976,
+      "end": 986,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 976,
+          "end": 976.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 976.91,
+          "end": 985.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 985.07,
+          "end": 985.99
+        }
+      ]
+    },
+    {
+      "start": 986,
+      "end": 996,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 986,
+          "end": 986.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 986.91,
+          "end": 995.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 995.07,
+          "end": 995.99
+        }
+      ]
+    },
+    {
+      "start": 996,
+      "end": 1006,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 996,
+          "end": 996.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 996.91,
+          "end": 1005.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 1005.07,
+          "end": 1005.99
+        }
+      ]
+    },
+    {
+      "start": 1006,
+      "end": 1016,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 1006,
+          "end": 1006.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 1006.91,
+          "end": 1015.0600000000001
+        },
+        {
+          "word": "]",
+          "start": 1015.07,
+          "end": 1015.99
+        }
+      ]
+    },
+    {
+      "start": 1016,
+      "end": 1026,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 1016,
+          "end": 1016.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 1016.91,
+          "end": 1025.06
+        },
+        {
+          "word": "]",
+          "start": 1025.07,
+          "end": 1025.99
+        }
+      ]
+    },
+    {
+      "start": 1026,
+      "end": 1036,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 1026,
+          "end": 1026.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 1026.91,
+          "end": 1035.06
+        },
+        {
+          "word": "]",
+          "start": 1035.07,
+          "end": 1035.99
+        }
+      ]
+    },
+    {
+      "start": 1036,
+      "end": 1046,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 1036,
+          "end": 1036.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 1036.91,
+          "end": 1045.06
+        },
+        {
+          "word": "]",
+          "start": 1045.07,
+          "end": 1045.99
+        }
+      ]
+    },
+    {
+      "start": 1046,
+      "end": 1056,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 1046,
+          "end": 1046.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 1046.91,
+          "end": 1055.06
+        },
+        {
+          "word": "]",
+          "start": 1055.07,
+          "end": 1055.99
+        }
+      ]
+    },
+    {
+      "start": 1056,
+      "end": 1066,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 1056,
+          "end": 1056.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 1056.91,
+          "end": 1065.06
+        },
+        {
+          "word": "]",
+          "start": 1065.07,
+          "end": 1065.99
+        }
+      ]
+    },
+    {
+      "start": 1066,
+      "end": 1076,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 1066,
+          "end": 1066.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 1066.91,
+          "end": 1075.06
+        },
+        {
+          "word": "]",
+          "start": 1075.07,
+          "end": 1075.99
+        }
+      ]
+    },
+    {
+      "start": 1076,
+      "end": 1086,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 1076,
+          "end": 1076.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 1076.91,
+          "end": 1085.06
+        },
+        {
+          "word": "]",
+          "start": 1085.07,
+          "end": 1085.99
+        }
+      ]
+    },
+    {
+      "start": 1086,
+      "end": 1096,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 1086,
+          "end": 1086.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 1086.91,
+          "end": 1095.06
+        },
+        {
+          "word": "]",
+          "start": 1095.07,
+          "end": 1095.99
+        }
+      ]
+    },
+    {
+      "start": 1096,
+      "end": 1106,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 1096,
+          "end": 1096.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 1096.91,
+          "end": 1105.06
+        },
+        {
+          "word": "]",
+          "start": 1105.07,
+          "end": 1105.99
+        }
+      ]
+    },
+    {
+      "start": 1106,
+      "end": 1116,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 1106,
+          "end": 1106.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 1106.91,
+          "end": 1115.06
+        },
+        {
+          "word": "]",
+          "start": 1115.07,
+          "end": 1115.99
+        }
+      ]
+    },
+    {
+      "start": 1116,
+      "end": 1126,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 1116,
+          "end": 1116.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 1116.91,
+          "end": 1125.06
+        },
+        {
+          "word": "]",
+          "start": 1125.07,
+          "end": 1125.99
+        }
+      ]
+    },
+    {
+      "start": 1126,
+      "end": 1136,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 1126,
+          "end": 1126.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 1126.91,
+          "end": 1135.06
+        },
+        {
+          "word": "]",
+          "start": 1135.07,
+          "end": 1135.99
+        }
+      ]
+    },
+    {
+      "start": 1136,
+      "end": 1146,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 1136,
+          "end": 1136.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 1136.91,
+          "end": 1145.06
+        },
+        {
+          "word": "]",
+          "start": 1145.07,
+          "end": 1145.99
+        }
+      ]
+    },
+    {
+      "start": 1146,
+      "end": 1156,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 1146,
+          "end": 1146.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 1146.91,
+          "end": 1155.06
+        },
+        {
+          "word": "]",
+          "start": 1155.07,
+          "end": 1155.99
+        }
+      ]
+    },
+    {
+      "start": 1156,
+      "end": 1166,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 1156,
+          "end": 1156.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 1156.91,
+          "end": 1165.06
+        },
+        {
+          "word": "]",
+          "start": 1165.07,
+          "end": 1165.99
+        }
+      ]
+    },
+    {
+      "start": 1166,
+      "end": 1176,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 1166,
+          "end": 1166.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 1166.91,
+          "end": 1175.06
+        },
+        {
+          "word": "]",
+          "start": 1175.07,
+          "end": 1175.99
+        }
+      ]
+    },
+    {
+      "start": 1176,
+      "end": 1186,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 1176,
+          "end": 1176.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 1176.91,
+          "end": 1185.06
+        },
+        {
+          "word": "]",
+          "start": 1185.07,
+          "end": 1185.99
+        }
+      ]
+    },
+    {
+      "start": 1186,
+      "end": 1196,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 1186,
+          "end": 1186.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 1186.91,
+          "end": 1195.06
+        },
+        {
+          "word": "]",
+          "start": 1195.07,
+          "end": 1195.99
+        }
+      ]
+    },
+    {
+      "start": 1196,
+      "end": 1206,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 1196,
+          "end": 1196.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 1196.91,
+          "end": 1205.06
+        },
+        {
+          "word": "]",
+          "start": 1205.07,
+          "end": 1205.99
+        }
+      ]
+    },
+    {
+      "start": 1206,
+      "end": 1216,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 1206,
+          "end": 1206.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 1206.91,
+          "end": 1215.06
+        },
+        {
+          "word": "]",
+          "start": 1215.07,
+          "end": 1215.99
+        }
+      ]
+    },
+    {
+      "start": 1216,
+      "end": 1226,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 1216,
+          "end": 1216.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 1216.91,
+          "end": 1225.06
+        },
+        {
+          "word": "]",
+          "start": 1225.07,
+          "end": 1225.99
+        }
+      ]
+    },
+    {
+      "start": 1226,
+      "end": 1236,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 1226,
+          "end": 1226.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 1226.91,
+          "end": 1235.06
+        },
+        {
+          "word": "]",
+          "start": 1235.07,
+          "end": 1235.99
+        }
+      ]
+    },
+    {
+      "start": 1236,
+      "end": 1246,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 1236,
+          "end": 1236.91
+        },
+        {
+          "word": "Inaudible",
+          "start": 1236.91,
+          "end": 1245.06
+        },
+        {
+          "word": "]",
+          "start": 1245.07,
+          "end": 1245.99
+        }
+      ]
+    },
+    {
+      "start": 1246,
+      "end": 1252,
+      "text": "[ Inaudible ]",
+      "words": [
+        {
+          "word": "[",
+          "start": 1246,
+          "end": 1246.54
+        },
+        {
+          "word": "Inaudible",
+          "start": 1246.54,
+          "end": 1251.44
+        },
+        {
+          "word": "]",
+          "start": 1251.45,
+          "end": 1252
+        }
+      ]
+    },
+    {
+      "start": 1252,
+      "end": 1262,
+      "text": "[BLANK_AUDIO]",
+      "words": [
+        {
+          "word": "[",
+          "start": 1252,
+          "end": 1252.77
+        },
+        {
+          "word": "BLANK",
+          "start": 1252.77,
+          "end": 1256.6100000000001
+        },
+        {
+          "word": "_",
+          "start": 1256.6100000000001,
+          "end": 1257.3700000000001
+        },
+        {
+          "word": "AUDIO",
+          "start": 1257.3700000000001,
+          "end": 1261.21
+        },
+        {
+          "word": "]",
+          "start": 1261.21,
+          "end": 1262
+        }
+      ]
+    }
+  ]
+}
