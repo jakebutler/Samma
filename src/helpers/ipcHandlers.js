@@ -3919,7 +3919,7 @@ class IPCHandlers {
               : this.databaseManager.getPrivateSpaceId(toWorkspaceId);
           broadcastToWindows("space-synced", this.databaseManager.getSpace(targetId));
         }
-        if (moved.notes > 0) return { success: true, ...moved };
+        return { success: true, ...moved };
       }
     );
 

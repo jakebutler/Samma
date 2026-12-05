@@ -190,7 +190,8 @@ test("db-move-device-notes broadcasts after a move", async () => {
     ["device-notes-changed", undefined],
   ]);
   assert.equal(calls.notesMoved, 1);
-  assert.equal(calls.vectors, 1);
+  // Vector search is deleted (Qdrant removed): a move purges no vectors.
+  assert.equal(calls.vectors, 0);
 });
 
 test("db-move-device-notes with nothing moved broadcasts nothing", async () => {
@@ -231,7 +232,7 @@ test("db-resolve-stand-in-ownership broadcasts only when claimed", async () => {
     ["device-notes-changed", undefined],
   ]);
   assert.equal(calls.notesMoved, 1);
-  assert.equal(calls.vectors, 1);
+  assert.equal(calls.vectors, 0);
 });
 
 test("db-resolve-stand-in-ownership keeps a claimed tombstone out of note-updated", async () => {
@@ -240,7 +241,7 @@ test("db-resolve-stand-in-ownership keeps a claimed tombstone out of note-update
   await invoke("db-resolve-stand-in-ownership", request);
   assert.deepEqual(sent, [["device-notes-changed", undefined]]);
   assert.equal(calls.notesMoved, 1);
-  assert.equal(calls.vectors, 1);
+  assert.equal(calls.vectors, 0);
 });
 
 test("db-resolve-stand-in-ownership refuses another account and malformed arguments", async () => {
