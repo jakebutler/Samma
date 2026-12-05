@@ -1,0 +1,6347 @@
+{
+  "engine": "whisper.cpp ggml-distil-large-v3.bin",
+  "elapsedMs": 79311,
+  "segments": [
+    {
+      "start": 0,
+      "end": 2.7600000000000002,
+      "text": "making a profit of 50 million euros.",
+      "words": [
+        {
+          "word": "making",
+          "start": 0.11,
+          "end": 0.45
+        },
+        {
+          "word": "a",
+          "start": 0.77,
+          "end": 0.8300000000000001
+        },
+        {
+          "word": "profit",
+          "start": 0.8300000000000001,
+          "end": 1.56
+        },
+        {
+          "word": "of",
+          "start": 1.56,
+          "end": 1.6600000000000001
+        },
+        {
+          "word": "50",
+          "start": 1.6600000000000001,
+          "end": 1.97
+        },
+        {
+          "word": "million",
+          "start": 1.97,
+          "end": 2.33
+        },
+        {
+          "word": "euros",
+          "start": 2.33,
+          "end": 2.59
+        },
+        {
+          "word": ".",
+          "start": 2.59,
+          "end": 2.71
+        }
+      ]
+    },
+    {
+      "start": 2.7600000000000002,
+      "end": 4.24,
+      "text": "Okay.",
+      "words": [
+        {
+          "word": "Okay",
+          "start": 2.87,
+          "end": 3.6
+        },
+        {
+          "word": ".",
+          "start": 3.6,
+          "end": 4.23
+        }
+      ]
+    },
+    {
+      "start": 4.24,
+      "end": 7.24,
+      "text": "So it's going to have to be pretty, to have trendy.",
+      "words": [
+        {
+          "word": "So",
+          "start": 4.3500000000000005,
+          "end": 4.42
+        },
+        {
+          "word": "it",
+          "start": 4.42,
+          "end": 4.6000000000000005
+        },
+        {
+          "word": "'s",
+          "start": 4.6000000000000005,
+          "end": 4.69
+        },
+        {
+          "word": "going",
+          "start": 5.01,
+          "end": 5.24
+        },
+        {
+          "word": "to",
+          "start": 5.25,
+          "end": 5.4
+        },
+        {
+          "word": "have",
+          "start": 5.47,
+          "end": 5.79
+        },
+        {
+          "word": "to",
+          "start": 5.79,
+          "end": 5.92
+        },
+        {
+          "word": "be",
+          "start": 6.04,
+          "end": 6.140000000000001
+        },
+        {
+          "word": "pretty",
+          "start": 6.15,
+          "end": 6.78
+        },
+        {
+          "word": ",",
+          "start": 6.78,
+          "end": 6.8100000000000005
+        },
+        {
+          "word": "to",
+          "start": 6.8100000000000005,
+          "end": 6.8500000000000005
+        },
+        {
+          "word": "have",
+          "start": 6.8500000000000005,
+          "end": 6.94
+        },
+        {
+          "word": "trendy",
+          "start": 6.94,
+          "end": 7.01
+        },
+        {
+          "word": ".",
+          "start": 7.140000000000001,
+          "end": 7.24
+        }
+      ]
+    },
+    {
+      "start": 7.24,
+      "end": 9.69,
+      "text": "The only remote controls I've used usually come with the",
+      "words": [
+        {
+          "word": "The",
+          "start": 7.3500000000000005,
+          "end": 7.41
+        },
+        {
+          "word": "only",
+          "start": 7.41,
+          "end": 7.640000000000001
+        },
+        {
+          "word": "remote",
+          "start": 7.640000000000001,
+          "end": 7.69
+        },
+        {
+          "word": "controls",
+          "start": 8.01,
+          "end": 8.4
+        },
+        {
+          "word": "I",
+          "start": 8.47,
+          "end": 8.49
+        },
+        {
+          "word": "'ve",
+          "start": 8.49,
+          "end": 8.67
+        },
+        {
+          "word": "used",
+          "start": 8.67,
+          "end": 8.92
+        },
+        {
+          "word": "usually",
+          "start": 9.040000000000001,
+          "end": 9.24
+        },
+        {
+          "word": "come",
+          "start": 9.24,
+          "end": 9.5
+        },
+        {
+          "word": "with",
+          "start": 9.5,
+          "end": 9.6
+        },
+        {
+          "word": "the",
+          "start": 9.6,
+          "end": 9.69
+        }
+      ]
+    },
+    {
+      "start": 9.69,
+      "end": 10.76,
+      "text": "television.",
+      "words": [
+        {
+          "word": "television",
+          "start": 9.69,
+          "end": 10.76
+        },
+        {
+          "word": ".",
+          "start": 10.76,
+          "end": 10.76
+        }
+      ]
+    },
+    {
+      "start": 10.76,
+      "end": 11.24,
+      "text": "Yeah.",
+      "words": [
+        {
+          "word": "Yeah",
+          "start": 10.870000000000001,
+          "end": 11.03
+        },
+        {
+          "word": ".",
+          "start": 11.03,
+          "end": 11.19
+        }
+      ]
+    },
+    {
+      "start": 11.24,
+      "end": 12.24,
+      "text": "Fairly basic.",
+      "words": [
+        {
+          "word": "Fair",
+          "start": 11.35,
+          "end": 11.52
+        },
+        {
+          "word": "ly",
+          "start": 11.52,
+          "end": 11.66
+        },
+        {
+          "word": "basic",
+          "start": 11.66,
+          "end": 11.69
+        },
+        {
+          "word": ".",
+          "start": 12.01,
+          "end": 12.24
+        }
+      ]
+    },
+    {
+      "start": 12.24,
+      "end": 13.24,
+      "text": "So.",
+      "words": [
+        {
+          "word": "So",
+          "start": 12.35,
+          "end": 12.64
+        },
+        {
+          "word": ".",
+          "start": 12.64,
+          "end": 13.24
+        }
+      ]
+    },
+    {
+      "start": 13.24,
+      "end": 14.76,
+      "text": "Yeah, I was thinking that as well.",
+      "words": [
+        {
+          "word": "Yeah",
+          "start": 13.35,
+          "end": 13.43
+        },
+        {
+          "word": ",",
+          "start": 13.43,
+          "end": 13.52
+        },
+        {
+          "word": "I",
+          "start": 13.52,
+          "end": 13.56
+        },
+        {
+          "word": "was",
+          "start": 13.56,
+          "end": 13.67
+        },
+        {
+          "word": "thinking",
+          "start": 14.01,
+          "end": 14.09
+        },
+        {
+          "word": "that",
+          "start": 14.09,
+          "end": 14.280000000000001
+        },
+        {
+          "word": "as",
+          "start": 14.280000000000001,
+          "end": 14.370000000000001
+        },
+        {
+          "word": "well",
+          "start": 14.370000000000001,
+          "end": 14.56
+        },
+        {
+          "word": ".",
+          "start": 14.56,
+          "end": 14.75
+        }
+      ]
+    },
+    {
+      "start": 14.76,
+      "end": 18.46,
+      "text": "I think the only ones that I've seen that you buy are the",
+      "words": [
+        {
+          "word": "I",
+          "start": 14.84,
+          "end": 14.84
+        },
+        {
+          "word": "think",
+          "start": 14.870000000000001,
+          "end": 15.19
+        },
+        {
+          "word": "the",
+          "start": 15.48,
+          "end": 15.48
+        },
+        {
+          "word": "only",
+          "start": 15.530000000000001,
+          "end": 15.8
+        },
+        {
+          "word": "ones",
+          "start": 15.8,
+          "end": 16.12
+        },
+        {
+          "word": "that",
+          "start": 16.12,
+          "end": 16.43
+        },
+        {
+          "word": "I",
+          "start": 16.43,
+          "end": 16.44
+        },
+        {
+          "word": "'ve",
+          "start": 16.56,
+          "end": 16.76
+        },
+        {
+          "word": "seen",
+          "start": 16.76,
+          "end": 17.1
+        },
+        {
+          "word": "that",
+          "start": 17.1,
+          "end": 17.43
+        },
+        {
+          "word": "you",
+          "start": 17.43,
+          "end": 17.53
+        },
+        {
+          "word": "buy",
+          "start": 17.78,
+          "end": 17.96
+        },
+        {
+          "word": "are",
+          "start": 18.16,
+          "end": 18.240000000000002
+        },
+        {
+          "word": "the",
+          "start": 18.240000000000002,
+          "end": 18.46
+        }
+      ]
+    },
+    {
+      "start": 18.46,
+      "end": 20.240000000000002,
+      "text": "sort of one for all type things.",
+      "words": [
+        {
+          "word": "sort",
+          "start": 18.46,
+          "end": 18.56
+        },
+        {
+          "word": "of",
+          "start": 18.77,
+          "end": 18.92
+        },
+        {
+          "word": "one",
+          "start": 18.92,
+          "end": 19.12
+        },
+        {
+          "word": "for",
+          "start": 19.12,
+          "end": 19.28
+        },
+        {
+          "word": "all",
+          "start": 19.32,
+          "end": 19.56
+        },
+        {
+          "word": "type",
+          "start": 19.650000000000002,
+          "end": 19.84
+        },
+        {
+          "word": "things",
+          "start": 19.84,
+          "end": 20.240000000000002
+        },
+        {
+          "word": ".",
+          "start": 20.240000000000002,
+          "end": 20.240000000000002
+        }
+      ]
+    },
+    {
+      "start": 20.240000000000002,
+      "end": 21.76,
+      "text": "Yeah, the universal ones.",
+      "words": [
+        {
+          "word": "Yeah",
+          "start": 20.35,
+          "end": 20.48
+        },
+        {
+          "word": ",",
+          "start": 20.48,
+          "end": 20.6
+        },
+        {
+          "word": "the",
+          "start": 20.6,
+          "end": 20.69
+        },
+        {
+          "word": "universal",
+          "start": 21.01,
+          "end": 21.32
+        },
+        {
+          "word": "ones",
+          "start": 21.32,
+          "end": 21.56
+        },
+        {
+          "word": ".",
+          "start": 21.56,
+          "end": 21.75
+        }
+      ]
+    },
+    {
+      "start": 21.76,
+      "end": 22.76,
+      "text": "Yeah.",
+      "words": [
+        {
+          "word": "Yeah",
+          "start": 21.87,
+          "end": 22.21
+        },
+        {
+          "word": ".",
+          "start": 22.53,
+          "end": 22.76
+        }
+      ]
+    },
+    {
+      "start": 22.76,
+      "end": 26.76,
+      "text": "So presumably that might be an idea to create interest.",
+      "words": [
+        {
+          "word": "So",
+          "start": 22.87,
+          "end": 22.900000000000002
+        },
+        {
+          "word": "presumably",
+          "start": 22.900000000000002,
+          "end": 23.6
+        },
+        {
+          "word": "that",
+          "start": 23.6,
+          "end": 23.88
+        },
+        {
+          "word": "might",
+          "start": 23.88,
+          "end": 24.22
+        },
+        {
+          "word": "be",
+          "start": 24.23,
+          "end": 24.35
+        },
+        {
+          "word": "an",
+          "start": 24.38,
+          "end": 24.44
+        },
+        {
+          "word": "idea",
+          "start": 24.560000000000002,
+          "end": 24.79
+        },
+        {
+          "word": "to",
+          "start": 24.79,
+          "end": 24.96
+        },
+        {
+          "word": "create",
+          "start": 24.96,
+          "end": 25.46
+        },
+        {
+          "word": "interest",
+          "start": 25.85,
+          "end": 26.43
+        },
+        {
+          "word": ".",
+          "start": 26.43,
+          "end": 26.560000000000002
+        }
+      ]
+    },
+    {
+      "start": 26.76,
+      "end": 29.98,
+      "text": "But to sell us 25, you need a lot of neat feature.",
+      "words": [
+        {
+          "word": "But",
+          "start": 26.87,
+          "end": 26.97
+        },
+        {
+          "word": "to",
+          "start": 26.97,
+          "end": 27.11
+        },
+        {
+          "word": "sell",
+          "start": 27.11,
+          "end": 27.21
+        },
+        {
+          "word": "us",
+          "start": 27.52,
+          "end": 27.52
+        },
+        {
+          "word": "25",
+          "start": 27.53,
+          "end": 27.92
+        },
+        {
+          "word": ",",
+          "start": 27.990000000000002,
+          "end": 28.060000000000002
+        },
+        {
+          "word": "you",
+          "start": 28.060000000000002,
+          "end": 28.26
+        },
+        {
+          "word": "need",
+          "start": 28.26,
+          "end": 28.44
+        },
+        {
+          "word": "a",
+          "start": 28.560000000000002,
+          "end": 28.61
+        },
+        {
+          "word": "lot",
+          "start": 28.61,
+          "end": 28.82
+        },
+        {
+          "word": "of",
+          "start": 28.82,
+          "end": 28.96
+        },
+        {
+          "word": "neat",
+          "start": 28.96,
+          "end": 29.23
+        },
+        {
+          "word": "feature",
+          "start": 29.23,
+          "end": 29.48
+        },
+        {
+          "word": ".",
+          "start": 29.78,
+          "end": 29.98
+        }
+      ]
+    },
+    {
+      "start": 30,
+      "end": 31,
+      "text": "Yeah.",
+      "words": [
+        {
+          "word": "Yeah",
+          "start": 30.11,
+          "end": 30.45
+        },
+        {
+          "word": ".",
+          "start": 30.77,
+          "end": 31
+        }
+      ]
+    },
+    {
+      "start": 31,
+      "end": 32,
+      "text": "Yeah.",
+      "words": [
+        {
+          "word": "Yeah",
+          "start": 31.11,
+          "end": 31.45
+        },
+        {
+          "word": ".",
+          "start": 31.77,
+          "end": 32
+        }
+      ]
+    },
+    {
+      "start": 32,
+      "end": 37.36,
+      "text": "Because I mean what the 25 euros is about, I know, 15",
+      "words": [
+        {
+          "word": "Because",
+          "start": 32.11,
+          "end": 32.45
+        },
+        {
+          "word": "I",
+          "start": 32.77,
+          "end": 32.81
+        },
+        {
+          "word": "mean",
+          "start": 32.81,
+          "end": 33.160000000000004
+        },
+        {
+          "word": "what",
+          "start": 33.230000000000004,
+          "end": 33.63
+        },
+        {
+          "word": "the",
+          "start": 33.63,
+          "end": 33.93
+        },
+        {
+          "word": "25",
+          "start": 33.95,
+          "end": 34.54
+        },
+        {
+          "word": "euros",
+          "start": 34.54,
+          "end": 34.76
+        },
+        {
+          "word": "is",
+          "start": 35.02,
+          "end": 35.25
+        },
+        {
+          "word": "about",
+          "start": 35.4,
+          "end": 35.76
+        },
+        {
+          "word": ",",
+          "start": 35.76,
+          "end": 35.800000000000004
+        },
+        {
+          "word": "I",
+          "start": 36.01,
+          "end": 36.1
+        },
+        {
+          "word": "know",
+          "start": 36.1,
+          "end": 36.480000000000004
+        },
+        {
+          "word": ",",
+          "start": 36.480000000000004,
+          "end": 36.730000000000004
+        },
+        {
+          "word": "15",
+          "start": 36.89,
+          "end": 37.36
+        }
+      ]
+    },
+    {
+      "start": 37.36,
+      "end": 38.76,
+      "text": "pounds or so.",
+      "words": [
+        {
+          "word": "pounds",
+          "start": 37.36,
+          "end": 37.99
+        },
+        {
+          "word": "or",
+          "start": 37.99,
+          "end": 38.19
+        },
+        {
+          "word": "so",
+          "start": 38.19,
+          "end": 38.410000000000004
+        },
+        {
+          "word": ".",
+          "start": 38.410000000000004,
+          "end": 38.76
+        }
+      ]
+    },
+    {
+      "start": 38.76,
+      "end": 41.24,
+      "text": "And that's quite a lot for remote control.",
+      "words": [
+        {
+          "word": "And",
+          "start": 38.87,
+          "end": 38.96
+        },
+        {
+          "word": "that",
+          "start": 38.96,
+          "end": 39.19
+        },
+        {
+          "word": "'s",
+          "start": 39.35,
+          "end": 39.35
+        },
+        {
+          "word": "quite",
+          "start": 39.53,
+          "end": 39.68
+        },
+        {
+          "word": "a",
+          "start": 39.68,
+          "end": 39.68
+        },
+        {
+          "word": "lot",
+          "start": 39.75,
+          "end": 39.92
+        },
+        {
+          "word": "for",
+          "start": 39.99,
+          "end": 40.14
+        },
+        {
+          "word": "remote",
+          "start": 40.14,
+          "end": 40.43
+        },
+        {
+          "word": "control",
+          "start": 40.56,
+          "end": 41
+        },
+        {
+          "word": ".",
+          "start": 41,
+          "end": 41.230000000000004
+        }
+      ]
+    },
+    {
+      "start": 41.24,
+      "end": 46.910000000000004,
+      "text": "Well, my first thoughts would be most remote controls are",
+      "words": [
+        {
+          "word": "Well",
+          "start": 41.35,
+          "end": 41.67
+        },
+        {
+          "word": ",",
+          "start": 41.93,
+          "end": 41.93
+        },
+        {
+          "word": "my",
+          "start": 42.01,
+          "end": 42.160000000000004
+        },
+        {
+          "word": "first",
+          "start": 42.160000000000004,
+          "end": 42.730000000000004
+        },
+        {
+          "word": "thoughts",
+          "start": 42.74,
+          "end": 43.660000000000004
+        },
+        {
+          "word": "would",
+          "start": 43.660000000000004,
+          "end": 43.95
+        },
+        {
+          "word": "be",
+          "start": 44.26,
+          "end": 44.480000000000004
+        },
+        {
+          "word": "most",
+          "start": 44.64,
+          "end": 44.94
+        },
+        {
+          "word": "remote",
+          "start": 44.94,
+          "end": 45.62
+        },
+        {
+          "word": "controls",
+          "start": 45.86,
+          "end": 46.56
+        },
+        {
+          "word": "are",
+          "start": 46.56,
+          "end": 46.910000000000004
+        }
+      ]
+    },
+    {
+      "start": 46.910000000000004,
+      "end": 48.24,
+      "text": "grey or black.",
+      "words": [
+        {
+          "word": "grey",
+          "start": 46.910000000000004,
+          "end": 47.37
+        },
+        {
+          "word": "or",
+          "start": 47.37,
+          "end": 47.6
+        },
+        {
+          "word": "black",
+          "start": 47.6,
+          "end": 48.24
+        },
+        {
+          "word": ".",
+          "start": 48.24,
+          "end": 48.24
+        }
+      ]
+    },
+    {
+      "start": 48.24,
+      "end": 50.620000000000005,
+      "text": "As you said, they come with a TV, so it's normally just",
+      "words": [
+        {
+          "word": "As",
+          "start": 48.34,
+          "end": 48.34
+        },
+        {
+          "word": "you",
+          "start": 48.35,
+          "end": 48.5
+        },
+        {
+          "word": "said",
+          "start": 48.5,
+          "end": 48.67
+        },
+        {
+          "word": ",",
+          "start": 48.81,
+          "end": 48.81
+        },
+        {
+          "word": "they",
+          "start": 49.01,
+          "end": 49.02
+        },
+        {
+          "word": "come",
+          "start": 49.02,
+          "end": 49.22
+        },
+        {
+          "word": "with",
+          "start": 49.230000000000004,
+          "end": 49.4
+        },
+        {
+          "word": "a",
+          "start": 49.47,
+          "end": 49.49
+        },
+        {
+          "word": "TV",
+          "start": 49.49,
+          "end": 49.59
+        },
+        {
+          "word": ",",
+          "start": 49.59,
+          "end": 49.67
+        },
+        {
+          "word": "so",
+          "start": 49.7,
+          "end": 49.79
+        },
+        {
+          "word": "it",
+          "start": 49.79,
+          "end": 49.89
+        },
+        {
+          "word": "'s",
+          "start": 49.89,
+          "end": 49.92
+        },
+        {
+          "word": "normally",
+          "start": 50.04,
+          "end": 50.410000000000004
+        },
+        {
+          "word": "just",
+          "start": 50.410000000000004,
+          "end": 50.61
+        }
+      ]
+    },
+    {
+      "start": 50.620000000000005,
+      "end": 52,
+      "text": "your basic grey, black remote",
+      "words": [
+        {
+          "word": "your",
+          "start": 50.620000000000005,
+          "end": 50.83
+        },
+        {
+          "word": "basic",
+          "start": 50.83,
+          "end": 50.96
+        },
+        {
+          "word": "grey",
+          "start": 51.09,
+          "end": 51.300000000000004
+        },
+        {
+          "word": ",",
+          "start": 51.300000000000004,
+          "end": 51.4
+        },
+        {
+          "word": "black",
+          "start": 51.410000000000004,
+          "end": 51.76
+        },
+        {
+          "word": "remote",
+          "start": 51.76,
+          "end": 52
+        }
+      ]
+    },
+    {
+      "start": 52,
+      "end": 53,
+      "text": "controls as functions.",
+      "words": [
+        {
+          "word": "controls",
+          "start": 52.11,
+          "end": 52.36
+        },
+        {
+          "word": "as",
+          "start": 52.36,
+          "end": 52.43
+        },
+        {
+          "word": "functions",
+          "start": 52.45,
+          "end": 52.85
+        },
+        {
+          "word": ".",
+          "start": 52.85,
+          "end": 52.99
+        }
+      ]
+    },
+    {
+      "start": 53,
+      "end": 57.1,
+      "text": "So maybe we could think about colour, that might make it a",
+      "words": [
+        {
+          "word": "So",
+          "start": 53.11,
+          "end": 53.17
+        },
+        {
+          "word": "maybe",
+          "start": 53.17,
+          "end": 53.45
+        },
+        {
+          "word": "we",
+          "start": 53.77,
+          "end": 53.77
+        },
+        {
+          "word": "could",
+          "start": 53.77,
+          "end": 54.160000000000004
+        },
+        {
+          "word": "think",
+          "start": 54.230000000000004,
+          "end": 54.63
+        },
+        {
+          "word": "about",
+          "start": 54.63,
+          "end": 55.06
+        },
+        {
+          "word": "colour",
+          "start": 55.06,
+          "end": 55.57
+        },
+        {
+          "word": ",",
+          "start": 55.57,
+          "end": 55.71
+        },
+        {
+          "word": "that",
+          "start": 55.74,
+          "end": 56.08
+        },
+        {
+          "word": "might",
+          "start": 56.13,
+          "end": 56.51
+        },
+        {
+          "word": "make",
+          "start": 56.51,
+          "end": 56.77
+        },
+        {
+          "word": "it",
+          "start": 57.01,
+          "end": 57.02
+        },
+        {
+          "word": "a",
+          "start": 57.02,
+          "end": 57.1
+        }
+      ]
+    },
+    {
+      "start": 57.1,
+      "end": 59.76,
+      "text": "bit different from the rest at least.",
+      "words": [
+        {
+          "word": "bit",
+          "start": 57.1,
+          "end": 57.35
+        },
+        {
+          "word": "different",
+          "start": 57.35,
+          "end": 58.120000000000005
+        },
+        {
+          "word": "from",
+          "start": 58.120000000000005,
+          "end": 58.46
+        },
+        {
+          "word": "the",
+          "start": 58.46,
+          "end": 58.71
+        },
+        {
+          "word": "rest",
+          "start": 58.71,
+          "end": 59.120000000000005
+        },
+        {
+          "word": "at",
+          "start": 59.120000000000005,
+          "end": 59.36
+        },
+        {
+          "word": "least",
+          "start": 59.36,
+          "end": 59.61
+        },
+        {
+          "word": ".",
+          "start": 59.61,
+          "end": 59.75
+        }
+      ]
+    },
+    {
+      "start": 60,
+      "end": 65,
+      "text": "And as you say, we need to have some kind of gimmick.",
+      "words": [
+        {
+          "word": "And",
+          "start": 60.11,
+          "end": 60.33
+        },
+        {
+          "word": "as",
+          "start": 60.33,
+          "end": 60.45
+        },
+        {
+          "word": "you",
+          "start": 60.77,
+          "end": 60.88
+        },
+        {
+          "word": "say",
+          "start": 60.88,
+          "end": 61.160000000000004
+        },
+        {
+          "word": ",",
+          "start": 61.230000000000004,
+          "end": 61.43
+        },
+        {
+          "word": "we",
+          "start": 61.43,
+          "end": 61.65
+        },
+        {
+          "word": "need",
+          "start": 61.65,
+          "end": 62.09
+        },
+        {
+          "word": "to",
+          "start": 62.09,
+          "end": 62.31
+        },
+        {
+          "word": "have",
+          "start": 62.31,
+          "end": 62.7
+        },
+        {
+          "word": "some",
+          "start": 62.74,
+          "end": 63.190000000000005
+        },
+        {
+          "word": "kind",
+          "start": 63.4,
+          "end": 63.58
+        },
+        {
+          "word": "of",
+          "start": 63.64,
+          "end": 63.800000000000004
+        },
+        {
+          "word": "gimm",
+          "start": 64.01,
+          "end": 64.29
+        },
+        {
+          "word": "ick",
+          "start": 64.29,
+          "end": 64.57000000000001
+        },
+        {
+          "word": ".",
+          "start": 64.62,
+          "end": 65
+        }
+      ]
+    },
+    {
+      "start": 65,
+      "end": 70.36,
+      "text": "So I thought maybe something like if you lose it and you",
+      "words": [
+        {
+          "word": "So",
+          "start": 65.11,
+          "end": 65.25
+        },
+        {
+          "word": "I",
+          "start": 65.25,
+          "end": 65.37
+        },
+        {
+          "word": "thought",
+          "start": 65.37,
+          "end": 66.26
+        },
+        {
+          "word": "maybe",
+          "start": 66.26,
+          "end": 66.89
+        },
+        {
+          "word": "something",
+          "start": 66.91,
+          "end": 67.7
+        },
+        {
+          "word": "like",
+          "start": 68.11,
+          "end": 68.56
+        },
+        {
+          "word": "if",
+          "start": 68.56,
+          "end": 68.77
+        },
+        {
+          "word": "you",
+          "start": 69.01,
+          "end": 69.19
+        },
+        {
+          "word": "lose",
+          "start": 69.19,
+          "end": 69.63
+        },
+        {
+          "word": "it",
+          "start": 69.87,
+          "end": 70
+        },
+        {
+          "word": "and",
+          "start": 70,
+          "end": 70.18
+        },
+        {
+          "word": "you",
+          "start": 70.18,
+          "end": 70.36
+        }
+      ]
+    },
+    {
+      "start": 70.36,
+      "end": 72,
+      "text": "can whistle, you know, they're",
+      "words": [
+        {
+          "word": "can",
+          "start": 70.36,
+          "end": 70.54
+        },
+        {
+          "word": "whistle",
+          "start": 70.57000000000001,
+          "end": 71
+        },
+        {
+          "word": ",",
+          "start": 71,
+          "end": 71.11
+        },
+        {
+          "word": "you",
+          "start": 71.11,
+          "end": 71.2
+        },
+        {
+          "word": "know",
+          "start": 71.29,
+          "end": 71.42
+        },
+        {
+          "word": ",",
+          "start": 71.49,
+          "end": 71.60000000000001
+        },
+        {
+          "word": "they",
+          "start": 71.60000000000001,
+          "end": 71.82000000000001
+        },
+        {
+          "word": "'re",
+          "start": 71.82000000000001,
+          "end": 71.99
+        }
+      ]
+    },
+    {
+      "start": 72,
+      "end": 74,
+      "text": "because we always lose our remote control.",
+      "words": [
+        {
+          "word": "because",
+          "start": 72.11,
+          "end": 72.36
+        },
+        {
+          "word": "we",
+          "start": 72.36,
+          "end": 72.43
+        },
+        {
+          "word": "always",
+          "start": 72.77,
+          "end": 72.77
+        },
+        {
+          "word": "lose",
+          "start": 72.77,
+          "end": 72.97
+        },
+        {
+          "word": "our",
+          "start": 72.99,
+          "end": 73.13
+        },
+        {
+          "word": "remote",
+          "start": 73.13,
+          "end": 73.43
+        },
+        {
+          "word": "control",
+          "start": 73.45,
+          "end": 73.67
+        },
+        {
+          "word": ".",
+          "start": 73.8,
+          "end": 74
+        }
+      ]
+    },
+    {
+      "start": 74,
+      "end": 76,
+      "text": "Okay, that's cool.",
+      "words": [
+        {
+          "word": "Okay",
+          "start": 74.11,
+          "end": 74.42
+        },
+        {
+          "word": ",",
+          "start": 74.42,
+          "end": 74.45
+        },
+        {
+          "word": "that",
+          "start": 74.77,
+          "end": 75.05
+        },
+        {
+          "word": "'s",
+          "start": 75.05,
+          "end": 75.26
+        },
+        {
+          "word": "cool",
+          "start": 75.26,
+          "end": 75.68
+        },
+        {
+          "word": ".",
+          "start": 75.68,
+          "end": 76
+        }
+      ]
+    },
+    {
+      "start": 76,
+      "end": 82,
+      "text": "Yeah, being as a market expert, I will like to say, like,",
+      "words": [
+        {
+          "word": "Yeah",
+          "start": 76.11,
+          "end": 76.45
+        },
+        {
+          "word": ",",
+          "start": 76.77,
+          "end": 76.85000000000001
+        },
+        {
+          "word": "being",
+          "start": 76.85000000000001,
+          "end": 77.56
+        },
+        {
+          "word": "as",
+          "start": 77.56,
+          "end": 77.84
+        },
+        {
+          "word": "a",
+          "start": 77.84,
+          "end": 77.97
+        },
+        {
+          "word": "market",
+          "start": 77.99,
+          "end": 78.7
+        },
+        {
+          "word": "expert",
+          "start": 79.09,
+          "end": 79.68
+        },
+        {
+          "word": ",",
+          "start": 79.68,
+          "end": 79.8
+        },
+        {
+          "word": "I",
+          "start": 80.01,
+          "end": 80.13
+        },
+        {
+          "word": "will",
+          "start": 80.14,
+          "end": 80.63
+        },
+        {
+          "word": "like",
+          "start": 80.89,
+          "end": 81.28
+        },
+        {
+          "word": "to",
+          "start": 81.28,
+          "end": 81.56
+        },
+        {
+          "word": "say",
+          "start": 81.57000000000001,
+          "end": 82
+        },
+        {
+          "word": ",",
+          "start": 82,
+          "end": 82
+        },
+        {
+          "word": "like",
+          "start": 82,
+          "end": 82
+        },
+        {
+          "word": ",",
+          "start": 82,
+          "end": 82
+        }
+      ]
+    },
+    {
+      "start": 82,
+      "end": 86.62,
+      "text": "before deciding the cost of this remote control and other",
+      "words": [
+        {
+          "word": "before",
+          "start": 82.11,
+          "end": 82.45
+        },
+        {
+          "word": "deciding",
+          "start": 82.77,
+          "end": 83.38
+        },
+        {
+          "word": "the",
+          "start": 83.38,
+          "end": 83.67
+        },
+        {
+          "word": "cost",
+          "start": 83.8,
+          "end": 84.08
+        },
+        {
+          "word": "of",
+          "start": 84.08,
+          "end": 84.28
+        },
+        {
+          "word": "this",
+          "start": 84.28,
+          "end": 84.67
+        },
+        {
+          "word": "remote",
+          "start": 84.67,
+          "end": 85.27
+        },
+        {
+          "word": "control",
+          "start": 85.39,
+          "end": 85.78
+        },
+        {
+          "word": "and",
+          "start": 86.01,
+          "end": 86.21000000000001
+        },
+        {
+          "word": "other",
+          "start": 86.21000000000001,
+          "end": 86.48
+        }
+      ]
+    },
+    {
+      "start": 86.62,
+      "end": 89,
+      "text": "things, we must see the market potential for this product.",
+      "words": [
+        {
+          "word": "things",
+          "start": 86.62,
+          "end": 87
+        },
+        {
+          "word": ",",
+          "start": 87,
+          "end": 87.09
+        },
+        {
+          "word": "we",
+          "start": 87.09,
+          "end": 87.19
+        },
+        {
+          "word": "must",
+          "start": 87.19,
+          "end": 87.39
+        },
+        {
+          "word": "see",
+          "start": 87.39,
+          "end": 87.54
+        },
+        {
+          "word": "the",
+          "start": 87.54,
+          "end": 87.69
+        },
+        {
+          "word": "market",
+          "start": 87.69,
+          "end": 88
+        },
+        {
+          "word": "potential",
+          "start": 88,
+          "end": 88.19
+        },
+        {
+          "word": "for",
+          "start": 88.33,
+          "end": 88.42
+        },
+        {
+          "word": "this",
+          "start": 88.49,
+          "end": 88.60000000000001
+        },
+        {
+          "word": "product",
+          "start": 88.60000000000001,
+          "end": 88.86
+        },
+        {
+          "word": ".",
+          "start": 88.86,
+          "end": 88.99
+        }
+      ]
+    },
+    {
+      "start": 89,
+      "end": 90,
+      "text": "Like,",
+      "words": [
+        {
+          "word": "Like",
+          "start": 89.11,
+          "end": 89.45
+        },
+        {
+          "word": ",",
+          "start": 89.77,
+          "end": 90
+        }
+      ]
+    },
+    {
+      "start": 90,
+      "end": 92,
+      "text": "what is the competition in the market?",
+      "words": [
+        {
+          "word": "what",
+          "start": 90.11,
+          "end": 90.23
+        },
+        {
+          "word": "is",
+          "start": 90.23,
+          "end": 90.34
+        },
+        {
+          "word": "the",
+          "start": 90.34,
+          "end": 90.43
+        },
+        {
+          "word": "competition",
+          "start": 90.77,
+          "end": 91.15
+        },
+        {
+          "word": "in",
+          "start": 91.15,
+          "end": 91.25
+        },
+        {
+          "word": "the",
+          "start": 91.25,
+          "end": 91.43
+        },
+        {
+          "word": "market",
+          "start": 91.43,
+          "end": 91.67
+        },
+        {
+          "word": "?",
+          "start": 91.8,
+          "end": 92
+        }
+      ]
+    },
+    {
+      "start": 92,
+      "end": 94.59,
+      "text": "What are the available prices of the other remote controls",
+      "words": [
+        {
+          "word": "What",
+          "start": 92.11,
+          "end": 92.21000000000001
+        },
+        {
+          "word": "are",
+          "start": 92.21000000000001,
+          "end": 92.36
+        },
+        {
+          "word": "the",
+          "start": 92.36,
+          "end": 92.45
+        },
+        {
+          "word": "available",
+          "start": 92.77,
+          "end": 92.97
+        },
+        {
+          "word": "prices",
+          "start": 93.01,
+          "end": 93.29
+        },
+        {
+          "word": "of",
+          "start": 93.29,
+          "end": 93.39
+        },
+        {
+          "word": "the",
+          "start": 93.39,
+          "end": 93.54
+        },
+        {
+          "word": "other",
+          "start": 93.54,
+          "end": 93.68
+        },
+        {
+          "word": "remote",
+          "start": 93.8,
+          "end": 94.11
+        },
+        {
+          "word": "controls",
+          "start": 94.11,
+          "end": 94.59
+        }
+      ]
+    },
+    {
+      "start": 94.59,
+      "end": 95.5,
+      "text": "in the prices?",
+      "words": [
+        {
+          "word": "in",
+          "start": 94.59,
+          "end": 94.71000000000001
+        },
+        {
+          "word": "the",
+          "start": 94.74,
+          "end": 94.85000000000001
+        },
+        {
+          "word": "prices",
+          "start": 95.11,
+          "end": 95.5
+        },
+        {
+          "word": "?",
+          "start": 95.5,
+          "end": 95.5
+        }
+      ]
+    },
+    {
+      "start": 95.5,
+      "end": 99,
+      "text": "What specialty our remote controls are having?",
+      "words": [
+        {
+          "word": "What",
+          "start": 95.61,
+          "end": 95.85000000000001
+        },
+        {
+          "word": "specialty",
+          "start": 95.85000000000001,
+          "end": 96.65
+        },
+        {
+          "word": "our",
+          "start": 96.65,
+          "end": 96.91
+        },
+        {
+          "word": "remote",
+          "start": 96.91,
+          "end": 97.43
+        },
+        {
+          "word": "controls",
+          "start": 97.44,
+          "end": 98.14
+        },
+        {
+          "word": "are",
+          "start": 98.14,
+          "end": 98.27
+        },
+        {
+          "word": "having",
+          "start": 98.59,
+          "end": 99
+        },
+        {
+          "word": "?",
+          "start": 99,
+          "end": 99
+        }
+      ]
+    },
+    {
+      "start": 99,
+      "end": 103,
+      "text": "And how complicated it is to use this remote controls",
+      "words": [
+        {
+          "word": "And",
+          "start": 99.11,
+          "end": 99.27
+        },
+        {
+          "word": "how",
+          "start": 99.27,
+          "end": 99.43
+        },
+        {
+          "word": "complicated",
+          "start": 99.77,
+          "end": 100.53
+        },
+        {
+          "word": "it",
+          "start": 100.53,
+          "end": 100.68
+        },
+        {
+          "word": "is",
+          "start": 100.8,
+          "end": 100.89
+        },
+        {
+          "word": "to",
+          "start": 100.89,
+          "end": 101.07000000000001
+        },
+        {
+          "word": "use",
+          "start": 101.07000000000001,
+          "end": 101.34
+        },
+        {
+          "word": "this",
+          "start": 101.34,
+          "end": 101.7
+        },
+        {
+          "word": "remote",
+          "start": 101.7,
+          "end": 102.24000000000001
+        },
+        {
+          "word": "controls",
+          "start": 102.39,
+          "end": 102.79
+        }
+      ]
+    },
+    {
+      "start": 103,
+      "end": 106.11,
+      "text": "as compared to other remote controls available in the",
+      "words": [
+        {
+          "word": "as",
+          "start": 103.11,
+          "end": 103.13
+        },
+        {
+          "word": "compared",
+          "start": 103.13,
+          "end": 103.45
+        },
+        {
+          "word": "to",
+          "start": 103.77,
+          "end": 103.8
+        },
+        {
+          "word": "other",
+          "start": 103.8,
+          "end": 104.14
+        },
+        {
+          "word": "remote",
+          "start": 104.14,
+          "end": 104.55
+        },
+        {
+          "word": "controls",
+          "start": 104.55,
+          "end": 105.09
+        },
+        {
+          "word": "available",
+          "start": 105.09,
+          "end": 105.7
+        },
+        {
+          "word": "in",
+          "start": 105.7,
+          "end": 105.77
+        },
+        {
+          "word": "the",
+          "start": 105.83,
+          "end": 106.03
+        }
+      ]
+    },
+    {
+      "start": 106.11,
+      "end": 106.5,
+      "text": "market.",
+      "words": [
+        {
+          "word": "market",
+          "start": 106.11,
+          "end": 106.5
+        },
+        {
+          "word": ".",
+          "start": 106.5,
+          "end": 106.5
+        }
+      ]
+    },
+    {
+      "start": 106.5,
+      "end": 110,
+      "text": "So before deciding or before finalizing this project,",
+      "words": [
+        {
+          "word": "So",
+          "start": 106.61,
+          "end": 106.65
+        },
+        {
+          "word": "before",
+          "start": 106.65,
+          "end": 106.95
+        },
+        {
+          "word": "deciding",
+          "start": 107.27,
+          "end": 107.66
+        },
+        {
+          "word": "or",
+          "start": 107.73,
+          "end": 107.88
+        },
+        {
+          "word": "before",
+          "start": 107.88,
+          "end": 108.34
+        },
+        {
+          "word": "final",
+          "start": 108.34,
+          "end": 108.72
+        },
+        {
+          "word": "izing",
+          "start": 108.72,
+          "end": 109.09
+        },
+        {
+          "word": "this",
+          "start": 109.09,
+          "end": 109.26
+        },
+        {
+          "word": "project",
+          "start": 109.59,
+          "end": 110
+        },
+        {
+          "word": ",",
+          "start": 110,
+          "end": 110
+        }
+      ]
+    },
+    {
+      "start": 110,
+      "end": 112.5,
+      "text": "we must discuss all these things.",
+      "words": [
+        {
+          "word": "we",
+          "start": 110.11,
+          "end": 110.14
+        },
+        {
+          "word": "must",
+          "start": 110.14,
+          "end": 110.42
+        },
+        {
+          "word": "discuss",
+          "start": 110.43,
+          "end": 110.93
+        },
+        {
+          "word": "all",
+          "start": 110.99000000000001,
+          "end": 111.16
+        },
+        {
+          "word": "these",
+          "start": 111.16,
+          "end": 111.53
+        },
+        {
+          "word": "things",
+          "start": 111.53,
+          "end": 112
+        },
+        {
+          "word": ".",
+          "start": 112,
+          "end": 112.49000000000001
+        }
+      ]
+    },
+    {
+      "start": 112.5,
+      "end": 113.5,
+      "text": "Okay.",
+      "words": [
+        {
+          "word": "Okay",
+          "start": 112.61,
+          "end": 112.95
+        },
+        {
+          "word": ".",
+          "start": 113.27,
+          "end": 113.5
+        }
+      ]
+    },
+    {
+      "start": 113.5,
+      "end": 117.5,
+      "text": "And apart from this, it should be having a good look also.",
+      "words": [
+        {
+          "word": "And",
+          "start": 113.61,
+          "end": 113.75
+        },
+        {
+          "word": "apart",
+          "start": 113.75,
+          "end": 113.95
+        },
+        {
+          "word": "from",
+          "start": 114.27,
+          "end": 114.49000000000001
+        },
+        {
+          "word": "this",
+          "start": 114.49000000000001,
+          "end": 114.82000000000001
+        },
+        {
+          "word": ",",
+          "start": 114.82000000000001,
+          "end": 114.99000000000001
+        },
+        {
+          "word": "it",
+          "start": 114.99000000000001,
+          "end": 115.17
+        },
+        {
+          "word": "should",
+          "start": 115.17,
+          "end": 115.68
+        },
+        {
+          "word": "be",
+          "start": 115.68,
+          "end": 115.85000000000001
+        },
+        {
+          "word": "having",
+          "start": 115.85000000000001,
+          "end": 116.21000000000001
+        },
+        {
+          "word": "a",
+          "start": 116.35000000000001,
+          "end": 116.43
+        },
+        {
+          "word": "good",
+          "start": 116.52,
+          "end": 116.78
+        },
+        {
+          "word": "look",
+          "start": 116.9,
+          "end": 117.06
+        },
+        {
+          "word": "also",
+          "start": 117.14,
+          "end": 117.3
+        },
+        {
+          "word": ".",
+          "start": 117.49000000000001,
+          "end": 117.5
+        }
+      ]
+    },
+    {
+      "start": 117.5,
+      "end": 119.5,
+      "text": "Because people really like to play with it.",
+      "words": [
+        {
+          "word": "Because",
+          "start": 117.61,
+          "end": 117.86
+        },
+        {
+          "word": "people",
+          "start": 117.86,
+          "end": 117.95
+        },
+        {
+          "word": "really",
+          "start": 118.27,
+          "end": 118.47
+        },
+        {
+          "word": "like",
+          "start": 118.49000000000001,
+          "end": 118.66
+        },
+        {
+          "word": "to",
+          "start": 118.73,
+          "end": 118.79
+        },
+        {
+          "word": "play",
+          "start": 118.79,
+          "end": 118.99000000000001
+        },
+        {
+          "word": "with",
+          "start": 118.99000000000001,
+          "end": 119.18
+        },
+        {
+          "word": "it",
+          "start": 119.3,
+          "end": 119.31
+        },
+        {
+          "word": ".",
+          "start": 119.31,
+          "end": 119.5
+        }
+      ]
+    },
+    {
+      "start": 119.5,
+      "end": 123.51,
+      "text": "play with it when they are watching movies or playing with",
+      "words": [
+        {
+          "word": "play",
+          "start": 119.61,
+          "end": 119.89
+        },
+        {
+          "word": "with",
+          "start": 119.89,
+          "end": 120.28
+        },
+        {
+          "word": "it",
+          "start": 120.28,
+          "end": 120.49000000000001
+        },
+        {
+          "word": "when",
+          "start": 120.51,
+          "end": 120.66
+        },
+        {
+          "word": "they",
+          "start": 120.66,
+          "end": 120.82000000000001
+        },
+        {
+          "word": "are",
+          "start": 120.82000000000001,
+          "end": 120.93
+        },
+        {
+          "word": "watching",
+          "start": 120.95,
+          "end": 121.17
+        },
+        {
+          "word": "movies",
+          "start": 121.3,
+          "end": 121.5
+        },
+        {
+          "word": "or",
+          "start": 121.5,
+          "end": 121.72
+        },
+        {
+          "word": "playing",
+          "start": 121.72,
+          "end": 122.2
+        },
+        {
+          "word": "with",
+          "start": 122.59,
+          "end": 123.29
+        }
+      ]
+    },
+    {
+      "start": 123.51,
+      "end": 124.5,
+      "text": "their CD player,",
+      "words": [
+        {
+          "word": "their",
+          "start": 123.51,
+          "end": 123.88000000000001
+        },
+        {
+          "word": "CD",
+          "start": 123.88000000000001,
+          "end": 124.02
+        },
+        {
+          "word": "player",
+          "start": 124.12,
+          "end": 124.5
+        },
+        {
+          "word": ",",
+          "start": 124.5,
+          "end": 124.5
+        }
+      ]
+    },
+    {
+      "start": 124.5,
+      "end": 127.5,
+      "text": "MP3 player, like any electronic devices.",
+      "words": [
+        {
+          "word": "MP",
+          "start": 124.61,
+          "end": 124.65
+        },
+        {
+          "word": "3",
+          "start": 124.65,
+          "end": 124.88000000000001
+        },
+        {
+          "word": "player",
+          "start": 124.88000000000001,
+          "end": 125.34
+        },
+        {
+          "word": ",",
+          "start": 125.34,
+          "end": 125.49000000000001
+        },
+        {
+          "word": "like",
+          "start": 125.51,
+          "end": 125.79
+        },
+        {
+          "word": "any",
+          "start": 125.79,
+          "end": 126
+        },
+        {
+          "word": "electronic",
+          "start": 126.01,
+          "end": 126.75
+        },
+        {
+          "word": "devices",
+          "start": 126.75,
+          "end": 127.2
+        },
+        {
+          "word": ".",
+          "start": 127.24000000000001,
+          "end": 127.35000000000001
+        }
+      ]
+    },
+    {
+      "start": 127.5,
+      "end": 130.67000000000002,
+      "text": "They really want to have something, having a good design in",
+      "words": [
+        {
+          "word": "They",
+          "start": 127.61,
+          "end": 127.62
+        },
+        {
+          "word": "really",
+          "start": 127.62,
+          "end": 127.81
+        },
+        {
+          "word": "want",
+          "start": 127.81,
+          "end": 127.92
+        },
+        {
+          "word": "to",
+          "start": 127.93,
+          "end": 127.95
+        },
+        {
+          "word": "have",
+          "start": 128.11,
+          "end": 128.11
+        },
+        {
+          "word": "something",
+          "start": 128.27,
+          "end": 128.4
+        },
+        {
+          "word": ",",
+          "start": 128.4,
+          "end": 128.49
+        },
+        {
+          "word": "having",
+          "start": 128.51,
+          "end": 129.17000000000002
+        },
+        {
+          "word": "a",
+          "start": 129.3,
+          "end": 129.31
+        },
+        {
+          "word": "good",
+          "start": 129.31,
+          "end": 129.78
+        },
+        {
+          "word": "design",
+          "start": 129.78,
+          "end": 130.21
+        },
+        {
+          "word": "in",
+          "start": 130.52,
+          "end": 130.63
+        }
+      ]
+    },
+    {
+      "start": 130.67000000000002,
+      "end": 131.5,
+      "text": "their hands.",
+      "words": [
+        {
+          "word": "their",
+          "start": 130.67000000000002,
+          "end": 130.96
+        },
+        {
+          "word": "hands",
+          "start": 130.96,
+          "end": 131.27
+        },
+        {
+          "word": ".",
+          "start": 131.28,
+          "end": 131.3
+        }
+      ]
+    },
+    {
+      "start": 131.5,
+      "end": 133.5,
+      "text": "So, yes, all this.",
+      "words": [
+        {
+          "word": "So",
+          "start": 131.61,
+          "end": 131.71
+        },
+        {
+          "word": ",",
+          "start": 131.71,
+          "end": 131.92000000000002
+        },
+        {
+          "word": "yes",
+          "start": 131.92000000000002,
+          "end": 131.95
+        },
+        {
+          "word": ",",
+          "start": 132.27,
+          "end": 132.43
+        },
+        {
+          "word": "all",
+          "start": 132.51,
+          "end": 132.75
+        },
+        {
+          "word": "this",
+          "start": 132.75,
+          "end": 133.17000000000002
+        },
+        {
+          "word": ".",
+          "start": 133.17000000000002,
+          "end": 133.5
+        }
+      ]
+    },
+    {
+      "start": 133.5,
+      "end": 136.5,
+      "text": "So, we're looking for...",
+      "words": [
+        {
+          "word": "So",
+          "start": 133.61,
+          "end": 133.95
+        },
+        {
+          "word": ",",
+          "start": 134.27,
+          "end": 134.5
+        },
+        {
+          "word": "we",
+          "start": 134.51,
+          "end": 134.76
+        },
+        {
+          "word": "'re",
+          "start": 134.76,
+          "end": 135.15
+        },
+        {
+          "word": "looking",
+          "start": 135.15,
+          "end": 136.08
+        },
+        {
+          "word": "for",
+          "start": 136.08,
+          "end": 136.26
+        },
+        {
+          "word": "...",
+          "start": 136.49,
+          "end": 136.5
+        }
+      ]
+    },
+    {
+      "start": 136.5,
+      "end": 141.5,
+      "text": "What do we think the good size would be for this?",
+      "words": [
+        {
+          "word": "What",
+          "start": 136.61,
+          "end": 136.95000000000002
+        },
+        {
+          "word": "do",
+          "start": 137.27,
+          "end": 137.45000000000002
+        },
+        {
+          "word": "we",
+          "start": 137.51,
+          "end": 137.78
+        },
+        {
+          "word": "think",
+          "start": 137.78,
+          "end": 138.58
+        },
+        {
+          "word": "the",
+          "start": 138.58,
+          "end": 139.06
+        },
+        {
+          "word": "good",
+          "start": 139.06,
+          "end": 139.70000000000002
+        },
+        {
+          "word": "size",
+          "start": 139.70000000000002,
+          "end": 140.27
+        },
+        {
+          "word": "would",
+          "start": 140.51,
+          "end": 141.13
+        },
+        {
+          "word": "be",
+          "start": 141.37,
+          "end": 141.5
+        },
+        {
+          "word": "for",
+          "start": 141.5,
+          "end": 141.5
+        },
+        {
+          "word": "this",
+          "start": 141.5,
+          "end": 141.5
+        },
+        {
+          "word": "?",
+          "start": 141.5,
+          "end": 141.5
+        }
+      ]
+    },
+    {
+      "start": 141.5,
+      "end": 144.5,
+      "text": "Sorry.",
+      "words": [
+        {
+          "word": "Sorry",
+          "start": 141.61,
+          "end": 143.37
+        },
+        {
+          "word": ".",
+          "start": 143.37,
+          "end": 144.20000000000002
+        }
+      ]
+    },
+    {
+      "start": 144.5,
+      "end": 147.24,
+      "text": "Because as you add more buttons to the remote, sometimes it",
+      "words": [
+        {
+          "word": "Because",
+          "start": 144.61,
+          "end": 144.85
+        },
+        {
+          "word": "as",
+          "start": 144.85,
+          "end": 144.93
+        },
+        {
+          "word": "you",
+          "start": 144.94,
+          "end": 144.95000000000002
+        },
+        {
+          "word": "add",
+          "start": 145.25,
+          "end": 145.25
+        },
+        {
+          "word": "more",
+          "start": 145.27,
+          "end": 145.44
+        },
+        {
+          "word": "buttons",
+          "start": 145.51,
+          "end": 145.8
+        },
+        {
+          "word": "to",
+          "start": 145.8,
+          "end": 145.9
+        },
+        {
+          "word": "the",
+          "start": 145.9,
+          "end": 146.05
+        },
+        {
+          "word": "remote",
+          "start": 146.05,
+          "end": 146.35
+        },
+        {
+          "word": ",",
+          "start": 146.35,
+          "end": 146.5
+        },
+        {
+          "word": "sometimes",
+          "start": 146.5,
+          "end": 147.1
+        },
+        {
+          "word": "it",
+          "start": 147.1,
+          "end": 147.21
+        }
+      ]
+    },
+    {
+      "start": 147.24,
+      "end": 148.5,
+      "text": "gets so big and clunky.",
+      "words": [
+        {
+          "word": "gets",
+          "start": 147.24,
+          "end": 147.35
+        },
+        {
+          "word": "so",
+          "start": 147.52,
+          "end": 147.64000000000001
+        },
+        {
+          "word": "big",
+          "start": 147.67000000000002,
+          "end": 147.68
+        },
+        {
+          "word": "and",
+          "start": 147.9,
+          "end": 148.04
+        },
+        {
+          "word": "cl",
+          "start": 148.04,
+          "end": 148.05
+        },
+        {
+          "word": "unky",
+          "start": 148.16,
+          "end": 148.3
+        },
+        {
+          "word": ".",
+          "start": 148.49,
+          "end": 148.5
+        }
+      ]
+    },
+    {
+      "start": 148.5,
+      "end": 148.5,
+      "text": "Yeah.",
+      "words": [
+        {
+          "word": "Yeah",
+          "start": 148.5,
+          "end": 148.5
+        },
+        {
+          "word": ".",
+          "start": 148.5,
+          "end": 148.5
+        }
+      ]
+    },
+    {
+      "start": 148.5,
+      "end": 148.5,
+      "text": "Yeah.",
+      "words": [
+        {
+          "word": "Yeah",
+          "start": 148.5,
+          "end": 148.5
+        },
+        {
+          "word": ".",
+          "start": 148.5,
+          "end": 148.5
+        }
+      ]
+    },
+    {
+      "start": 149.5,
+      "end": 151.5,
+      "text": "like a hundred buttons on it.",
+      "words": [
+        {
+          "word": "like",
+          "start": 149.61,
+          "end": 149.84
+        },
+        {
+          "word": "a",
+          "start": 149.84,
+          "end": 149.92000000000002
+        },
+        {
+          "word": "hundred",
+          "start": 149.92000000000002,
+          "end": 150.52
+        },
+        {
+          "word": "buttons",
+          "start": 150.52,
+          "end": 151.09
+        },
+        {
+          "word": "on",
+          "start": 151.12,
+          "end": 151.18
+        },
+        {
+          "word": "it",
+          "start": 151.3,
+          "end": 151.5
+        },
+        {
+          "word": ".",
+          "start": 151.5,
+          "end": 151.5
+        }
+      ]
+    },
+    {
+      "start": 151.5,
+      "end": 153.95000000000002,
+      "text": "Or you could have really small, slim one, but they could",
+      "words": [
+        {
+          "word": "Or",
+          "start": 151.57,
+          "end": 151.57
+        },
+        {
+          "word": "you",
+          "start": 151.61,
+          "end": 151.68
+        },
+        {
+          "word": "could",
+          "start": 151.68,
+          "end": 151.86
+        },
+        {
+          "word": "have",
+          "start": 151.86,
+          "end": 151.95000000000002
+        },
+        {
+          "word": "really",
+          "start": 152.22,
+          "end": 152.22
+        },
+        {
+          "word": "small",
+          "start": 152.27,
+          "end": 152.4
+        },
+        {
+          "word": ",",
+          "start": 152.4,
+          "end": 152.49
+        },
+        {
+          "word": "slim",
+          "start": 152.51,
+          "end": 153.07
+        },
+        {
+          "word": "one",
+          "start": 153.07,
+          "end": 153.5
+        },
+        {
+          "word": ",",
+          "start": 153.5,
+          "end": 153.56
+        },
+        {
+          "word": "but",
+          "start": 153.56,
+          "end": 153.66
+        },
+        {
+          "word": "they",
+          "start": 153.66,
+          "end": 153.79
+        },
+        {
+          "word": "could",
+          "start": 153.79,
+          "end": 153.95000000000002
+        }
+      ]
+    },
+    {
+      "start": 153.95000000000002,
+      "end": 154.5,
+      "text": "lose it easily.",
+      "words": [
+        {
+          "word": "lose",
+          "start": 153.95000000000002,
+          "end": 154.09
+        },
+        {
+          "word": "it",
+          "start": 154.09,
+          "end": 154.15
+        },
+        {
+          "word": "easily",
+          "start": 154.15,
+          "end": 154.26
+        },
+        {
+          "word": ".",
+          "start": 154.35,
+          "end": 154.5
+        }
+      ]
+    },
+    {
+      "start": 154.5,
+      "end": 156.5,
+      "text": "Then you lose it, yeah.",
+      "words": [
+        {
+          "word": "Then",
+          "start": 154.61,
+          "end": 154.86
+        },
+        {
+          "word": "you",
+          "start": 154.86,
+          "end": 154.95000000000002
+        },
+        {
+          "word": "lose",
+          "start": 155.27,
+          "end": 155.49
+        },
+        {
+          "word": "it",
+          "start": 155.49,
+          "end": 155.66
+        },
+        {
+          "word": ",",
+          "start": 155.73,
+          "end": 155.85
+        },
+        {
+          "word": "yeah",
+          "start": 155.85,
+          "end": 156.17000000000002
+        },
+        {
+          "word": ".",
+          "start": 156.3,
+          "end": 156.5
+        }
+      ]
+    },
+    {
+      "start": 156.5,
+      "end": 161.5,
+      "text": "Kind of, maybe more like a PDA, kind of just handheld, like",
+      "words": [
+        {
+          "word": "Kind",
+          "start": 156.61,
+          "end": 156.92000000000002
+        },
+        {
+          "word": "of",
+          "start": 156.92000000000002,
+          "end": 156.95000000000002
+        },
+        {
+          "word": ",",
+          "start": 157.27,
+          "end": 157.34
+        },
+        {
+          "word": "maybe",
+          "start": 157.34,
+          "end": 157.87
+        },
+        {
+          "word": "more",
+          "start": 157.87,
+          "end": 158.17000000000002
+        },
+        {
+          "word": "like",
+          "start": 158.3,
+          "end": 158.71
+        },
+        {
+          "word": "a",
+          "start": 158.71,
+          "end": 158.81
+        },
+        {
+          "word": "P",
+          "start": 158.81,
+          "end": 158.9
+        },
+        {
+          "word": "DA",
+          "start": 158.9,
+          "end": 159.12
+        },
+        {
+          "word": ",",
+          "start": 159.12,
+          "end": 159.22
+        },
+        {
+          "word": "kind",
+          "start": 159.35,
+          "end": 159.75
+        },
+        {
+          "word": "of",
+          "start": 159.9,
+          "end": 159.96
+        },
+        {
+          "word": "just",
+          "start": 159.96,
+          "end": 160.27
+        },
+        {
+          "word": "handheld",
+          "start": 160.51,
+          "end": 161.13
+        },
+        {
+          "word": ",",
+          "start": 161.37,
+          "end": 161.5
+        },
+        {
+          "word": "like",
+          "start": 161.5,
+          "end": 161.5
+        }
+      ]
+    },
+    {
+      "start": 161.5,
+      "end": 161.5,
+      "text": "...",
+      "words": [
+        {
+          "word": "...",
+          "start": 161.5,
+          "end": 161.5
+        }
+      ]
+    },
+    {
+      "start": 161.5,
+      "end": 164.5,
+      "text": "For, for...",
+      "words": [
+        {
+          "word": "For",
+          "start": 161.61,
+          "end": 161.95000000000002
+        },
+        {
+          "word": ",",
+          "start": 162.27,
+          "end": 162.38
+        },
+        {
+          "word": "for",
+          "start": 162.38,
+          "end": 162.91
+        },
+        {
+          "word": "...",
+          "start": 162.91,
+          "end": 164.20000000000002
+        }
+      ]
+    },
+    {
+      "start": 164.5,
+      "end": 167.5,
+      "text": "I remember we're trying to make it for 12 years 50.",
+      "words": [
+        {
+          "word": "I",
+          "start": 164.55,
+          "end": 164.55
+        },
+        {
+          "word": "remember",
+          "start": 164.61,
+          "end": 164.95000000000002
+        },
+        {
+          "word": "we",
+          "start": 165.13,
+          "end": 165.13
+        },
+        {
+          "word": "'re",
+          "start": 165.27,
+          "end": 165.3
+        },
+        {
+          "word": "trying",
+          "start": 165.3,
+          "end": 165.65
+        },
+        {
+          "word": "to",
+          "start": 165.65,
+          "end": 165.75
+        },
+        {
+          "word": "make",
+          "start": 165.75,
+          "end": 165.98
+        },
+        {
+          "word": "it",
+          "start": 165.98,
+          "end": 166.09
+        },
+        {
+          "word": "for",
+          "start": 166.12,
+          "end": 166.18
+        },
+        {
+          "word": "12",
+          "start": 166.3,
+          "end": 166.62
+        },
+        {
+          "word": "years",
+          "start": 166.62,
+          "end": 166.9
+        },
+        {
+          "word": "50",
+          "start": 166.9,
+          "end": 167.21
+        },
+        {
+          "word": ".",
+          "start": 167.24,
+          "end": 167.35
+        }
+      ]
+    },
+    {
+      "start": 167.5,
+      "end": 168.5,
+      "text": "Yeah.",
+      "words": [
+        {
+          "word": "Yeah",
+          "start": 167.61,
+          "end": 167.95000000000002
+        },
+        {
+          "word": ".",
+          "start": 168.27,
+          "end": 168.5
+        }
+      ]
+    },
+    {
+      "start": 168.5,
+      "end": 170.5,
+      "text": "No, I wasn't, no, sorry, I was thinking of the screen of",
+      "words": [
+        {
+          "word": "No",
+          "start": 168.58,
+          "end": 168.58
+        },
+        {
+          "word": ",",
+          "start": 168.61,
+          "end": 168.66
+        },
+        {
+          "word": "I",
+          "start": 168.66,
+          "end": 168.70000000000002
+        },
+        {
+          "word": "wasn",
+          "start": 168.70000000000002,
+          "end": 168.87
+        },
+        {
+          "word": "'t",
+          "start": 168.87,
+          "end": 168.93
+        },
+        {
+          "word": ",",
+          "start": 168.94,
+          "end": 168.95000000000002
+        },
+        {
+          "word": "no",
+          "start": 169.11,
+          "end": 169.11
+        },
+        {
+          "word": ",",
+          "start": 169.19,
+          "end": 169.19
+        },
+        {
+          "word": "sorry",
+          "start": 169.27,
+          "end": 169.4
+        },
+        {
+          "word": ",",
+          "start": 169.4,
+          "end": 169.42000000000002
+        },
+        {
+          "word": "I",
+          "start": 169.49,
+          "end": 169.52
+        },
+        {
+          "word": "was",
+          "start": 169.52,
+          "end": 169.64000000000001
+        },
+        {
+          "word": "thinking",
+          "start": 169.64000000000001,
+          "end": 169.97
+        },
+        {
+          "word": "of",
+          "start": 169.98,
+          "end": 170.06
+        },
+        {
+          "word": "the",
+          "start": 170.06,
+          "end": 170.18
+        },
+        {
+          "word": "screen",
+          "start": 170.18,
+          "end": 170.5
+        },
+        {
+          "word": "of",
+          "start": 170.5,
+          "end": 170.5
+        }
+      ]
+    },
+    {
+      "start": 170.5,
+      "end": 170.5,
+      "text": "like a paper.",
+      "words": [
+        {
+          "word": "like",
+          "start": 170.5,
+          "end": 170.5
+        },
+        {
+          "word": "a",
+          "start": 170.5,
+          "end": 170.5
+        },
+        {
+          "word": "paper",
+          "start": 170.5,
+          "end": 170.5
+        },
+        {
+          "word": ".",
+          "start": 170.5,
+          "end": 170.5
+        }
+      ]
+    },
+    {
+      "start": 170.5,
+      "end": 174.77,
+      "text": "Okay, well, right, we'll have to, um, we're having another",
+      "words": [
+        {
+          "word": "Okay",
+          "start": 170.61,
+          "end": 170.75
+        },
+        {
+          "word": ",",
+          "start": 170.75,
+          "end": 170.87
+        },
+        {
+          "word": "well",
+          "start": 170.87,
+          "end": 170.95000000000002
+        },
+        {
+          "word": ",",
+          "start": 171.24,
+          "end": 171.24
+        },
+        {
+          "word": "right",
+          "start": 171.27,
+          "end": 171.55
+        },
+        {
+          "word": ",",
+          "start": 171.55,
+          "end": 171.66
+        },
+        {
+          "word": "we",
+          "start": 171.73,
+          "end": 171.79
+        },
+        {
+          "word": "'ll",
+          "start": 171.79,
+          "end": 171.96
+        },
+        {
+          "word": "have",
+          "start": 171.97,
+          "end": 172.18
+        },
+        {
+          "word": "to",
+          "start": 172.3,
+          "end": 172.34
+        },
+        {
+          "word": ",",
+          "start": 172.34,
+          "end": 172.5
+        },
+        {
+          "word": "um",
+          "start": 172.5,
+          "end": 172.99
+        },
+        {
+          "word": ",",
+          "start": 172.99,
+          "end": 173.22
+        },
+        {
+          "word": "we",
+          "start": 173.52,
+          "end": 173.68
+        },
+        {
+          "word": "'re",
+          "start": 173.68,
+          "end": 173.95000000000002
+        },
+        {
+          "word": "having",
+          "start": 173.95000000000002,
+          "end": 174.27
+        },
+        {
+          "word": "another",
+          "start": 174.51,
+          "end": 174.77
+        }
+      ]
+    },
+    {
+      "start": 174.77,
+      "end": 175.5,
+      "text": "meeting a half an hour.",
+      "words": [
+        {
+          "word": "meeting",
+          "start": 174.77,
+          "end": 174.98
+        },
+        {
+          "word": "a",
+          "start": 174.98,
+          "end": 175.08
+        },
+        {
+          "word": "half",
+          "start": 175.08,
+          "end": 175.24
+        },
+        {
+          "word": "an",
+          "start": 175.25,
+          "end": 175.31
+        },
+        {
+          "word": "hour",
+          "start": 175.39000000000001,
+          "end": 175.5
+        },
+        {
+          "word": ".",
+          "start": 175.5,
+          "end": 175.5
+        }
+      ]
+    },
+    {
+      "start": 175.5,
+      "end": 178.5,
+      "text": "So, um, we should all look into a bit.",
+      "words": [
+        {
+          "word": "So",
+          "start": 175.61,
+          "end": 175.69
+        },
+        {
+          "word": ",",
+          "start": 175.69,
+          "end": 175.88
+        },
+        {
+          "word": "um",
+          "start": 175.88,
+          "end": 175.95000000000002
+        },
+        {
+          "word": ",",
+          "start": 176.26,
+          "end": 176.26
+        },
+        {
+          "word": "we",
+          "start": 176.27,
+          "end": 176.44
+        },
+        {
+          "word": "should",
+          "start": 176.49,
+          "end": 177.01
+        },
+        {
+          "word": "all",
+          "start": 177.02,
+          "end": 177.31
+        },
+        {
+          "word": "look",
+          "start": 177.31,
+          "end": 177.69
+        },
+        {
+          "word": "into",
+          "start": 177.69,
+          "end": 178.07
+        },
+        {
+          "word": "a",
+          "start": 178.07,
+          "end": 178.15
+        },
+        {
+          "word": "bit",
+          "start": 178.15,
+          "end": 178.27
+        },
+        {
+          "word": ".",
+          "start": 178.49,
+          "end": 178.5
+        }
+      ]
+    },
+    {
+      "start": 178.5,
+      "end": 182.9,
+      "text": "look into a bit, actually, no, we'll allocate.",
+      "words": [
+        {
+          "word": "look",
+          "start": 178.61,
+          "end": 178.95000000000002
+        },
+        {
+          "word": "into",
+          "start": 179.27,
+          "end": 179.82
+        },
+        {
+          "word": "a",
+          "start": 179.82,
+          "end": 179.97
+        },
+        {
+          "word": "bit",
+          "start": 179.98,
+          "end": 180.5
+        },
+        {
+          "word": ",",
+          "start": 180.5,
+          "end": 180.66
+        },
+        {
+          "word": "actually",
+          "start": 180.66,
+          "end": 181.20000000000002
+        },
+        {
+          "word": ",",
+          "start": 181.33,
+          "end": 181.49
+        },
+        {
+          "word": "no",
+          "start": 181.61,
+          "end": 182
+        },
+        {
+          "word": ",",
+          "start": 182,
+          "end": 182.27
+        },
+        {
+          "word": "we",
+          "start": 182.51,
+          "end": 182.55
+        },
+        {
+          "word": "'ll",
+          "start": 182.55,
+          "end": 182.61
+        },
+        {
+          "word": "allocate",
+          "start": 182.63,
+          "end": 182.82
+        },
+        {
+          "word": ".",
+          "start": 182.82,
+          "end": 182.89000000000001
+        }
+      ]
+    },
+    {
+      "start": 182.9,
+      "end": 186.5,
+      "text": "So you do the, looking around at other remote controls.",
+      "words": [
+        {
+          "word": "So",
+          "start": 183.01,
+          "end": 183.16
+        },
+        {
+          "word": "you",
+          "start": 183.16,
+          "end": 183.35
+        },
+        {
+          "word": "do",
+          "start": 183.67000000000002,
+          "end": 183.82
+        },
+        {
+          "word": "the",
+          "start": 183.82,
+          "end": 184.22
+        },
+        {
+          "word": ",",
+          "start": 184.22,
+          "end": 184.49
+        },
+        {
+          "word": "looking",
+          "start": 184.52,
+          "end": 184.87
+        },
+        {
+          "word": "around",
+          "start": 184.87,
+          "end": 185.19
+        },
+        {
+          "word": "at",
+          "start": 185.19,
+          "end": 185.29
+        },
+        {
+          "word": "other",
+          "start": 185.29,
+          "end": 185.55
+        },
+        {
+          "word": "remote",
+          "start": 185.55,
+          "end": 185.67000000000002
+        },
+        {
+          "word": "controls",
+          "start": 186.01,
+          "end": 186.31
+        },
+        {
+          "word": ".",
+          "start": 186.31,
+          "end": 186.46
+        }
+      ]
+    },
+    {
+      "start": 186.5,
+      "end": 187.5,
+      "text": "Yeah.",
+      "words": [
+        {
+          "word": "Yeah",
+          "start": 186.61,
+          "end": 186.95000000000002
+        },
+        {
+          "word": ".",
+          "start": 187.27,
+          "end": 187.5
+        }
+      ]
+    },
+    {
+      "start": 187.5,
+      "end": 191.5,
+      "text": "If you could maybe come up with sort of shapes",
+      "words": [
+        {
+          "word": "If",
+          "start": 187.61,
+          "end": 187.74
+        },
+        {
+          "word": "you",
+          "start": 187.74,
+          "end": 187.95000000000002
+        },
+        {
+          "word": "could",
+          "start": 188.27,
+          "end": 188.66
+        },
+        {
+          "word": "maybe",
+          "start": 188.73,
+          "end": 189.17000000000002
+        },
+        {
+          "word": "come",
+          "start": 189.3,
+          "end": 189.75
+        },
+        {
+          "word": "up",
+          "start": 189.75,
+          "end": 189.97
+        },
+        {
+          "word": "with",
+          "start": 189.97,
+          "end": 190.22
+        },
+        {
+          "word": "sort",
+          "start": 190.57,
+          "end": 190.79
+        },
+        {
+          "word": "of",
+          "start": 190.9,
+          "end": 190.99
+        },
+        {
+          "word": "shapes",
+          "start": 190.99,
+          "end": 191.27
+        }
+      ]
+    },
+    {
+      "start": 191.5,
+      "end": 194.5,
+      "text": "and suggested shades or whatever,",
+      "words": [
+        {
+          "word": "and",
+          "start": 191.61,
+          "end": 191.82
+        },
+        {
+          "word": "suggested",
+          "start": 191.82,
+          "end": 192.78
+        },
+        {
+          "word": "shades",
+          "start": 192.78,
+          "end": 193.41
+        },
+        {
+          "word": "or",
+          "start": 193.45000000000002,
+          "end": 193.63
+        },
+        {
+          "word": "whatever",
+          "start": 193.63,
+          "end": 194.20000000000002
+        },
+        {
+          "word": ",",
+          "start": 194.49,
+          "end": 194.5
+        }
+      ]
+    },
+    {
+      "start": 194.5,
+      "end": 197.5,
+      "text": "and you could look into",
+      "words": [
+        {
+          "word": "and",
+          "start": 194.61,
+          "end": 194.93
+        },
+        {
+          "word": "you",
+          "start": 195.27,
+          "end": 195.43
+        },
+        {
+          "word": "could",
+          "start": 195.49,
+          "end": 196.17000000000002
+        },
+        {
+          "word": "look",
+          "start": 196.3,
+          "end": 196.85
+        },
+        {
+          "word": "into",
+          "start": 196.85,
+          "end": 197.21
+        }
+      ]
+    },
+    {
+      "start": 197.5,
+      "end": 203.5,
+      "text": "basically how it's made,",
+      "words": [
+        {
+          "word": "basically",
+          "start": 197.61,
+          "end": 200.18
+        },
+        {
+          "word": "how",
+          "start": 200.18,
+          "end": 201.08
+        },
+        {
+          "word": "it",
+          "start": 201.14000000000001,
+          "end": 201.69
+        },
+        {
+          "word": "'s",
+          "start": 201.69,
+          "end": 202.13
+        },
+        {
+          "word": "made",
+          "start": 202.44,
+          "end": 203.5
+        },
+        {
+          "word": ",",
+          "start": 203.5,
+          "end": 203.5
+        }
+      ]
+    },
+    {
+      "start": 203.5,
+      "end": 207.5,
+      "text": "like, how you make it all in one, how,",
+      "words": [
+        {
+          "word": "like",
+          "start": 203.61,
+          "end": 203.92000000000002
+        },
+        {
+          "word": ",",
+          "start": 203.92000000000002,
+          "end": 203.95000000000002
+        },
+        {
+          "word": "how",
+          "start": 204.27,
+          "end": 204.45000000000002
+        },
+        {
+          "word": "you",
+          "start": 204.51,
+          "end": 204.77
+        },
+        {
+          "word": "make",
+          "start": 204.77,
+          "end": 205.18
+        },
+        {
+          "word": "it",
+          "start": 205.3,
+          "end": 205.4
+        },
+        {
+          "word": "all",
+          "start": 205.45000000000002,
+          "end": 205.72
+        },
+        {
+          "word": "in",
+          "start": 205.72,
+          "end": 205.92000000000002
+        },
+        {
+          "word": "one",
+          "start": 205.92000000000002,
+          "end": 206.21
+        },
+        {
+          "word": ",",
+          "start": 206.24,
+          "end": 206.35
+        },
+        {
+          "word": "how",
+          "start": 206.61,
+          "end": 207.08
+        },
+        {
+          "word": ",",
+          "start": 207.14000000000001,
+          "end": 207.29
+        }
+      ]
+    },
+    {
+      "start": 207.5,
+      "end": 208.5,
+      "text": "what sort of, what sort of,",
+      "words": [
+        {
+          "word": "what",
+          "start": 207.61,
+          "end": 207.68
+        },
+        {
+          "word": "sort",
+          "start": 207.68,
+          "end": 207.86
+        },
+        {
+          "word": "of",
+          "start": 207.86,
+          "end": 207.93
+        },
+        {
+          "word": ",",
+          "start": 207.94,
+          "end": 207.95000000000002
+        },
+        {
+          "word": "what",
+          "start": 208.22,
+          "end": 208.22
+        },
+        {
+          "word": "sort",
+          "start": 208.27,
+          "end": 208.4
+        },
+        {
+          "word": "of",
+          "start": 208.4,
+          "end": 208.49
+        },
+        {
+          "word": ",",
+          "start": 208.5,
+          "end": 208.5
+        }
+      ]
+    },
+    {
+      "start": 208.5,
+      "end": 210.5,
+      "text": "materials are available to you, whatever.",
+      "words": [
+        {
+          "word": "materials",
+          "start": 208.61,
+          "end": 208.93
+        },
+        {
+          "word": "are",
+          "start": 209.11,
+          "end": 209.11
+        },
+        {
+          "word": "available",
+          "start": 209.27,
+          "end": 209.57
+        },
+        {
+          "word": "to",
+          "start": 209.57,
+          "end": 209.66
+        },
+        {
+          "word": "you",
+          "start": 209.73000000000002,
+          "end": 209.82
+        },
+        {
+          "word": ",",
+          "start": 209.82,
+          "end": 209.91
+        },
+        {
+          "word": "whatever",
+          "start": 209.92000000000002,
+          "end": 210.33
+        },
+        {
+          "word": ".",
+          "start": 210.33,
+          "end": 210.5
+        }
+      ]
+    },
+    {
+      "start": 210.5,
+      "end": 213.61,
+      "text": "And obviously other instructions will come from the",
+      "words": [
+        {
+          "word": "And",
+          "start": 210.61,
+          "end": 210.66
+        },
+        {
+          "word": "obviously",
+          "start": 210.66,
+          "end": 210.95000000000002
+        },
+        {
+          "word": "other",
+          "start": 211.27,
+          "end": 211.42000000000002
+        },
+        {
+          "word": "instructions",
+          "start": 211.42000000000002,
+          "end": 212.09
+        },
+        {
+          "word": "will",
+          "start": 212.1,
+          "end": 212.18
+        },
+        {
+          "word": "come",
+          "start": 212.3,
+          "end": 212.5
+        },
+        {
+          "word": "from",
+          "start": 212.5,
+          "end": 213.07
+        },
+        {
+          "word": "the",
+          "start": 213.07,
+          "end": 213.26
+        }
+      ]
+    },
+    {
+      "start": 213.61,
+      "end": 214.5,
+      "text": "personal coach.",
+      "words": [
+        {
+          "word": "personal",
+          "start": 213.61,
+          "end": 214.08
+        },
+        {
+          "word": "coach",
+          "start": 214.14000000000001,
+          "end": 214.29
+        },
+        {
+          "word": ".",
+          "start": 214.49,
+          "end": 214.5
+        }
+      ]
+    },
+    {
+      "start": 214.5,
+      "end": 215.5,
+      "text": "Right.",
+      "words": [
+        {
+          "word": "Right",
+          "start": 214.61,
+          "end": 214.95000000000002
+        },
+        {
+          "word": ".",
+          "start": 215.27,
+          "end": 215.5
+        }
+      ]
+    },
+    {
+      "start": 215.5,
+      "end": 217.5,
+      "text": "Which will probably just usurp what I said.",
+      "words": [
+        {
+          "word": "Which",
+          "start": 215.61,
+          "end": 215.76
+        },
+        {
+          "word": "will",
+          "start": 215.76,
+          "end": 215.93
+        },
+        {
+          "word": "probably",
+          "start": 216.27,
+          "end": 216.39000000000001
+        },
+        {
+          "word": "just",
+          "start": 216.39000000000001,
+          "end": 216.6
+        },
+        {
+          "word": "us",
+          "start": 216.6,
+          "end": 216.66
+        },
+        {
+          "word": "urp",
+          "start": 216.73000000000002,
+          "end": 216.85
+        },
+        {
+          "word": "what",
+          "start": 216.85,
+          "end": 217.06
+        },
+        {
+          "word": "I",
+          "start": 217.06,
+          "end": 217.1
+        },
+        {
+          "word": "said",
+          "start": 217.12,
+          "end": 217.32
+        },
+        {
+          "word": ".",
+          "start": 217.32,
+          "end": 217.5
+        }
+      ]
+    },
+    {
+      "start": 217.5,
+      "end": 219.5,
+      "text": "So you want me to look at shapes and everything you think?",
+      "words": [
+        {
+          "word": "So",
+          "start": 217.6,
+          "end": 217.6
+        },
+        {
+          "word": "you",
+          "start": 217.61,
+          "end": 217.75
+        },
+        {
+          "word": "want",
+          "start": 217.75,
+          "end": 217.93
+        },
+        {
+          "word": "me",
+          "start": 218.06,
+          "end": 218.06
+        },
+        {
+          "word": "to",
+          "start": 218.06,
+          "end": 218.12
+        },
+        {
+          "word": "look",
+          "start": 218.27,
+          "end": 218.37
+        },
+        {
+          "word": "at",
+          "start": 218.37,
+          "end": 218.43
+        },
+        {
+          "word": "shapes",
+          "start": 218.51,
+          "end": 218.78
+        },
+        {
+          "word": "and",
+          "start": 218.78,
+          "end": 218.93
+        },
+        {
+          "word": "everything",
+          "start": 218.93,
+          "end": 219.5
+        },
+        {
+          "word": "you",
+          "start": 219.5,
+          "end": 219.5
+        },
+        {
+          "word": "think",
+          "start": 219.5,
+          "end": 219.5
+        },
+        {
+          "word": "?",
+          "start": 219.5,
+          "end": 219.5
+        }
+      ]
+    },
+    {
+      "start": 219.5,
+      "end": 220.5,
+      "text": "Yeah.",
+      "words": [
+        {
+          "word": "Yeah",
+          "start": 219.61,
+          "end": 219.95000000000002
+        },
+        {
+          "word": ".",
+          "start": 220.27,
+          "end": 220.5
+        }
+      ]
+    },
+    {
+      "start": 220.5,
+      "end": 221.5,
+      "text": "Okay.",
+      "words": [
+        {
+          "word": "Okay",
+          "start": 220.61,
+          "end": 220.95000000000002
+        },
+        {
+          "word": ".",
+          "start": 221.27,
+          "end": 221.5
+        }
+      ]
+    },
+    {
+      "start": 221.5,
+      "end": 224.5,
+      "text": "Basically how to make it attractive.",
+      "words": [
+        {
+          "word": "Basically",
+          "start": 221.61,
+          "end": 222.39000000000001
+        },
+        {
+          "word": "how",
+          "start": 222.39000000000001,
+          "end": 222.66
+        },
+        {
+          "word": "to",
+          "start": 222.73000000000002,
+          "end": 222.89000000000001
+        },
+        {
+          "word": "make",
+          "start": 222.89000000000001,
+          "end": 223.17000000000002
+        },
+        {
+          "word": "it",
+          "start": 223.3,
+          "end": 223.48000000000002
+        },
+        {
+          "word": "attractive",
+          "start": 223.49,
+          "end": 224.20000000000002
+        },
+        {
+          "word": ".",
+          "start": 224.49,
+          "end": 224.5
+        }
+      ]
+    },
+    {
+      "start": 224.5,
+      "end": 226.5,
+      "text": "Do they?",
+      "words": [
+        {
+          "word": "Do",
+          "start": 224.61,
+          "end": 224.93
+        },
+        {
+          "word": "they",
+          "start": 225.27,
+          "end": 225.82
+        },
+        {
+          "word": "?",
+          "start": 225.82,
+          "end": 226.5
+        }
+      ]
+    },
+    {
+      "start": 226.5,
+      "end": 231.5,
+      "text": "And you look at competition and do they.",
+      "words": [
+        {
+          "word": "And",
+          "start": 226.61,
+          "end": 229.20000000000002
+        },
+        {
+          "word": "you",
+          "start": 229.52,
+          "end": 229.65
+        },
+        {
+          "word": "look",
+          "start": 229.67000000000002,
+          "end": 229.68
+        },
+        {
+          "word": "at",
+          "start": 229.9,
+          "end": 229.95000000000002
+        },
+        {
+          "word": "competition",
+          "start": 229.95000000000002,
+          "end": 230.27
+        },
+        {
+          "word": "and",
+          "start": 230.51,
+          "end": 231.5
+        },
+        {
+          "word": "do",
+          "start": 231.5,
+          "end": 231.5
+        },
+        {
+          "word": "they",
+          "start": 231.5,
+          "end": 231.5
+        },
+        {
+          "word": ".",
+          "start": 231.5,
+          "end": 231.5
+        }
+      ]
+    },
+    {
+      "start": 231.5,
+      "end": 234.5,
+      "text": "Cool.",
+      "words": [
+        {
+          "word": "Cool",
+          "start": 231.61,
+          "end": 233.18
+        },
+        {
+          "word": ".",
+          "start": 233.3,
+          "end": 234.21
+        }
+      ]
+    },
+    {
+      "start": 234.5,
+      "end": 235.5,
+      "text": "Okay.",
+      "words": [
+        {
+          "word": "Okay",
+          "start": 234.61,
+          "end": 234.95000000000002
+        },
+        {
+          "word": ".",
+          "start": 235.27,
+          "end": 235.5
+        }
+      ]
+    },
+    {
+      "start": 235.5,
+      "end": 236.5,
+      "text": "Okay.",
+      "words": [
+        {
+          "word": "Okay",
+          "start": 235.61,
+          "end": 235.95000000000002
+        },
+        {
+          "word": ".",
+          "start": 236.27,
+          "end": 236.5
+        }
+      ]
+    },
+    {
+      "start": 236.5,
+      "end": 237.5,
+      "text": "So we have...",
+      "words": [
+        {
+          "word": "So",
+          "start": 236.61,
+          "end": 236.75
+        },
+        {
+          "word": "we",
+          "start": 236.75,
+          "end": 236.93
+        },
+        {
+          "word": "have",
+          "start": 237.27,
+          "end": 237.5
+        },
+        {
+          "word": "...",
+          "start": 237.5,
+          "end": 237.5
+        }
+      ]
+    },
+    {
+      "start": 237.5,
+      "end": 239.5,
+      "text": "So we have.",
+      "words": [
+        {
+          "word": "So",
+          "start": 237.61,
+          "end": 237.95000000000002
+        },
+        {
+          "word": "we",
+          "start": 238.27,
+          "end": 238.5
+        },
+        {
+          "word": "have",
+          "start": 238.51,
+          "end": 239.5
+        },
+        {
+          "word": ".",
+          "start": 239.5,
+          "end": 239.5
+        }
+      ]
+    },
+    {
+      "start": 239.5,
+      "end": 241.5,
+      "text": "Wait for emails?",
+      "words": [
+        {
+          "word": "Wait",
+          "start": 239.61,
+          "end": 239.95000000000002
+        },
+        {
+          "word": "for",
+          "start": 240.27,
+          "end": 240.37
+        },
+        {
+          "word": "emails",
+          "start": 240.37,
+          "end": 241.09
+        },
+        {
+          "word": "?",
+          "start": 241.12,
+          "end": 241.5
+        }
+      ]
+    },
+    {
+      "start": 241.5,
+      "end": 242.5,
+      "text": "Uh-huh.",
+      "words": [
+        {
+          "word": "Uh",
+          "start": 241.61,
+          "end": 241.72
+        },
+        {
+          "word": "-",
+          "start": 241.72,
+          "end": 241.83
+        },
+        {
+          "word": "huh",
+          "start": 241.83,
+          "end": 241.95000000000002
+        },
+        {
+          "word": ".",
+          "start": 242.27,
+          "end": 242.5
+        }
+      ]
+    },
+    {
+      "start": 267.5,
+      "end": 280.5,
+      "text": "Okay, gritty.",
+      "words": [
+        {
+          "word": "Okay",
+          "start": 267.61,
+          "end": 268.83
+        },
+        {
+          "word": ",",
+          "start": 268.83,
+          "end": 269.5
+        },
+        {
+          "word": "gr",
+          "start": 269.5,
+          "end": 271.87
+        },
+        {
+          "word": "itty",
+          "start": 272.44,
+          "end": 276.75
+        },
+        {
+          "word": ".",
+          "start": 276.83,
+          "end": 279.7
+        }
+      ]
+    },
+    {
+      "start": 280.5,
+      "end": 283.5,
+      "text": "And no doubt we'll get, um...",
+      "words": [
+        {
+          "word": "And",
+          "start": 280.61,
+          "end": 280.93
+        },
+        {
+          "word": "no",
+          "start": 280.94,
+          "end": 280.95
+        },
+        {
+          "word": "doubt",
+          "start": 281.27,
+          "end": 281.98
+        },
+        {
+          "word": "we",
+          "start": 281.98,
+          "end": 282.18
+        },
+        {
+          "word": "'ll",
+          "start": 282.3,
+          "end": 282.73
+        },
+        {
+          "word": "get",
+          "start": 282.73,
+          "end": 283.17
+        },
+        {
+          "word": ",",
+          "start": 283.17,
+          "end": 283.27
+        },
+        {
+          "word": "um",
+          "start": 283.49,
+          "end": 283.5
+        },
+        {
+          "word": "...",
+          "start": 283.5,
+          "end": 283.5
+        }
+      ]
+    },
+    {
+      "start": 283.5,
+      "end": 285.5,
+      "text": "Oh no, I'm sorry.",
+      "words": [
+        {
+          "word": "Oh",
+          "start": 283.61,
+          "end": 283.73
+        },
+        {
+          "word": "no",
+          "start": 283.73,
+          "end": 283.93
+        },
+        {
+          "word": ",",
+          "start": 284.19,
+          "end": 284.19
+        },
+        {
+          "word": "I",
+          "start": 284.27,
+          "end": 284.3
+        },
+        {
+          "word": "'m",
+          "start": 284.3,
+          "end": 284.53000000000003
+        },
+        {
+          "word": "sorry",
+          "start": 284.53000000000003,
+          "end": 285.09000000000003
+        },
+        {
+          "word": ".",
+          "start": 285.12,
+          "end": 285.5
+        }
+      ]
+    },
+    {
+      "start": 285.5,
+      "end": 289.5,
+      "text": "We'll get, um, warnings for next meetings as well.",
+      "words": [
+        {
+          "word": "We",
+          "start": 285.61,
+          "end": 285.64
+        },
+        {
+          "word": "'ll",
+          "start": 285.64,
+          "end": 285.85
+        },
+        {
+          "word": "get",
+          "start": 285.85,
+          "end": 285.95
+        },
+        {
+          "word": ",",
+          "start": 286.2,
+          "end": 286.2
+        },
+        {
+          "word": "um",
+          "start": 286.27,
+          "end": 286.34000000000003
+        },
+        {
+          "word": ",",
+          "start": 286.34000000000003,
+          "end": 286.49
+        },
+        {
+          "word": "warnings",
+          "start": 286.51,
+          "end": 287.5
+        },
+        {
+          "word": "for",
+          "start": 287.5,
+          "end": 287.75
+        },
+        {
+          "word": "next",
+          "start": 287.75,
+          "end": 288.07
+        },
+        {
+          "word": "meetings",
+          "start": 288.07,
+          "end": 288.74
+        },
+        {
+          "word": "as",
+          "start": 288.90000000000003,
+          "end": 288.90000000000003
+        },
+        {
+          "word": "well",
+          "start": 288.90000000000003,
+          "end": 289.23
+        },
+        {
+          "word": ".",
+          "start": 289.23,
+          "end": 289.3
+        }
+      ]
+    },
+    {
+      "start": 289.5,
+      "end": 291.5,
+      "text": "Okay, cool.",
+      "words": [
+        {
+          "word": "Okay",
+          "start": 289.61,
+          "end": 289.95
+        },
+        {
+          "word": ",",
+          "start": 290.27,
+          "end": 290.41
+        },
+        {
+          "word": "cool",
+          "start": 290.41,
+          "end": 291.01
+        },
+        {
+          "word": ".",
+          "start": 291.02,
+          "end": 291.5
+        }
+      ]
+    },
+    {
+      "start": 291.5,
+      "end": 293.5,
+      "text": "Okay.",
+      "words": [
+        {
+          "word": "Okay",
+          "start": 291.61,
+          "end": 292.64
+        },
+        {
+          "word": ".",
+          "start": 292.64,
+          "end": 293.5
+        }
+      ]
+    },
+    {
+      "start": 293.5,
+      "end": 294.5,
+      "text": "I shall...",
+      "words": [
+        {
+          "word": "I",
+          "start": 293.56,
+          "end": 293.56
+        },
+        {
+          "word": "shall",
+          "start": 293.61,
+          "end": 293.89
+        },
+        {
+          "word": "...",
+          "start": 293.89,
+          "end": 294.5
+        }
+      ]
+    },
+    {
+      "start": 294.5,
+      "end": 296.5,
+      "text": "I can't imagine these methods.",
+      "words": [
+        {
+          "word": "I",
+          "start": 294.58,
+          "end": 294.58
+        },
+        {
+          "word": "can",
+          "start": 294.61,
+          "end": 294.82
+        },
+        {
+          "word": "'t",
+          "start": 294.82,
+          "end": 294.93
+        },
+        {
+          "word": "imagine",
+          "start": 295.27,
+          "end": 295.52
+        },
+        {
+          "word": "these",
+          "start": 295.52,
+          "end": 295.91
+        },
+        {
+          "word": "methods",
+          "start": 295.92,
+          "end": 296.5
+        },
+        {
+          "word": ".",
+          "start": 296.5,
+          "end": 296.5
+        }
+      ]
+    },
+    {
+      "start": 296.5,
+      "end": 298.5,
+      "text": "It's not worth much.",
+      "words": [
+        {
+          "word": "It",
+          "start": 296.61,
+          "end": 296.75
+        },
+        {
+          "word": "'s",
+          "start": 296.75,
+          "end": 296.93
+        },
+        {
+          "word": "not",
+          "start": 297.27,
+          "end": 297.36
+        },
+        {
+          "word": "worth",
+          "start": 297.36,
+          "end": 297.97
+        },
+        {
+          "word": "much",
+          "start": 297.98,
+          "end": 298.5
+        },
+        {
+          "word": ".",
+          "start": 298.5,
+          "end": 298.5
+        }
+      ]
+    },
+    {
+      "start": 298.5,
+      "end": 300.5,
+      "text": "Okay.",
+      "words": [
+        {
+          "word": "Okay",
+          "start": 298.61,
+          "end": 299.64
+        },
+        {
+          "word": ".",
+          "start": 299.64,
+          "end": 300.5
+        }
+      ]
+    },
+    {
+      "start": 326.5,
+      "end": 328.5,
+      "text": "Okay, let's go.",
+      "words": [
+        {
+          "word": "Okay",
+          "start": 326.61,
+          "end": 326.95
+        },
+        {
+          "word": ",",
+          "start": 327.24,
+          "end": 327.24
+        },
+        {
+          "word": "let",
+          "start": 327.27,
+          "end": 327.61
+        },
+        {
+          "word": "'s",
+          "start": 327.61,
+          "end": 327.85
+        },
+        {
+          "word": "go",
+          "start": 327.85,
+          "end": 328.09000000000003
+        },
+        {
+          "word": ".",
+          "start": 328.12,
+          "end": 328.5
+        }
+      ]
+    },
+    {
+      "start": 328.5,
+      "end": 330.5,
+      "text": "I guess I'm going to do it.",
+      "words": [
+        {
+          "word": "I",
+          "start": 328.61,
+          "end": 328.61
+        },
+        {
+          "word": "guess",
+          "start": 328.61,
+          "end": 328.95
+        },
+        {
+          "word": "I",
+          "start": 329.27,
+          "end": 329.27
+        },
+        {
+          "word": "'m",
+          "start": 329.27,
+          "end": 329.48
+        },
+        {
+          "word": "going",
+          "start": 329.49,
+          "end": 330.04
+        },
+        {
+          "word": "to",
+          "start": 330.04,
+          "end": 330.18
+        },
+        {
+          "word": "do",
+          "start": 330.3,
+          "end": 330.5
+        },
+        {
+          "word": "it",
+          "start": 330.5,
+          "end": 330.5
+        },
+        {
+          "word": ".",
+          "start": 330.5,
+          "end": 330.5
+        }
+      ]
+    },
+    {
+      "start": 330.5,
+      "end": 332.5,
+      "text": "to do.",
+      "words": [
+        {
+          "word": "to",
+          "start": 330.61,
+          "end": 331.5
+        },
+        {
+          "word": "do",
+          "start": 331.51,
+          "end": 332.5
+        },
+        {
+          "word": ".",
+          "start": 332.5,
+          "end": 332.5
+        }
+      ]
+    },
+    {
+      "start": 360.5,
+      "end": 362.5,
+      "text": "You know.",
+      "words": [
+        {
+          "word": "You",
+          "start": 360.61,
+          "end": 360.95
+        },
+        {
+          "word": "know",
+          "start": 361.27,
+          "end": 361.90000000000003
+        },
+        {
+          "word": ".",
+          "start": 361.90000000000003,
+          "end": 362.5
+        }
+      ]
+    },
+    {
+      "start": 362.5,
+      "end": 364.5,
+      "text": "I'm",
+      "words": [
+        {
+          "word": "I",
+          "start": 362.61,
+          "end": 362.95
+        },
+        {
+          "word": "'m",
+          "start": 363.27,
+          "end": 364.5
+        }
+      ]
+    },
+    {
+      "start": 364.5,
+      "end": 366.5,
+      "text": ".",
+      "words": [
+        {
+          "word": ".",
+          "start": 364.61,
+          "end": 366.5
+        }
+      ]
+    },
+    {
+      "start": 366.5,
+      "end": 368.5,
+      "text": "Oh.",
+      "words": [
+        {
+          "word": "Oh",
+          "start": 366.61,
+          "end": 368.5
+        },
+        {
+          "word": ".",
+          "start": 368.5,
+          "end": 368.5
+        }
+      ]
+    },
+    {
+      "start": 368.5,
+      "end": 368.5,
+      "text": ".",
+      "words": [
+        {
+          "word": ".",
+          "start": 368.5,
+          "end": 368.5
+        }
+      ]
+    },
+    {
+      "start": 368.5,
+      "end": 369.5,
+      "text": ".",
+      "words": [
+        {
+          "word": ".",
+          "start": 368.61,
+          "end": 369.5
+        }
+      ]
+    },
+    {
+      "start": 369.5,
+      "end": 371.5,
+      "text": "I'm",
+      "words": [
+        {
+          "word": "I",
+          "start": 369.61,
+          "end": 369.95
+        },
+        {
+          "word": "'m",
+          "start": 370.27,
+          "end": 371.5
+        }
+      ]
+    },
+    {
+      "start": 371.5,
+      "end": 371.5,
+      "text": ".",
+      "words": [
+        {
+          "word": ".",
+          "start": 371.5,
+          "end": 371.5
+        }
+      ]
+    },
+    {
+      "start": 371.5,
+      "end": 371.5,
+      "text": "um.",
+      "words": [
+        {
+          "word": "um",
+          "start": 371.5,
+          "end": 371.5
+        },
+        {
+          "word": ".",
+          "start": 371.5,
+          "end": 371.5
+        }
+      ]
+    },
+    {
+      "start": 371.5,
+      "end": 371.5,
+      "text": ".",
+      "words": [
+        {
+          "word": ".",
+          "start": 371.5,
+          "end": 371.5
+        }
+      ]
+    },
+    {
+      "start": 371.5,
+      "end": 372.5,
+      "text": "and",
+      "words": [
+        {
+          "word": "and",
+          "start": 371.61,
+          "end": 372.5
+        }
+      ]
+    },
+    {
+      "start": 372.5,
+      "end": 374.5,
+      "text": "You",
+      "words": [
+        {
+          "word": "You",
+          "start": 372.61,
+          "end": 374.5
+        }
+      ]
+    },
+    {
+      "start": 374.5,
+      "end": 374.5,
+      "text": ".",
+      "words": [
+        {
+          "word": ".",
+          "start": 374.5,
+          "end": 374.5
+        }
+      ]
+    },
+    {
+      "start": 374.5,
+      "end": 374.5,
+      "text": ".",
+      "words": [
+        {
+          "word": ".",
+          "start": 374.5,
+          "end": 374.5
+        }
+      ]
+    },
+    {
+      "start": 374.5,
+      "end": 375.5,
+      "text": ".",
+      "words": [
+        {
+          "word": ".",
+          "start": 374.61,
+          "end": 375.5
+        }
+      ]
+    },
+    {
+      "start": 375.5,
+      "end": 377.5,
+      "text": "I'm",
+      "words": [
+        {
+          "word": "I",
+          "start": 375.61,
+          "end": 377.5
+        },
+        {
+          "word": "'m",
+          "start": 377.5,
+          "end": 377.5
+        }
+      ]
+    },
+    {
+      "start": 377.5,
+      "end": 377.5,
+      "text": ".",
+      "words": [
+        {
+          "word": ".",
+          "start": 377.5,
+          "end": 377.5
+        }
+      ]
+    },
+    {
+      "start": 377.5,
+      "end": 379.5,
+      "text": ".",
+      "words": [
+        {
+          "word": ".",
+          "start": 377.61,
+          "end": 379.5
+        }
+      ]
+    },
+    {
+      "start": 379.5,
+      "end": 381.5,
+      "text": "I'm",
+      "words": [
+        {
+          "word": "I",
+          "start": 379.61,
+          "end": 381.5
+        },
+        {
+          "word": "'m",
+          "start": 381.5,
+          "end": 381.5
+        }
+      ]
+    },
+    {
+      "start": 381.5,
+      "end": 381.5,
+      "text": ".",
+      "words": [
+        {
+          "word": ".",
+          "start": 381.5,
+          "end": 381.5
+        }
+      ]
+    },
+    {
+      "start": 381.5,
+      "end": 381.5,
+      "text": ".",
+      "words": [
+        {
+          "word": ".",
+          "start": 381.5,
+          "end": 381.5
+        }
+      ]
+    },
+    {
+      "start": 381.5,
+      "end": 382.5,
+      "text": ".",
+      "words": [
+        {
+          "word": ".",
+          "start": 381.61,
+          "end": 382.5
+        }
+      ]
+    },
+    {
+      "start": 382.5,
+      "end": 384.5,
+      "text": "I'm",
+      "words": [
+        {
+          "word": "I",
+          "start": 382.61,
+          "end": 382.95
+        },
+        {
+          "word": "'m",
+          "start": 383.27,
+          "end": 384.5
+        }
+      ]
+    },
+    {
+      "start": 384.5,
+      "end": 384.5,
+      "text": ".",
+      "words": [
+        {
+          "word": ".",
+          "start": 384.5,
+          "end": 384.5
+        }
+      ]
+    },
+    {
+      "start": 384.5,
+      "end": 386.5,
+      "text": ".",
+      "words": [
+        {
+          "word": ".",
+          "start": 384.61,
+          "end": 386.5
+        }
+      ]
+    },
+    {
+      "start": 386.5,
+      "end": 390.5,
+      "text": "I'm",
+      "words": [
+        {
+          "word": "I",
+          "start": 386.61,
+          "end": 390.27
+        },
+        {
+          "word": "'m",
+          "start": 390.49,
+          "end": 390.5
+        }
+      ]
+    },
+    {
+      "start": 390.5,
+      "end": 397.5,
+      "text": "What",
+      "words": [
+        {
+          "word": "What",
+          "start": 390.61,
+          "end": 397.5
+        }
+      ]
+    },
+    {
+      "start": 397.5,
+      "end": 398.5,
+      "text": "I'm",
+      "words": [
+        {
+          "word": "I",
+          "start": 397.61,
+          "end": 398.5
+        },
+        {
+          "word": "'m",
+          "start": 398.5,
+          "end": 398.5
+        }
+      ]
+    },
+    {
+      "start": 398.5,
+      "end": 402.5,
+      "text": "What",
+      "words": [
+        {
+          "word": "What",
+          "start": 398.61,
+          "end": 402.27
+        }
+      ]
+    },
+    {
+      "start": 402.5,
+      "end": 408.5,
+      "text": "What did you get",
+      "words": [
+        {
+          "word": "What",
+          "start": 402.61,
+          "end": 404.34000000000003
+        },
+        {
+          "word": "did",
+          "start": 404.34000000000003,
+          "end": 405.68
+        },
+        {
+          "word": "you",
+          "start": 405.71000000000004,
+          "end": 406.87
+        },
+        {
+          "word": "get",
+          "start": 407.44,
+          "end": 408.5
+        }
+      ]
+    },
+    {
+      "start": 408.5,
+      "end": 412.5,
+      "text": "What did you get that",
+      "words": [
+        {
+          "word": "What",
+          "start": 408.61,
+          "end": 412.27
+        },
+        {
+          "word": "did",
+          "start": 412.49,
+          "end": 412.5
+        },
+        {
+          "word": "you",
+          "start": 412.5,
+          "end": 412.5
+        },
+        {
+          "word": "get",
+          "start": 412.5,
+          "end": 412.5
+        },
+        {
+          "word": "that",
+          "start": 412.5,
+          "end": 412.5
+        }
+      ]
+    },
+    {
+      "start": 412.5,
+      "end": 415.5,
+      "text": "What did you get that?",
+      "words": [
+        {
+          "word": "What",
+          "start": 412.61,
+          "end": 412.95
+        },
+        {
+          "word": "did",
+          "start": 413.27,
+          "end": 413.55
+        },
+        {
+          "word": "you",
+          "start": 413.55,
+          "end": 413.99
+        },
+        {
+          "word": "get",
+          "start": 414,
+          "end": 414.45
+        },
+        {
+          "word": "that",
+          "start": 414.45,
+          "end": 415.04
+        },
+        {
+          "word": "?",
+          "start": 415.04,
+          "end": 415.26
+        }
+      ]
+    },
+    {
+      "start": 415.5,
+      "end": 417.5,
+      "text": "on the",
+      "words": [
+        {
+          "word": "on",
+          "start": 415.61,
+          "end": 416.3
+        },
+        {
+          "word": "the",
+          "start": 416.3,
+          "end": 417.5
+        }
+      ]
+    },
+    {
+      "start": 417.5,
+      "end": 418.5,
+      "text": "on the desktop",
+      "words": [
+        {
+          "word": "on",
+          "start": 417.61,
+          "end": 417.66
+        },
+        {
+          "word": "the",
+          "start": 417.66,
+          "end": 417.91
+        },
+        {
+          "word": "desktop",
+          "start": 417.91,
+          "end": 418.5
+        }
+      ]
+    },
+    {
+      "start": 418.5,
+      "end": 419.5,
+      "text": "on the desktop",
+      "words": [
+        {
+          "word": "on",
+          "start": 418.61,
+          "end": 418.90000000000003
+        },
+        {
+          "word": "the",
+          "start": 418.90000000000003,
+          "end": 419.5
+        },
+        {
+          "word": "desktop",
+          "start": 419.5,
+          "end": 419.5
+        }
+      ]
+    },
+    {
+      "start": 419.5,
+      "end": 420.5,
+      "text": "on the desktop.",
+      "words": [
+        {
+          "word": "on",
+          "start": 419.61,
+          "end": 419.63
+        },
+        {
+          "word": "the",
+          "start": 419.63,
+          "end": 419.83
+        },
+        {
+          "word": "desktop",
+          "start": 419.83,
+          "end": 420.29
+        },
+        {
+          "word": ".",
+          "start": 420.29,
+          "end": 420.49
+        }
+      ]
+    },
+    {
+      "start": 420.5,
+      "end": 420.5,
+      "text": "So if you're on the desktop.",
+      "words": [
+        {
+          "word": "So",
+          "start": 420.5,
+          "end": 420.5
+        },
+        {
+          "word": "if",
+          "start": 420.5,
+          "end": 420.5
+        },
+        {
+          "word": "you",
+          "start": 420.5,
+          "end": 420.5
+        },
+        {
+          "word": "'re",
+          "start": 420.5,
+          "end": 420.5
+        },
+        {
+          "word": "on",
+          "start": 420.5,
+          "end": 420.5
+        },
+        {
+          "word": "the",
+          "start": 420.5,
+          "end": 420.5
+        },
+        {
+          "word": "desktop",
+          "start": 420.5,
+          "end": 420.5
+        },
+        {
+          "word": ".",
+          "start": 420.5,
+          "end": 420.5
+        }
+      ]
+    },
+    {
+      "start": 420.5,
+      "end": 422.5,
+      "text": "So if you can't",
+      "words": [
+        {
+          "word": "So",
+          "start": 420.61,
+          "end": 420.83
+        },
+        {
+          "word": "if",
+          "start": 420.83,
+          "end": 420.95
+        },
+        {
+          "word": "you",
+          "start": 421.27,
+          "end": 421.66
+        },
+        {
+          "word": "can",
+          "start": 421.66,
+          "end": 422.16
+        },
+        {
+          "word": "'t",
+          "start": 422.16,
+          "end": 422.5
+        }
+      ]
+    },
+    {
+      "start": 422.5,
+      "end": 423.5,
+      "text": "just click on the",
+      "words": [
+        {
+          "word": "just",
+          "start": 422.61,
+          "end": 422.78000000000003
+        },
+        {
+          "word": "click",
+          "start": 422.78000000000003,
+          "end": 422.95
+        },
+        {
+          "word": "on",
+          "start": 423.27,
+          "end": 423.27
+        },
+        {
+          "word": "the",
+          "start": 423.27,
+          "end": 423.5
+        }
+      ]
+    },
+    {
+      "start": 423.5,
+      "end": 424.5,
+      "text": "on the internet explore.",
+      "words": [
+        {
+          "word": "on",
+          "start": 423.58,
+          "end": 423.58
+        },
+        {
+          "word": "the",
+          "start": 423.61,
+          "end": 423.71000000000004
+        },
+        {
+          "word": "internet",
+          "start": 423.71000000000004,
+          "end": 423.93
+        },
+        {
+          "word": "explore",
+          "start": 424.27,
+          "end": 424.35
+        },
+        {
+          "word": ".",
+          "start": 424.35,
+          "end": 424.49
+        }
+      ]
+    },
+    {
+      "start": 424.5,
+      "end": 427.5,
+      "text": "It should take it to our",
+      "words": [
+        {
+          "word": "It",
+          "start": 424.61,
+          "end": 424.81
+        },
+        {
+          "word": "should",
+          "start": 424.81,
+          "end": 425.75
+        },
+        {
+          "word": "take",
+          "start": 425.75,
+          "end": 426.38
+        },
+        {
+          "word": "it",
+          "start": 426.38,
+          "end": 426.69
+        },
+        {
+          "word": "to",
+          "start": 426.69,
+          "end": 426.99
+        },
+        {
+          "word": "our",
+          "start": 426.99,
+          "end": 427.22
+        }
+      ]
+    },
+    {
+      "start": 427.5,
+      "end": 429.5,
+      "text": "to our corporate website, I guess.",
+      "words": [
+        {
+          "word": "to",
+          "start": 427.61,
+          "end": 428.5
+        },
+        {
+          "word": "our",
+          "start": 428.51,
+          "end": 428.75
+        },
+        {
+          "word": "corporate",
+          "start": 428.75,
+          "end": 429.5
+        },
+        {
+          "word": "website",
+          "start": 429.5,
+          "end": 429.5
+        },
+        {
+          "word": ",",
+          "start": 429.5,
+          "end": 429.5
+        },
+        {
+          "word": "I",
+          "start": 429.5,
+          "end": 429.5
+        },
+        {
+          "word": "guess",
+          "start": 429.5,
+          "end": 429.5
+        },
+        {
+          "word": ".",
+          "start": 429.5,
+          "end": 429.5
+        }
+      ]
+    },
+    {
+      "start": 429.5,
+      "end": 431.5,
+      "text": "Cool.",
+      "words": [
+        {
+          "word": "Cool",
+          "start": 429.61,
+          "end": 431.5
+        },
+        {
+          "word": ".",
+          "start": 431.5,
+          "end": 431.5
+        }
+      ]
+    },
+    {
+      "start": 431.5,
+      "end": 433.5,
+      "text": "Looks like we've done neat things.",
+      "words": [
+        {
+          "word": "Looks",
+          "start": 431.61,
+          "end": 431.72
+        },
+        {
+          "word": "like",
+          "start": 431.72,
+          "end": 431.90000000000003
+        },
+        {
+          "word": "we",
+          "start": 431.90000000000003,
+          "end": 431.95
+        },
+        {
+          "word": "'ve",
+          "start": 432.12,
+          "end": 432.12
+        },
+        {
+          "word": "done",
+          "start": 432.27,
+          "end": 432.3
+        },
+        {
+          "word": "neat",
+          "start": 432.3,
+          "end": 432.49
+        },
+        {
+          "word": "things",
+          "start": 432.51,
+          "end": 433.5
+        },
+        {
+          "word": ".",
+          "start": 433.5,
+          "end": 433.5
+        }
+      ]
+    },
+    {
+      "start": 433.5,
+      "end": 435.5,
+      "text": "Space shuttles and trains.",
+      "words": [
+        {
+          "word": "Space",
+          "start": 433.61,
+          "end": 433.74
+        },
+        {
+          "word": "shut",
+          "start": 433.74,
+          "end": 433.93
+        },
+        {
+          "word": "tles",
+          "start": 434.27,
+          "end": 434.28000000000003
+        },
+        {
+          "word": "and",
+          "start": 434.28000000000003,
+          "end": 434.49
+        },
+        {
+          "word": "trains",
+          "start": 434.51,
+          "end": 435.5
+        },
+        {
+          "word": ".",
+          "start": 435.5,
+          "end": 435.5
+        }
+      ]
+    },
+    {
+      "start": 435.5,
+      "end": 437.5,
+      "text": "Coffee makers.",
+      "words": [
+        {
+          "word": "Coffee",
+          "start": 435.61,
+          "end": 436.5
+        },
+        {
+          "word": "makers",
+          "start": 436.51,
+          "end": 437.5
+        },
+        {
+          "word": ".",
+          "start": 437.5,
+          "end": 437.5
+        }
+      ]
+    },
+    {
+      "start": 437.5,
+      "end": 439.5,
+      "text": "Oh dear.",
+      "words": [
+        {
+          "word": "Oh",
+          "start": 437.61,
+          "end": 437.93
+        },
+        {
+          "word": "dear",
+          "start": 438.27,
+          "end": 438.82
+        },
+        {
+          "word": ".",
+          "start": 438.82,
+          "end": 439.5
+        }
+      ]
+    },
+    {
+      "start": 439.5,
+      "end": 441.5,
+      "text": "I finished meeting now.",
+      "words": [
+        {
+          "word": "I",
+          "start": 439.61,
+          "end": 439.61
+        },
+        {
+          "word": "finished",
+          "start": 439.61,
+          "end": 440.5
+        },
+        {
+          "word": "meeting",
+          "start": 440.51,
+          "end": 441.5
+        },
+        {
+          "word": "now",
+          "start": 441.5,
+          "end": 441.5
+        },
+        {
+          "word": ".",
+          "start": 441.5,
+          "end": 441.5
+        }
+      ]
+    },
+    {
+      "start": 441.5,
+      "end": 442.5,
+      "text": "finished it already.",
+      "words": [
+        {
+          "word": "finished",
+          "start": 441.61,
+          "end": 441.89
+        },
+        {
+          "word": "it",
+          "start": 441.89,
+          "end": 441.95
+        },
+        {
+          "word": "already",
+          "start": 442.27,
+          "end": 442.33
+        },
+        {
+          "word": ".",
+          "start": 442.33,
+          "end": 442.49
+        }
+      ]
+    },
+    {
+      "start": 442.5,
+      "end": 443.5,
+      "text": "Let's see.",
+      "words": [
+        {
+          "word": "Let",
+          "start": 442.61,
+          "end": 442.95
+        },
+        {
+          "word": "'s",
+          "start": 443.27,
+          "end": 443.5
+        },
+        {
+          "word": "see",
+          "start": 443.5,
+          "end": 443.5
+        },
+        {
+          "word": ".",
+          "start": 443.5,
+          "end": 443.5
+        }
+      ]
+    },
+    {
+      "start": 443.5,
+      "end": 445.5,
+      "text": "I",
+      "words": [
+        {
+          "word": "I",
+          "start": 443.61,
+          "end": 445.5
+        }
+      ]
+    },
+    {
+      "start": 445.5,
+      "end": 447.5,
+      "text": "see.",
+      "words": [
+        {
+          "word": "see",
+          "start": 445.61,
+          "end": 447.5
+        },
+        {
+          "word": ".",
+          "start": 447.5,
+          "end": 447.5
+        }
+      ]
+    },
+    {
+      "start": 447.5,
+      "end": 449.5,
+      "text": "I'm",
+      "words": [
+        {
+          "word": "I",
+          "start": 447.61,
+          "end": 447.95
+        },
+        {
+          "word": "'m",
+          "start": 448.27,
+          "end": 449.5
+        }
+      ]
+    },
+    {
+      "start": 449.5,
+      "end": 451.5,
+      "text": "sure",
+      "words": [
+        {
+          "word": "sure",
+          "start": 449.61,
+          "end": 451.5
+        }
+      ]
+    },
+    {
+      "start": 451.5,
+      "end": 453.5,
+      "text": "I'm",
+      "words": [
+        {
+          "word": "I",
+          "start": 451.61,
+          "end": 453.5
+        },
+        {
+          "word": "'m",
+          "start": 453.5,
+          "end": 453.5
+        }
+      ]
+    },
+    {
+      "start": 453.5,
+      "end": 453.5,
+      "text": "so",
+      "words": [
+        {
+          "word": "so",
+          "start": 453.5,
+          "end": 453.5
+        }
+      ]
+    },
+    {
+      "start": 453.5,
+      "end": 453.5,
+      "text": "and",
+      "words": [
+        {
+          "word": "and",
+          "start": 453.5,
+          "end": 453.5
+        }
+      ]
+    },
+    {
+      "start": 453.5,
+      "end": 455.5,
+      "text": "I'm",
+      "words": [
+        {
+          "word": "I",
+          "start": 453.61,
+          "end": 453.95
+        },
+        {
+          "word": "'m",
+          "start": 454.27,
+          "end": 455.5
+        }
+      ]
+    },
+    {
+      "start": 455.5,
+      "end": 456.5,
+      "text": "I'm",
+      "words": [
+        {
+          "word": "I",
+          "start": 455.61,
+          "end": 455.83
+        },
+        {
+          "word": "'m",
+          "start": 455.83,
+          "end": 456.5
+        }
+      ]
+    },
+    {
+      "start": 456.5,
+      "end": 458.5,
+      "text": "I",
+      "words": [
+        {
+          "word": "I",
+          "start": 456.61,
+          "end": 458.5
+        }
+      ]
+    },
+    {
+      "start": 458.5,
+      "end": 458.5,
+      "text": "see you",
+      "words": [
+        {
+          "word": "see",
+          "start": 458.5,
+          "end": 458.5
+        },
+        {
+          "word": "you",
+          "start": 458.5,
+          "end": 458.5
+        }
+      ]
+    },
+    {
+      "start": 458.5,
+      "end": 460.5,
+      "text": "and",
+      "words": [
+        {
+          "word": "and",
+          "start": 458.61,
+          "end": 460.5
+        }
+      ]
+    },
+    {
+      "start": 460.5,
+      "end": 460.5,
+      "text": "and",
+      "words": [
+        {
+          "word": "and",
+          "start": 460.5,
+          "end": 460.5
+        }
+      ]
+    },
+    {
+      "start": 460.5,
+      "end": 461.5,
+      "text": "and",
+      "words": [
+        {
+          "word": "and",
+          "start": 460.61,
+          "end": 461.5
+        }
+      ]
+    },
+    {
+      "start": 461.5,
+      "end": 463.5,
+      "text": "I",
+      "words": [
+        {
+          "word": "I",
+          "start": 461.61,
+          "end": 463.5
+        }
+      ]
+    },
+    {
+      "start": 463.5,
+      "end": 465.5,
+      "text": "and",
+      "words": [
+        {
+          "word": "and",
+          "start": 463.61,
+          "end": 465.5
+        }
+      ]
+    },
+    {
+      "start": 465.5,
+      "end": 465.5,
+      "text": "and",
+      "words": [
+        {
+          "word": "and",
+          "start": 465.5,
+          "end": 465.5
+        }
+      ]
+    },
+    {
+      "start": 465.5,
+      "end": 465.5,
+      "text": "and",
+      "words": [
+        {
+          "word": "and",
+          "start": 465.5,
+          "end": 465.5
+        }
+      ]
+    },
+    {
+      "start": 465.5,
+      "end": 465.5,
+      "text": ".",
+      "words": [
+        {
+          "word": ".",
+          "start": 465.5,
+          "end": 465.5
+        }
+      ]
+    },
+    {
+      "start": 465.5,
+      "end": 466.5,
+      "text": ".",
+      "words": [
+        {
+          "word": ".",
+          "start": 465.61,
+          "end": 466.5
+        }
+      ]
+    },
+    {
+      "start": 466.5,
+      "end": 468.5,
+      "text": "I'm",
+      "words": [
+        {
+          "word": "I",
+          "start": 466.61,
+          "end": 468.5
+        },
+        {
+          "word": "'m",
+          "start": 468.5,
+          "end": 468.5
+        }
+      ]
+    },
+    {
+      "start": 468.5,
+      "end": 473.5,
+      "text": "I",
+      "words": [
+        {
+          "word": "I",
+          "start": 468.61,
+          "end": 473.5
+        }
+      ]
+    },
+    {
+      "start": 473.5,
+      "end": 477.88,
+      "text": "So,",
+      "words": [
+        {
+          "word": "So",
+          "start": 473.61,
+          "end": 475.69
+        },
+        {
+          "word": ",",
+          "start": 475.69,
+          "end": 477.87
+        }
+      ]
+    }
+  ]
+}

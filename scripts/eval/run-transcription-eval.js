@@ -25,6 +25,7 @@ const { buildNoiseHypothesis } = require("./lib/perturb");
 const { FIXTURE_SPECS, buildFixture } = require("./lib/fixtures");
 const { AMI_MEETINGS } = require("./lib/ami-pins");
 const { ICSI_MEETINGS } = require("./lib/icsi-pins");
+const { DIPCO_SESSIONS } = require("./lib/dipco-pins");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const FIXTURES_DIR = path.join(REPO_ROOT, "eval", "fixtures");
@@ -34,6 +35,9 @@ const AMI_REFERENCES_DIR = path.join(AMI_DATA_DIR, "references");
 const ICSI_DATA_DIR = path.join(REPO_ROOT, "eval", "data", "icsi");
 const ICSI_AUDIO_DIR = path.join(ICSI_DATA_DIR, "audio");
 const ICSI_REFERENCES_DIR = path.join(ICSI_DATA_DIR, "references");
+const DIPCO_DATA_DIR = path.join(REPO_ROOT, "eval", "data", "dipco");
+const DIPCO_AUDIO_DIR = path.join(DIPCO_DATA_DIR, "audio");
+const DIPCO_REFERENCES_DIR = path.join(DIPCO_DATA_DIR, "references");
 
 /**
  * @typedef {{ caseId: string, audioPath: string | null, gold: object }} EvalCase
@@ -108,6 +112,20 @@ function loadIcsiCases() {
   });
 }
 
+/** @returns {EvalCase[]} */
+function loadDipcoCases() {
+  return DIPCO_SESSIONS.map((pin) => {
+    const audioPath = path.join(DIPCO_AUDIO_DIR, `${pin.meeting}_U01.CH1.wav`);
+    const transcriptPath = path.join(DIPCO_REFERENCES_DIR, pin.meeting, "transcript.json");
+    if (!fs.existsSync(audioPath) || !fs.existsSync(transcriptPath)) {
+      throw new Error(
+        `DiPCo data for ${pin.meeting} not found — run npm run eval:fetch-dipco first (needs network)`,
+      );
+    }
+    return { caseId: pin.meeting, audioPath, gold: readTranscript(transcriptPath) };
+  });
+}
+
 /**
  * Load a real-system hypothesis for a case, or null when not supplied.
  * Expected layout in the hypothesis dir: <caseId>.transcript.json using the
@@ -168,7 +186,7 @@ function round3(value) {
 
 function main() {
   const args = parseArgs(process.argv.slice(2));
-  const suites = args.suite === "all" ? ["fixtures", "ami", "icsi"] : [args.suite];
+  const suites = args.suite === "all" ? ["fixtures", "ami", "icsi", "dipco"] : [args.suite];
   /** @type {EvalCase[]} */
   let cases = [];
   try {
@@ -176,7 +194,8 @@ function main() {
       if (suite === "fixtures") cases = cases.concat(loadFixtureCases());
       else if (suite === "ami") cases = cases.concat(loadAmiCases());
       else if (suite === "icsi") cases = cases.concat(loadIcsiCases());
-      else throw new Error(`unknown suite "${suite}" (fixtures | ami | icsi | all)`);
+      else if (suite === "dipco") cases = cases.concat(loadDipcoCases());
+      else throw new Error(`unknown suite "${suite}" (fixtures | ami | icsi | dipco | all)`);
     }
   } catch (error) {
     console.error(error.message);

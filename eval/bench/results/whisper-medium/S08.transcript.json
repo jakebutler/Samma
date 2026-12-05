@@ -1,0 +1,8775 @@
+{
+  "case": "S08",
+  "source": "bench-whisper",
+  "sampleRate": 16000,
+  "durationSec": 948.875,
+  "words": [
+    {
+      "word": "[",
+      "start": 0,
+      "end": 1.1300000000000001,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "Pause",
+      "start": 1.1400000000000001,
+      "end": 6.84,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "]",
+      "start": 6.84,
+      "end": 8,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": ">>",
+      "start": 8.5,
+      "end": 8.51,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "Speaker",
+      "start": 8.5,
+      "end": 8.97,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "one",
+      "start": 8.97,
+      "end": 9.290000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 9.290000000000001,
+      "end": 9.64,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 10.36,
+      "end": 10.37,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Speaker",
+      "start": 10.36,
+      "end": 10.370000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "two",
+      "start": 10.370000000000001,
+      "end": 10.61,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 10.61,
+      "end": 10.870000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 11.88,
+      "end": 11.89,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Speaker",
+      "start": 11.88,
+      "end": 11.89,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "three",
+      "start": 11.88,
+      "end": 12.1,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 12.1,
+      "end": 12.38,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 12.8,
+      "end": 12.81,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Speaker",
+      "start": 12.8,
+      "end": 12.89,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "four",
+      "start": 12.89,
+      "end": 13.120000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 13.120000000000001,
+      "end": 13.3,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 13.92,
+      "end": 13.93,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "So",
+      "start": 13.92,
+      "end": 14.46,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "they",
+      "start": 14.46,
+      "end": 15.620000000000001,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "usually",
+      "start": 15.620000000000001,
+      "end": 17.650000000000002,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "end",
+      "start": 17.650000000000002,
+      "end": 18.54,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "in",
+      "start": 18.54,
+      "end": 18.66,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "a",
+      "start": 18.66,
+      "end": 18.72,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "clip",
+      "start": 18.72,
+      "end": 18.96,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "-",
+      "start": 18.96,
+      "end": 19.02,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "h",
+      "start": 19.02,
+      "end": 19.080000000000002,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "ung",
+      "start": 19.080000000000002,
+      "end": 19.26,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "hanger",
+      "start": 19.26,
+      "end": 19.64,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 19.64,
+      "end": 19.68,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "So",
+      "start": 20.44,
+      "end": 20.450000000000003,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "now",
+      "start": 20.44,
+      "end": 20.450000000000003,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "that",
+      "start": 20.44,
+      "end": 20.450000000000003,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "they",
+      "start": 20.44,
+      "end": 20.740000000000002,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "'re",
+      "start": 20.740000000000002,
+      "end": 20.98,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "not",
+      "start": 20.98,
+      "end": 21.22,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "already",
+      "start": 21.22,
+      "end": 21.8,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "a",
+      "start": 21.8,
+      "end": 21.88,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "season",
+      "start": 21.88,
+      "end": 22.42,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ",",
+      "start": 22.42,
+      "end": 22.46,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "you",
+      "start": 22.46,
+      "end": 22.57,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "don",
+      "start": 22.580000000000002,
+      "end": 22.7,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "'t",
+      "start": 22.7,
+      "end": 22.78,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "have",
+      "start": 22.78,
+      "end": 22.96,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "to",
+      "start": 22.96,
+      "end": 23.3,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "wait",
+      "start": 23.3,
+      "end": 24,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 24,
+      "end": 24.01,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "You",
+      "start": 24.02,
+      "end": 24.2,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "just",
+      "start": 24.2,
+      "end": 24.44,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "like",
+      "start": 24.44,
+      "end": 24.68,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "watch",
+      "start": 24.68,
+      "end": 24.990000000000002,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "all",
+      "start": 24.990000000000002,
+      "end": 25.17,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ",",
+      "start": 25.17,
+      "end": 25.29,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "mar",
+      "start": 25.29,
+      "end": 25.47,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "ve",
+      "start": 25.47,
+      "end": 25.59,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "lling",
+      "start": 25.59,
+      "end": 25.900000000000002,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "all",
+      "start": 25.900000000000002,
+      "end": 26.07,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "of",
+      "start": 26.080000000000002,
+      "end": 26.2,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "them",
+      "start": 26.2,
+      "end": 26.44,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 26.44,
+      "end": 26.7,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "[",
+      "start": 27.14,
+      "end": 27.44,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Laughter",
+      "start": 27.44,
+      "end": 29.85,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "]",
+      "start": 29.85,
+      "end": 30.16,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 30.66,
+      "end": 30.67,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "You",
+      "start": 30.66,
+      "end": 30.67,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "do",
+      "start": 30.66,
+      "end": 30.67,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "need",
+      "start": 30.66,
+      "end": 30.71,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "some",
+      "start": 30.71,
+      "end": 30.91,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "breaks",
+      "start": 30.91,
+      "end": 31.220000000000002,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "just",
+      "start": 31.220000000000002,
+      "end": 31.42,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "to",
+      "start": 31.42,
+      "end": 31.52,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "handle",
+      "start": 31.52,
+      "end": 31.830000000000002,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "the",
+      "start": 31.830000000000002,
+      "end": 31.98,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "go",
+      "start": 31.98,
+      "end": 32.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "re",
+      "start": 32.08,
+      "end": 32.18,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 32.18,
+      "end": 32.4,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 32.56,
+      "end": 32.57,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "No",
+      "start": 32.56,
+      "end": 32.62,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 32.62,
+      "end": 32.730000000000004,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "you",
+      "start": 32.730000000000004,
+      "end": 32.89,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "don",
+      "start": 32.89,
+      "end": 33.05,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "'t",
+      "start": 33.05,
+      "end": 33.160000000000004,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 33.160000000000004,
+      "end": 33.36,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "[",
+      "start": 33.56,
+      "end": 33.57,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Laughter",
+      "start": 33.56,
+      "end": 34.43,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "]",
+      "start": 34.43,
+      "end": 34.56,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 34.56,
+      "end": 34.62,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "No",
+      "start": 34.62,
+      "end": 34.68,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 34.68,
+      "end": 34.74,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "he",
+      "start": 34.74,
+      "end": 34.800000000000004,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "'s",
+      "start": 34.800000000000004,
+      "end": 34.86,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "all",
+      "start": 34.86,
+      "end": 34.95,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "in",
+      "start": 34.95,
+      "end": 35.01,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 35.01,
+      "end": 35.12,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "I",
+      "start": 35.12,
+      "end": 35.21,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "like",
+      "start": 35.21,
+      "end": 35.57,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "go",
+      "start": 35.57,
+      "end": 35.75,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "re",
+      "start": 35.75,
+      "end": 35.93,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 35.93,
+      "end": 36.11,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "you",
+      "start": 36.11,
+      "end": 36.38,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "know",
+      "start": 36.38,
+      "end": 36.74,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 36.74,
+      "end": 37.06,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Go",
+      "start": 37.06,
+      "end": 37.22,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "for",
+      "start": 37.22,
+      "end": 37.46,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "it",
+      "start": 37.46,
+      "end": 37.62,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 37.62,
+      "end": 37.86,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "[",
+      "start": 37.86,
+      "end": 38.06,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Laughter",
+      "start": 38.06,
+      "end": 39.65,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "]",
+      "start": 39.65,
+      "end": 39.86,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": ">>",
+      "start": 40.2,
+      "end": 40.21,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Are",
+      "start": 40.2,
+      "end": 40.26,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "you",
+      "start": 40.26,
+      "end": 40.5,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "guys",
+      "start": 40.5,
+      "end": 40.82,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "watching",
+      "start": 40.82,
+      "end": 41.46,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "any",
+      "start": 41.46,
+      "end": 41.71,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "new",
+      "start": 41.71,
+      "end": 41.95,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "movies",
+      "start": 41.95,
+      "end": 42.43,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "coming",
+      "start": 42.43,
+      "end": 42.96,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "out",
+      "start": 42.96,
+      "end": 43.11,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "soon",
+      "start": 43.11,
+      "end": 43.31,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "?",
+      "start": 43.31,
+      "end": 43.46,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Watch",
+      "start": 43.92,
+      "end": 43.93,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "it",
+      "start": 43.92,
+      "end": 43.99,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 43.99,
+      "end": 44.22,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Watching",
+      "start": 44.6,
+      "end": 44.86,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 44.86,
+      "end": 45.1,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 45.480000000000004,
+      "end": 45.49,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Incredible",
+      "start": 45.480000000000004,
+      "end": 45.9,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 45.9,
+      "end": 46.12,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 46.64,
+      "end": 46.65,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Do",
+      "start": 46.64,
+      "end": 46.65,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "you",
+      "start": 46.64,
+      "end": 46.65,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "watch",
+      "start": 46.64,
+      "end": 46.82,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "it",
+      "start": 46.83,
+      "end": 46.95,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "?",
+      "start": 46.95,
+      "end": 47.14,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 47.14,
+      "end": 47.2,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "I",
+      "start": 47.2,
+      "end": 47.230000000000004,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "don",
+      "start": 47.230000000000004,
+      "end": 47.32,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "'t",
+      "start": 47.33,
+      "end": 47.39,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "know",
+      "start": 47.39,
+      "end": 47.52,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 47.52,
+      "end": 47.64,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Did",
+      "start": 47.64,
+      "end": 47.72,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "you",
+      "start": 47.72,
+      "end": 47.800000000000004,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "ever",
+      "start": 47.800000000000004,
+      "end": 47.910000000000004,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "see",
+      "start": 47.910000000000004,
+      "end": 47.99,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "it",
+      "start": 47.99,
+      "end": 48.04,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "?",
+      "start": 48.04,
+      "end": 48.14,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 48.52,
+      "end": 48.53,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "I",
+      "start": 48.52,
+      "end": 48.53,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "haven",
+      "start": 48.52,
+      "end": 48.53,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "'t",
+      "start": 48.52,
+      "end": 48.550000000000004,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "watched",
+      "start": 48.550000000000004,
+      "end": 48.85,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "it",
+      "start": 48.85,
+      "end": 48.93,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "in",
+      "start": 48.93,
+      "end": 49.01,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "a",
+      "start": 49.01,
+      "end": 49.050000000000004,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "long",
+      "start": 49.050000000000004,
+      "end": 49.22,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "time",
+      "start": 49.22,
+      "end": 49.39,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 49.39,
+      "end": 49.56,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Oh",
+      "start": 50.4,
+      "end": 50.41,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 50.4,
+      "end": 50.41,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "yeah",
+      "start": 50.4,
+      "end": 50.41,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 50.4,
+      "end": 50.46,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "I",
+      "start": 50.46,
+      "end": 50.550000000000004,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "had",
+      "start": 50.550000000000004,
+      "end": 50.82,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "some",
+      "start": 50.82,
+      "end": 51.18,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "intervals",
+      "start": 51.18,
+      "end": 51.99,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "too",
+      "start": 51.99,
+      "end": 52.26,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 52.26,
+      "end": 52.53,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Yes",
+      "start": 52.54,
+      "end": 52.67,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 52.67,
+      "end": 52.75,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "I",
+      "start": 52.75,
+      "end": 52.79,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "did",
+      "start": 52.79,
+      "end": 52.92,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "watch",
+      "start": 52.92,
+      "end": 53.14,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "it",
+      "start": 53.14,
+      "end": 53.21,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 53.22,
+      "end": 53.38,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "It",
+      "start": 53.38,
+      "end": 53.46,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "was",
+      "start": 53.46,
+      "end": 53.58,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "good",
+      "start": 53.58,
+      "end": 53.74,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": ".",
+      "start": 53.74,
+      "end": 53.88,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": ">>",
+      "start": 53.88,
+      "end": 53.95,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "How",
+      "start": 53.95,
+      "end": 54.06,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "was",
+      "start": 54.06,
+      "end": 54.17,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "it",
+      "start": 54.17,
+      "end": 54.24,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "?",
+      "start": 54.24,
+      "end": 54.38,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": ">>",
+      "start": 55.58,
+      "end": 55.69,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "It",
+      "start": 55.69,
+      "end": 55.800000000000004,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "was",
+      "start": 55.800000000000004,
+      "end": 55.96,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "good",
+      "start": 55.96,
+      "end": 56.17,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 56.17,
+      "end": 56.27,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "but",
+      "start": 56.27,
+      "end": 56.43,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "I",
+      "start": 56.43,
+      "end": 56.480000000000004,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "think",
+      "start": 56.480000000000004,
+      "end": 56.75,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "I",
+      "start": 56.75,
+      "end": 56.800000000000004,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "liked",
+      "start": 56.800000000000004,
+      "end": 57.07,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "the",
+      "start": 57.07,
+      "end": 57.22,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "first",
+      "start": 57.230000000000004,
+      "end": 57.5,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "one",
+      "start": 57.5,
+      "end": 57.660000000000004,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "better",
+      "start": 57.660000000000004,
+      "end": 57.980000000000004,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 57.980000000000004,
+      "end": 58.22,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 58.64,
+      "end": 58.65,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Oh",
+      "start": 58.64,
+      "end": 58.65,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ",",
+      "start": 58.64,
+      "end": 58.65,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "yeah",
+      "start": 58.64,
+      "end": 58.72,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ",",
+      "start": 58.72,
+      "end": 58.82,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "I",
+      "start": 58.82,
+      "end": 58.870000000000005,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "haven",
+      "start": 58.870000000000005,
+      "end": 59.120000000000005,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "'t",
+      "start": 59.120000000000005,
+      "end": 59.22,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "seen",
+      "start": 59.22,
+      "end": 59.42,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "it",
+      "start": 59.42,
+      "end": 59.52,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 59.52,
+      "end": 59.72,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "So",
+      "start": 59.72,
+      "end": 59.84,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "don",
+      "start": 59.84,
+      "end": 60.03,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "'t",
+      "start": 60.03,
+      "end": 60.15,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "spoil",
+      "start": 60.15,
+      "end": 60.46,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "it",
+      "start": 60.46,
+      "end": 60.58,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 60.58,
+      "end": 60.800000000000004,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 60.800000000000004,
+      "end": 60.86,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "I",
+      "start": 60.86,
+      "end": 60.89,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "don",
+      "start": 60.89,
+      "end": 60.980000000000004,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "'t",
+      "start": 60.99,
+      "end": 61.050000000000004,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "know",
+      "start": 61.050000000000004,
+      "end": 61.18,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 61.18,
+      "end": 61.300000000000004,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "The",
+      "start": 61.300000000000004,
+      "end": 61.4,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "first",
+      "start": 61.4,
+      "end": 61.57,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "one",
+      "start": 61.57,
+      "end": 61.67,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 61.67,
+      "end": 61.800000000000004,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 61.800000000000004,
+      "end": 61.940000000000005,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "I",
+      "start": 61.940000000000005,
+      "end": 62.01,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "do",
+      "start": 62.01,
+      "end": 62.15,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "love",
+      "start": 62.15,
+      "end": 62.440000000000005,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "the",
+      "start": 62.440000000000005,
+      "end": 62.660000000000004,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Beyond",
+      "start": 62.660000000000004,
+      "end": 63.09,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Perfect",
+      "start": 63.09,
+      "end": 63.6,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "ive",
+      "start": 63.6,
+      "end": 63.81,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "Foundation",
+      "start": 63.81,
+      "end": 64.54,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "seal",
+      "start": 64.54,
+      "end": 64.83,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "ers",
+      "start": 64.83,
+      "end": 65.04,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": ".",
+      "start": 65.04,
+      "end": 65.32000000000001,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "I",
+      "start": 65.32000000000001,
+      "end": 65.35,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "'m",
+      "start": 65.35,
+      "end": 65.42,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "going",
+      "start": 65.42,
+      "end": 65.61,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "to",
+      "start": 65.61,
+      "end": 65.68,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "show",
+      "start": 65.68,
+      "end": 65.82000000000001,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "you",
+      "start": 65.83,
+      "end": 65.94,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "guys",
+      "start": 65.94,
+      "end": 66.09,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "how",
+      "start": 66.09,
+      "end": 66.2,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "to",
+      "start": 66.2,
+      "end": 66.27,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "use",
+      "start": 66.27,
+      "end": 66.38,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "it",
+      "start": 66.38,
+      "end": 66.45,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": ".",
+      "start": 66.45,
+      "end": 66.64,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": ">>",
+      "start": 66.64,
+      "end": 66.74,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "Have",
+      "start": 66.74,
+      "end": 66.95,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "you",
+      "start": 66.95,
+      "end": 67.11,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "seen",
+      "start": 67.11,
+      "end": 67.31,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "it",
+      "start": 67.32000000000001,
+      "end": 67.42,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "before",
+      "start": 67.42,
+      "end": 67.74,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "?",
+      "start": 67.74,
+      "end": 67.94,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": ">>",
+      "start": 67.94,
+      "end": 68.02,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "No",
+      "start": 68.02,
+      "end": 68.1,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": ",",
+      "start": 68.1,
+      "end": 68.18,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "I",
+      "start": 68.18,
+      "end": 68.22,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "haven",
+      "start": 68.22,
+      "end": 68.44,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "'t",
+      "start": 68.44,
+      "end": 68.52,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "seen",
+      "start": 68.52,
+      "end": 68.69,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "it",
+      "start": 68.69,
+      "end": 68.77,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "yet",
+      "start": 68.77,
+      "end": 68.9,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 68.9,
+      "end": 69.10000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "But",
+      "start": 69.10000000000001,
+      "end": 69.4,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "I",
+      "start": 69.4,
+      "end": 69.5,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "just",
+      "start": 69.5,
+      "end": 69.9,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "recently",
+      "start": 69.9,
+      "end": 70.71000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "re",
+      "start": 70.71000000000001,
+      "end": 70.9,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "watch",
+      "start": 70.91,
+      "end": 71.41,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "ed",
+      "start": 71.41,
+      "end": 71.61,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "the",
+      "start": 71.61,
+      "end": 71.9,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "first",
+      "start": 71.91,
+      "end": 72.41,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "one",
+      "start": 72.41,
+      "end": 72.76,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 72.76,
+      "end": 72.77000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "I",
+      "start": 72.76,
+      "end": 72.83,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "was",
+      "start": 72.83,
+      "end": 73.06,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "having",
+      "start": 73.06,
+      "end": 73.53,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "like",
+      "start": 73.53,
+      "end": 73.84,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "girls",
+      "start": 73.84,
+      "end": 74.22,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "'",
+      "start": 74.23,
+      "end": 74.3,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "weekends",
+      "start": 74.3,
+      "end": 74.93,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 74.93,
+      "end": 75.21000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 75.56,
+      "end": 75.57000000000001,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "Really",
+      "start": 75.56,
+      "end": 75.82000000000001,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "?",
+      "start": 75.82000000000001,
+      "end": 76.06,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "What",
+      "start": 76.06,
+      "end": 76.24,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "time",
+      "start": 76.24,
+      "end": 76.42,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "?",
+      "start": 76.42,
+      "end": 76.56,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": ">>",
+      "start": 76.56,
+      "end": 76.74,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "Okay",
+      "start": 76.75,
+      "end": 77.12,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": ",",
+      "start": 77.12,
+      "end": 77.3,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "I",
+      "start": 77.3,
+      "end": 77.39,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "have",
+      "start": 77.39,
+      "end": 77.76,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "a",
+      "start": 77.76,
+      "end": 77.85000000000001,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "question",
+      "start": 77.85000000000001,
+      "end": 78.59,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "for",
+      "start": 78.60000000000001,
+      "end": 78.88,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "you",
+      "start": 78.88,
+      "end": 79.16,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "guys",
+      "start": 79.16,
+      "end": 79.53,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 79.53,
+      "end": 79.88,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "What",
+      "start": 80.86,
+      "end": 80.87,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "life",
+      "start": 80.86,
+      "end": 80.87,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "-",
+      "start": 80.86,
+      "end": 80.87,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "al",
+      "start": 80.86,
+      "end": 80.87,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "tering",
+      "start": 80.87,
+      "end": 81.41,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "things",
+      "start": 81.41,
+      "end": 81.96000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "should",
+      "start": 81.96000000000001,
+      "end": 82.5,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "every",
+      "start": 82.51,
+      "end": 82.96000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "human",
+      "start": 82.96000000000001,
+      "end": 83.41,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "ideally",
+      "start": 83.41,
+      "end": 84.10000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "get",
+      "start": 84.10000000000001,
+      "end": 84.32000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "to",
+      "start": 84.46000000000001,
+      "end": 84.63,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "experience",
+      "start": 84.63,
+      "end": 85.47,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "at",
+      "start": 85.47,
+      "end": 85.64,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "least",
+      "start": 85.64,
+      "end": 86.06,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "once",
+      "start": 86.06,
+      "end": 86.39,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "in",
+      "start": 86.39,
+      "end": 86.56,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "their",
+      "start": 86.56,
+      "end": 86.98,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "life",
+      "start": 86.98,
+      "end": 87.31,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "?",
+      "start": 87.31,
+      "end": 87.59,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 89.28,
+      "end": 89.29,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "A",
+      "start": 89.28,
+      "end": 89.29,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "massage",
+      "start": 89.28,
+      "end": 89.68,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 89.68,
+      "end": 90.32000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "It",
+      "start": 90.92,
+      "end": 90.93,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "is",
+      "start": 90.92,
+      "end": 91.16,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "a",
+      "start": 91.16,
+      "end": 91.37,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "life",
+      "start": 91.37,
+      "end": 92.22,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "-",
+      "start": 92.22,
+      "end": 92.43,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "al",
+      "start": 92.43,
+      "end": 92.85000000000001,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "tering",
+      "start": 92.85000000000001,
+      "end": 94.13,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 94.13,
+      "end": 94.82000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "It",
+      "start": 94.82000000000001,
+      "end": 94.89,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "'s",
+      "start": 94.89,
+      "end": 94.96000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "a",
+      "start": 94.96000000000001,
+      "end": 94.99,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "good",
+      "start": 94.99,
+      "end": 95.14,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "thing",
+      "start": 95.14,
+      "end": 95.32000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 95.32000000000001,
+      "end": 95.46000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "The",
+      "start": 95.46000000000001,
+      "end": 95.56,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "first",
+      "start": 95.56,
+      "end": 95.73,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "one",
+      "start": 95.73,
+      "end": 95.83,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 95.83,
+      "end": 95.96000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 95.96000000000001,
+      "end": 96.02,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "I",
+      "start": 96.02,
+      "end": 96.05,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "really",
+      "start": 96.05,
+      "end": 96.25,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "want",
+      "start": 96.25,
+      "end": 96.38,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "to",
+      "start": 96.38,
+      "end": 96.44,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "do",
+      "start": 96.44,
+      "end": 96.5,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "a",
+      "start": 96.5,
+      "end": 96.53,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "sky",
+      "start": 96.53,
+      "end": 96.63,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "d",
+      "start": 96.63,
+      "end": 96.66,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "iving",
+      "start": 96.66,
+      "end": 96.82000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 96.82000000000001,
+      "end": 96.98,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 97.14,
+      "end": 97.15,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Wait",
+      "start": 97.14,
+      "end": 97.31,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ",",
+      "start": 97.31,
+      "end": 97.42,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "you",
+      "start": 97.42,
+      "end": 97.57000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "said",
+      "start": 97.58,
+      "end": 97.8,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "massage",
+      "start": 97.8,
+      "end": 98.18,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "?",
+      "start": 98.18,
+      "end": 98.36,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 98.36,
+      "end": 98.48,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Yes",
+      "start": 98.48,
+      "end": 98.66,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 98.66,
+      "end": 98.86,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 98.86,
+      "end": 98.96000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "And",
+      "start": 98.96000000000001,
+      "end": 99.11,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "you",
+      "start": 99.11,
+      "end": 99.26,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "said",
+      "start": 99.26,
+      "end": 99.47,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "sky",
+      "start": 99.47,
+      "end": 99.62,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "d",
+      "start": 99.62,
+      "end": 99.67,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "iving",
+      "start": 99.67,
+      "end": 99.93,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "?",
+      "start": 99.93,
+      "end": 100.12,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Okay",
+      "start": 100.12,
+      "end": 100.29,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ",",
+      "start": 100.29,
+      "end": 100.37,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "what",
+      "start": 100.37,
+      "end": 100.54,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "about",
+      "start": 100.54,
+      "end": 100.75,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "you",
+      "start": 100.75,
+      "end": 100.88,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "?",
+      "start": 100.88,
+      "end": 101.04,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 101.04,
+      "end": 101.15,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Food",
+      "start": 101.15,
+      "end": 101.37,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 101.37,
+      "end": 101.54,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Really",
+      "start": 101.54,
+      "end": 101.9,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "good",
+      "start": 101.9,
+      "end": 102.14,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "food",
+      "start": 102.14,
+      "end": 102.38,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 102.38,
+      "end": 102.58,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Like",
+      "start": 102.58,
+      "end": 102.78,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "mind",
+      "start": 102.78,
+      "end": 102.98,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "-",
+      "start": 102.98,
+      "end": 103.03,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "blowing",
+      "start": 103.03,
+      "end": 103.38,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "ly",
+      "start": 103.38,
+      "end": 103.48,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "good",
+      "start": 103.48,
+      "end": 103.68,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "food",
+      "start": 103.68,
+      "end": 103.88,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 103.88,
+      "end": 104.06,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "What",
+      "start": 104.06,
+      "end": 104.3,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "about",
+      "start": 104.3,
+      "end": 104.60000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "you",
+      "start": 104.60000000000001,
+      "end": 104.78,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "?",
+      "start": 104.78,
+      "end": 104.96000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 104.96000000000001,
+      "end": 105.02,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "I",
+      "start": 105.02,
+      "end": 105.05,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "don",
+      "start": 105.05,
+      "end": 105.14,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "'t",
+      "start": 105.15,
+      "end": 105.21000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "know",
+      "start": 105.21000000000001,
+      "end": 105.34,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 105.34,
+      "end": 105.46000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "It",
+      "start": 105.46000000000001,
+      "end": 105.55,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "'s",
+      "start": 105.55,
+      "end": 105.64,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "like",
+      "start": 105.64,
+      "end": 105.83,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "too",
+      "start": 105.83,
+      "end": 105.96000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "heavy",
+      "start": 105.97,
+      "end": 106.21000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "question",
+      "start": 106.21000000000001,
+      "end": 106.59,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 106.59,
+      "end": 106.76,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 106.76,
+      "end": 106.85000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "If",
+      "start": 106.85000000000001,
+      "end": 106.94,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "you",
+      "start": 106.94,
+      "end": 107.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "guys",
+      "start": 107.08,
+      "end": 107.26,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "have",
+      "start": 107.27,
+      "end": 107.46000000000001,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "done",
+      "start": 107.46000000000001,
+      "end": 107.64,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "sky",
+      "start": 107.65,
+      "end": 107.79,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "d",
+      "start": 107.79,
+      "end": 107.83,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "iving",
+      "start": 107.83,
+      "end": 108.07000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 108.07000000000001,
+      "end": 108.26,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 108.26,
+      "end": 108.34,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Have",
+      "start": 108.34,
+      "end": 108.5,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "you",
+      "start": 108.5,
+      "end": 108.62,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "?",
+      "start": 108.62,
+      "end": 108.76,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 108.76,
+      "end": 108.88,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Yes",
+      "start": 108.88,
+      "end": 109.06,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 109.06,
+      "end": 109.26,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 109.26,
+      "end": 109.36,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Where",
+      "start": 109.36,
+      "end": 109.61,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "?",
+      "start": 109.61,
+      "end": 109.76,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 109.76,
+      "end": 109.85000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "The",
+      "start": 109.85000000000001,
+      "end": 109.98,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "gym",
+      "start": 109.98,
+      "end": 110.11,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 110.11,
+      "end": 110.26,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 110.26,
+      "end": 110.35000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "I",
+      "start": 110.35000000000001,
+      "end": 110.39,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "haven",
+      "start": 110.39,
+      "end": 110.63,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "'t",
+      "start": 110.63,
+      "end": 110.72,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "been",
+      "start": 110.72,
+      "end": 110.91,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "there",
+      "start": 110.91,
+      "end": 111.14,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "yet",
+      "start": 111.15,
+      "end": 111.29,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 111.29,
+      "end": 111.5,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 111.5,
+      "end": 111.57000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "I",
+      "start": 111.57000000000001,
+      "end": 111.60000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "haven",
+      "start": 111.60000000000001,
+      "end": 111.78,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "'t",
+      "start": 111.78,
+      "end": 111.85000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "been",
+      "start": 111.85000000000001,
+      "end": 111.98,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "there",
+      "start": 111.98,
+      "end": 112.17,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "yet",
+      "start": 112.17,
+      "end": 112.28,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": ".",
+      "start": 112.28,
+      "end": 112.42,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": ">>",
+      "start": 112.42,
+      "end": 112.47,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "I",
+      "start": 112.47,
+      "end": 112.49000000000001,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "haven",
+      "start": 112.49000000000001,
+      "end": 112.62,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "'t",
+      "start": 112.62,
+      "end": 112.67,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "been",
+      "start": 112.67,
+      "end": 112.77,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "there",
+      "start": 112.77,
+      "end": 112.9,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "yet",
+      "start": 112.9,
+      "end": 112.97,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 112.97,
+      "end": 113.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 113.08,
+      "end": 113.12,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "I",
+      "start": 113.12,
+      "end": 113.14,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "haven",
+      "start": 113.14,
+      "end": 113.23,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "'t",
+      "start": 113.23,
+      "end": 113.26,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "been",
+      "start": 113.26,
+      "end": 113.34,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "there",
+      "start": 113.34,
+      "end": 113.43,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "yet",
+      "start": 113.43,
+      "end": 113.49000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 113.49000000000001,
+      "end": 113.58,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 113.58,
+      "end": 113.62,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "I",
+      "start": 113.62,
+      "end": 113.64,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "haven",
+      "start": 113.64,
+      "end": 113.73,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "'t",
+      "start": 113.73,
+      "end": 113.76,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "been",
+      "start": 113.76,
+      "end": 113.84,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "there",
+      "start": 113.84,
+      "end": 113.93,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "yet",
+      "start": 113.93,
+      "end": 113.99000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 113.99000000000001,
+      "end": 114.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 114.08,
+      "end": 114.18,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Where",
+      "start": 114.18,
+      "end": 114.43,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "?",
+      "start": 114.43,
+      "end": 114.58,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 114.58,
+      "end": 114.71000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "So",
+      "start": 114.71000000000001,
+      "end": 114.84,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Mont",
+      "start": 114.84,
+      "end": 115.09,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "re",
+      "start": 115.10000000000001,
+      "end": 115.23,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "ux",
+      "start": 115.23,
+      "end": 115.36,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 115.36,
+      "end": 115.58,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 115.58,
+      "end": 115.69,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Okay",
+      "start": 115.69,
+      "end": 115.91,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 115.91,
+      "end": 116.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 116.08,
+      "end": 116.24000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "It",
+      "start": 116.24000000000001,
+      "end": 116.4,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "'s",
+      "start": 116.4,
+      "end": 116.56,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "one",
+      "start": 116.56,
+      "end": 116.81,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "of",
+      "start": 116.81,
+      "end": 116.96000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "the",
+      "start": 116.97,
+      "end": 117.21000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "best",
+      "start": 117.21000000000001,
+      "end": 117.54,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "places",
+      "start": 117.55,
+      "end": 118.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "to",
+      "start": 118.08,
+      "end": 118.11,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "do",
+      "start": 118.12,
+      "end": 118.16,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "sky",
+      "start": 118.16,
+      "end": 118.21000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "d",
+      "start": 118.22,
+      "end": 118.24000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "iving",
+      "start": 118.24000000000001,
+      "end": 118.35000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "because",
+      "start": 118.35000000000001,
+      "end": 118.5,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "on",
+      "start": 118.5,
+      "end": 118.58,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "one",
+      "start": 118.58,
+      "end": 118.78,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "side",
+      "start": 118.78,
+      "end": 118.98,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "is",
+      "start": 118.98,
+      "end": 119.07000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "the",
+      "start": 119.08,
+      "end": 119.09,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "ocean",
+      "start": 119.08,
+      "end": 119.09,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 119.08,
+      "end": 119.09,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "on",
+      "start": 119.08,
+      "end": 119.21000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "one",
+      "start": 119.21000000000001,
+      "end": 119.41,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "side",
+      "start": 119.41,
+      "end": 119.68,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "is",
+      "start": 119.68,
+      "end": 119.81,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "the",
+      "start": 119.81,
+      "end": 120.01,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "beach",
+      "start": 120.01,
+      "end": 120.34,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 120.34,
+      "end": 120.58,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 120.58,
+      "end": 120.75,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Was",
+      "start": 120.75,
+      "end": 121.01,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "it",
+      "start": 121.01,
+      "end": 121.18,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "life",
+      "start": 121.18,
+      "end": 121.52,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "-",
+      "start": 121.52,
+      "end": 121.60000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "al",
+      "start": 121.60000000000001,
+      "end": 121.77,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "tering",
+      "start": 121.77,
+      "end": 122.29,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "?",
+      "start": 122.29,
+      "end": 122.58,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 122.58,
+      "end": 122.7,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Yes",
+      "start": 122.7,
+      "end": 122.89,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ",",
+      "start": 122.89,
+      "end": 123.01,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "because",
+      "start": 123.01,
+      "end": 123.45,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "at",
+      "start": 123.45,
+      "end": 123.57000000000001,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "that",
+      "start": 123.57000000000001,
+      "end": 123.82000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "point",
+      "start": 123.82000000000001,
+      "end": 124.14,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "I",
+      "start": 124.14,
+      "end": 124.2,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "wasn",
+      "start": 124.2,
+      "end": 124.45,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "'t",
+      "start": 124.45,
+      "end": 124.57000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "married",
+      "start": 124.57000000000001,
+      "end": 125.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "or",
+      "start": 125.08,
+      "end": 125.28,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "anything",
+      "start": 125.28,
+      "end": 126.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 126.08,
+      "end": 126.09,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "I",
+      "start": 126.08,
+      "end": 126.18,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "was",
+      "start": 126.18,
+      "end": 126.49000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "like",
+      "start": 126.49000000000001,
+      "end": 126.91,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 126.91,
+      "end": 127.11,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "you",
+      "start": 127.11,
+      "end": 127.42,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "know",
+      "start": 127.42,
+      "end": 127.84,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 127.84,
+      "end": 128.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "we",
+      "start": 128.08,
+      "end": 128.23,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "all",
+      "start": 128.23,
+      "end": 128.46,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "guys",
+      "start": 128.46,
+      "end": 128.76,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "hate",
+      "start": 128.76,
+      "end": 129.07,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "sky",
+      "start": 129.08,
+      "end": 129.41,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "d",
+      "start": 129.41,
+      "end": 129.52,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "iving",
+      "start": 129.52,
+      "end": 130.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 130.08,
+      "end": 130.09,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "But",
+      "start": 130.08,
+      "end": 130.31,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "it",
+      "start": 130.31,
+      "end": 130.46,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "'s",
+      "start": 130.46,
+      "end": 130.61,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "a",
+      "start": 130.61,
+      "end": 130.68,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "lot",
+      "start": 130.68,
+      "end": 130.91,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "of",
+      "start": 130.91,
+      "end": 131.06,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "fun",
+      "start": 131.06,
+      "end": 131.28,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 131.29,
+      "end": 131.58,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "But",
+      "start": 131.58,
+      "end": 131.76,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "it",
+      "start": 131.77,
+      "end": 131.9,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "was",
+      "start": 131.9,
+      "end": 132.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "like",
+      "start": 132.09,
+      "end": 132.35,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 132.35,
+      "end": 132.48,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "you",
+      "start": 132.48,
+      "end": 132.67000000000002,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "know",
+      "start": 132.67000000000002,
+      "end": 132.93,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 132.93,
+      "end": 133.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "something",
+      "start": 133.08,
+      "end": 133.45,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "like",
+      "start": 133.45,
+      "end": 133.61,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "when",
+      "start": 133.61,
+      "end": 133.77,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "you",
+      "start": 133.77,
+      "end": 133.89000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "jump",
+      "start": 133.89000000000001,
+      "end": 134.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "off",
+      "start": 134.08,
+      "end": 135.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "the",
+      "start": 135.08,
+      "end": 135.09,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "plane",
+      "start": 135.08,
+      "end": 135.09,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 135.08,
+      "end": 135.09,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "you",
+      "start": 135.08,
+      "end": 135.22,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "are",
+      "start": 135.22,
+      "end": 135.36,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "jumping",
+      "start": 135.36,
+      "end": 135.69,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "down",
+      "start": 135.69,
+      "end": 135.88,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "now",
+      "start": 135.88,
+      "end": 136.02,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "because",
+      "start": 136.02,
+      "end": 136.34,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "the",
+      "start": 136.34,
+      "end": 136.49,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "guy",
+      "start": 136.49,
+      "end": 136.63,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "behind",
+      "start": 136.63,
+      "end": 136.91,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "you",
+      "start": 136.91,
+      "end": 137.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "was",
+      "start": 137.08,
+      "end": 137.5,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "like",
+      "start": 137.5,
+      "end": 138.07,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 138.08,
+      "end": 138.09,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "the",
+      "start": 138.08,
+      "end": 138.22,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "first",
+      "start": 138.22,
+      "end": 138.45000000000002,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "time",
+      "start": 138.45000000000002,
+      "end": 138.64000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "you",
+      "start": 138.64000000000001,
+      "end": 138.78,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "do",
+      "start": 138.78,
+      "end": 138.87,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "it",
+      "start": 138.87,
+      "end": 138.96,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 138.96,
+      "end": 139.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "he",
+      "start": 139.08,
+      "end": 139.15,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "'s",
+      "start": 139.15,
+      "end": 139.21,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "going",
+      "start": 139.22,
+      "end": 139.4,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "to",
+      "start": 139.4,
+      "end": 139.47,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "open",
+      "start": 139.47,
+      "end": 139.61,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "the",
+      "start": 139.61,
+      "end": 139.72,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "parachute",
+      "start": 139.72,
+      "end": 140.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "and",
+      "start": 140.08,
+      "end": 140.31,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "all",
+      "start": 140.31,
+      "end": 140.53,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "that",
+      "start": 140.53,
+      "end": 140.84,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": ".",
+      "start": 140.84,
+      "end": 141.07,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "But",
+      "start": 141.08,
+      "end": 141.34,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "the",
+      "start": 141.34,
+      "end": 141.59,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "part",
+      "start": 141.6,
+      "end": 141.95000000000002,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "where",
+      "start": 141.95000000000002,
+      "end": 142.39000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "you",
+      "start": 142.39000000000001,
+      "end": 142.65,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "'re",
+      "start": 142.65,
+      "end": 142.91,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "actually",
+      "start": 142.91,
+      "end": 143.62,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "standing",
+      "start": 143.62,
+      "end": 144.33,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "at",
+      "start": 144.33,
+      "end": 144.5,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "the",
+      "start": 144.5,
+      "end": 144.75,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "edge",
+      "start": 144.76,
+      "end": 145.11,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "of",
+      "start": 145.11,
+      "end": 145.28,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "the",
+      "start": 145.28,
+      "end": 145.54,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "plane",
+      "start": 145.54,
+      "end": 146.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "and",
+      "start": 146.08,
+      "end": 146.41,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "plan",
+      "start": 146.41,
+      "end": 146.85,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "to",
+      "start": 146.85,
+      "end": 147.07,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "jump",
+      "start": 147.07,
+      "end": 147.51,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "off",
+      "start": 147.51,
+      "end": 147.84,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 147.84,
+      "end": 148.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "there",
+      "start": 148.08,
+      "end": 148.46,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "'s",
+      "start": 148.46,
+      "end": 148.61,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "a",
+      "start": 148.61,
+      "end": 148.68,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "lot",
+      "start": 148.68,
+      "end": 148.91,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "of",
+      "start": 148.91,
+      "end": 149.06,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "vision",
+      "start": 149.06,
+      "end": 149.52,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "going",
+      "start": 149.52,
+      "end": 149.9,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "on",
+      "start": 149.9,
+      "end": 150.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "here",
+      "start": 150.08,
+      "end": 150.09,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 150.08,
+      "end": 150.09,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Because",
+      "start": 150.08,
+      "end": 150.37,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "there",
+      "start": 150.37,
+      "end": 150.57,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "are",
+      "start": 150.57,
+      "end": 150.69,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "cases",
+      "start": 150.69,
+      "end": 150.89000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "where",
+      "start": 150.89000000000001,
+      "end": 151.09,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "the",
+      "start": 151.09,
+      "end": 151.21,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "parachute",
+      "start": 151.21,
+      "end": 151.58,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "doesn",
+      "start": 151.58,
+      "end": 151.78,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "'t",
+      "start": 151.78,
+      "end": 151.85,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "open",
+      "start": 151.86,
+      "end": 152.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "and",
+      "start": 152.08,
+      "end": 153.07,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "fall",
+      "start": 153.08,
+      "end": 153.44,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "down",
+      "start": 153.44,
+      "end": 153.8,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 153.8,
+      "end": 154.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Right",
+      "start": 154.08,
+      "end": 154.70000000000002,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "?",
+      "start": 154.70000000000002,
+      "end": 155.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "So",
+      "start": 155.08,
+      "end": 155.28,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "it",
+      "start": 155.28,
+      "end": 155.48,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "'s",
+      "start": 155.48,
+      "end": 155.68,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "not",
+      "start": 155.68,
+      "end": 155.99,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "like",
+      "start": 155.99,
+      "end": 156.4,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "totally",
+      "start": 156.4,
+      "end": 157.11,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "a",
+      "start": 157.12,
+      "end": 157.21,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "sp",
+      "start": 157.22,
+      "end": 157.42000000000002,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "ree",
+      "start": 157.42000000000002,
+      "end": 157.72,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 157.72,
+      "end": 158.07,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "But",
+      "start": 158.08,
+      "end": 158.26,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "you",
+      "start": 158.26,
+      "end": 158.44,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "trust",
+      "start": 158.44,
+      "end": 158.75,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "the",
+      "start": 158.75,
+      "end": 158.93,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "guy",
+      "start": 158.93,
+      "end": 159.11,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "behind",
+      "start": 159.11,
+      "end": 159.48,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "and",
+      "start": 159.48,
+      "end": 159.66,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "like",
+      "start": 159.66,
+      "end": 159.91,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 159.91,
+      "end": 160.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "good",
+      "start": 160.08,
+      "end": 160.48,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "job",
+      "start": 160.48,
+      "end": 160.78,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 160.78,
+      "end": 161.07,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 161.08,
+      "end": 161.18,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Wait",
+      "start": 161.18,
+      "end": 161.39000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ",",
+      "start": 161.39000000000001,
+      "end": 161.49,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "stranger",
+      "start": 161.49,
+      "end": 161.91,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 161.91,
+      "end": 162.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 162.08,
+      "end": 162.3,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Okay",
+      "start": 162.3,
+      "end": 162.74,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 162.74,
+      "end": 163.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 163.08,
+      "end": 163.22,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Once",
+      "start": 163.22,
+      "end": 163.51,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "you",
+      "start": 163.51,
+      "end": 163.73,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "do",
+      "start": 163.73,
+      "end": 163.87,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "it",
+      "start": 163.87,
+      "end": 164.01,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 164.01,
+      "end": 164.15,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "it",
+      "start": 164.15,
+      "end": 164.28,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "'s",
+      "start": 164.29,
+      "end": 164.43,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "seeing",
+      "start": 164.43,
+      "end": 164.87,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 164.87,
+      "end": 165.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "I",
+      "start": 165.08,
+      "end": 165.14000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "mean",
+      "start": 165.15,
+      "end": 165.44,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 165.44,
+      "end": 165.58,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "it",
+      "start": 165.58,
+      "end": 165.72,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "'s",
+      "start": 165.72,
+      "end": 165.86,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "close",
+      "start": 165.86,
+      "end": 166.23,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "to",
+      "start": 166.23,
+      "end": 166.37,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "flying",
+      "start": 166.37,
+      "end": 166.81,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 166.81,
+      "end": 167.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "So",
+      "start": 167.08,
+      "end": 167.26,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "it",
+      "start": 167.26,
+      "end": 167.44,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "'s",
+      "start": 167.44,
+      "end": 167.62,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "an",
+      "start": 167.62,
+      "end": 167.8,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "awesome",
+      "start": 167.8,
+      "end": 168.45000000000002,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 168.45000000000002,
+      "end": 168.63,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "awesome",
+      "start": 168.63,
+      "end": 169.28,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "thing",
+      "start": 169.28,
+      "end": 169.74,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 169.74,
+      "end": 170.07,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 170.08,
+      "end": 170.3,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Okay",
+      "start": 170.3,
+      "end": 170.74,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 170.74,
+      "end": 171.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Okay",
+      "start": 171.08,
+      "end": 171.48,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 171.48,
+      "end": 171.67000000000002,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "that",
+      "start": 171.67000000000002,
+      "end": 172.07,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "'s",
+      "start": 172.07,
+      "end": 172.26,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "another",
+      "start": 172.26,
+      "end": 172.96,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "question",
+      "start": 172.96,
+      "end": 173.75,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 173.75,
+      "end": 174.07,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "What",
+      "start": 174.08,
+      "end": 174.44,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "would",
+      "start": 174.44,
+      "end": 174.89000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "society",
+      "start": 174.89000000000001,
+      "end": 175.52,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "change",
+      "start": 175.52,
+      "end": 176.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "if",
+      "start": 176.08,
+      "end": 176.31,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "men",
+      "start": 176.31,
+      "end": 176.65,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "were",
+      "start": 176.65,
+      "end": 177.11,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "able",
+      "start": 177.11,
+      "end": 177.57,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "to",
+      "start": 177.57,
+      "end": 177.8,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "get",
+      "start": 177.8,
+      "end": 178.14000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "pregnant",
+      "start": 178.14000000000001,
+      "end": 179.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "and",
+      "start": 179.08,
+      "end": 179.41,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "men",
+      "start": 179.41,
+      "end": 179.74,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "and",
+      "start": 179.74,
+      "end": 180.07,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "women",
+      "start": 180.07,
+      "end": 180.62,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "both",
+      "start": 180.62,
+      "end": 181.06,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "had",
+      "start": 181.06,
+      "end": 181.39000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "an",
+      "start": 181.39000000000001,
+      "end": 181.61,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "equal",
+      "start": 181.61,
+      "end": 182.15,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "chance",
+      "start": 182.16,
+      "end": 182.82,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "of",
+      "start": 182.82,
+      "end": 183.04,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "getting",
+      "start": 183.04,
+      "end": 183.81,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "pregnant",
+      "start": 183.81,
+      "end": 184.69,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "?",
+      "start": 184.69,
+      "end": 185.08,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": ">>",
+      "start": 185.08,
+      "end": 185.19,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "Have",
+      "start": 185.19,
+      "end": 185.41,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "you",
+      "start": 185.41,
+      "end": 185.57,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "seen",
+      "start": 185.57,
+      "end": 185.79,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "\"",
+      "start": 185.79,
+      "end": 185.84,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "J",
+      "start": 185.84,
+      "end": 185.89000000000001,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "un",
+      "start": 185.89000000000001,
+      "end": 186,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "ior",
+      "start": 186,
+      "end": 186.16,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "Movie",
+      "start": 186.16,
+      "end": 186.43,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Jun",
+      "start": 186.43,
+      "end": 186.59,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "iors",
+      "start": 186.59,
+      "end": 186.81,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "\"?",
+      "start": 186.81,
+      "end": 187.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 187.08,
+      "end": 187.21,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Yes",
+      "start": 187.21,
+      "end": 187.41,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ",",
+      "start": 187.41,
+      "end": 187.54,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "I",
+      "start": 187.54,
+      "end": 187.59,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "have",
+      "start": 187.6,
+      "end": 187.86,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 187.86,
+      "end": 188.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 188.08,
+      "end": 188.51,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Yeah",
+      "start": 188.51,
+      "end": 189.37,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ",",
+      "start": 189.37,
+      "end": 189.8,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "isn",
+      "start": 189.8,
+      "end": 190.45000000000002,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "'t",
+      "start": 190.45000000000002,
+      "end": 190.87,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "it",
+      "start": 190.88,
+      "end": 191.31,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "funny",
+      "start": 191.31,
+      "end": 192.39000000000001,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "?",
+      "start": 192.39000000000001,
+      "end": 193.08,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "Oh",
+      "start": 193.08,
+      "end": 193.41,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": ",",
+      "start": 193.41,
+      "end": 193.74,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "my",
+      "start": 193.74,
+      "end": 194.07,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "God",
+      "start": 194.07,
+      "end": 194.57,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 194.57,
+      "end": 195.08,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": ">>",
+      "start": 195.08,
+      "end": 195.35,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "I",
+      "start": 195.35,
+      "end": 195.48000000000002,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "don",
+      "start": 195.48000000000002,
+      "end": 195.89000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "'t",
+      "start": 195.89000000000001,
+      "end": 196.16,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "have",
+      "start": 196.16,
+      "end": 196.70000000000002,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "thoughts",
+      "start": 196.71,
+      "end": 197.81,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "on",
+      "start": 197.81,
+      "end": 198.07,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "that",
+      "start": 198.08,
+      "end": 198.63,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 198.63,
+      "end": 199.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 199.08,
+      "end": 199.33,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "I",
+      "start": 199.33,
+      "end": 199.45000000000002,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "think",
+      "start": 199.45000000000002,
+      "end": 200.07,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "it",
+      "start": 200.07,
+      "end": 200.32,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "would",
+      "start": 200.32,
+      "end": 200.94,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "be",
+      "start": 200.94,
+      "end": 201.19,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "cool",
+      "start": 201.19,
+      "end": 201.68,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": ".",
+      "start": 201.68,
+      "end": 202.07,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 202.08,
+      "end": 202.43,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "It",
+      "start": 202.43,
+      "end": 202.78,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "can",
+      "start": 202.78,
+      "end": 203.31,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "go",
+      "start": 203.31,
+      "end": 203.66,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "out",
+      "start": 203.66,
+      "end": 204.19,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "of",
+      "start": 204.19,
+      "end": 204.53,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "pressure",
+      "start": 204.54,
+      "end": 205.96,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "off",
+      "start": 205.96,
+      "end": 206.49,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 206.49,
+      "end": 207.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 207.08,
+      "end": 207.29,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "He",
+      "start": 207.29,
+      "end": 207.5,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "'s",
+      "start": 207.5,
+      "end": 207.71,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "like",
+      "start": 207.71,
+      "end": 208.14000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ",",
+      "start": 208.14000000000001,
+      "end": 208.34,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "\"",
+      "start": 208.34,
+      "end": 208.45000000000002,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "I",
+      "start": 208.45000000000002,
+      "end": 208.54,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "'m",
+      "start": 208.55,
+      "end": 208.76,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "not",
+      "start": 208.76,
+      "end": 209.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "a",
+      "start": 209.08,
+      "end": 209.18,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "fan",
+      "start": 209.18,
+      "end": 209.5,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "of",
+      "start": 209.5,
+      "end": 209.71,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "this",
+      "start": 209.71,
+      "end": 210.14000000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "idea",
+      "start": 210.14000000000001,
+      "end": 210.57,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".\"",
+      "start": 210.57,
+      "end": 211.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 211.08,
+      "end": 211.25,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Because",
+      "start": 211.25,
+      "end": 211.87,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "I",
+      "start": 211.87,
+      "end": 211.95000000000002,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "'ve",
+      "start": 211.95000000000002,
+      "end": 212.21,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "seen",
+      "start": 212.21,
+      "end": 212.56,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "that",
+      "start": 212.56,
+      "end": 212.91,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "live",
+      "start": 212.91,
+      "end": 213.26,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "go",
+      "start": 213.26,
+      "end": 213.43,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "through",
+      "start": 213.43,
+      "end": 214.05,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "the",
+      "start": 214.05,
+      "end": 214.31,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "labor",
+      "start": 214.31,
+      "end": 214.75,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "bay",
+      "start": 214.75,
+      "end": 215.08,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": ".",
+      "start": 215.08,
+      "end": 215.09,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "I",
+      "start": 215.08,
+      "end": 215.26,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "'m",
+      "start": 215.26,
+      "end": 215.63,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "like",
+      "start": 215.63,
+      "end": 216.38,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": ",",
+      "start": 216.38,
+      "end": 216.75,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "\"",
+      "start": 216.75,
+      "end": 216.93,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "No",
+      "start": 216.93,
+      "end": 217.3,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".\"",
+      "start": 217.3,
+      "end": 218.07,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 218.08,
+      "end": 218.22,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "I",
+      "start": 218.22,
+      "end": 218.29,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "don",
+      "start": 218.29,
+      "end": 218.51,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "'t",
+      "start": 218.51,
+      "end": 218.65,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "want",
+      "start": 218.65,
+      "end": 218.94,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "that",
+      "start": 218.94,
+      "end": 219.23000000000002,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "to",
+      "start": 219.23000000000002,
+      "end": 219.37,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "happen",
+      "start": 219.37,
+      "end": 219.81,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": ".",
+      "start": 219.81,
+      "end": 220.08,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": ">>",
+      "start": 220.08,
+      "end": 220.25,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": "You",
+      "start": 220.25,
+      "end": 220.51,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": "'re",
+      "start": 220.51,
+      "end": 220.77,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": "not",
+      "start": 220.77,
+      "end": 221.03,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": "tying",
+      "start": 221.03,
+      "end": 221.46,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": "me",
+      "start": 221.46,
+      "end": 221.63,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": "up",
+      "start": 221.63,
+      "end": 221.8,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": ".",
+      "start": 221.8,
+      "end": 222.08,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": "[",
+      "start": 222.08,
+      "end": 226.09,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Music",
+      "start": 226.1,
+      "end": 246.05,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "]",
+      "start": 246.05,
+      "end": 250.08,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": ">>",
+      "start": 250.08,
+      "end": 250.34,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "Is",
+      "start": 250.34,
+      "end": 250.59,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "anyone",
+      "start": 250.6,
+      "end": 251.38,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "doing",
+      "start": 251.38,
+      "end": 252.03,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "anything",
+      "start": 252.03,
+      "end": 253.07,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "for",
+      "start": 253.08,
+      "end": 253.47,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "the",
+      "start": 253.47,
+      "end": 253.86,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "fourth",
+      "start": 253.86,
+      "end": 254.64000000000001,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "?",
+      "start": 254.64000000000001,
+      "end": 255.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Are",
+      "start": 255.08,
+      "end": 255.18,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "you",
+      "start": 255.18,
+      "end": 255.28,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "camping",
+      "start": 255.28,
+      "end": 255.51000000000002,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "during",
+      "start": 255.52,
+      "end": 255.73000000000002,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "the",
+      "start": 255.73000000000002,
+      "end": 255.83,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "fourth",
+      "start": 255.83,
+      "end": 256.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "or",
+      "start": 256.08,
+      "end": 256.28000000000003,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "just",
+      "start": 256.28000000000003,
+      "end": 256.68,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "this",
+      "start": 256.68,
+      "end": 257.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "weekend",
+      "start": 257.08,
+      "end": 257.77,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "?",
+      "start": 257.77,
+      "end": 258.07,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 258.08,
+      "end": 258.18,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Just",
+      "start": 258.18,
+      "end": 258.38,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "this",
+      "start": 258.38,
+      "end": 258.58,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "weekend",
+      "start": 258.58,
+      "end": 258.92,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 258.92,
+      "end": 259.08,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": ">>",
+      "start": 259.08,
+      "end": 259.16,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "So",
+      "start": 259.16,
+      "end": 259.24,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "I",
+      "start": 259.24,
+      "end": 259.28000000000003,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "don",
+      "start": 259.28000000000003,
+      "end": 259.41,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "'t",
+      "start": 259.41,
+      "end": 259.49,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "know",
+      "start": 259.49,
+      "end": 259.66,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "if",
+      "start": 259.66,
+      "end": 259.74,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "you",
+      "start": 259.74,
+      "end": 259.87,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "guys",
+      "start": 259.87,
+      "end": 260.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "are",
+      "start": 260.08,
+      "end": 260.34000000000003,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "noticing",
+      "start": 260.34000000000003,
+      "end": 261.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "behind",
+      "start": 261.08,
+      "end": 261.37,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "all",
+      "start": 261.37,
+      "end": 261.51,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "these",
+      "start": 261.51,
+      "end": 261.77,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "public",
+      "start": 261.77,
+      "end": 262.07,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "transport",
+      "start": 262.08,
+      "end": 262.09,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "s",
+      "start": 262.08,
+      "end": 262.09,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 262.08,
+      "end": 262.09,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "they",
+      "start": 262.08,
+      "end": 262.57,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "have",
+      "start": 262.57,
+      "end": 263.06,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "a",
+      "start": 263.06,
+      "end": 263.18,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "sign",
+      "start": 263.18,
+      "end": 263.67,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "now",
+      "start": 263.67,
+      "end": 264.04,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "that",
+      "start": 264.04,
+      "end": 264.53000000000003,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "says",
+      "start": 264.53000000000003,
+      "end": 265.07,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "if",
+      "start": 265.08,
+      "end": 265.36,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "you",
+      "start": 265.36,
+      "end": 265.77,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "see",
+      "start": 265.78000000000003,
+      "end": 266.2,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "people",
+      "start": 266.2,
+      "end": 267.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "hosting",
+      "start": 267.08,
+      "end": 267.44,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "fire",
+      "start": 267.44,
+      "end": 267.65,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "cr",
+      "start": 267.65,
+      "end": 267.74,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "ack",
+      "start": 267.75,
+      "end": 267.9,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "ers",
+      "start": 267.9,
+      "end": 268.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 268.08,
+      "end": 268.09,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "you",
+      "start": 268.08,
+      "end": 268.31,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "can",
+      "start": 268.31,
+      "end": 268.54,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "actually",
+      "start": 268.54,
+      "end": 269.15,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "take",
+      "start": 269.15,
+      "end": 269.45,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "a",
+      "start": 269.45,
+      "end": 269.52,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "picture",
+      "start": 269.52,
+      "end": 270.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "and",
+      "start": 270.08,
+      "end": 270.29,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "maybe",
+      "start": 270.29,
+      "end": 270.64,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "send",
+      "start": 270.64,
+      "end": 270.92,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "it",
+      "start": 270.92,
+      "end": 271.07,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "to",
+      "start": 271.08,
+      "end": 271.23,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "this",
+      "start": 271.23,
+      "end": 271.53000000000003,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "address",
+      "start": 271.53000000000003,
+      "end": 272.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "and",
+      "start": 272.08,
+      "end": 272.4,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "they",
+      "start": 272.4,
+      "end": 272.82,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "would",
+      "start": 272.82,
+      "end": 273.35,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "maybe",
+      "start": 273.35,
+      "end": 273.88,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "even",
+      "start": 273.88,
+      "end": 274.3,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "come",
+      "start": 274.3,
+      "end": 274.72,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 274.72,
+      "end": 275.07,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": ">>",
+      "start": 275.08,
+      "end": 275.36,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": "Seriously",
+      "start": 275.36,
+      "end": 276.64,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": "?",
+      "start": 276.64,
+      "end": 277.08,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "But",
+      "start": 277.08,
+      "end": 277.28000000000003,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "who",
+      "start": 277.28000000000003,
+      "end": 277.48,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": "and",
+      "start": 277.48,
+      "end": 277.68,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": "why",
+      "start": 277.68,
+      "end": 277.88,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": "?",
+      "start": 277.88,
+      "end": 278.08,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": ">>",
+      "start": 278.08,
+      "end": 278.41,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": "It",
+      "start": 278.41,
+      "end": 278.74,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": "'s",
+      "start": 278.74,
+      "end": 279.07,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": "fun",
+      "start": 279.07,
+      "end": 279.57,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": ".",
+      "start": 279.57,
+      "end": 280.08,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": "I",
+      "start": 280.08,
+      "end": 280.16,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": "don",
+      "start": 280.16,
+      "end": 280.40000000000003,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "'t",
+      "start": 280.40000000000003,
+      "end": 280.56,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "know",
+      "start": 280.56,
+      "end": 280.88,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "why",
+      "start": 280.88,
+      "end": 281.12,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "people",
+      "start": 281.12,
+      "end": 281.6,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "would",
+      "start": 281.6,
+      "end": 282,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "be",
+      "start": 282,
+      "end": 282.16,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "too",
+      "start": 282.16,
+      "end": 282.40000000000003,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "bothered",
+      "start": 282.40000000000003,
+      "end": 283.07,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "about",
+      "start": 283.08,
+      "end": 283.46,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "all",
+      "start": 283.46,
+      "end": 283.69,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "these",
+      "start": 283.69,
+      "end": 284.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "fireworks",
+      "start": 284.08,
+      "end": 284.52,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "and",
+      "start": 284.52,
+      "end": 284.67,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "the",
+      "start": 284.67,
+      "end": 284.82,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "sound",
+      "start": 284.82,
+      "end": 285.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 285.08,
+      "end": 286.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 286.08,
+      "end": 286.34000000000003,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "That",
+      "start": 286.34000000000003,
+      "end": 286.87,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "'s",
+      "start": 286.87,
+      "end": 287.13,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "true",
+      "start": 287.13,
+      "end": 287.66,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": ".",
+      "start": 287.66,
+      "end": 288.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 288.08,
+      "end": 288.26,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "I",
+      "start": 288.26,
+      "end": 288.35,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "'m",
+      "start": 288.35,
+      "end": 288.53000000000003,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "like",
+      "start": 288.53000000000003,
+      "end": 288.89,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": ",",
+      "start": 288.89,
+      "end": 289.07,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "\"",
+      "start": 289.07,
+      "end": 289.16,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "Come",
+      "start": 289.16,
+      "end": 289.52,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "on",
+      "start": 289.52,
+      "end": 289.7,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".\"",
+      "start": 289.7,
+      "end": 290.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 290.08,
+      "end": 290.38,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "People",
+      "start": 290.38,
+      "end": 291.3,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "need",
+      "start": 291.3,
+      "end": 291.91,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "to",
+      "start": 291.91,
+      "end": 292.21,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "light",
+      "start": 292.21,
+      "end": 292.97,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "en",
+      "start": 292.97,
+      "end": 293.27,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "up",
+      "start": 293.27,
+      "end": 293.57,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 293.57,
+      "end": 294.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 294.08,
+      "end": 294.26,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Go",
+      "start": 294.27,
+      "end": 294.46,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "to",
+      "start": 294.46,
+      "end": 294.65000000000003,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "India",
+      "start": 294.65000000000003,
+      "end": 295.12,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "and",
+      "start": 295.12,
+      "end": 295.40000000000003,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "do",
+      "start": 295.40000000000003,
+      "end": 295.59000000000003,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "it",
+      "start": 295.59000000000003,
+      "end": 295.78000000000003,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 295.78000000000003,
+      "end": 296.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 296.08,
+      "end": 296.19,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "I",
+      "start": 296.19,
+      "end": 296.24,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "mean",
+      "start": 296.24,
+      "end": 296.47,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ",",
+      "start": 296.47,
+      "end": 296.58,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "if",
+      "start": 296.58,
+      "end": 296.69,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "it",
+      "start": 296.69,
+      "end": 296.8,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "'s",
+      "start": 296.8,
+      "end": 296.91,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "like",
+      "start": 296.91,
+      "end": 297.14,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "a",
+      "start": 297.14,
+      "end": 297.19,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "fire",
+      "start": 297.19,
+      "end": 297.42,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "work",
+      "start": 297.42,
+      "end": 297.65000000000003,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "kid",
+      "start": 297.65000000000003,
+      "end": 297.82,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "playing",
+      "start": 297.82,
+      "end": 298.23,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "with",
+      "start": 298.23,
+      "end": 298.46,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "fireworks",
+      "start": 298.46,
+      "end": 299.07,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "that",
+      "start": 299.08,
+      "end": 299.24,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "are",
+      "start": 299.24,
+      "end": 299.36,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "actually",
+      "start": 299.36,
+      "end": 299.69,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "dangerous",
+      "start": 299.69,
+      "end": 300.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ",",
+      "start": 300.08,
+      "end": 301.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "then",
+      "start": 301.08,
+      "end": 301.33,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "you",
+      "start": 301.33,
+      "end": 301.51,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "don",
+      "start": 301.52,
+      "end": 301.71,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "'t",
+      "start": 301.71,
+      "end": 301.83,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "want",
+      "start": 301.83,
+      "end": 302.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "to",
+      "start": 302.08,
+      "end": 302.2,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "put",
+      "start": 302.2,
+      "end": 302.39,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "a",
+      "start": 302.39,
+      "end": 302.45,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "cop",
+      "start": 302.45,
+      "end": 302.64,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "on",
+      "start": 302.64,
+      "end": 302.76,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "them",
+      "start": 302.76,
+      "end": 303.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ",",
+      "start": 303.08,
+      "end": 303.14,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "but",
+      "start": 303.15000000000003,
+      "end": 303.25,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "you",
+      "start": 303.25,
+      "end": 303.35,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "want",
+      "start": 303.35,
+      "end": 303.49,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "to",
+      "start": 303.49,
+      "end": 303.56,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "find",
+      "start": 303.56,
+      "end": 303.7,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "someone",
+      "start": 303.7,
+      "end": 303.94,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 303.94,
+      "end": 304.07,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 304.08,
+      "end": 304.2,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Yeah",
+      "start": 304.2,
+      "end": 304.45,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ",",
+      "start": 304.45,
+      "end": 304.57,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "and",
+      "start": 304.57,
+      "end": 304.75,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "that",
+      "start": 304.76,
+      "end": 305.01,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "way",
+      "start": 305.01,
+      "end": 305.2,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "you",
+      "start": 305.2,
+      "end": 305.39,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "would",
+      "start": 305.39,
+      "end": 305.7,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "just",
+      "start": 305.7,
+      "end": 305.95,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "want",
+      "start": 305.95,
+      "end": 306.2,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "to",
+      "start": 306.2,
+      "end": 306.32,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "stop",
+      "start": 306.32,
+      "end": 306.57,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "them",
+      "start": 306.57,
+      "end": 306.82,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "rather",
+      "start": 306.82,
+      "end": 307.2,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "than",
+      "start": 307.2,
+      "end": 307.45,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "just",
+      "start": 307.45,
+      "end": 307.7,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "go",
+      "start": 307.7,
+      "end": 307.82,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 307.82,
+      "end": 308.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 308.08,
+      "end": 308.28000000000003,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "So",
+      "start": 308.28000000000003,
+      "end": 308.48,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "in",
+      "start": 308.48,
+      "end": 308.68,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "India",
+      "start": 308.68,
+      "end": 309.18,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 309.18,
+      "end": 309.38,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "we",
+      "start": 309.38,
+      "end": 309.58,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "have",
+      "start": 309.58,
+      "end": 309.98,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "this",
+      "start": 309.98,
+      "end": 310.38,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "thing",
+      "start": 310.38,
+      "end": 310.87,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "called",
+      "start": 310.88,
+      "end": 311.49,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Di",
+      "start": 311.49,
+      "end": 311.69,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "wali",
+      "start": 311.69,
+      "end": 312.08,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "every",
+      "start": 312.09000000000003,
+      "end": 312.59000000000003,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "year",
+      "start": 312.59000000000003,
+      "end": 313.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "where",
+      "start": 313.08,
+      "end": 313.43,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "everybody",
+      "start": 313.43,
+      "end": 314.06,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "is",
+      "start": 314.06,
+      "end": 314.2,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "hosting",
+      "start": 314.2,
+      "end": 314.69,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "fire",
+      "start": 314.69,
+      "end": 314.97,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "cr",
+      "start": 314.97,
+      "end": 315.11,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "ack",
+      "start": 315.11,
+      "end": 315.32,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "ers",
+      "start": 315.32,
+      "end": 315.53000000000003,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "and",
+      "start": 315.53000000000003,
+      "end": 315.74,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "they",
+      "start": 315.74,
+      "end": 316.02,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "go",
+      "start": 316.02,
+      "end": 316.15000000000003,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "everywhere",
+      "start": 316.16,
+      "end": 316.86,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 316.86,
+      "end": 317.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "[",
+      "start": 317.08,
+      "end": 318.37,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Music",
+      "start": 318.37,
+      "end": 324.78000000000003,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "]",
+      "start": 324.78000000000003,
+      "end": 326.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 326.08,
+      "end": 326.3,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Okay",
+      "start": 326.3,
+      "end": 326.74,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ".",
+      "start": 326.74,
+      "end": 327.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "[",
+      "start": 327.08,
+      "end": 329.27,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Inaudible",
+      "start": 329.27,
+      "end": 348.87,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "]",
+      "start": 348.87,
+      "end": 351.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "[",
+      "start": 351.08,
+      "end": 351.94,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Music",
+      "start": 351.94,
+      "end": 356.21,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "]",
+      "start": 356.21,
+      "end": 357.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ">>",
+      "start": 357.08,
+      "end": 357.24,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Okay",
+      "start": 357.24,
+      "end": 357.56,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": ",",
+      "start": 357.56,
+      "end": 357.72,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "if",
+      "start": 357.72,
+      "end": 357.88,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "all",
+      "start": 357.88,
+      "end": 358.12,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "your",
+      "start": 358.12,
+      "end": 358.44,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "memories",
+      "start": 358.44,
+      "end": 359.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "were",
+      "start": 359.08,
+      "end": 359.40000000000003,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "erased",
+      "start": 359.40000000000003,
+      "end": 359.87,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 359.88,
+      "end": 360.07,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "what",
+      "start": 360.08,
+      "end": 360.49,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "kind",
+      "start": 360.49,
+      "end": 360.90000000000003,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "of",
+      "start": 360.90000000000003,
+      "end": 361.09000000000003,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "person",
+      "start": 361.1,
+      "end": 361.72,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "would",
+      "start": 361.72,
+      "end": 362.23,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "you",
+      "start": 362.23,
+      "end": 362.54,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "be",
+      "start": 362.54,
+      "end": 362.73,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "?",
+      "start": 362.73,
+      "end": 363.08,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": ">>",
+      "start": 363.08,
+      "end": 363.25,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "Then",
+      "start": 363.25,
+      "end": 363.58,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "I",
+      "start": 363.59000000000003,
+      "end": 363.67,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "would",
+      "start": 363.67,
+      "end": 364.09000000000003,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "want",
+      "start": 364.09000000000003,
+      "end": 364.43,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "the",
+      "start": 364.43,
+      "end": 364.68,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "black",
+      "start": 364.68,
+      "end": 365.1,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "mirror",
+      "start": 365.1,
+      "end": 365.61,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "thing",
+      "start": 365.61,
+      "end": 366.07,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "where",
+      "start": 366.08,
+      "end": 366.35,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "the",
+      "start": 366.35,
+      "end": 366.51,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "memories",
+      "start": 366.51,
+      "end": 366.94,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "stick",
+      "start": 366.94,
+      "end": 367.21,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "embedded",
+      "start": 367.21,
+      "end": 367.64,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "in",
+      "start": 367.64,
+      "end": 367.74,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "you",
+      "start": 367.74,
+      "end": 367.90000000000003,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 367.90000000000003,
+      "end": 368.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 368.08,
+      "end": 368.23,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Oh",
+      "start": 368.23,
+      "end": 368.38,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 368.38,
+      "end": 368.53000000000003,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "that",
+      "start": 368.53000000000003,
+      "end": 368.83,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "'s",
+      "start": 368.83,
+      "end": 368.98,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "a",
+      "start": 368.98,
+      "end": 369.05,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "great",
+      "start": 369.05,
+      "end": 369.43,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "thing",
+      "start": 369.43,
+      "end": 369.81,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 369.81,
+      "end": 370.08,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "[",
+      "start": 370.08,
+      "end": 372.36,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Inaudible",
+      "start": 372.36,
+      "end": 392.78000000000003,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "]",
+      "start": 392.78000000000003,
+      "end": 395.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ">>",
+      "start": 395.08,
+      "end": 395.19,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Wait",
+      "start": 395.19,
+      "end": 395.42,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 395.42,
+      "end": 395.53000000000003,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "I",
+      "start": 395.53000000000003,
+      "end": 395.58,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "didn",
+      "start": 395.58,
+      "end": 395.81,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "'t",
+      "start": 395.81,
+      "end": 395.92,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "follow",
+      "start": 395.92,
+      "end": 396.27,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "that",
+      "start": 396.27,
+      "end": 396.5,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "though",
+      "start": 396.5,
+      "end": 396.85,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ".",
+      "start": 396.85,
+      "end": 397.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Like",
+      "start": 397.08,
+      "end": 397.44,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": ",",
+      "start": 397.44,
+      "end": 397.62,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "what",
+      "start": 397.62,
+      "end": 397.98,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "do",
+      "start": 397.98,
+      "end": 398.16,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "you",
+      "start": 398.16,
+      "end": 398.43,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "mean",
+      "start": 398.43,
+      "end": 398.79,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "?",
+      "start": 398.79,
+      "end": 399.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "[",
+      "start": 399.08,
+      "end": 401.55,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Inaudible",
+      "start": 401.55,
+      "end": 423.6,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "]",
+      "start": 423.6,
+      "end": 426.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "[",
+      "start": 426.08,
+      "end": 427.51,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Music",
+      "start": 427.51,
+      "end": 434.62,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "]",
+      "start": 434.63,
+      "end": 436.08,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "[",
+      "start": 436.08,
+      "end": 438.72,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Inaudible",
+      "start": 438.73,
+      "end": 462.40000000000003,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "]",
+      "start": 462.41,
+      "end": 465.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "[",
+      "start": 465.08,
+      "end": 467.09000000000003,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Music",
+      "start": 467.09000000000003,
+      "end": 477.06,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "]",
+      "start": 477.06,
+      "end": 479.08,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "[",
+      "start": 479.08,
+      "end": 481.36,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "Inaudible",
+      "start": 481.36,
+      "end": 501.78000000000003,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": "]",
+      "start": 501.78000000000003,
+      "end": 504.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "[",
+      "start": 504.08,
+      "end": 507.37,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Music",
+      "start": 507.38,
+      "end": 523.77,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "]",
+      "start": 523.77,
+      "end": 527.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "[",
+      "start": 527.08,
+      "end": 527.89,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Inaudible",
+      "start": 527.9,
+      "end": 535.25,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "]",
+      "start": 535.25,
+      "end": 536.08,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "[",
+      "start": 536.08,
+      "end": 539.24,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Music",
+      "start": 539.24,
+      "end": 554.91,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "]",
+      "start": 554.91,
+      "end": 558.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "[",
+      "start": 558.08,
+      "end": 560.64,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Inaudible",
+      "start": 560.64,
+      "end": 583.51,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "]",
+      "start": 583.51,
+      "end": 586.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "[",
+      "start": 586.08,
+      "end": 589.95,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Music",
+      "start": 589.95,
+      "end": 609.1800000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "]",
+      "start": 609.19,
+      "end": 613.08,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "[",
+      "start": 613.08,
+      "end": 615.5500000000001,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Inaudible",
+      "start": 615.5500000000001,
+      "end": 637.6,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "]",
+      "start": 637.6,
+      "end": 640.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "[",
+      "start": 640.08,
+      "end": 641.8000000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Music",
+      "start": 641.8000000000001,
+      "end": 650.35,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "]",
+      "start": 650.35,
+      "end": 652.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "[",
+      "start": 652.08,
+      "end": 653.8100000000001,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Inaudible",
+      "start": 653.8100000000001,
+      "end": 669.33,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "]",
+      "start": 669.33,
+      "end": 671.07,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "[",
+      "start": 671.08,
+      "end": 673.23,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Music",
+      "start": 673.23,
+      "end": 683.9,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "]",
+      "start": 683.91,
+      "end": 686.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "[",
+      "start": 686.08,
+      "end": 687.45,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Inaudible",
+      "start": 687.45,
+      "end": 699.7,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "]",
+      "start": 699.7,
+      "end": 701.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "[",
+      "start": 701.08,
+      "end": 703.23,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Music",
+      "start": 703.23,
+      "end": 713.9,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "]",
+      "start": 713.91,
+      "end": 716.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "[",
+      "start": 716.08,
+      "end": 717.45,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Inaudible",
+      "start": 717.45,
+      "end": 729.7,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "]",
+      "start": 729.7,
+      "end": 731.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "[",
+      "start": 731.08,
+      "end": 733.23,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Music",
+      "start": 733.23,
+      "end": 743.9,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "]",
+      "start": 743.91,
+      "end": 746.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "[",
+      "start": 746.08,
+      "end": 747.45,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Inaudible",
+      "start": 747.45,
+      "end": 759.7,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "]",
+      "start": 759.7,
+      "end": 761.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "[",
+      "start": 761.08,
+      "end": 762.45,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Inaudible",
+      "start": 762.45,
+      "end": 774.7,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "]",
+      "start": 774.7,
+      "end": 776.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "[",
+      "start": 776.08,
+      "end": 777.45,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Inaudible",
+      "start": 777.45,
+      "end": 789.7,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "]",
+      "start": 789.7,
+      "end": 791.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "[",
+      "start": 791.08,
+      "end": 792.45,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Inaudible",
+      "start": 792.45,
+      "end": 804.7,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "]",
+      "start": 804.7,
+      "end": 806.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "[",
+      "start": 806.08,
+      "end": 807.45,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "Inaudible",
+      "start": 807.45,
+      "end": 819.7,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "]",
+      "start": 819.7,
+      "end": 821.08,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "[",
+      "start": 821.08,
+      "end": 822.45,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "Inaudible",
+      "start": 822.45,
+      "end": 834.7,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "]",
+      "start": 834.7,
+      "end": 836.08,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "[",
+      "start": 836.08,
+      "end": 838.23,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "Music",
+      "start": 838.23,
+      "end": 848.9,
+      "speaker": "speaker_00"
+    },
+    {
+      "word": "]",
+      "start": 848.91,
+      "end": 851.08,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "[",
+      "start": 851.08,
+      "end": 852.45,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "Inaudible",
+      "start": 852.45,
+      "end": 864.7,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "]",
+      "start": 864.7,
+      "end": 866.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "[",
+      "start": 866.08,
+      "end": 867.45,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "Inaudible",
+      "start": 867.45,
+      "end": 879.7,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "]",
+      "start": 879.7,
+      "end": 881.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "[",
+      "start": 881.08,
+      "end": 882.45,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Inaudible",
+      "start": 882.45,
+      "end": 894.7,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "]",
+      "start": 894.7,
+      "end": 896.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "[",
+      "start": 896.08,
+      "end": 897.45,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "Inaudible",
+      "start": 897.45,
+      "end": 909.7,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "]",
+      "start": 909.7,
+      "end": 911.08,
+      "speaker": "speaker_01"
+    },
+    {
+      "word": "[",
+      "start": 911.08,
+      "end": 914.6700000000001,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "Music",
+      "start": 914.6700000000001,
+      "end": 932.48,
+      "speaker": "speaker_03"
+    },
+    {
+      "word": "]",
+      "start": 932.48,
+      "end": 936.08,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": "[",
+      "start": 936.08,
+      "end": 937.1700000000001,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": "Inaudible",
+      "start": 937.1700000000001,
+      "end": 946.97,
+      "speaker": "speaker_02"
+    },
+    {
+      "word": "]",
+      "start": 946.97,
+      "end": 948.08,
+      "speaker": "speaker_00"
+    }
+  ],
+  "segments": [
+    {
+      "start": 9.059,
+      "end": 9.768,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 10.325,
+      "end": 11.101,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 11.776,
+      "end": 13.413,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 17.345,
+      "end": 26.896,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 27.115,
+      "end": 28.094,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 29.41,
+      "end": 29.883,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 29.495,
+      "end": 38.101,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 34.118,
+      "end": 34.793,
+      "speaker": "speaker_03"
+    },
+    {
+      "start": 40.193,
+      "end": 41.797,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 42.37,
+      "end": 45.205,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 45.408,
+      "end": 48.26,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 46.589,
+      "end": 47.197,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 48.462,
+      "end": 53.457,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 55.567,
+      "end": 58.638,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 55.668,
+      "end": 55.988,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 58.638,
+      "end": 62.941,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 61.557,
+      "end": 61.777,
+      "speaker": "speaker_03"
+    },
+    {
+      "start": 62.941,
+      "end": 68.543,
+      "speaker": "speaker_03"
+    },
+    {
+      "start": 66.518,
+      "end": 67.075,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 67.885,
+      "end": 75.53,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 73.117,
+      "end": 73.775,
+      "speaker": "speaker_03"
+    },
+    {
+      "start": 76.745,
+      "end": 77.875,
+      "speaker": "speaker_03"
+    },
+    {
+      "start": 78.314,
+      "end": 80.221,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 80.828,
+      "end": 88.068,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 89.097,
+      "end": 90.447,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 93.215,
+      "end": 107.035,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 93.232,
+      "end": 96.978,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 98.952,
+      "end": 101.078,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 107.626,
+      "end": 110.832,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 110.832,
+      "end": 111.878,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 112.621,
+      "end": 113.313,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 113.313,
+      "end": 121.582,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 120.772,
+      "end": 123.252,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 123.758,
+      "end": 140.583,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 126.492,
+      "end": 127.235,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 140.515,
+      "end": 140.988,
+      "speaker": "speaker_03"
+    },
+    {
+      "start": 141.46,
+      "end": 160.006,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 147.603,
+      "end": 148.008,
+      "speaker": "speaker_02"
+    },
+    {
+      "start": 153.222,
+      "end": 154.657,
+      "speaker": "speaker_02"
+    },
+    {
+      "start": 154.657,
+      "end": 155.433,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 157.475,
+      "end": 158.065,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 160.765,
+      "end": 161.373,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 160.9,
+      "end": 162.908,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 162.233,
+      "end": 171.802,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 170.03,
+      "end": 173.523,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 174.603,
+      "end": 183.648,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 185.116,
+      "end": 186.247,
+      "speaker": "speaker_03"
+    },
+    {
+      "start": 185.673,
+      "end": 189.976,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 187.445,
+      "end": 189.824,
+      "speaker": "speaker_03"
+    },
+    {
+      "start": 193.604,
+      "end": 194.482,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 195.697,
+      "end": 200.438,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 202.025,
+      "end": 206.007,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 206.53,
+      "end": 210.8,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 209.247,
+      "end": 210.31,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 211.238,
+      "end": 214.327,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 216.605,
+      "end": 219.389,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 217.212,
+      "end": 218.123,
+      "speaker": "speaker_02"
+    },
+    {
+      "start": 219.288,
+      "end": 222.157,
+      "speaker": "speaker_02"
+    },
+    {
+      "start": 219.389,
+      "end": 220.081,
+      "speaker": "speaker_03"
+    },
+    {
+      "start": 222.157,
+      "end": 222.41,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 238.103,
+      "end": 243.014,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 241.192,
+      "end": 243.267,
+      "speaker": "speaker_02"
+    },
+    {
+      "start": 244.921,
+      "end": 247.975,
+      "speaker": "speaker_02"
+    },
+    {
+      "start": 250.439,
+      "end": 252.093,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 255.063,
+      "end": 258.725,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 259.383,
+      "end": 274.621,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 260.952,
+      "end": 261.188,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 275.347,
+      "end": 276.207,
+      "speaker": "speaker_02"
+    },
+    {
+      "start": 277.372,
+      "end": 280.207,
+      "speaker": "speaker_02"
+    },
+    {
+      "start": 277.574,
+      "end": 287.108,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 287.952,
+      "end": 288.425,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 289.64,
+      "end": 290.669,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 291.192,
+      "end": 291.547,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 293.521,
+      "end": 295.934,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 295.613,
+      "end": 307.291,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 296.491,
+      "end": 296.913,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 299.478,
+      "end": 300.068,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 307.814,
+      "end": 311.662,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 312.877,
+      "end": 318.007,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 325.415,
+      "end": 337.683,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 332.418,
+      "end": 333.548,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 339.235,
+      "end": 344.062,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 345.833,
+      "end": 359.03,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 348.331,
+      "end": 349.58,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 351.622,
+      "end": 351.976,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 351.976,
+      "end": 352.499,
+      "speaker": "speaker_03"
+    },
+    {
+      "start": 357.173,
+      "end": 357.713,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 359.03,
+      "end": 361.443,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 363.586,
+      "end": 365.476,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 366.083,
+      "end": 369.779,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 367.957,
+      "end": 369.509,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 370.741,
+      "end": 379.465,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 380.512,
+      "end": 381.035,
+      "speaker": "speaker_02"
+    },
+    {
+      "start": 382.317,
+      "end": 383.583,
+      "speaker": "speaker_02"
+    },
+    {
+      "start": 394.973,
+      "end": 397.977,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 398.551,
+      "end": 400.897,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 401.555,
+      "end": 402.972,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 402.972,
+      "end": 418.801,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 408.727,
+      "end": 410.397,
+      "speaker": "speaker_02"
+    },
+    {
+      "start": 419.611,
+      "end": 420.235,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 426.023,
+      "end": 430.799,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 432.284,
+      "end": 434.292,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 433.313,
+      "end": 434.123,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 436.199,
+      "end": 446.392,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 438.629,
+      "end": 442.443,
+      "speaker": "speaker_03"
+    },
+    {
+      "start": 447.067,
+      "end": 447.607,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 448.889,
+      "end": 449.868,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 461.039,
+      "end": 461.866,
+      "speaker": "speaker_03"
+    },
+    {
+      "start": 462.035,
+      "end": 463.3,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 465.19,
+      "end": 470.287,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 478.268,
+      "end": 483.027,
+      "speaker": "speaker_03"
+    },
+    {
+      "start": 482.032,
+      "end": 483.415,
+      "speaker": "speaker_02"
+    },
+    {
+      "start": 485.153,
+      "end": 490.25,
+      "speaker": "speaker_02"
+    },
+    {
+      "start": 487.583,
+      "end": 491.819,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 493.355,
+      "end": 495.397,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 496.223,
+      "end": 499.312,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 501.944,
+      "end": 503.851,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 504.425,
+      "end": 512.964,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 512.964,
+      "end": 513.301,
+      "speaker": "speaker_02"
+    },
+    {
+      "start": 514.195,
+      "end": 519.342,
+      "speaker": "speaker_02"
+    },
+    {
+      "start": 516.271,
+      "end": 516.49,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 517.722,
+      "end": 517.975,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 517.975,
+      "end": 518.785,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 526.025,
+      "end": 534.918,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 536.116,
+      "end": 539.964,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 540.52,
+      "end": 541.685,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 541.685,
+      "end": 542.866,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 543.102,
+      "end": 545.971,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 544.081,
+      "end": 545.33,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 546.207,
+      "end": 554.409,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 547.27,
+      "end": 547.844,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 549.008,
+      "end": 551.169,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 551.776,
+      "end": 552.569,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 555.607,
+      "end": 585.205,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 557.598,
+      "end": 559.319,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 567.638,
+      "end": 569.14,
+      "speaker": "speaker_02"
+    },
+    {
+      "start": 569.14,
+      "end": 569.36,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 574.557,
+      "end": 576.363,
+      "speaker": "speaker_02"
+    },
+    {
+      "start": 576.025,
+      "end": 576.582,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 580.379,
+      "end": 580.818,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 584.277,
+      "end": 587.214,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 586.623,
+      "end": 587.517,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 588.563,
+      "end": 596.478,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 589.492,
+      "end": 590.2,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 597.153,
+      "end": 603.38,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 604.055,
+      "end": 606.383,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 607.328,
+      "end": 607.548,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 613.201,
+      "end": 613.792,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 613.792,
+      "end": 614.129,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 615.53,
+      "end": 615.749,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 616.053,
+      "end": 617.521,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 619.04,
+      "end": 623.107,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 623.967,
+      "end": 624.676,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 625.402,
+      "end": 629.232,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 628.068,
+      "end": 630.16,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 630.16,
+      "end": 631.595,
+      "speaker": "speaker_03"
+    },
+    {
+      "start": 632.27,
+      "end": 633.924,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 634.48,
+      "end": 637.703,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 638.463,
+      "end": 639.526,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 641.332,
+      "end": 648.909,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 650.596,
+      "end": 650.9,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 652.385,
+      "end": 658.055,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 655.557,
+      "end": 657.498,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 659.928,
+      "end": 660.383,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 661.43,
+      "end": 666.273,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 665.041,
+      "end": 665.868,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 667.589,
+      "end": 672.854,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 669.378,
+      "end": 670.188,
+      "speaker": "speaker_02"
+    },
+    {
+      "start": 673.748,
+      "end": 676.735,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 675.402,
+      "end": 675.757,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 678.811,
+      "end": 680.6,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 681.241,
+      "end": 681.714,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 682.321,
+      "end": 684.245,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 684.852,
+      "end": 693.475,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 686.034,
+      "end": 686.81,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 690.151,
+      "end": 690.725,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 694.69,
+      "end": 700.563,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 694.724,
+      "end": 695.062,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 699.365,
+      "end": 699.702,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 700.765,
+      "end": 701.592,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 701.812,
+      "end": 713.219,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 711.279,
+      "end": 712.443,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 713.219,
+      "end": 715.514,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 715.48,
+      "end": 730.128,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 717.623,
+      "end": 718.771,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 720.61,
+      "end": 720.914,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 720.914,
+      "end": 721.471,
+      "speaker": "speaker_03"
+    },
+    {
+      "start": 728.356,
+      "end": 729.537,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 729.537,
+      "end": 729.925,
+      "speaker": "speaker_02"
+    },
+    {
+      "start": 730.499,
+      "end": 731.309,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 732.743,
+      "end": 733.942,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 732.98,
+      "end": 736.321,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 736.996,
+      "end": 746.041,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 737.165,
+      "end": 737.604,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 745.67,
+      "end": 748.184,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 747.998,
+      "end": 754.31,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 754.31,
+      "end": 760.351,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 760.958,
+      "end": 771.083,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 772.13,
+      "end": 784.719,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 778.829,
+      "end": 779.69,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 786.187,
+      "end": 787.807,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 788.127,
+      "end": 789.815,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 790.574,
+      "end": 791.502,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 792.143,
+      "end": 795.772,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 794.304,
+      "end": 795.333,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 796.683,
+      "end": 799.72,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 799.72,
+      "end": 803.129,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 802.15,
+      "end": 804.462,
+      "speaker": "speaker_03"
+    },
+    {
+      "start": 803.838,
+      "end": 806.589,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 806.403,
+      "end": 809.795,
+      "speaker": "speaker_03"
+    },
+    {
+      "start": 809.474,
+      "end": 815.752,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 816.342,
+      "end": 816.714,
+      "speaker": "speaker_02"
+    },
+    {
+      "start": 817.388,
+      "end": 822.518,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 822.518,
+      "end": 826.282,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 826.282,
+      "end": 827.395,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 827.935,
+      "end": 829.876,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 829.555,
+      "end": 832.829,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 840.98,
+      "end": 841.688,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 842.347,
+      "end": 844.878,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 845.469,
+      "end": 848.185,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 847.004,
+      "end": 847.375,
+      "speaker": "speaker_03"
+    },
+    {
+      "start": 848.742,
+      "end": 849.35,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 849.35,
+      "end": 855.897,
+      "speaker": "speaker_03"
+    },
+    {
+      "start": 852.978,
+      "end": 856.167,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 859.188,
+      "end": 860.825,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 862.04,
+      "end": 862.479,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 864.503,
+      "end": 865.972,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 865.972,
+      "end": 867.895,
+      "speaker": "speaker_03"
+    },
+    {
+      "start": 867.895,
+      "end": 869.178,
+      "speaker": "speaker_02"
+    },
+    {
+      "start": 871.169,
+      "end": 872.485,
+      "speaker": "speaker_03"
+    },
+    {
+      "start": 873.279,
+      "end": 873.768,
+      "speaker": "speaker_02"
+    },
+    {
+      "start": 877.649,
+      "end": 890.373,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 891.605,
+      "end": 892.735,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 893.512,
+      "end": 895.081,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 894.659,
+      "end": 910.133,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 914.15,
+      "end": 914.707,
+      "speaker": "speaker_03"
+    },
+    {
+      "start": 919.027,
+      "end": 919.482,
+      "speaker": "speaker_03"
+    },
+    {
+      "start": 920.157,
+      "end": 932.83,
+      "speaker": "speaker_03"
+    },
+    {
+      "start": 933.691,
+      "end": 934.012,
+      "speaker": "speaker_03"
+    },
+    {
+      "start": 934.906,
+      "end": 935.564,
+      "speaker": "speaker_02"
+    },
+    {
+      "start": 936.07,
+      "end": 941.639,
+      "speaker": "speaker_02"
+    },
+    {
+      "start": 941.049,
+      "end": 945.166,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 942.601,
+      "end": 943.09,
+      "speaker": "speaker_02"
+    },
+    {
+      "start": 942.922,
+      "end": 943.141,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 945.537,
+      "end": 946.651,
+      "speaker": "speaker_00"
+    },
+    {
+      "start": 946.651,
+      "end": 947.427,
+      "speaker": "speaker_01"
+    },
+    {
+      "start": 947.36,
+      "end": 948.895,
+      "speaker": "speaker_00"
+    }
+  ]
+}
