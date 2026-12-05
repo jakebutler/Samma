@@ -1326,6 +1326,13 @@ class DatabaseManager {
       } catch (err) {
         if (!err.message.includes("duplicate column")) throw err;
       }
+      // Gransper: the meeting type a manual override set (build spec section
+      // 04). Null means classify from the calendar title.
+      try {
+        this.db.exec("ALTER TABLE notes ADD COLUMN meeting_type TEXT");
+      } catch (err) {
+        if (!err.message.includes("duplicate column")) throw err;
+      }
       let addedSyncOperations = false;
       for (const definition of [
         "cloud_revision INTEGER",
@@ -6186,6 +6193,7 @@ class DatabaseManager {
         "participants",
         "diarization_enabled",
         "expected_speaker_count",
+        "meeting_type",
         "sync_status",
         "deleted_at",
         "client_note_id",

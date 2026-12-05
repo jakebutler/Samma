@@ -12,6 +12,10 @@ const useActionStore = create<ActionState>()(() => ({
   actions: [],
 }));
 
+// Read-only consumers outside the store module (the meeting report trigger)
+// read the action list through this; mutations stay in this module.
+export { useActionStore };
+
 let hasBoundIpcListeners = false;
 
 function ensureIpcListeners() {

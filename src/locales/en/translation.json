@@ -4884,6 +4884,15 @@
         "title": "Recording moved to a new note",
         "description": "“{{title}}” was deleted during the recording. The transcript is saved in a new note in Private.",
         "open": "Open note"
+      },
+      "reportType": {
+        "label": "Report type",
+        "auto": "Auto (from title)",
+        "standup_1on1": "Standup / 1:1",
+        "tech_design_review": "Tech / design review",
+        "sales_prospect": "Sales / prospect",
+        "discovery_support": "Discovery / support",
+        "general": "General (notes only)"
       }
     },
     "meetingPill": {
@@ -4976,6 +4985,22 @@
         "userInterview": {
           "name": "User interview",
           "description": "Workflow, pain points, reactions, and quotes from a participant"
+        },
+        "gransperStandup": {
+          "name": "Standup / 1:1 report",
+          "description": "Updates by person, blockers, decisions, and action items"
+        },
+        "gransperTechReview": {
+          "name": "Tech / design review report",
+          "description": "Proposal reviewed, decisions with rationale, concerns, and open questions"
+        },
+        "gransperSalesReport": {
+          "name": "Sales / prospect report",
+          "description": "What was asked, pains, objections, and the next step with its owner"
+        },
+        "gransperDiscoveryReport": {
+          "name": "Discovery / support report",
+          "description": "Who they are, pains in their words, workarounds, and logged requests"
         },
         "shorten": {
           "name": "Make notes shorter",
