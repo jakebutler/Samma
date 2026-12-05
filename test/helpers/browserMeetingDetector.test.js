@@ -57,7 +57,9 @@ const MEET_EVENT = {
 function createDetector(overrides = {}) {
   const prompts = [];
   const detector = new BrowserMeetingDetector({
-    reminderScheduler: { getActiveMeetingState: () => ({ activeMeeting: null, upcomingEvents: [] }) },
+    reminderScheduler: {
+      getActiveMeetingState: () => ({ activeMeeting: null, upcomingEvents: [] }),
+    },
     getFrontmostAppContext: async () => null,
     now: overrides.now ?? Date.now,
     setInterval: overrides.setInterval ?? (() => 0),
@@ -131,26 +133,38 @@ test("evaluateSignals prompts only on arm + audio; title shapes the copy", () =>
   const armed = armWindowForEvent(MEET_EVENT, meetingUrlVendor);
 
   // Calendar arm alone never prompts, and audio alone never prompts.
-  assert.deepEqual(evaluateSignals({ armedWindow: armed, audioWitnessed: false, titleMatched: true }), {
-    shouldPrompt: false,
-    audioWithoutTitle: false,
-  });
-  assert.deepEqual(evaluateSignals({ armedWindow: null, audioWitnessed: true, titleMatched: true }), {
-    shouldPrompt: false,
-    audioWithoutTitle: false,
-  });
+  assert.deepEqual(
+    evaluateSignals({ armedWindow: armed, audioWitnessed: false, titleMatched: true }),
+    {
+      shouldPrompt: false,
+      audioWithoutTitle: false,
+    }
+  );
+  assert.deepEqual(
+    evaluateSignals({ armedWindow: null, audioWitnessed: true, titleMatched: true }),
+    {
+      shouldPrompt: false,
+      audioWithoutTitle: false,
+    }
+  );
 
   // The combination prompts; a matched title is the confident case.
-  assert.deepEqual(evaluateSignals({ armedWindow: armed, audioWitnessed: true, titleMatched: true }), {
-    shouldPrompt: true,
-    audioWithoutTitle: false,
-  });
+  assert.deepEqual(
+    evaluateSignals({ armedWindow: armed, audioWitnessed: true, titleMatched: true }),
+    {
+      shouldPrompt: true,
+      audioWithoutTitle: false,
+    }
+  );
   // Audio without a readable title still prompts (it names the vendor), so
   // the user — not the heuristic — decides.
-  assert.deepEqual(evaluateSignals({ armedWindow: armed, audioWitnessed: true, titleMatched: false }), {
-    shouldPrompt: true,
-    audioWithoutTitle: true,
-  });
+  assert.deepEqual(
+    evaluateSignals({ armedWindow: armed, audioWitnessed: true, titleMatched: false }),
+    {
+      shouldPrompt: true,
+      audioWithoutTitle: true,
+    }
+  );
 });
 
 test("the YouTube false positive prompts with the tab named, never records", async () => {
@@ -470,7 +484,10 @@ test("claimsAudioEvent routes armed-window audio to the detector", async () => {
 
   // A browser capturing the mic is claimed while armed.
   assert.equal(
-    detector.claimsAudioEvent({ attributed: true, apps: [{ id: "com.google.chrome", name: "Google Chrome" }] }),
+    detector.claimsAudioEvent({
+      attributed: true,
+      apps: [{ id: "com.google.chrome", name: "Google Chrome" }],
+    }),
     true
   );
   // Unattributed audio while armed is claimed too — the combination gate,
@@ -483,7 +500,10 @@ test("claimsAudioEvent routes armed-window audio to the detector", async () => {
   );
   // Attributed non-browser audio is not claimed.
   assert.equal(
-    detector.claimsAudioEvent({ attributed: true, apps: [{ id: "com.apple.logic", name: "Logic" }] }),
+    detector.claimsAudioEvent({
+      attributed: true,
+      apps: [{ id: "com.apple.logic", name: "Logic" }],
+    }),
     false
   );
 });
@@ -495,14 +515,20 @@ test("claimsAudioEvent is false with no armed window or when stopped", async () 
   // Nothing armed: even a browser capture is not claimed — the engine's
   // generic path handles it.
   assert.equal(
-    detector.claimsAudioEvent({ attributed: true, apps: [{ id: "com.google.chrome", name: "Google Chrome" }] }),
+    detector.claimsAudioEvent({
+      attributed: true,
+      apps: [{ id: "com.google.chrome", name: "Google Chrome" }],
+    }),
     false
   );
 
   detector.setArmedEvents([MEET_EVENT]);
   detector.stop();
   assert.equal(
-    detector.claimsAudioEvent({ attributed: true, apps: [{ id: "com.google.chrome", name: "Google Chrome" }] }),
+    detector.claimsAudioEvent({
+      attributed: true,
+      apps: [{ id: "com.google.chrome", name: "Google Chrome" }],
+    }),
     false
   );
 });

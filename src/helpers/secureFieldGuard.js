@@ -7,11 +7,7 @@ const debugLogger = require("./debugLogger");
 // itself is unreadable). Every inconclusive verdict keeps the paste — an
 // unreadable AX tree is the normal state in many apps and is not evidence of
 // a secure field, so failing closed here would break dictation everywhere.
-async function evaluatePasteTarget({
-  textEditMonitor,
-  targetPid,
-  platform = process.platform,
-}) {
+async function evaluatePasteTarget({ textEditMonitor, targetPid, platform = process.platform }) {
   if (platform !== "darwin") return { allowed: true };
   if (!textEditMonitor?.isFocusedSecure || !targetPid) return { allowed: true };
 
