@@ -61,7 +61,9 @@ export function getMeetingNotificationPresentation(
     const tabTitle = data.browser.tabTitle?.trim();
     return {
       ...title,
-      bodyKey: tabTitle ? "meetingNotification.body.browser" : "meetingNotification.body.browserUntitled",
+      bodyKey: tabTitle
+        ? "meetingNotification.body.browser"
+        : "meetingNotification.body.browserUntitled",
       bodyValues: tabTitle
         ? { vendor: data.browser.vendorLabel, tab: tabTitle }
         : { vendor: data.browser.vendorLabel },

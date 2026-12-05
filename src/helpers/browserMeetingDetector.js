@@ -1,8 +1,11 @@
 const debugLogger = require("./debugLogger");
 const { isBrowserSignature } = require("./toneAppCategories");
 const { meetingUrlVendor } = require("./meetingJoinUrl");
-const { computeChunkStats, MEETING_MIC_SILENCE_RMS, MEETING_MIC_SILENCE_PEAK } =
-  require("./meetingMicGate");
+const {
+  computeChunkStats,
+  MEETING_MIC_SILENCE_RMS,
+  MEETING_MIC_SILENCE_PEAK,
+} = require("./meetingMicGate");
 
 // Google Meet and Zoom (web) are the v1-required surfaces the process detector
 // cannot see: a browser has no meeting process to detect. Three signals, per
@@ -291,7 +294,8 @@ class BrowserMeetingDetector {
     this.setArmedEvents(candidates);
 
     for (const key of this._promptedKeys) {
-      if (!candidates.some((event) => this._eventKey(event) === key)) this._promptedKeys.delete(key);
+      if (!candidates.some((event) => this._eventKey(event) === key))
+        this._promptedKeys.delete(key);
     }
     void this._evaluate();
   }
