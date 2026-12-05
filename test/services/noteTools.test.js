@@ -20,7 +20,6 @@ test.beforeEach(async () => {
     location: { origin: "https://desktop.test" },
     electronAPI: {
       getSpaces: async () => [{ id: 1, name: "Personal", kind: "private" }],
-      semanticSearchNotes: async () => [NOTE],
       searchNotes: async () => [NOTE],
       getNote: async () => NOTE,
     },
@@ -87,7 +86,6 @@ test("a cloud search keeps an untitled note and strips the fence from the rest",
       { id: 1, name: "Personal", kind: "private" },
       { id: 2, name: "Team", kind: "team", cloud_space_id: "cloud-team" },
     ],
-    semanticSearchNotes: async () => [],
     searchNotes: async () => [],
   });
   const { createSearchNotesTool } = await import("../../src/services/tools/searchNotesTool.ts");
@@ -108,7 +106,7 @@ test("an unbound Private container uses the local library with its container sco
   const { NotesService } = await import("../../src/services/NotesService.ts");
   const cloud = t.mock.method(NotesService, "search", async () => ({ notes: [] }));
   const queries = [];
-  global.window.electronAPI.semanticSearchNotes = async (...args) => {
+  global.window.electronAPI.searchNotes = async (...args) => {
     queries.push(args);
     return [NOTE];
   };
@@ -146,28 +144,7 @@ async function registryCreateNote(t, { activeWorkspaceId, scopeSpaceIds }) {
   }).get("create_note");
 }
 
-test("create_note without a space goes to the active workspace's Private, even while main lags", async (t) => {
-  const saved = [];
-  Object.assign(global.window.electronAPI, {
-    getSpaces: async () => [
-      { id: 4, name: "Personal", kind: "private", workspace_id: "d" },
-      { id: 1, name: "Personal", kind: "private", workspace_id: "a" },
-    ],
-    // Main hasn't taken the workspace scope yet: unnamed, it answers the default D's Private.
-    getPrivateSpaceId: async (workspaceId) => (workspaceId === "a" ? 1 : 4),
-    saveNote: async (...args) => {
-      saved.push(args);
-      return { success: true, note: { id: 7, title: args[0] } };
-    },
-  });
-  const createNote = await registryCreateNote(t, { activeWorkspaceId: "a", scopeSpaceIds: [1] });
 
-  const result = await createNote.execute({ title: "Plan", content: "Ship it" });
-  assert.equal(result.success, true);
-  // saveNote(title, content, type, sourceFile, duration, folderId, spaceId)
-  assert.equal(saved[0][5], null);
-  assert.equal(saved[0][6], 1);
-});
 
 test("with no active workspace, create_note files only where get_note can read", async (t) => {
   const saved = [];
@@ -195,127 +172,8 @@ test("with no active workspace, create_note files only where get_note can read",
   assert.equal(saved[0][6], 1);
 });
 
-test("create_note files into a teamspace of the active workspace only", async (t) => {
-  const { createRendererServer } = require("../lib/rendererTestHarness");
-  const saved = [];
-  Object.assign(global.window.electronAPI, {
-    getSpaces: async () => [
-      { id: 4, name: "Personal", kind: "private", workspace_id: "b" },
-      { id: 1, name: "Personal", kind: "private", workspace_id: "a" },
-      { id: 2, name: "Alpha", kind: "team", workspace_id: "a" },
-      { id: 3, name: "Beta", kind: "team", workspace_id: "b" },
-      { id: 6, name: "Legacy", kind: "team", workspace_id: null },
-    ],
-    getPrivateSpaceId: async (workspaceId) => (workspaceId === "a" ? 1 : null),
-    saveNote: async (...args) => {
-      saved.push(args);
-      return { success: true, note: { id: 7, title: args[0] } };
-    },
-  });
-  const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-create-note-tool-scope-",
-    mockModules: {
-      "/SyncService.js": "export const syncService = { debouncedPush() {} };",
-      "/stores/workspaceStore":
-        'export const readActiveWorkspaceId = () => "a"; export const useWorkspaceStore = { getState: () => ({ defaultWorkspaceId: "d" }) };',
-      "/i18n": `export default {
-        t: (key) => (key === "meetingNotification.folders.private" ? "Privé" : key),
-      };`,
-    },
-  });
-  const { createCreateNoteTool } = await vite.ssrLoadModule("/services/tools/createNoteTool.ts");
-  // The read scope: A's Private, its teamspace and the legacy one.
-  const createNoteTool = createCreateNoteTool({ spaceIds: [1, 2, 6] });
-  const create = (space) => createNoteTool.execute({ title: "Plan", content: "Ship it", space });
-  const savedSpaceId = () => saved.at(-1)[6];
 
-  // Another workspace's teamspace is unknown here: the note would sync there.
-  const beta = await create("Beta");
-  assert.equal(beta.success, false);
-  assert.match(beta.displayText, /^Space "Beta" not found\. Available spaces: Alpha, Legacy$/);
-  assert.equal(saved.length, 0);
 
-  assert.equal((await create("alpha")).success, true);
-  assert.equal(savedSpaceId(), 2);
-  assert.equal((await create("Legacy")).success, true);
-  assert.equal(savedSpaceId(), 6);
-
-  // Every name for Private is the active workspace's Private.
-  for (const name of ["Personal", "private", "Privé"]) {
-    assert.equal((await create(name)).success, true, name);
-    assert.equal(savedSpaceId(), 1, name);
-  }
-  const initialSpaces = await globalThis.window.electronAPI.getSpaces();
-  const protectedIds = [];
-  globalThis.window.electronAPI.getFolders = async (spaceId) => {
-    assert.equal(spaceId, 1, "an omitted space resolves folders only within current Private");
-    return [{ id: 11, name: "Plans", space_id: 1 }];
-  };
-  const colliding = createCreateNoteTool({
-    spaceIds: [1, 2, 6],
-    protectNotes: async (notes) => protectedIds.push(...notes.map((note) => note.id)),
-  });
-  for (const name of ["Personal", "Private", "Privé"]) {
-    globalThis.window.electronAPI.getSpaces = async () =>
-      initialSpaces.map((space) => (space.id === 2 || space.id === 3 ? { ...space, name } : space));
-    assert.equal(
-      (await colliding.execute({ title: "Plan", content: "Ship", space: name.toLowerCase() }))
-        .success,
-      true
-    );
-    assert.equal(savedSpaceId(), 2, name);
-    assert.equal(
-      (await colliding.execute({ title: "Plan", content: "Ship", folder: "Plans" })).success,
-      true
-    );
-    assert.equal(savedSpaceId(), 1, "omission remains private despite collision");
-    assert.equal(saved.at(-1)[5], 11);
-    globalThis.window.electronAPI.getSpaces = async () =>
-      initialSpaces.map((space) => (space.id === 3 ? { ...space, name } : space));
-    assert.equal((await create(name)).success, true);
-    assert.equal(savedSpaceId(), 1, "outside-scope alias does not become destination");
-  }
-  assert.equal(protectedIds.length, 6);
-});
-
-test("create_note keeps the turn workspace when the active workspace changes", async (t) => {
-  const { createRendererServer } = require("../lib/rendererTestHarness");
-  const saved = [];
-  globalThis.__turnWorkspace = "a";
-  t.after(() => {
-    delete globalThis.__turnWorkspace;
-  });
-  Object.assign(globalThis.window.electronAPI, {
-    getSpaces: async () => [
-      { id: 1, kind: "private", workspace_id: "a" },
-      { id: 4, kind: "private", workspace_id: "b" },
-    ],
-    getPrivateSpaceId: async () => (globalThis.__turnWorkspace === "a" ? 1 : 4),
-    saveNote: async (...args) => {
-      saved.push(args);
-      return { success: true, note: { id: 9, title: args[0] } };
-    },
-  });
-  const vite = await createRendererServer(t, {
-    mockModules: {
-      "/SyncService.js": "export const syncService = { debouncedPush() {} };",
-      "/stores/workspaceStore":
-        'export const readActiveWorkspaceId = () => globalThis.__turnWorkspace; export const useWorkspaceStore = { getState: () => ({ defaultWorkspaceId: "d" }) };',
-    },
-  });
-  const { createCreateNoteTool } = await vite.ssrLoadModule("/services/tools/createNoteTool.ts");
-  const tool = createCreateNoteTool({ spaceIds: [1] });
-  const failedScopeTool = createCreateNoteTool({
-    spaceIds: [],
-    privateWorkspaceId: "a",
-    privateCreationAllowed: false,
-  });
-  globalThis.__turnWorkspace = "b";
-  assert.equal((await tool.execute({ title: "A note", content: "A content" })).success, true);
-  assert.equal(saved[0][6], 1);
-  assert.equal((await failedScopeTool.execute({ title: "No scope", content: "" })).success, false);
-  assert.equal(saved.length, 1);
-});
 
 for (const name of ["get", "search", "update"]) {
   test(`${name} note refuses private results and writes when conversation protection fails`, async (t) => {
@@ -357,6 +215,7 @@ for (const name of ["get", "search", "update"]) {
     assert.doesNotMatch(JSON.stringify(result), /CFO|Agenda/);
   });
 }
+
 
 test("private folder names are protected before a tool result; team folders stay ordinary", async () => {
   const { createListFoldersTool } = await import("../../src/services/tools/listFoldersTool.ts");

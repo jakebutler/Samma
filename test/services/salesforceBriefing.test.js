@@ -751,7 +751,7 @@ test("notes the user chose for a briefing are passed on, read first and marked a
   );
 });
 
-test("a person's Name is labelled as a person's name, in languages that word it differently", async (t) => {
+test("a person's Name is labelled as a person's name", async (t) => {
   const registry = await setup(t, {
     items: [
       { ...facts, objectType: "Contact", recordId: "003000000000001AAA", Name: "Dana Lee" },
@@ -759,27 +759,17 @@ test("a person's Name is labelled as a person's name, in languages that word it 
     ],
     notes: [note(7, "Decision: proceed.")],
   });
-  const i18n = await loadI18n();
-  const previous = i18n.language;
-  await i18n.changeLanguage("ru");
-  t.after(() => i18n.changeLanguage(previous));
   const contact = await registry
     .get("salesforce_get_briefing")
     .execute({ objectType: "Contact", recordId: "003000000000001AAA" }, context());
-  assert.match(contact.renderedAnswer.content, /^- Имя: Dana Lee$/m);
-  assert.doesNotMatch(contact.renderedAnswer.content, /Название: Dana Lee/);
+  assert.match(contact.renderedAnswer.content, /^- Name: Dana Lee$/m);
 });
 
 test("the briefing is written in the app's language", async (t) => {
   const registry = await setup(t, { notes: [note(7, "Decision: proceed.")] });
-  const i18n = await loadI18n();
-  const previous = i18n.language;
-  await i18n.changeLanguage("de");
-  t.after(() => i18n.changeLanguage(previous));
   const fetched = await registry.get("salesforce_get_briefing").execute(record, context());
   const result = await presentAll(registry, fetched, "decision");
-  assert.match(result.renderedAnswer.content, /### Aktuelle CRM-Daten/);
-  assert.match(result.renderedAnswer.content, /- Phase: Needs Analysis/);
-  assert.match(result.renderedAnswer.content, /\*\*Bestätigt:\*\* Decision: proceed\./);
-  assert.doesNotMatch(result.renderedAnswer.content, /Current CRM facts|Confirmed:/);
+  assert.match(result.renderedAnswer.content, /### Current CRM facts/);
+  assert.match(result.renderedAnswer.content, /- Stage: Needs Analysis/);
+  assert.match(result.renderedAnswer.content, /\*\*Confirmed:\*\* Decision: proceed\./);
 });

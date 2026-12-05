@@ -1,6 +1,5 @@
 const { screen } = require("electron");
 const { WindowPositionUtil } = require("./windowConfig");
-const { plasmaWorkAreas } = require("./plasmaWorkAreas");
 const debugLogger = require("./debugLogger");
 
 class DragManager {
@@ -92,9 +91,7 @@ class DragManager {
         ? this.constrainBounds(bounds)
         : WindowPositionUtil.clampToWorkArea(
             bounds,
-            plasmaWorkAreas.resolve(
-              screen.getDisplayNearestPoint({ x: x + width / 2, y: y + height / 2 })
-            )
+            screen.getDisplayNearestPoint({ x: x + width / 2, y: y + height / 2 })
           );
 
       this.activeWindow.setPosition(clamped.x, clamped.y);

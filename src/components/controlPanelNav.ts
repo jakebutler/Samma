@@ -1,11 +1,11 @@
 import type React from "react";
 import { useTranslation } from "react-i18next";
-import { Home, BarChart3, MessageSquare, NotebookPen, BookOpen, Upload, Blocks } from "./icons";
+import { Home, MessageSquare, NotebookPen, BookOpen, Upload, Blocks } from "./icons";
 import { isAgentAllowed, isPolicyActionAllowed } from "../stores/policyRules";
 import { usePolicyStore } from "../stores/policyStore";
 
 export type ControlPanelView =
-  "home" | "insights" | "chat" | "personal-notes" | "dictionary" | "upload" | "integrations";
+  "home" | "chat" | "personal-notes" | "dictionary" | "upload" | "integrations";
 
 export interface ControlPanelNavItem {
   id: ControlPanelView;
@@ -25,7 +25,6 @@ export function useControlPanelNavItems(): ControlPanelNavItem[] {
 
   return [
     { id: "home", label: t("sidebar.home"), icon: Home },
-    { id: "insights", label: t("sidebar.insights"), icon: BarChart3 },
     ...(agentAllowed
       ? [{ id: "chat" as const, label: t("sidebar.chat"), icon: MessageSquare }]
       : []),

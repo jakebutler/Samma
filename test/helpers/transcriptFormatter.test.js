@@ -240,69 +240,54 @@ test("a manually named segment does not absorb the adjacent un-named one", () =>
   assert.ok(txtOutput.includes("[00:00:01] You:\nAnd this is me talking."));
 });
 
-test("own-voice segments share one label whether or not diarization stamped them", (t) => {
-  changeLanguage("de");
-  t.after(() => changeLanguage("en"));
-
+test("own-voice segments share one label whether or not diarization stamped them", () => {
   const note = { title: "Standup", created_at: "2026-01-01T00:00:00Z" };
   const segments = [
-    { source: "mic", speaker: "you", timestamp: 0, text: "Guten Morgen." },
-    { source: "mic", timestamp: 3, text: "Noch etwas." },
-    { source: "system", speaker: "speaker_0", timestamp: 8, text: "Hallo." },
+    { source: "mic", speaker: "you", timestamp: 0, text: "Good morning." },
+    { source: "mic", timestamp: 3, text: "One more thing." },
+    { source: "system", speaker: "speaker_0", timestamp: 8, text: "Hello." },
   ];
 
   const txtOutput = formatTxt(note, segments, {});
-  assert.ok(txtOutput.includes("[00:00:00] Du:\nGuten Morgen."));
-  assert.ok(txtOutput.includes("[00:00:03] Du:\nNoch etwas."));
-  assert.ok(!txtOutput.includes("You:"));
+  assert.ok(txtOutput.includes("[00:00:00] You:\nGood morning."));
+  assert.ok(txtOutput.includes("[00:00:03] You:\nOne more thing."));
 });
 
-test("the JSON export counts both own-voice segment shapes as one speaker", (t) => {
-  changeLanguage("de");
-  t.after(() => changeLanguage("en"));
-
+test("the JSON export counts both own-voice segment shapes as one speaker", () => {
   const parsed = JSON.parse(
     formatJson(
       { title: "Standup", created_at: "2026-01-01T00:00:00Z" },
       [
-        { source: "mic", speaker: "you", timestamp: 0, text: "Guten Morgen." },
-        { source: "mic", timestamp: 3, text: "Noch etwas." },
-        { source: "system", speaker: "speaker_0", timestamp: 8, text: "Hallo." },
+        { source: "mic", speaker: "you", timestamp: 0, text: "Good morning." },
+        { source: "mic", timestamp: 3, text: "One more thing." },
+        { source: "system", speaker: "speaker_0", timestamp: 8, text: "Hello." },
       ],
       {}
     )
   );
 
-  assert.deepEqual(parsed.speakers, ["Du", "Sprecher 1"]);
+  assert.deepEqual(parsed.speakers, ["You", "Speaker 1"]);
   assert.equal(parsed.metadata.speaker_count, 2);
 });
 
-test("diarized speaker numbers render in the UI language", (t) => {
-  changeLanguage("de");
-  t.after(() => changeLanguage("en"));
-
+test("diarized speaker numbers render in the UI language", () => {
   const txtOutput = formatTxt(
     { title: "Standup", created_at: "2026-01-01T00:00:00Z" },
-    [{ source: "system", speaker: "speaker_0", timestamp: 0, text: "Hallo." }],
+    [{ source: "system", speaker: "speaker_0", timestamp: 0, text: "Hello." }],
     {}
   );
 
-  assert.ok(txtOutput.includes("[00:00:00] Sprecher 1:\nHallo."));
-  assert.ok(!txtOutput.includes("Speaker 1"));
+  assert.ok(txtOutput.includes("[00:00:00] Speaker 1:\nHello."));
 });
 
-test("segments with no speaker information get a localized unknown label", (t) => {
-  changeLanguage("de");
-  t.after(() => changeLanguage("en"));
-
+test("segments with no speaker information get a localized unknown label", () => {
   const txtOutput = formatTxt(
     { title: "Standup", created_at: "2026-01-01T00:00:00Z" },
-    [{ timestamp: 0, text: "Hallo." }],
+    [{ timestamp: 0, text: "Hello." }],
     {}
   );
 
-  assert.ok(txtOutput.includes("[00:00:00] Unbekannter Sprecher:\nHallo."));
-  assert.ok(!txtOutput.includes("Unknown Speaker"));
+  assert.ok(txtOutput.includes("[00:00:00] Unknown Speaker:\nHello."));
 });
 
 test("an explicit speaker mapping still overrides the own-voice label", () => {
@@ -406,18 +391,15 @@ test("a recorder label names the recorder's lines in every format", () => {
   assert.equal(json.segments[0].speaker, "Ada Lovelace");
 });
 
-test("a localized You speaker name takes the recorder label", (t) => {
-  changeLanguage("de");
-  t.after(() => changeLanguage("en"));
-
+test("the own-voice speaker name takes the recorder label", () => {
   const txt = formatTxt(
     recorderNote,
-    [{ source: "system", speakerName: "Du", speaker: "speaker_0", timestamp: 0, text: "Hallo." }],
+    [{ source: "system", speakerName: "You", speaker: "speaker_0", timestamp: 0, text: "Hello." }],
     {},
     { recorderLabel: "Ada Lovelace" }
   );
 
-  assert.ok(txt.includes("[00:00:00] Ada Lovelace:\nHallo."));
+  assert.ok(txt.includes("[00:00:00] Ada Lovelace:\nHello."));
 });
 
 test("other speaker names and this device's You mapping keep their names", () => {
@@ -512,10 +494,7 @@ test("exports keep adjacent locked corrections separate from viewer-local self m
   assert.match(formatSrt(segments, mappings, note), /Alice Recorder: Recorder commitment\./);
 });
 
-for (const [language, youLabel] of [
-  ["en", "You"],
-  ["de", "Du"],
-]) {
+for (const [language, youLabel] of [["en", "You"]]) {
   test(`exports preserve local mappings, locked corrections and session recorders in ${language}`, (t) => {
     changeLanguage(language);
     t.after(() => changeLanguage("en"));

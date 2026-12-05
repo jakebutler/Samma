@@ -16,19 +16,6 @@ const makeManager = (slots) => {
   return mgr;
 };
 
-test("tap mode watches modifier-only hotkeys for every slot", () => {
-  const mgr = makeManager({
-    dictation: "Control+Super",
-    voiceAgent: "Control+Alt",
-    agent: "Alt+Super",
-  });
-  assert.deepEqual(mgr.getNativeListenerKeys("tap").sort(), [
-    "Alt+Super",
-    "Control+Alt",
-    "Control+Super",
-  ]);
-});
-
 test("regular key hotkeys are left to globalShortcut in tap mode", () => {
   const mgr = makeManager({ dictation: "F8", voiceAgent: "Control+Shift+A" });
   assert.deepEqual(mgr.getNativeListenerKeys("tap"), []);
@@ -144,20 +131,4 @@ test("_findSlotConflict detects a hotkey already bound to another slot's list", 
   assert.equal(mgr._findSlotConflict("voiceAgent", "F7"), null);
   // Re-checking a slot against its own hotkey is not a conflict.
   assert.equal(mgr._findSlotConflict("dictation", "GLOBE"), null);
-});
-
-test("translation slot conflicts are detected and it is never push-enabled", () => {
-  const mgr = makeManager({
-    dictation: "F8",
-    translation: "Control+Shift+T",
-  });
-  // Cross-slot conflict: reusing the translation hotkey on another slot.
-  const conflict = mgr._findSlotConflict("voiceAgent", "Control+Shift+T");
-  assert.equal(conflict?.reason, "slot_conflict");
-  assert.equal(conflict?.conflictSlot, "translation");
-  // Push mode only push-enables the dictation slot, never translation.
-  assert.deepEqual(mgr.getNativeListenerKeys("push"), ["F8"]);
-  // Modifier-only translation hotkeys go through the native listener in tap mode.
-  const mgr2 = makeManager({ translation: "Control+Alt" });
-  assert.deepEqual(mgr2.getNativeListenerKeys("tap"), ["Control+Alt"]);
 });

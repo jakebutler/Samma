@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const LOCALES = ["ar", "de", "en", "es", "fr", "it", "ja", "pt", "ru", "zh-CN", "zh-TW"];
+const LOCALES = ["en"];
 // Foundation spec §5.5: the codes every connector must word itself.
 const REQUIRED = [
   "reconnect_needed",

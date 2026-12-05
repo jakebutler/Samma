@@ -96,24 +96,6 @@ test("required batch-only Azure audio keeps meetings on the user's own route", a
   }
 });
 
-test("an unavailable managed realtime route fails before any capture starts, with a translated reason", async (t) => {
-  const { calls, store, useRecord } = await setup(t);
-  useRecord({
-    provider: "openai-compatible",
-    mode: "managed_required",
-    allowManualSetup: false,
-    config: { realtime: { defaultDeployment: " " } },
-  });
-  assert.equal(await store.startRecording(START_ARGS), true);
-  assert.deepEqual(
-    { access: calls.access, mic: calls.mic, starts: calls.start.length },
-    { access: 0, mic: 0, starts: 0 }
-  );
-  const state = store.useMeetingRecordingStore.getState();
-  assert.equal(state.isRecording, false);
-  assert.equal(state.error, "managedConfig:enterprise.audio.operationUnavailable");
-});
-
 // Managed audio outranks the personal selection, so a stale local meeting model
 // that a restricted list blocks must not stop an enterprise recording.
 const MANAGED_AZURE = {
@@ -149,31 +131,6 @@ const managedSnapshot = (allowedModes, allowedLocalModels) => ({
     minAppVersion: null,
   },
 });
-
-for (const [label, allowedModes] of [
-  ["enterprise-only workspace", ["enterprise"]],
-  ["workspace allowing Local and Enterprise with a restricted list", ["local", "enterprise"]],
-]) {
-  test(`a stale local meeting selection doesn't refuse enterprise audio: ${label}`, async (t) => {
-    const { calls, store, useRecord, usePolicyStore, useSettingsStore } = await setup(t);
-    useSettingsStore.setState({
-      meetingLocalTranscriptionProvider: "whisper",
-      whisperModel: "small",
-      meetingWhisperModel: "",
-    });
-    usePolicyStore.setState(managedSnapshot(allowedModes, ["base"]));
-    useRecord(MANAGED_AZURE);
-
-    await store.prepareTranscription();
-    assert.equal(calls.prepare.at(-1)?.provider, "enterprise-realtime");
-    assert.equal(calls.prepare.at(-1).managedContext.provider, "azure");
-
-    assert.equal(await store.startRecording(START_ARGS), true);
-    assert.equal(store.useMeetingRecordingStore.getState().error, "stopped by test");
-    assert.equal(calls.start.at(-1)?.provider, "enterprise-realtime");
-    assert.equal(calls.mic, 1, "isCurrentStart let the capture proceed");
-  });
-}
 
 test("a blocked local meeting with no managed route is refused by name, and the org's switch outranks managed audio", async (t) => {
   const { calls, store, useRecord, usePolicyStore, useSettingsStore } = await setup(t);

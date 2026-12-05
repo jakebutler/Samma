@@ -125,29 +125,6 @@ const acmeAndOther = [
   { id: "other", name: "Other", role: "member", is_default: false },
 ];
 
-test("Add existing never offers a note from a workspace the switcher hides", async (t) => {
-  // Newest first, as the query orders them: enough Acme notes to fill the dialog's limit.
-  const text = await renderDialog(t, {
-    spaces: [
-      { id: 1, kind: "private", workspace_id: null },
-      { id: 2, kind: "team", workspace_id: "acme" },
-    ],
-    folderSpaceId: 1,
-    notes: [
-      ...Array.from({ length: 500 }, (_, i) => note(100 + i, "Acme roadmap", 2)),
-      note(1, "Personal plan", 1),
-    ],
-    workspaceState: {
-      workspaces: acmeAndOther,
-      activeWorkspaceId: "other",
-      defaultWorkspaceId: "other",
-      loaded: true,
-    },
-  });
-  assert.match(text, /Personal plan/);
-  assert.doesNotMatch(text, /Acme roadmap/, "moving it here would pull it out of Acme");
-});
-
 test("the Add existing picker offers only the active workspace's notes", async (t) => {
   const text = await renderDialog(t, {
     spaces: [

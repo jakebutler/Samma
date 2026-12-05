@@ -86,7 +86,7 @@ for (const surface of ["note chat", "agent window"]) {
                 Object.assign(stored, updates);
                 return { success: true };
               },
-              semanticSearchNotes: async () => [],
+              searchNotes: async () => [],
               getConversationsForNote: async () => [],
               createAgentConversation: async () => ({ id: 1 }),
               getAgentConversation: async () => ({ id: 1, messages: priorEmail ? PRIOR : [] }),
@@ -114,6 +114,9 @@ for (const surface of ["note chat", "agent window"]) {
             ...SIGNED_OUT_AUTH_MOCK,
             "/ui/useToast": `export function useToast() { return { toast() {} }; }`,
             "/chat/ChatInput": `export function ChatInput() { return null; }`,
+            // Cloud sync is deleted in the Gransper trim; the store's push hook
+            // consumes this surface, so stub it.
+            "/services/SyncService": `export const syncService = { debouncedPush() {} };`,
           },
         });
         const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
@@ -129,8 +132,6 @@ for (const surface of ["note chat", "agent window"]) {
           dictationAgentModel: "gpt-5-mini",
         });
         reasoning = (await vite.ssrLoadModule("/services/ReasoningService.ts")).default;
-        const { syncService } = await vite.ssrLoadModule("/services/SyncService.ts");
-        t.mock.method(syncService, "debouncedPush", noop);
         await (await vite.ssrLoadModule("/i18n.ts")).default.changeLanguage("en");
         let request;
         const respond = (messages, config, execute) =>

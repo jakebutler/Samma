@@ -20,7 +20,6 @@ const MOCKS = {
   "/icons": `export const Plus = () => null; export const Sparkles = () => null;`,
   "./NoteEditor": `export default () => null;`,
   "./SpacesTree": `export default () => null;`,
-  "/overview/ContainerOverview": `export const ContainerOverview = () => null;`,
   // Holds the gate while open, as the real dialog does, and hands the test its props.
   "./NotesStructureIntroDialog": `
     import { useLayoutEffect } from "react";

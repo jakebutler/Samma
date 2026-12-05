@@ -596,13 +596,17 @@ async function mountSummary(t, record, { undoResult = { ok: true }, openSkill } 
   t.after(async () => {
     if (root) await React.act(async () => root.unmount());
   });
-  const calls = { undo: [] };
+  const calls = { undo: [], skillsList: [] };
   installBrowserGlobals(t, {
     window: {
       electronAPI: {
         skillsUndo: async (name, versionId) => {
           calls.undo.push([name, versionId]);
           return typeof undoResult === "function" ? undoResult() : undoResult;
+        },
+        skillsList: async () => {
+          calls.skillsList.push(true);
+          return { skills: [] };
         },
       },
     },
@@ -651,7 +655,8 @@ test("a reopened chat still offers Undo on an update it saved", async (t) => {
   assert.deepEqual(calls.undo, [["enterprise-call-playbook", "1760950800000"]]);
   assert.match(container.textContent, /skills\.approval\.undone/);
   assert.equal(buttonLabelled("skills.approval.undo"), undefined);
-  assert.deepEqual(pushes, ["syncSkillsNow"]);
+  // Cloud sync is gone from the fork; undo refreshes the local skills list instead.
+  assert.deepEqual(calls.skillsList, [true]);
 });
 
 test("an Undo made before the chat was switched away stays done", async (t) => {

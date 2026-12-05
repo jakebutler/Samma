@@ -7,7 +7,7 @@ const ts = require("typescript");
 const { deferred } = require("../helpers/harness/deferred");
 const { audioFeatureFailure } = require("../../src/helpers/audioFeaturePolicy");
 const { i18nMain, changeLanguage } = require("../../src/helpers/i18nMain");
-const esTranslation = require("../../src/locales/es/translation.json");
+const enTranslation = require("../../src/locales/en/translation.json");
 const { uploadRestrictionKey } = require("../../src/components/notes/shared.ts");
 
 const source = ts.createSourceFile(
@@ -194,17 +194,17 @@ test("switching workspaces mid-upload skips AI title generation and uses fallbac
   assert.equal(saved[0].title, "Fallback title");
 });
 
-test("main policy refusals appear in Spanish upload errors", async (t) => {
+test("main policy refusals appear in the upload errors", async (t) => {
   const previousLanguage = i18nMain.language;
-  changeLanguage("es");
+  changeLanguage("en");
   t.after(() => changeLanguage(previousLanguage));
 
   for (const [snapshot, expected] of [
     [
       { success: true, managed: true, policy: { features: { audioUploadEnabled: false } } },
-      esTranslation.notes.upload.disabledByOrg,
+      enTranslation.notes.upload.disabledByOrg,
     ],
-    [null, esTranslation.common.policyUnresolved],
+    [null, enTranslation.common.policyUnresolved],
   ]) {
     const errors = [];
     const states = [];

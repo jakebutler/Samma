@@ -5,190 +5,65 @@ const load = () => import("../../src/lib/settingsNav.ts");
 
 const ids = (nav, group) => nav.filter((entry) => !group || entry.group === group).map((e) => e.id);
 
-const SIGNED_IN_ADMIN = { isSignedIn: true, hasWorkspace: true, canManageSettings: true };
-const SIGNED_IN_MEMBER = { isSignedIn: true, hasWorkspace: true, canManageSettings: false };
-
-test("signed out shows no workspace group", async () => {
+// Gransper is local-only: the nav no longer carries account, workspace, or
+// billing entries, and the input flags no longer change what is built.
+test("the local-only nav lists the app's own settings, in order", async () => {
   const { buildSettingsNav } = await load();
-
-  const nav = buildSettingsNav({
-    isSignedIn: false,
-    hasWorkspace: false,
-    canManageSettings: false,
-  });
-
-  assert.deepEqual(ids(nav, "workspace"), []);
-  assert.deepEqual(ids(nav), [
-    "account",
-    "general",
-    "toneStyle",
-    "hotkeys",
-    "plansBilling",
-    "speechToText",
-    "llms",
-    "privacyData",
-    "system",
-    "help",
-  ]);
-});
-
-test("member sees General, People and Teamspaces, no Developer", async () => {
-  const { buildSettingsNav } = await load();
-
-  const nav = buildSettingsNav(SIGNED_IN_MEMBER);
-
-  assert.deepEqual(ids(nav, "workspace"), [
-    "workspaceGeneral",
-    "workspacePeople",
-    "workspaceTeamspaces",
-  ]);
-});
-
-test("everyone with a workspace sees Teamspaces, in order", async () => {
-  const { buildSettingsNav } = await load();
-
-  // Teamspaces needs no capability: members read the list and join open ones.
-  for (const canManageSettings of [false, true]) {
-    const nav = buildSettingsNav({ isSignedIn: true, hasWorkspace: true, canManageSettings });
-
-    assert.deepEqual(
-      ids(nav, "workspace").slice(0, 3),
-      ["workspaceGeneral", "workspacePeople", "workspaceTeamspaces"],
-      `canManageSettings: ${canManageSettings}`
-    );
-  }
 
   for (const input of [
-    { isSignedIn: true, hasWorkspace: false, canManageSettings: true },
     { isSignedIn: false, hasWorkspace: false, canManageSettings: false },
+    { isSignedIn: true, hasWorkspace: true, canManageSettings: true },
   ]) {
-    assert.ok(!ids(buildSettingsNav(input)).includes("workspaceTeamspaces"));
+    const nav = buildSettingsNav(input);
+    assert.deepEqual(ids(nav), [
+      "general",
+      "toneStyle",
+      "hotkeys",
+      "speechToText",
+      "llms",
+      "privacyData",
+      "system",
+      "help",
+    ]);
+    assert.deepEqual(ids(nav, "account"), ["general", "toneStyle", "hotkeys"]);
+    assert.deepEqual(ids(nav, "aiModels"), ["speechToText", "llms"]);
+    assert.deepEqual(ids(nav, "system"), ["privacyData", "system", "help"]);
   }
 });
 
-test("admin sees Developer last in the workspace group", async () => {
-  const { buildSettingsNav } = await load();
-
-  const nav = buildSettingsNav(SIGNED_IN_ADMIN);
-
-  assert.deepEqual(ids(nav, "workspace"), [
-    "workspaceGeneral",
-    "workspacePeople",
-    "workspaceTeamspaces",
-    "workspaceDeveloper",
-  ]);
-  assert.deepEqual(
-    nav.map((entry) => entry.group),
-    [
-      "account",
-      "account",
-      "account",
-      "account",
-      "account",
-      "workspace",
-      "workspace",
-      "workspace",
-      "workspace",
-      "aiModels",
-      "aiModels",
-      "system",
-      "system",
-      "system",
-    ]
-  );
-});
-
-test("no workspace shows only General in the workspace group", async () => {
-  const { buildSettingsNav } = await load();
-
-  const nav = buildSettingsNav({ isSignedIn: true, hasWorkspace: false, canManageSettings: true });
-
-  assert.deepEqual(ids(nav, "workspace"), ["workspaceGeneral"]);
-});
-
-test("Tone & Style sits right after Preferences", async () => {
-  const { buildSettingsNav } = await load();
-
-  const nav = ids(buildSettingsNav(SIGNED_IN_MEMBER));
-
-  assert.equal(nav[nav.indexOf("general") + 1], "toneStyle");
-  assert.deepEqual(ids(buildSettingsNav(SIGNED_IN_MEMBER), "account"), [
-    "account",
-    "general",
-    "toneStyle",
-    "hotkeys",
-    "plansBilling",
-  ]);
-});
-
-test("legacy workspace deep link opens General", async () => {
+test("help stays last and keeps its old deep links", async () => {
   const { buildSettingsNav, resolveSettingsSection } = await load();
 
-  const nav = buildSettingsNav(SIGNED_IN_MEMBER);
-
-  assert.equal(resolveSettingsSection("workspace", nav), "workspaceGeneral");
+  const nav = buildSettingsNav({ isSignedIn: false, hasWorkspace: false, canManageSettings: false });
+  assert.equal(nav.at(-1).id, "help");
+  for (const requested of ["help", "support", "feedback"]) {
+    assert.equal(resolveSettingsSection(requested, nav), "help");
+  }
 });
 
-test("hidden Developer falls back to General", async () => {
-  const { buildSettingsNav, resolveSettingsSection } = await load();
-
-  assert.equal(
-    resolveSettingsSection("workspaceDeveloper", buildSettingsNav(SIGNED_IN_MEMBER)),
-    "workspaceGeneral"
-  );
-  assert.equal(
-    resolveSettingsSection(
-      "workspacePeople",
-      buildSettingsNav({ isSignedIn: true, hasWorkspace: false, canManageSettings: false })
-    ),
-    "workspaceGeneral"
-  );
-  // Signed out there is no workspace group at all.
-  assert.equal(
-    resolveSettingsSection(
-      "workspace",
-      buildSettingsNav({ isSignedIn: false, hasWorkspace: false, canManageSettings: false })
-    ),
-    "account"
-  );
-});
-
-test("a deep link without a workspace lands on the workspace group", async () => {
-  const { buildSettingsNav, resolveSettingsSection } = await load();
-
-  const noWorkspace = buildSettingsNav({
-    isSignedIn: true,
-    hasWorkspace: false,
-    canManageSettings: false,
-  });
-
-  assert.equal(resolveSettingsSection("workspaceTeamspaces", noWorkspace), "workspaceGeneral");
-  assert.equal(
-    resolveSettingsSection("workspaceTeamspaces", buildSettingsNav(SIGNED_IN_MEMBER)),
-    "workspaceTeamspaces"
-  );
-  // Signed out there is no workspace group to land in.
-  assert.equal(
-    resolveSettingsSection(
-      "workspaceTeamspaces",
-      buildSettingsNav({ isSignedIn: false, hasWorkspace: false, canManageSettings: false })
-    ),
-    "account"
-  );
-});
-
-test("legacy AI aliases still resolve", async () => {
+test("legacy AI aliases resolve onto the two model sections", async () => {
   const { buildSettingsNav, resolveSettingsSection, LEGACY_SUB_TAB } = await load();
 
-  const nav = buildSettingsNav(SIGNED_IN_ADMIN);
+  const nav = buildSettingsNav({ isSignedIn: false, hasWorkspace: false, canManageSettings: false });
 
   assert.equal(resolveSettingsSection("agentMode", nav), "llms");
+  assert.equal(resolveSettingsSection("aiModels", nav), "llms");
   assert.equal(resolveSettingsSection("transcription", nav), "speechToText");
+  assert.equal(resolveSettingsSection("noteRecording", nav), "speechToText");
   assert.equal(resolveSettingsSection("permissions", nav), "privacyData");
-  assert.equal(resolveSettingsSection("plansBilling", nav), "plansBilling");
-  assert.equal(resolveSettingsSection(undefined, nav), "account");
-  assert.equal(resolveSettingsSection("noSuchSection", nav), "account");
   assert.equal(LEGACY_SUB_TAB.agentMode, "chatIntelligence");
+  assert.equal(LEGACY_SUB_TAB.noteRecording, "noteRecording");
+});
+
+test("deleted sections and unknown deep links fall back to General", async () => {
+  const { buildSettingsNav, resolveSettingsSection } = await load();
+
+  const nav = buildSettingsNav({ isSignedIn: false, hasWorkspace: false, canManageSettings: false });
+  // The billing surface is deleted; its deep links land on General.
+  assert.equal(resolveSettingsSection("plansBilling", nav), "general");
+  assert.equal(resolveSettingsSection("workspaceTeamspaces", nav), "general");
+  assert.equal(resolveSettingsSection("noSuchSection", nav), "general");
+  assert.equal(resolveSettingsSection(undefined, nav), "general");
 });
 
 test("a meeting's refusal opens Speech-to-Text on its Note Recording tab", async () => {
@@ -198,42 +73,4 @@ test("a meeting's refusal opens Speech-to-Text on its Note Recording tab", async
   assert.equal(isProviderSettingsTarget("noteRecording"), true);
   assert.equal(nav.SECTION_ALIASES.noteRecording, "speechToText");
   assert.equal(nav.LEGACY_SUB_TAB.noteRecording, "noteRecording");
-});
-
-const BILLING_WORKSPACE_ID = "3f2b8c1e-9a4d-4e6f-8b1a-2c3d4e5f6a7b";
-
-test("parsePlansBillingTarget: plansBilling is Personal, a workspace target names its id", async () => {
-  const { parsePlansBillingTarget } = await load();
-  assert.deepEqual(parsePlansBillingTarget("plansBilling"), { kind: "personal" });
-  assert.deepEqual(parsePlansBillingTarget(`plansBilling:workspace:${BILLING_WORKSPACE_ID}`), {
-    kind: "workspace",
-    workspaceId: BILLING_WORKSPACE_ID,
-  });
-  assert.equal(parsePlansBillingTarget("llms"), null);
-  assert.equal(parsePlansBillingTarget(undefined), null);
-  assert.equal(parsePlansBillingTarget("plansBilling:workspace:nope"), null);
-});
-
-test("a workspace billing target resolves to the plansBilling section", async () => {
-  const { buildSettingsNav, resolveSettingsSection } = await load();
-  const nav = buildSettingsNav(SIGNED_IN_MEMBER);
-  assert.equal(
-    resolveSettingsSection(`plansBilling:workspace:${BILLING_WORKSPACE_ID}`, nav),
-    "plansBilling"
-  );
-});
-
-test("Get help is the last system page for everyone, and old support links land on it", async () => {
-  const { buildSettingsNav, resolveSettingsSection } = await load();
-
-  for (const input of [
-    { isSignedIn: false, hasWorkspace: false, canManageSettings: false },
-    SIGNED_IN_MEMBER,
-  ]) {
-    const nav = buildSettingsNav(input);
-    assert.equal(nav.at(-1).id, "help");
-    for (const requested of ["help", "support", "feedback"]) {
-      assert.equal(resolveSettingsSection(requested, nav), "help");
-    }
-  }
 });

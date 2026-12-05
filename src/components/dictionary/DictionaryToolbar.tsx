@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowUpDown, Check, RefreshCw, Search, X } from "../icons";
+import { ArrowUpDown, Check, Search, X } from "../icons";
 import { Input } from "../ui/input";
 import { Tooltip } from "../ui/tooltip";
 import {
@@ -20,67 +20,10 @@ interface DictionaryToolbarProps {
   onSearchChange: (search: string) => void;
   sort: SortKey;
   onSortChange: (sort: SortKey) => void;
-  showSync: boolean;
-  syncing: boolean;
-  lastSyncedAt: string | null;
-  onSync: () => void;
 }
-
-// How often "Synced N min ago" is reworded, so an open tooltip doesn't go stale.
-const SYNCED_LABEL_REFRESH_MS = 30_000;
 
 const ICON_BUTTON_CLASS =
   "grid size-[26px] place-items-center rounded-md text-foreground/50 transition-colors hover:bg-foreground/5 hover:text-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 dark:hover:bg-white/6";
-
-function syncedLabel(
-  lastSyncedAt: string | null,
-  t: (key: string, options?: Record<string, unknown>) => string,
-  language: string
-): string {
-  const time = lastSyncedAt ? Date.parse(lastSyncedAt) : Number.NaN;
-  if (Number.isNaN(time)) return t("dictionary.shared.toolbar.notSynced");
-  const minutes = Math.floor((Date.now() - time) / 60000);
-  if (minutes < 1) return t("dictionary.shared.toolbar.syncedJustNow");
-  const [value, unit] =
-    minutes < 60
-      ? [minutes, "minute"]
-      : minutes < 1440
-        ? [Math.floor(minutes / 60), "hour"]
-        : [Math.floor(minutes / 1440), "day"];
-  const amount = new Intl.NumberFormat(language, {
-    style: "unit",
-    unit,
-    unitDisplay: "short",
-  }).format(value);
-  return t("dictionary.shared.toolbar.syncedAgo", { time: amount });
-}
-
-function ToolButton({
-  label,
-  tooltip,
-  onClick,
-  active,
-  children,
-}: {
-  label: string;
-  tooltip?: string;
-  onClick?: () => void;
-  active?: boolean;
-  children: ReactNode;
-}): ReactElement {
-  return (
-    <Tooltip content={tooltip ?? label}>
-      <button
-        type="button"
-        aria-label={label}
-        onClick={onClick}
-        className={cn(ICON_BUTTON_CLASS, active && "bg-card text-foreground shadow-sm")}
-      >
-        {children}
-      </button>
-    </Tooltip>
-  );
-}
 
 export function DictionaryToolbar({
   listPicker,
@@ -88,26 +31,15 @@ export function DictionaryToolbar({
   onSearchChange,
   sort,
   onSortChange,
-  showSync,
-  syncing,
-  lastSyncedAt,
-  onSync,
 }: DictionaryToolbarProps): ReactElement {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [searchOpen, setSearchOpen] = useState(search !== "");
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchButtonRef = useRef<HTMLButtonElement>(null);
-  const [, setLabelTick] = useState(0);
 
   useEffect(() => {
     if (searchOpen) searchInputRef.current?.focus();
   }, [searchOpen]);
-
-  useEffect(() => {
-    if (!showSync) return;
-    const timer = setInterval(() => setLabelTick((tick) => tick + 1), SYNCED_LABEL_REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [showSync]);
 
   const closeSearch = (): void => {
     setSearchOpen(false);
@@ -196,16 +128,6 @@ export function DictionaryToolbar({
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-
-      {showSync && (
-        <ToolButton
-          label={t("dictionary.shared.toolbar.sync")}
-          tooltip={syncedLabel(lastSyncedAt, t, i18n.language)}
-          onClick={syncing ? undefined : onSync}
-        >
-          <RefreshCw size={14} className={cn(syncing && "animate-spin")} />
-        </ToolButton>
-      )}
     </div>
   );
 }

@@ -514,7 +514,6 @@ test("personal and hidden rows have their own hover actions", async (t) => {
   await openList(container, "personal");
   assert.deepEqual(ariaLabels(rowFor(container, "OpenWhispr")), [
     named("dictionary.shared.selection.selectWord", "OpenWhispr"),
-    named("dictionary.shared.actions.shareWord", "OpenWhispr"),
     named("dictionary.editWord", "OpenWhispr"),
     named("dictionary.shared.actions.deleteWord", "OpenWhispr"),
   ]);
@@ -748,34 +747,6 @@ test("a rename the list already has keeps the editor open with the reason", asyn
       'dictionary.shared.alreadyIn{"list":"Engineering"}'
     )
   );
-});
-
-test("Sync pulls the shared lists and the personal dictionary", async (t) => {
-  const { container, calls } = await renderView(t);
-  await click(byAttribute(container, "aria-label", "dictionary.shared.toolbar.sync"));
-  assert.ok(calls.some(([name]) => name === "syncShared"));
-  assert.ok(calls.some(([name]) => name === "syncPersonal"));
-});
-
-test("a failed Sync is logged, not left as an unhandled rejection, and stops spinning", async (t) => {
-  const unhandled = [];
-  const onUnhandled = (reason) => unhandled.push(reason);
-  process.on("unhandledRejection", onUnhandled);
-  t.after(() => process.off("unhandledRejection", onUnhandled));
-  const { container, calls } = await renderView(t);
-  globalThis.__results.syncShared = "reject";
-  const syncButton = () => byAttribute(container, "aria-label", "dictionary.shared.toolbar.sync");
-  await click(syncButton());
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.deepEqual(unhandled, []);
-  assert.ok(
-    calls.some(([name]) => name === "log:warn"),
-    "the failure is logged"
-  );
-
-  // The button ignores clicks while syncing, so a second run shows it was reset.
-  await click(syncButton());
-  assert.equal(calls.filter(([name]) => name === "syncShared").length, 2);
 });
 
 test("a Personal rename to a word only hidden under a shared copy goes through", async (t) => {
@@ -1016,76 +987,6 @@ test("⌘A selects all while the list has focus, Esc clears, and a new list star
   assert.equal(toolbar(container), null);
 });
 
-test("the selection bar shares to the ticked lists; unshared words stay selected", async (t) => {
-  const { container, calls } = await renderView(t, { settings: FIVE_WORDS });
-  await openList(container, "personal");
-  await click(checkboxFor(container, "Biscuit"));
-  await click(checkboxFor(container, "Piha"));
-
-  await click(barButton(container, "dictionary.shared.selection.shareWith"));
-  const popover = () => byAttribute(container, "data-popover");
-  assert.ok(popover().textContent.includes('dictionary.shared.share.titleMany{"count":2}'));
-  const engineering = findElement(
-    popover(),
-    (node) =>
-      node.getAttribute?.("role") === "checkbox" && node.textContent.startsWith("Engineering")
-  );
-  await click(engineering);
-  globalThis.__results.sharePersonalWords = {
-    moved: ["Biscuit"],
-    alreadyPresent: [],
-    failed: { words: ["Piha"], reason: "personalChanged" },
-  };
-  const share = () =>
-    findElement(
-      popover(),
-      (node) =>
-        node.tagName === "BUTTON" &&
-        node.getAttribute("role") !== "checkbox" &&
-        node.textContent === "dictionary.shared.actions.share"
-    );
-  await click(share());
-
-  assert.deepEqual(
-    calls.find(([name]) => name === "sharePersonalWords"),
-    ["sharePersonalWords", "ws", [ENGINEERING], ["Biscuit", "Piha"]]
-  );
-  assert.deepEqual(globalThis.__toasts.at(-1), {
-    title: 'dictionary.shared.share.partial{"moved":1,"total":2,"count":1}',
-    description: "dictionary.shared.share.reasons.personalChanged",
-    variant: "destructive",
-  });
-  assert.equal(popover(), null);
-  // The mock leaves Biscuit in Personal; the real move takes it out of the list.
-  assert.deepEqual(checkedWords(container), ["Biscuit", "Piha"]);
-
-  // A full share clears the selection.
-  globalThis.__results.sharePersonalWords = { moved: ["Piha"], alreadyPresent: [], failed: null };
-  await click(barButton(container, "dictionary.shared.selection.shareWith"));
-  await click(
-    findElement(
-      popover(),
-      (node) =>
-        node.getAttribute?.("role") === "checkbox" && node.textContent.startsWith("Engineering")
-    )
-  );
-  await click(share());
-  assert.equal(toolbar(container), null);
-});
-
-test("a row's Share icon opens the popover for that word", async (t) => {
-  const { container } = await renderView(t);
-  await openList(container, "personal");
-  await click(
-    byAttribute(container, "aria-label", named("dictionary.shared.actions.shareWord", "OpenWhispr"))
-  );
-  assert.ok(
-    byAttribute(container, "data-popover").textContent.includes(
-      'dictionary.shared.share.titleOne{"word":"OpenWhispr"}'
-    )
-  );
-});
-
 test("a shared list's bar hides for me and deletes for everyone after confirming", async (t) => {
   const { container, calls } = await renderView(t);
   await openList(container, `space:${ENGINEERING}`);
@@ -1155,59 +1056,6 @@ test("⌘A then Delete in Personal offers Undo, which adds every removed word ba
     "updateCustomDictionary",
     { add: removed },
   ]);
-});
-
-const shareTo = async (container, labels) => {
-  await click(barButton(container, "dictionary.shared.selection.shareWith"));
-  const popover = byAttribute(container, "data-popover");
-  for (const label of labels) {
-    await click(
-      findElement(
-        popover,
-        (node) => node.getAttribute?.("role") === "checkbox" && node.textContent.startsWith(label)
-      )
-    );
-  }
-  await click(
-    findElement(
-      popover,
-      (node) =>
-        node.tagName === "BUTTON" &&
-        node.getAttribute("role") !== "checkbox" &&
-        node.textContent === "dictionary.shared.actions.share"
-    )
-  );
-};
-
-test("a full list is named when known and generic when the share went to several", async (t) => {
-  const { container } = await renderView(t, { settings: FIVE_WORDS });
-  await openList(container, "personal");
-  await click(checkboxFor(container, "Biscuit"));
-  await click(checkboxFor(container, "Piha"));
-  await click(checkboxFor(container, "Tiptap"));
-
-  globalThis.__results.sharePersonalWords = {
-    moved: ["Biscuit"],
-    alreadyPresent: [],
-    failed: { words: ["Piha", "Tiptap"], reason: "listFull", target: ENGINEERING },
-  };
-  await shareTo(container, ["Engineering"]);
-  assert.deepEqual(globalThis.__toasts.at(-1), {
-    title: 'dictionary.shared.share.partial{"moved":1,"total":3,"count":2}',
-    description: 'dictionary.shared.errors.listFull{"list":"Engineering"}',
-    variant: "destructive",
-  });
-
-  globalThis.__results.sharePersonalWords = {
-    moved: [],
-    alreadyPresent: [],
-    failed: { words: ["Biscuit", "Piha", "Tiptap"], reason: "listFull" },
-  };
-  await shareTo(container, ["Engineering", "Sales"]);
-  assert.deepEqual(globalThis.__toasts.at(-1), {
-    title: "dictionary.shared.share.reasons.aListFull",
-    variant: "destructive",
-  });
 });
 
 test("a ticked row that leaves the list isn't still ticked when it comes back", async (t) => {
@@ -1492,14 +1340,6 @@ test("a word a shared list can't use is refused before it's sent, and badged whe
   await openList(container, "personal");
   await type(addInput(container), "<script>");
   assert.ok(!container.textContent.includes("dictionary.shared.notTermLike"));
-
-  // Sharing one from Personal is refused in the popover.
-  await click(
-    byAttribute(container, "aria-label", named("dictionary.shared.actions.shareWord", "x<y>"))
-  );
-  const popover = byAttribute(container, "data-popover");
-  assert.ok(popover.textContent.includes("dictionary.shared.notTermLike"));
-  assert.ok(isDisabled(buttonWithText(popover, "dictionary.shared.actions.share")));
 });
 
 test("a refused rename closes when focus leaves; a failed save keeps its text", async (t) => {
@@ -1583,26 +1423,6 @@ test("a comma list or import adds the words a shared list takes and names the re
     variant: "default",
   });
   assert.equal(addInput(container).value, "", "what went in clears the field");
-});
-
-test("sharing a selection moves the words a shared list takes and keeps the rest selected", async (t) => {
-  const { container, calls } = await renderView(t, {
-    settings: { customDictionary: ["OpenWhispr", "x<y>"] },
-  });
-  await openList(container, "personal");
-  await click(checkboxFor(container, "OpenWhispr"));
-  await click(checkboxFor(container, "x<y>"));
-  globalThis.__results.sharePersonalWords = { moved: ["OpenWhispr"], alreadyPresent: [] };
-  await shareTo(container, ["Engineering"]);
-  assert.deepEqual(
-    calls.find(([name]) => name === "sharePersonalWords"),
-    ["sharePersonalWords", "ws", [ENGINEERING], ["OpenWhispr"]]
-  );
-  assert.equal(
-    globalThis.__toasts.at(-1).title,
-    'dictionary.shared.skipped{"count":1,"words":"x<y>"}'
-  );
-  assert.ok(checkedWords(container).includes("x<y>"), "the word left out stays selected");
 });
 
 const deferred = () => {
@@ -1702,92 +1522,6 @@ test("a Delete for everyone left open is withdrawn when the workspace changes", 
     calls.find(([name]) => name === "deleteSharedWords"),
     undefined
   );
-});
-
-for (const change of ["workspace", "account"]) {
-  test(`a pending Share is withdrawn when the ${change} changes`, async (t) => {
-    const { container, calls, rerender } = await renderView(t);
-    await openList(container, "personal");
-    await click(checkboxFor(container, "OpenWhispr"));
-    await click(barButton(container, "dictionary.shared.selection.shareWith"));
-    const popover = () => byAttribute(container, "data-popover");
-    const destination = () =>
-      findElement(
-        popover(),
-        (node) =>
-          node.getAttribute?.("role") === "checkbox" &&
-          node.textContent.startsWith("dictionary.shared.everyoneAt")
-      );
-    await click(destination());
-    assert.equal(destination().getAttribute("aria-checked"), "true");
-
-    if (change === "workspace") {
-      globalThis.__workspace = { ...globalThis.__workspace, id: "ws-b", name: "Beta" };
-      globalThis.__shared = { ...globalThis.__shared, workspaceId: "ws-b" };
-    } else {
-      globalThis.__userId = "u-other";
-    }
-    await rerender();
-    const confirm = popover() && buttonWithText(popover(), "dictionary.shared.actions.share");
-    if (confirm) await click(confirm);
-    assert.deepEqual(
-      calls.filter(([name]) => name === "sharePersonalWords"),
-      []
-    );
-    assert.equal(popover(), null, "the old share request is closed");
-    assert.deepEqual(checkedWords(container), [], "the old personal selection is cleared");
-
-    await click(
-      byAttribute(
-        container,
-        "aria-label",
-        named("dictionary.shared.actions.shareWord", "OpenWhispr")
-      )
-    );
-    assert.equal(
-      destination().getAttribute("aria-checked"),
-      "false",
-      "new requests start unticked"
-    );
-    assert.ok(isDisabled(buttonWithText(popover(), "dictionary.shared.actions.share")));
-  });
-}
-
-test("stale Share callbacks cannot run during or after a workspace change", async (t) => {
-  const { container, calls, rerender } = await renderView(t, {
-    mockModules: {
-      "/dictionary/ShareWordsPopover": `
-        import { useLayoutEffect } from "react";
-        export function ShareWordsPopover(props) {
-          globalThis.__shareProps = props;
-          useLayoutEffect(() => {
-            if (globalThis.__confirmPendingShare) {
-              globalThis.__confirmPendingShare = false;
-              void props.onShare([null]);
-            }
-          });
-          return null;
-        }
-      `,
-    },
-  });
-  await openList(container, "personal");
-  await click(
-    byAttribute(container, "aria-label", named("dictionary.shared.actions.shareWord", "OpenWhispr"))
-  );
-  const staleConfirm = globalThis.__shareProps.onShare;
-  globalThis.__confirmPendingShare = true;
-  globalThis.__workspace = { ...globalThis.__workspace, id: "ws-b", name: "Beta" };
-  await rerender();
-  await React.act(async () => staleConfirm([null]));
-  globalThis.__workspace = { ...globalThis.__workspace, id: "ws", name: "Acme" };
-  await rerender();
-  await React.act(async () => staleConfirm([null]));
-  assert.deepEqual(
-    calls.filter(([name]) => name === "sharePersonalWords"),
-    []
-  );
-  assert.equal(globalThis.__shareProps.open, false);
 });
 
 test("the remembered add target only applies in the workspace it was picked in", async (t) => {
@@ -2031,34 +1765,6 @@ test("an add that stops part-way counts what went in and names what was left out
   );
   assert.equal(partial.description, `dictionary.shared.errors.listFull{"list":"${list}"}`);
   assert.equal(addInput(container).value, "Helm, Argo, a<b", "the field keeps the words to retry");
-});
-
-test("Sync records when it finished, and a failed one doesn't", async (t) => {
-  const { container, calls } = await renderView(t);
-  const syncButton = () => byAttribute(container, "aria-label", "dictionary.shared.toolbar.sync");
-  await click(syncButton());
-  assert.deepEqual(
-    calls.filter(([name]) => name === "markSynced"),
-    [["markSynced", 0]]
-  );
-
-  globalThis.__results.syncShared = "failed";
-  await click(syncButton());
-  assert.equal(calls.filter(([name]) => name === "markSynced").length, 1);
-
-  globalThis.__results.syncShared = "synced";
-  globalThis.__results.syncPersonal = "failed";
-  await click(syncButton());
-  assert.equal(calls.filter(([name]) => name === "markSynced").length, 1);
-
-  globalThis.__results.syncShared = "skipped";
-  globalThis.__results.syncPersonal = "skipped";
-  await click(syncButton());
-  assert.equal(calls.filter(([name]) => name === "markSynced").length, 1);
-
-  globalThis.__results.syncShared = "reject";
-  await click(syncButton());
-  assert.equal(calls.filter(([name]) => name === "markSynced").length, 1);
 });
 
 test("deleting or renaming a personal word a list also has says the list still has it", async (t) => {

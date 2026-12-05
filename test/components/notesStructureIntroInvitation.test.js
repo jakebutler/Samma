@@ -24,7 +24,6 @@ const MOCKS = {
   "/icons": `export const Plus = () => null; export const Sparkles = () => null;`,
   "./NoteEditor": `export default () => null;`,
   "./SpacesTree": `export default () => null;`,
-  "/overview/ContainerOverview": `export const ContainerOverview = () => null;`,
   "./NotesStructureIntroDialog": `
     export default function NotesStructureIntroDialog({ open, onOpenChange }) {
       globalThis.__intro = { open, onOpenChange };

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CompactAuthenticationFlow } from "./CompactAuthenticationFlow";
 import UseCaseStep from "./onboarding/UseCaseStep";
 import { hasUseCaseIntent } from "./onboarding/useCases";
 import OnboardingShell, { OnboardingStepHeader } from "./onboarding/OnboardingShell";
@@ -124,8 +123,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   const { isSignedIn } = useAuth();
   const agentAllowed = usePolicyStore(isAgentAllowed);
   const screenContextAllowed = usePolicyStore(isScreenContextAllowed);
-  const localOnly = usePolicyStore((state) => state.localOnly);
-  const requireSignIn = usePolicyStore((state) => state.requireSignIn);
   const settings = useSettings();
   const settingsStore = useSettingsStore();
   const {
@@ -141,21 +138,11 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     clearSession,
   } = useOnboardingSession();
 
-  useEffect(() => {
-    if (!localOnly || session.currentStepId !== "auth") return;
-    setAuthPath("guest");
-    goTo("permissions");
-  }, [localOnly, session.currentStepId, setAuthPath, goTo]);
-
   const handleLogout = useCallback(async () => {
     await signOut();
     resetOnboardingProgress(localStorage);
     window.location.reload();
   }, []);
-  // Set by Back on the permissions step: a signed-in user who asked to return to
-  // the auth step gets the welcome screen (where Log out lives), not auto-advance.
-  const [returnedToAuth, setReturnedToAuth] = useState(false);
-
   const { dictationHotkeyConfirmed, assistantHotkeyConfirmed } = session.resume;
   const [dictationHotkey, setDictationHotkey] = useState(() =>
     resolveOnboardingDictationHotkey({
@@ -351,13 +338,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   ]);
 
   const requiredModels = useRequiredLocalModels();
-  // Latched for the session once the step is entered (or resumed at), so a
-  // mid-download policy refresh or the disk check settling can't rebuild the
-  // route out from under the user. Seeded from the persisted session because
-  // relaunching mid-download must resume on the step, not bounce off it while
-  // the disk check is still pending.
-  const requiredModelsLatchRef = useRef(session.currentStepId === "required-models");
-  const requiredModelsPending = requiredModelsLatchRef.current || requiredModels.missing.length > 0;
   const [refusedRequiredModels, setRefusedRequiredModels] = useState<string[]>([]);
 
   // The local setup's picks; null until the computer read and the policy have
@@ -394,19 +374,11 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   const route = useMemo(
     () =>
       getOnboardingRoute({
-        authPath: session.authPath,
         setupMode: session.setupMode,
         agentAllowed,
-        requiredModelsPending,
         skipSetupChoice: skipSetupChoiceForEnterprise,
       }),
-    [
-      agentAllowed,
-      requiredModelsPending,
-      session.authPath,
-      session.setupMode,
-      skipSetupChoiceForEnterprise,
-    ]
+    [agentAllowed, session.setupMode, skipSetupChoiceForEnterprise]
   );
   const currentStepId = reconcileStepWithRoute(session.currentStepId, route);
 
@@ -534,10 +506,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     [currentStepId, setSession]
   );
 
-  useEffect(() => {
-    if (currentStepId === "required-models") requiredModelsLatchRef.current = true;
-  }, [currentStepId]);
-
   // New users default to hold-to-talk, but only where no mode was ever chosen
   // (the store's "tap" is a fallback) and once main has confirmed this desktop
   // supports it — the hook's placeholder says yes on every platform.
@@ -547,22 +515,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
       setActivationMode("push");
     }
   }, [currentStepId, hotkeyModeLoaded, setActivationMode, supportsPushToTalk]);
-
-  // The auth step lands on "permissions" before the policy and disk checks
-  // settle (AppRouter's policy gate remounts this component mid-transition),
-  // so a persisted session can sit one step past the gate when the pending
-  // flag arrives. Pull the user back — only from permissions, the immediate
-  // post-auth screen, and only before the step was entered this session.
-  useEffect(() => {
-    if (
-      requiredModelsPending &&
-      currentStepId === "permissions" &&
-      !requiredModelsLatchRef.current &&
-      route.includes("required-models")
-    ) {
-      goTo("required-models");
-    }
-  }, [currentStepId, goTo, requiredModelsPending, route]);
 
   useEffect(() => {
     if (session.currentStepId !== currentStepId) {
@@ -580,12 +532,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   useEffect(() => {
     void window.electronAPI?.setOnboardingWindowMode?.(windowMode);
   }, [windowMode]);
-
-  useEffect(() => {
-    if (platform === "darwin" && shouldInitializeMacAccessibilityFeatures(currentStepId)) {
-      window.electronAPI?.markMacAccessibilityFeaturesReady?.();
-    }
-  }, [currentStepId, platform]);
 
   useEffect(() => {
     setStageReady(false);
@@ -811,45 +757,14 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     async (mode: Exclude<OnboardingSetupMode, null>, options?: { selfHosted?: boolean }) => {
       setSetupMode(mode);
       setSelfHostedRequested(!!options?.selfHosted);
-      if (mode === "cloud") {
-        settingsStore.setCloudTranscriptionForAllScopes({
-          useLocalWhisper: false,
-          cloudTranscriptionMode: "openwhispr",
-          cloudTranscriptionProvider: "openwhispr",
-        });
-        if (agentAllowed) {
-          settingsStore.setCloudReasoningForAllScopes({
-            cleanupCloudMode: "openwhispr",
-            cleanupProvider: "openwhispr",
-          });
-        } else {
-          // The policy-shortened route has no assistant setup. Avoid persisting
-          // a reasoning provider the workspace disallows, and keep dictation
-          // from attempting cleanup through an unconfigured LLM.
-          settingsStore.updateCleanupSettings({ useCleanupModel: false });
-        }
-        await finalizeOnboarding("cloud");
-        return;
-      }
       const nextRoute = getOnboardingRoute({
-        authPath: session.authPath,
         setupMode: mode,
         agentAllowed,
-        requiredModelsPending,
       });
       const next = getNextOnboardingStep("setup-choice", nextRoute);
       if (next) goTo(next);
     },
-    [
-      agentAllowed,
-      finalizeOnboarding,
-      goTo,
-      requiredModelsPending,
-      session.authPath,
-      setSelfHostedRequested,
-      setSetupMode,
-      settingsStore,
-    ]
+    [agentAllowed, goTo, setSelfHostedRequested, setSetupMode]
   );
 
   const continueFromCurrentStep = useCallback(async () => {
@@ -966,35 +881,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
 
   const renderStep = () => {
     switch (currentStepId) {
-      case "auth":
-        return (
-          <div className="min-h-full w-full">
-            <CompactAuthenticationFlow
-              resumeState={session.resume.auth}
-              onResumeStateChange={updateAuthResumeState}
-              autoContinue={!returnedToAuth}
-              onSignOut={() => void handleLogout()}
-              onContinueWithoutAccount={
-                requireSignIn
-                  ? undefined
-                  : () => {
-                      // Guests continue onto their route's permissions step — jumping
-                      // straight to setup-choice would skip the permission grants and
-                      // hotkey the guest route exists to guarantee (see flow.ts).
-                      setReturnedToAuth(false);
-                      setAuthPath("guest");
-                      goTo("permissions");
-                    }
-              }
-              onAuthComplete={() => {
-                setReturnedToAuth(false);
-                setAuthPath("account");
-                goTo(session.setupMode === "cloud" ? "setup-choice" : "permissions");
-              }}
-            />
-          </div>
-        );
-
       case "required-models":
         return (
           <div className="h-full w-full pt-2">
@@ -1036,7 +922,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
             onBack={
               session.history.length > 0
                 ? () => {
-                    setReturnedToAuth(true);
                     goBack();
                   }
                 : undefined
@@ -1295,15 +1180,9 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
               description={t("onboarding.rehaul.setupChoice.description")}
             />
             <SetupChoiceStep
-              isSignedIn={isSignedIn}
               agentAllowed={agentAllowed}
               localSpaceGb={localSpaceGb}
               onSelect={(mode, options) => void handleSetupSelection(mode, options)}
-              onRequestAuthentication={() => {
-                setSetupMode("cloud");
-                setAuthPath(null);
-                goTo("auth");
-              }}
             />
           </div>
         );

@@ -225,7 +225,6 @@ export async function transcribeFile(
     filePath,
     requestId: opts.requestId,
     purpose: opts.purpose,
-    managed: managed?.kind === "managed" ? managed : undefined,
     ...(route.transport === "proxied" && route.provider === "assemblyai"
       ? { durationSeconds }
       : {}),

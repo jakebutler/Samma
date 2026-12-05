@@ -14,7 +14,6 @@ import {
   getManagedScopeResolution,
   subscribeInferenceRouteChange,
   useEnterpriseIdentityStore,
-  waitForPendingEnterpriseIdentity,
 } from "./enterpriseIdentityStore";
 import { localModelRefusal } from "./policyRules";
 import { usePolicyStore } from "./policyStore";
@@ -542,8 +541,8 @@ export function runBackgroundAction(
     pushErrorEvent({ noteId, message: managed.message, messageKey: managed.messageKey });
     return;
   }
-  const modelId = managed.kind === "managed" ? managed.model : options.modelId;
-  const isCloudMode = managed.kind === "manual" && options.isCloudMode;
+  const modelId = options.modelId;
+  const isCloudMode = options.isCloudMode;
   if (!modelId && !isCloudMode) {
     const blocked = settings.policyBlockedLocalScopes?.includes("noteFormatting");
     pushErrorEvent({
@@ -611,9 +610,6 @@ export function runBackgroundAction(
   const isCancelled = () => activeRuns.get(noteId) !== runId || !sameOwner();
   const ensureOwnerCurrent = async (): Promise<boolean> => {
     if (activeRuns.get(noteId) !== runId) return false;
-    if (!sameOwner() && useEnterpriseIdentityStore.getState().status === "loading") {
-      await waitForPendingEnterpriseIdentity();
-    }
     if (activeRuns.get(noteId) !== runId) return false;
     if (!sameOwner()) {
       cancelWithNotice("route");
