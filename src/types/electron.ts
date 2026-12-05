@@ -564,6 +564,8 @@ export interface NoteItem {
   participants: string | null;
   diarization_enabled: number | null;
   expected_speaker_count: number | null;
+  /** Manual meeting-type override; null classifies from the calendar title. */
+  meeting_type: string | null;
   cloud_id: string | null;
   is_shared: number;
   share_token: string | null;
@@ -2233,6 +2235,7 @@ declare global {
           participants?: string | null;
           diarization_enabled?: number | null;
           expected_speaker_count?: number | null;
+          meeting_type?: string | null;
           client_note_id?: string;
           cloud_id?: string | null;
           cloud_updated_at?: string | null;
