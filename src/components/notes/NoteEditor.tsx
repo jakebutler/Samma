@@ -1141,12 +1141,10 @@ export default function NoteEditor({
                     <ScrollText size={14} className="shrink-0 text-foreground/60" />
                     <span className="truncate max-w-40">
                       {t(
-                        `notes.meeting.reportType.${
-                          resolveMeetingType({
-                            override: note.meeting_type,
-                            calendarTitle: linkedEvent?.summary ?? note.title,
-                          })
-                        }`
+                        `notes.meeting.reportType.${resolveMeetingType({
+                          override: note.meeting_type,
+                          calendarTitle: linkedEvent?.summary ?? note.title,
+                        })}`
                       )}
                     </span>
                     <ChevronDown size={10} className="shrink-0 text-foreground/45" />
@@ -1168,7 +1166,9 @@ export default function NoteEditor({
                           }
                           className="text-xs gap-2 rounded-md px-2 py-1.5"
                         >
-                          {choice === null && <Sparkles size={11} className="text-foreground/45 shrink-0" />}
+                          {choice === null && (
+                            <Sparkles size={11} className="text-foreground/45 shrink-0" />
+                          )}
                           <span className="flex-1">
                             {t(
                               choice === null

@@ -390,7 +390,7 @@ const GRANSPER_SALES_SECTIONS = [
   {
     heading: "Next Step and Owner",
     instruction:
-      "The concrete next step agreed, and who owns it; use \"You\" or \"Them\" only when no name is available.",
+      'The concrete next step agreed, and who owns it; use "You" or "Them" only when no name is available.',
   },
   {
     heading: "Follow-up Email Draft",
@@ -415,7 +415,8 @@ const DISCOVERY_SUPPORT_SECTIONS = [
   },
   {
     heading: "Current Workarounds",
-    instruction: "How they handle the problem today, including tools, spreadsheets, and manual steps.",
+    instruction:
+      "How they handle the problem today, including tools, spreadsheets, and manual steps.",
   },
   {
     heading: "Feature Requests Logged",

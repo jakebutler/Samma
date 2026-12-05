@@ -11,7 +11,10 @@
 
 import { MEETING_TYPE_TEMPLATE_KEYS } from "../helpers/builtinActions";
 import { resolveMeetingType } from "../helpers/meetingTypeClassifier";
-import { parseTranscriptSegments, speakerlessTranscriptText } from "../utils/parseTranscriptSegments";
+import {
+  parseTranscriptSegments,
+  speakerlessTranscriptText,
+} from "../utils/parseTranscriptSegments";
 import {
   buildLlmTranscript,
   buildMeetingContext,
@@ -19,10 +22,7 @@ import {
 } from "../utils/llmTranscript";
 import { isNoteRecorder, recorderLlmLabel, resolveNoteRecorder } from "../utils/noteRecorder";
 import { getActionName, useActionStore } from "./actionStore";
-import {
-  runBackgroundAction,
-  type RunActionLabels,
-} from "./actionProcessingStore";
+import { runBackgroundAction, type RunActionLabels } from "./actionProcessingStore";
 import {
   getSettings,
   selectIsCloudNoteFormattingMode,
@@ -46,7 +46,9 @@ let bound = false;
 // their translation key. A report enhancement is one of the four typed
 // templates — the only kind this trigger may replace.
 function isReportEnhancement(templateId: string | null | undefined): boolean {
-  return Boolean(templateId && Object.values(MEETING_TYPE_TEMPLATE_KEYS).includes(templateId as never));
+  return Boolean(
+    templateId && Object.values(MEETING_TYPE_TEMPLATE_KEYS).includes(templateId as never)
+  );
 }
 
 function reportLabels(): RunActionLabels {
@@ -130,7 +132,8 @@ async function maybeGenerateReport(note: NoteItem): Promise<void> {
   const speakerlessText = speakerlessTranscriptText(segments);
   const isMeetingNote = segments.length > 0 && speakerlessText === null;
   const speakerMappings: Record<string, string> = {};
-  const mappingRows = (await window.electronAPI.getSpeakerMappings?.(note.id).catch(() => [])) || [];
+  const mappingRows =
+    (await window.electronAPI.getSpeakerMappings?.(note.id).catch(() => [])) || [];
   for (const mapping of mappingRows) speakerMappings[mapping.speaker_id] = mapping.display_name;
 
   const meetingContext = isMeetingNote ? buildMeetingContext(identity, selfLabel) : "";
@@ -194,11 +197,11 @@ export function bindMeetingReportTrigger(): void {
   window.electronAPI.onNoteUpdated((note) => {
     if (note)
       void maybeGenerateReport(note).catch((error) => {
-      logger.error(
-        "Typed report generation failed",
-        { error: (error as Error).message, noteId: note.id },
-        "meeting"
-      );
-    });
+        logger.error(
+          "Typed report generation failed",
+          { error: (error as Error).message, noteId: note.id },
+          "meeting"
+        );
+      });
   });
 }
