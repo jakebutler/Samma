@@ -12,6 +12,7 @@ const { meetingAttendeeVerdict, meetingAttendeeRefusalCode } = require("./meetin
 const { tagEventAttendeesJson } = require("./eventAttendees");
 const createMeetingAutoEndController = require("./meetingAutoEndController");
 const { createMeetingAudioActivityMonitor } = require("./meetingAudioActivityMonitor");
+const { BrowserMeetingDetector } = require("./browserMeetingDetector");
 const { broadcastToWindows } = require("./windowBroadcast");
 const { isIgnorableCaptureApp } = require("./meetingCaptureApps");
 
@@ -48,6 +49,9 @@ class MeetingDetectionEngine {
     {
       createAutoEndController = createMeetingAutoEndController,
       createAudioActivityMonitor = createMeetingAudioActivityMonitor,
+      createBrowserMeetingDetector = null,
+      getFrontmostAppContext = null,
+      createMonitorTap = null,
       now = Date.now,
       setInterval = global.setInterval,
       clearInterval = global.clearInterval,
@@ -90,6 +94,21 @@ class MeetingDetectionEngine {
       now,
       onStop: (sessionId, reason) => this._requestRecordingStop(sessionId, reason),
     });
+    // Browser meetings (Meet/Zoom in a tab) have no process to detect; the
+    // detector combines the calendar arm, the audio witness and the tab title
+    // and hands us a prompt when the combination fires. Injected so tests (and
+    // embedders without the browser surface) can omit it.
+    this.browserMeetingDetector = createBrowserMeetingDetector
+      ? createBrowserMeetingDetector({
+          reminderScheduler,
+          getFrontmostAppContext,
+          createMonitorTap,
+          now,
+          setInterval,
+          clearInterval,
+          onPrompt: (prompt) => this._handleBrowserMeeting(prompt),
+        })
+      : null;
     this._bindListeners();
   }
 
@@ -124,6 +143,13 @@ class MeetingDetectionEngine {
     });
 
     this.audioActivityDetector.on("sustained-audio-detected", (data) => {
+      // A browser call has no meeting process; while an armed window is open,
+      // the browser detector owns the prompt (calendar arm + audio witness +
+      // tab title). Its combination gate decides, never the audio alone.
+      if (this.browserMeetingDetector?.claimsAudioEvent(data)) {
+        this.browserMeetingDetector.handleSustainedAudio(data);
+        return;
+      }
       this._handleDetection("audio", "sustained-audio", data);
     });
 
@@ -283,6 +309,9 @@ class MeetingDetectionEngine {
       // Preserves same-event identity even if the note vanishes into a recovery copy.
       calendarEventId,
     };
+    // The live recording owns capture now; the browser-meeting monitor tap and
+    // its witnesses must not run behind it (or fight it for the device).
+    this.browserMeetingDetector?.suspendMonitoring();
     this._syncMeetingProcessDetector();
 
     if (!this._isAutoEndWanted()) {
@@ -386,6 +415,24 @@ class MeetingDetectionEngine {
     detect();
   }
 
+  // The browser detector's combination gate fired (calendar arm + sustained
+  // audio, tab title naming the prompt). Enter the same pipeline as calendar
+  // reminders so the recording gates, queueing and overlay are shared. The
+  // prompt never starts recording on its own — the user's answer does.
+  _handleBrowserMeeting(prompt) {
+    const detect = () =>
+      this._handleDetection("browser", prompt.event.id, {
+        event: prompt.event,
+        browserPrompt: prompt,
+        detectedAt: Date.now(),
+      });
+    if (this.windowManager.getMeetingRecordingRefusal?.()?.code === "POLICY_UNRESOLVABLE") {
+      void this.windowManager.resolveMeetingRecordingRefusal().then(detect);
+      return;
+    }
+    detect();
+  }
+
   _handleDetection(source, key, data) {
     const detectionId = `${source}:${key}`;
 
@@ -480,7 +527,9 @@ class MeetingDetectionEngine {
     const event = calendarEvent ?? placeholderEvent("__detected__");
     const attendeeRefusal = this._attendeeRefusal(calendarEvent, calendarEvent?.id);
     const joinUrl =
-      source === "calendar" || attendeeRefusal ? getMeetingJoinUrl(calendarEvent) : null;
+      source === "calendar" || source === "browser" || attendeeRefusal
+        ? getMeetingJoinUrl(calendarEvent)
+        : null;
     // While the org has meeting recording off, a reminder with a link can still
     // join the meeting; every other prompt only offers to record it.
     const recordingRefusal =
@@ -533,6 +582,9 @@ class MeetingDetectionEngine {
       event,
       variant,
       joinUrl,
+      // Browser prompts name the tab so the user can decline confidently
+      // (the spec's false-positive case: armed tab, YouTube audio).
+      ...(data?.browserPrompt ? { browser: data.browserPrompt } : {}),
       ...(recordingRefusal ? { recordingRefusal } : {}),
       ...(ignorableApps ? { apps: ignorableApps } : {}),
     });
@@ -1053,6 +1105,7 @@ class MeetingDetectionEngine {
     debugLogger.info("Meeting detection engine started", this.preferences, "meeting");
     this._syncMeetingProcessDetector();
     this._syncAudioActivityDetector();
+    this.browserMeetingDetector?.start();
   }
 
   stop() {
@@ -1062,6 +1115,7 @@ class MeetingDetectionEngine {
     this._recordingSession = null;
     this.meetingProcessDetector.stop();
     this.audioActivityDetector.stop();
+    this.browserMeetingDetector?.stop();
     this.activeDetections.clear();
     this._meetingModeActive = false;
     if (this._postRecordingCooldown) {

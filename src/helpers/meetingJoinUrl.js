@@ -34,18 +34,25 @@ const URL_END = /[\s"'<>]/;
 const FULL_WIDTH_CHAR = /[\uff0d\uff10-\uff19\uff21-\uff3a\uff3f\uff41-\uff5a]/;
 const MEETING_URL_RULES = [
   {
+    vendor: "zoom",
     hostname: "zoom.us",
     allowSubdomains: true,
     pathnamePattern: /^\/(?:j|w|my)\/[^/]+/i,
   },
-  { hostname: "meet.google.com", pathnamePattern: /^\/[^/]+/ },
+  { vendor: "meet", hostname: "meet.google.com", pathnamePattern: /^\/[^/]+/ },
   {
+    vendor: "teams",
     hostname: "teams.microsoft.com",
     pathnamePattern: /^\/(?:l\/meetup-join|meet)\/[^/]+/i,
   },
-  { hostname: "teams.live.com", pathnamePattern: /^\/meet\/[^/]+/i },
-  { hostname: "webex.com", allowSubdomains: true, pathnamePattern: /^\/[^/]+/ },
-  { hostname: "chime.aws", pathnamePattern: /^\/[^/]+/ },
+  { vendor: "teams", hostname: "teams.live.com", pathnamePattern: /^\/meet\/[^/]+/i },
+  {
+    vendor: "webex",
+    hostname: "webex.com",
+    allowSubdomains: true,
+    pathnamePattern: /^\/[^/]+/,
+  },
+  { vendor: "chime", hostname: "chime.aws", pathnamePattern: /^\/[^/]+/ },
 ];
 
 function isAllowedHostname(candidateHostname, allowedHostname, allowSubdomains) {
@@ -85,6 +92,22 @@ function isMeetingUrl(value) {
     );
   } catch {
     return false;
+  }
+}
+
+// The vendor a known meeting link belongs to ("meet", "zoom", …), or null.
+// Drives browser-meeting arming: which tab-title patterns confirm the page.
+export function meetingUrlVendor(value) {
+  try {
+    const url = new URL(value);
+    const rule = MEETING_URL_RULES.find(
+      ({ hostname, allowSubdomains, pathnamePattern }) =>
+        isAllowedHostname(url.hostname, hostname, allowSubdomains) &&
+        pathnamePattern.test(url.pathname)
+    );
+    return rule?.vendor ?? null;
+  } catch {
+    return null;
   }
 }
 

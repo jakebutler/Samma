@@ -11,7 +11,11 @@ export interface MeetingNotificationPresentation {
     | "meetingNotification.body.detected"
     | "meetingNotification.body.starting"
     | "meetingNotification.body.underway"
+    | "meetingNotification.body.browser"
+    | "meetingNotification.body.browserUntitled"
     | `meetingNotification.folders.errors.${NonNullable<MeetingNotificationData["recordingRefusal"]>}`;
+  // Interpolation values for the body key (the browser prompt's tab title).
+  bodyValues?: Record<string, string>;
   actionKey:
     "meetingNotification.start" | "meetingNotification.join" | "meetingNotification.joinOnly";
   // "open" joins the meeting without recording it, so it offers no destination.
@@ -48,6 +52,23 @@ export function getMeetingNotificationPresentation(
         `meetingNotification.folders.errors.${data.recordingRefusal}`,
       actionKey: "meetingNotification.joinOnly",
       action: "open",
+      dismissible: true,
+    };
+  }
+  // Browser-meeting prompts name the witnessed tab so the user can decline
+  // confidently (the spec's false-positive case: armed Meet tab, YouTube audio).
+  if (data?.browser) {
+    const tabTitle = data.browser.tabTitle?.trim();
+    return {
+      ...title,
+      bodyKey: tabTitle
+        ? "meetingNotification.body.browser"
+        : "meetingNotification.body.browserUntitled",
+      bodyValues: tabTitle
+        ? { vendor: data.browser.vendorLabel, tab: tabTitle }
+        : { vendor: data.browser.vendorLabel },
+      actionKey: data?.joinUrl ? "meetingNotification.join" : "meetingNotification.start",
+      action: data?.joinUrl ? "join" : "start",
       dismissible: true,
     };
   }
