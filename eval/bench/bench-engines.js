@@ -2,14 +2,25 @@
 // Local engine benchmark driver (untracked): runs whisper.cpp / sherpa-onnx Parakeet
 // / the shared diarizer over pinned AMI eval audio and emits harness-compatible
 // hypothesis dirs. Scoring is done by the committed harness (--hypothesis-dir).
+// NOTE: text-only ws engines (parakeet, moonshine) emit no timestamps, so their
+// hypothesis words get evenly-spread synthetic timings and a placeholder
+// speaker; WER is word-based and unaffected, but the DER arm for those
+// hypotheses is not meaningful.
 const fs = require("fs");
 const path = require("path");
 const http = require("http");
 const { spawn } = require("child_process");
 
-const ROOT = __dirname;
-const BIN = "/Users/jacobbutler/GransperBuild/resources/bin";
-const MAIN_NODE_MODULES = "/Users/jacobbutler/GransperBuild/node_modules";
+// Resolve the repo root by walking up to package.json so the driver works both
+// from eval/bench/ and from a repo-root copy.
+const ROOT = (() => {
+  let d = __dirname;
+  while (d !== path.parse(d).root && !fs.existsSync(path.join(d, "package.json"))) d = path.dirname(d);
+  return d;
+})();
+// Machine-pinned defaults for the benchmark Mac; override via env on other hosts.
+const BIN = process.env.BENCH_BIN || "/Users/jacobbutler/GransperBuild/resources/bin";
+const MAIN_NODE_MODULES = process.env.BENCH_NODE_MODULES || "/Users/jacobbutler/GransperBuild/node_modules";
 const WHISPER_MODEL = process.env.WHISPER_MODEL || path.join(process.env.HOME, ".cache/openwhispr/whisper-models/ggml-base.bin");
 const PARAKEET_DIR = path.join(process.env.HOME, ".cache/openwhispr/parakeet-models/parakeet-unified-en-0.6b");
 const DIAR_DIR = path.join(process.env.HOME, ".cache/openwhispr/diarization-models");
@@ -62,6 +73,13 @@ function whisperInference(port, wavBuffer) {
   });
 }
 
+// Per-model raw output dir so ggml base/small/medium runs never overwrite each
+// other; emitHypothesis("whisper", ...) reads back the same dir.
+function whisperRawDir() {
+  const tag = path.basename(WHISPER_MODEL).replace(/^ggml-/, "").replace(/\.bin$/, "") || "base";
+  return path.join(OUT, `whisper-${tag}`);
+}
+
 async function runWhisper(meeting) {
   const wav = fs.readFileSync(AUDIO(meeting));
   const port = 8177;
@@ -72,14 +90,21 @@ async function runWhisper(meeting) {
     const t0 = Date.now();
     const res = await whisperInference(port, wav);
     const elapsedMs = Date.now() - t0;
-    const segments = (res.segments || []).map((seg) => ({
+    if (!Array.isArray(res.segments)) throw new Error(`whisper returned no segments: ${JSON.stringify(res).slice(0, 300)}`);
+    const segments = res.segments.map((seg) => ({
       start: seg.start, end: seg.end, text: (seg.text || "").trim(),
       words: (seg.words || []).map((w) => ({ word: (w.word || "").trim(), start: w.start, end: w.end })).filter((w) => w.word),
     })).filter((s) => s.text);
-    fs.writeFileSync(path.join(OUT, `${meeting}.whisper.json`), JSON.stringify({ engine: `whisper.cpp ${path.basename(WHISPER_MODEL)}`, elapsedMs, segments }, null, 2));
+    const dir = whisperRawDir();
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `${meeting}.whisper.json`), JSON.stringify({ engine: `whisper.cpp ${path.basename(WHISPER_MODEL)}`, elapsedMs, segments }, null, 2));
     console.log(`whisper ${meeting}: ${segments.length} segments in ${(elapsedMs / 1000).toFixed(1)}s`);
   } catch (e) { console.error("whisper stderr tail:", stderr.slice(-800)); throw e; } finally { proc.kill("SIGTERM"); }
 }
+
+// Reject a spawned server process whose binary fails to start (e.g. ENOENT);
+// without this the child 'error' event is unhandled and the hang hides the cause.
+function childError(proc) { return new Promise((_, reject) => proc.once("error", reject)); }
 
 function toFloat32(int16) { const f = new Float32Array(int16.length); for (let i = 0; i < int16.length; i++) f[i] = int16[i] / 32768; return f; }
 
@@ -90,11 +115,17 @@ function parakeetChunk(wsUrl, f32, sampleRate) {
   return new Promise((resolve, reject) => {
     const WebSocket = require(path.join(MAIN_NODE_MODULES, "ws"));
     const ws = new WebSocket(wsUrl);
-    let result = "";
+    let result = "", received = false;
     const timer = setTimeout(() => { try { ws.close(); } catch {} reject(new Error("chunk timeout")); }, 280000);
     ws.on("open", () => ws.send(msg));
-    ws.on("message", (d) => { result += d.toString(); ws.send("Done"); });
-    ws.on("close", () => { clearTimeout(timer); let text = result.trim(); try { const p = JSON.parse(result); if (typeof p?.text === "string") text = p.text.trim(); } catch {} resolve(text); });
+    ws.on("message", (d) => { received = true; result += d.toString(); ws.send("Done"); });
+    ws.on("close", () => {
+      clearTimeout(timer);
+      if (!received) { reject(new Error("chunk socket closed with no response")); return; }
+      let text = result.trim();
+      try { const p = JSON.parse(result); if (typeof p?.text === "string") text = p.text.trim(); } catch {}
+      resolve(text);
+    });
     ws.on("error", (e) => { clearTimeout(timer); reject(e); });
   });
 }
@@ -113,15 +144,19 @@ async function runParakeet(meeting) {
   const proc = spawn(path.join(BIN, "sherpa-onnx-ws-darwin-arm64"), args, { stdio: ["ignore", "ignore", "pipe"] });
   let stderr = ""; proc.stderr.on("data", (d) => (stderr += d));
   try {
+    const failed = childError(proc);
     // Wait for the websocket port to accept connections.
     const t0 = Date.now();
     for (;;) {
-      const up = await new Promise((resolve) => {
-        const WebSocket = require(path.join(MAIN_NODE_MODULES, "ws"));
-        const ws = new WebSocket(`ws://127.0.0.1:${port}`);
-        ws.on("open", () => { ws.close(); resolve(true); });
-        ws.on("error", () => resolve(false));
-      });
+      const up = await Promise.race([
+        new Promise((resolve) => {
+          const WebSocket = require(path.join(MAIN_NODE_MODULES, "ws"));
+          const ws = new WebSocket(`ws://127.0.0.1:${port}`);
+          ws.on("open", () => { ws.close(); resolve(true); });
+          ws.on("error", () => resolve(false));
+        }),
+        failed,
+      ]);
       if (up) break;
       if (Date.now() - t0 > 60000) throw new Error("sherpa ws server did not start");
       await new Promise((r) => setTimeout(r, 500));
@@ -155,14 +190,18 @@ async function runMoonshine(meeting) {
   const proc = spawn(path.join(BIN, "sherpa-onnx-ws-darwin-arm64"), args, { stdio: ["ignore", "ignore", "pipe"] });
   let stderr = ""; proc.stderr.on("data", (d) => (stderr += d));
   try {
+    const failed = childError(proc);
     const t0 = Date.now();
     for (;;) {
-      const up = await new Promise((resolve) => {
-        const WebSocket = require(path.join(MAIN_NODE_MODULES, "ws"));
-        const ws = new WebSocket(`ws://127.0.0.1:${port}`);
-        ws.on("open", () => { ws.close(); resolve(true); });
-        ws.on("error", () => resolve(false));
-      });
+      const up = await Promise.race([
+        new Promise((resolve) => {
+          const WebSocket = require(path.join(MAIN_NODE_MODULES, "ws"));
+          const ws = new WebSocket(`ws://127.0.0.1:${port}`);
+          ws.on("open", () => { ws.close(); resolve(true); });
+          ws.on("error", () => resolve(false));
+        }),
+        failed,
+      ]);
       if (up) break;
       if (Date.now() - t0 > 60000) throw new Error(`sherpa moonshine ws server did not start; stderr: ${stderr.slice(-400)}`);
       await new Promise((r) => setTimeout(r, 500));
@@ -170,6 +209,9 @@ async function runMoonshine(meeting) {
     // Moonshine ONNX graphs hard-fail (empty output) on inputs beyond ~10s;
     // 9s is the largest verified working window. Emission path is unchanged.
     const chunkSec = Number(process.env.MOONSHINE_CHUNK_SEC || 9);
+    if (!Number.isFinite(chunkSec) || chunkSec <= 0 || chunkSec > 9) {
+      throw new Error(`MOONSHINE_CHUNK_SEC must be in (0, 9] (9s is the largest verified window), got: ${process.env.MOONSHINE_CHUNK_SEC}`);
+    }
     const chunkSamples = chunkSec * sampleRate;
     const started = Date.now();
     const texts = [];
@@ -215,7 +257,7 @@ function nearestSpeaker(diar, seg) {
 function emitHypothesis(engine, meeting) {
   const gold = JSON.parse(fs.readFileSync(path.join(ROOT, "eval/data/ami/references", meeting, "transcript.json"), "utf8"));
   const diar = JSON.parse(fs.readFileSync(path.join(OUT, `${meeting}.diar.json`), "utf8"));
-  const eng = JSON.parse(fs.readFileSync(path.join(OUT, `${meeting}.${engine}.json`), "utf8"));
+  const eng = JSON.parse(fs.readFileSync(engine === "whisper" ? path.join(whisperRawDir(), `${meeting}.whisper.json`) : path.join(OUT, `${meeting}.${engine}.json`), "utf8"));
   const words = [];
   if (engine === "whisper") {
     for (const seg of eng.segments) {

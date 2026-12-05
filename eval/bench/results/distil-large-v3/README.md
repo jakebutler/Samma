@@ -10,4 +10,4 @@ Metal, verbose_json with word timestamps; non-monotonic timestamps clamped at
 emission exactly as round 1). Files here: <meeting>.whisper.json = raw engine
 output, <meeting>.transcript.json = hypothesis fed to the harness.
 
-Rescore: npm run eval:transcription -- --suite=ami --hypothesis-dir=eval/bench/results/distil-large-v3
+Rescore (after `npm run eval:fetch-datasets`, which populates eval/data/ami): npm run eval:transcription -- --suite=ami --hypothesis-dir=eval/bench/results/distil-large-v3
