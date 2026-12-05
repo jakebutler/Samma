@@ -268,7 +268,7 @@ test("pressing + again while a skill is being added adds it once", async (t) => 
 
   assert.equal(added.length, 1);
   assert.equal(toasts.length, 1);
-  assert.deepEqual(pushes, ["syncSkillsNow"], "backed up once");
+  assert.deepEqual(pushes, [], "no cloud backup in the local-only build");
 });
 
 test("a failed add says why", async (t) => {

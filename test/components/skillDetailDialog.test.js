@@ -150,7 +150,7 @@ test("pressing Uninstall again while it runs uninstalls once", async (t) => {
 
   assert.deepEqual(uninstalled, ["meeting-prep"]);
   assert.equal(toasts.length, 1);
-  assert.deepEqual(pushes, ["syncSkillsNow"], "backed up once");
+  assert.deepEqual(pushes, [], "no cloud backup in the local-only build");
 });
 
 test("Copy markdown copies what the pop-up shows, without reading the skill again", async (t) => {
@@ -301,7 +301,7 @@ test("switching a skill on plays its icon once; switching it off doesn't", async
   ]);
   assert.equal(icon() === played, true);
   assert.equal(store.useSkillsStore.getState().iconPlays["meeting-prep"], 1);
-  assert.deepEqual(pushes, ["syncSkillsNow", "syncSkillsNow"], "each saved switch is backed up");
+  assert.deepEqual(pushes, [], "no cloud backup in the local-only build");
 });
 
 test("a switch that can't be saved says so", async (t) => {
