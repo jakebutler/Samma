@@ -213,6 +213,7 @@ const {
 const AudioTapManager = require("./src/helpers/audioTapManager");
 const MeetingAecManager = require("./src/helpers/meetingAecManager");
 const MeetingDetectionEngine = require("./src/helpers/meetingDetectionEngine");
+const { BrowserMeetingDetector } = require("./src/helpers/browserMeetingDetector");
 const { createManagedMeetingPolicy } = require("./src/helpers/managedMeetingPolicy");
 const { createManagedDevicePolicy } = require("./src/helpers/managedDevicePolicy");
 const { createMeetingAuditLog } = require("./src/helpers/meetingAuditLog");
@@ -537,6 +538,13 @@ function initializeCoreManagers() {
     {
       isMeetingRecordingDisabled: managedMeetingPolicy.isMeetingRecordingDisabled,
       onStartRefused: (reason, trigger) => meetingAuditLog.recordingRefused({ reason, trigger }),
+      getFrontmostAppContext: () => textEditMonitor?.readFrontmostAppContext() ?? null,
+      // A dedicated tap instance for the browser-meeting output witness: the
+      // shared audioTapManager rebinds its onChunk on start, so a monitor that
+      // borrowed it would steal a live recording's capture. Created on demand,
+      // after audioTapManager's own state is settled below.
+      createMonitorTap: () => new AudioTapManager(),
+      createBrowserMeetingDetector: (options) => new BrowserMeetingDetector(options),
     }
   );
   windowManager.meetingDetectionEngine = meetingDetectionEngine;

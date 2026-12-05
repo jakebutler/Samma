@@ -224,6 +224,13 @@ export interface MeetingNotificationData {
   >;
   /** Apps behind an uncorroborated audio prompt that the card may offer to ignore. */
   apps?: MeetingDetectionApp[];
+  /** Browser-meeting prompt: names the witnessed tab so the user can decline confidently. */
+  browser?: {
+    vendorLabel: string;
+    tabTitle: string | null;
+    /** Audio was witnessed but no meeting tab title could be read (permission missing, wrong tab). */
+    audioWithoutTitle: boolean;
+  };
 }
 
 export interface MeetingFolderRef {

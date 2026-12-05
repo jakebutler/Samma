@@ -410,6 +410,18 @@ class TextEditMonitor extends EventEmitter {
   }
 
   /**
+   * macOS: the frontmost app's identity and window title, without a PID
+   * captured at hotkey time. Feeds the browser-meeting detector's tab-title
+   * witness (the same AX helper dictation uses, so it needs no permission
+   * beyond the Accessibility grant the permission guide already covers).
+   */
+  async readFrontmostAppContext() {
+    if (process.platform !== "darwin") return null;
+    const pid = await this._readFrontmostPid();
+    return pid ? this.getAppContext(pid) : null;
+  }
+
+  /**
    * macOS: the target app's name and bundle id, its focused window's title and,
    * for a browser page, the URL's host. Feeds the Tone & Style classifier; any
    * part the helper can't read is missing, and nothing read resolves to null.

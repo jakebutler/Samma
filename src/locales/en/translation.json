@@ -7003,7 +7003,9 @@
     "body": {
       "detected": "It sounds like you're in a meeting. Want to take notes?",
       "starting": "Your meeting is starting. Want to take notes?",
-      "underway": "It sounds like your meeting is underway. Want to take notes?"
+      "underway": "It sounds like your meeting is underway. Want to take notes?",
+      "browser": "It sounds like {{vendor}} is live in \"{{tab}}\". Want to take notes?",
+      "browserUntitled": "It sounds like {{vendor}} is live in your browser. Want to take notes?"
     },
     "start": "Take notes",
     "join": "Join and transcribe",

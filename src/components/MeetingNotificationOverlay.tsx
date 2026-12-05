@@ -417,7 +417,7 @@ export default function MeetingNotificationOverlay(): ReactElement {
   );
 
   const title = presentation.title ?? t(presentation.titleKey);
-  const body = t(presentation.bodyKey);
+  const body = t(presentation.bodyKey, presentation.bodyValues);
   const appToIgnore = presentation.ignoreApp;
 
   const isDragging = dragX !== null;
