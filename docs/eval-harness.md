@@ -2,12 +2,15 @@
 
 Repeatable, offline-capable evaluation of Gransper's transcription and diarization
 quality. The harness reports **WER** (word error rate) and **DER** (diarization
-error rate) over two sources of truth:
+error rate) over three sources of truth:
 
 1. **Deterministic synthetic fixtures** (committed to the repo) — run in CI, no
    network needed.
 2. **AMI Meeting Corpus excerpts** (downloaded at test time, never committed) —
    real multi-speaker meeting audio with human word-level references.
+3. **ICSI Meeting Corpus excerpts** (downloaded at test time, never committed) —
+   a second real meeting corpus (different site, decade, and microphone
+   conditions) with word-level references, used as an out-of-sample check.
 
 ## Quick start
 
@@ -15,15 +18,17 @@ error rate) over two sources of truth:
 npm run eval:generate-fixtures   # regenerate/refresh eval/fixtures (deterministic)
 npm run eval:transcription       # run the fixture suite, print + write a report
 npm run eval:transcription -- --suite=ami          # AMI only (downloads on first run)
-npm run eval:transcription -- --suite=all          # both suites
+npm run eval:transcription -- --suite=icsi         # ICSI only (downloads on first run)
+npm run eval:transcription -- --suite=all          # all three suites
 npm run eval:transcription -- --out=eval/reports/my-run.json
-npm run eval:fetch-datasets      # download/verify AMI data without scoring
+npm run eval:fetch-datasets      # download/verify AMI + ICSI data without scoring
 npm run eval:generate-fixtures -- --check   # verify committed fixtures are current
 ```
 
 A fresh clone can run the fixture suite immediately (no network). The AMI suite
-downloads ~60 MB of audio plus a ~30 MB annotations archive on first use and
-verifies SHA-256 pins before parsing.
+downloads ~1 GB of audio plus a ~23 MB annotations archive on first use; the
+ICSI suite adds ~300 MB of audio plus a ~10 MB annotations archive. Both verify
+SHA-256 pins before parsing.
 
 ## How it works
 
@@ -33,6 +38,7 @@ scripts/eval/
   generate-fixtures.js      deterministic fixture generation (--check verifies)
   run-transcription-eval.js scoring runner (CLI, table + JSON report)
   ami-pins.js               pinned AMI files: URLs + SHA-256 digests
+  icsi-pins.js              pinned ICSI files: URLs + SHA-256 digests
   lib/
     wav.js                  16-bit PCM WAV encode/decode
     synth.js                deterministic tone-based audio synthesis
@@ -42,6 +48,7 @@ scripts/eval/
     wer.js                  tokenization + Levenshtein WER
     der.js                  frame-based DER (collar, overlap, speaker mapping)
     ami-xml.js              AMI NITE XML word/segment parsing
+    icsi-xml.js             ICSI NXT XML segment parsing + speaker discovery
     unzip.js                zip reader (Node stdlib inflate)
     perturb.js              deterministic noise-baseline hypothesis builder
 ```
@@ -137,9 +144,10 @@ time, not out-of-scored-region silence.
 
 ## Adding datasets
 
-Pinned datasets live in `scripts/eval/ami-pins.js`: each entry records the
-meeting id, exact URLs, SHA-256 digests, and license. To add a meeting (or a
-different corpus):
+Pinned datasets live in `scripts/eval/lib/ami-pins.js` (AMI) and
+`scripts/eval/lib/icsi-pins.js` (ICSI): each entry records the meeting id,
+exact URLs, SHA-256 digests, and license. To add a meeting (or a different
+corpus):
 
 1. Download the artifact once, note its SHA-256 (`sha256sum`), and confirm the
    license allows redistribution-derived evaluation use.
@@ -147,14 +155,42 @@ different corpus):
    differs and surfaces the expected/got values.
 3. AMI references are parsed from the official manual annotations archive
    (`ami_public_manual_1.6.2.zip` — words XML per speaker channel + segment
-   windows). A different corpus needs a small adapter that emits the same gold
+   windows). ICSI references are parsed the same way from the official ICSI
+   core NXT annotations (`ICSI_core_NXT.zip`); only the segment XML attribute
+   spelling differs (`starttime`/`endtime` vs AMI's
+   `transcriber_start`/`transcriber_end`), which `lib/icsi-xml.js` handles.
+   A different corpus needs a small adapter that emits the same gold
    transcript JSON.
+
+### Pinned real-meeting sets
+
+**AMI Meeting Corpus (12 meetings, headset mix, ~2h total):** IS1001a and
+ES2004a are the round-1 set — their pins are frozen because issue #3's
+published model scores were computed on them. The round-2 expansion adds
+ES2002a, ES2003a, ES2005a, ES2006a, IS1002b, IS1003b, IS1004b, IS1005a,
+TS3005a, TS3006a (four ES-series, four IS-series, two TS-series meetings).
+All audio comes from the official AMI mirror
+(`groups.inf.ed.ac.uk/ami/AMICorpusMirror/amicorpus/<id>/audio/<id>.Mix-Headset.wav`)
+and all word/turn references from the single pinned manual-annotations
+archive `ami_public_manual_1.6.2.zip`.
+
+**ICSI Meeting Corpus (3 meetings, interaction mix, ~2.5h total):** Bdb001,
+Bmr001, Bed002. Audio is the per-meeting mixed "interaction" headset stream
+from the public Hugging Face mirror `aaronyee/icsi-meeting-corpus` — an
+unmodified copy (build manifest included) of the official ICSI public release
+1.0 distributed by the AMI Consortium at Edinburgh
+(https://groups.inf.ed.ac.uk/ami/icsi/download/), whose own download form
+exposes no static per-file URLs. Word/turn references come from the official
+`ICSI_core_NXT.zip` core annotations (direct download from Edinburgh).
+Transcript times are on the interaction-mix clock — verified: the latest word
+end sits just inside each meeting's audio duration. ICSI headset channel
+letters map to `SPEAKER_<letter>` exactly like the AMI path.
 
 ## What is verified where
 
 - **Linux CI / repo sandbox (this PR):** fixture generation and `--check`, the
   full unit suite (`test/scripts/eval*.test.js`), the fixture eval end-to-end,
-  and the AMI path through download → hash verification → extraction →
+  and the AMI + ICSI paths through download → hash verification → extraction →
   reference parsing → self-scoring + noise scoring.
 - **Deferred (needs macOS/darwin app resources or the real model stack):**
   running whisper.cpp/sherpa-onnx inside Gransper against this harness and
@@ -165,11 +201,28 @@ different corpus):
 
 | Component | License | Basis |
 |---|---|---|
-| AMI Meeting Corpus audio + annotations | CC BY 4.0 | Official AMI license file bundled in `ami_public_manual_1.6.2.zip`; only 2 meeting excerpts are downloaded, never redistributed in-repo |
+| AMI Meeting Corpus audio + annotations | CC BY 4.0 | `LICENCE.txt` inside `ami_public_manual_1.6.2.zip` (verified on the pinned download, sha256 `b56e5bab…`) and the official corpus site https://groups.inf.ed.ac.uk/ami/ — 12 meeting excerpts are downloaded, never redistributed in-repo |
+| ICSI Meeting Corpus audio + annotations | CC BY 4.0 | Official distributor licence page https://groups.inf.ed.ac.uk/ami/icsi/license.shtml ("The ICSI corpus and its annotations are released under the Creative Commons Attribution 4.0 license agreement"), the download page (https://groups.inf.ed.ac.uk/ami/icsi/download/), and the `LICENCE.txt` inside the pinned `ICSI_core_NXT.zip` — 3 meeting excerpts are downloaded, never redistributed in-repo |
 | Synthetic fixtures | project license | Generated in-repo by `lib/fixtures.js` from tone synthesis; no third-party audio, voice, or TTS |
 | Harness code | project license | Original, Node stdlib only (no new dependencies) |
 
-The AMI corpus official site (https://groups.inf.ed.ac.uk/ami/) distributes the
-corpus under CC BY 4.0; the annotations archive carries the license text
-internally. Downloaded artifacts live under `eval/data/` which is
-`.gitignore`d — the repo never redistributes corpus audio.
+Downloaded artifacts live under `eval/data/` which is `.gitignore`d — the repo
+never redistributes corpus audio.
+
+### Far-field round: candidate corpus verdicts (checked 2026-12-05)
+
+Verdicts for corpora under consideration for far-field evaluation; none are
+wired into the harness yet.
+
+| Corpus | License | Access | CI-time download | Redistribution | Sources |
+|---|---|---|---|---|---|
+| AMI Meeting Corpus (far-field array audio) | CC BY 4.0 | Open download from the Edinburgh mirror | Yes — static per-meeting URLs on the official mirror (verified this session for headset mixes; array mixes live under the same mirror path, to be pinned when wired) | Permitted with attribution and license notice | https://groups.inf.ed.ac.uk/ami/ , bundled `LICENCE.txt` in `ami_public_manual_1.6.2.zip` |
+| ICSI Meeting Corpus | CC BY 4.0 | Official Edinburgh distribution is open but its audio uses an interactive form; the public HF mirror `aaronyee/icsi-meeting-corpus` (unmodified copy of release 1.0) allows anonymous direct download | Yes — via the HF mirror with SHA-256 pins | Permitted with attribution; keep upstream `LICENCE.txt`/`CCBY4.0.txt` | https://groups.inf.ed.ac.uk/ami/icsi/license.shtml, https://groups.inf.ed.ac.uk/ami/icsi/download/, https://huggingface.co/datasets/aaronyee/icsi-meeting-corpus |
+| DiPCo (Dinner Party Corpus, Amazon/JHU) | CDLA-Permissive 1.0 | Open download, no registration | Yes — Zenodo record 8122551 serves files directly | Permitted under CDLA-Permissive (retain notices, no endorsement) | https://zenodo.org/records/8122551, https://www.amazon.science/publications/dipco-dinner-party-corpus |
+| AliMeeting (M2MeT, Alibaba) | CC BY-SA 4.0 (share-alike applies to adaptations) | Open download from OpenSLR SLR119, no registration | Yes — direct Alibaba OSS links (train far-field archive is 73 GB) | Permitted with attribution; adaptations under the same license | https://www.openslr.org/119/, https://www.openslr.org/resources/119/info.txt |
+
+Notes: all four permit CI-time download and in-repo reference derivation as
+this harness uses them (audio gitignored, only derived evaluation scores
+committed). AliMeeting is Mandarin, so it needs a Mandarin-capable model
+configuration before it is useful for Gransper's English-focused round-2
+benchmarks; DiPCo is far-field English and the natural next addition.
