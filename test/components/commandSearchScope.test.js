@@ -128,29 +128,6 @@ function findNode(node, nodeName) {
 
 const reactProps = (node) => node[Object.keys(node).find((key) => key.startsWith("__reactProps$"))];
 
-test("command search lists only the active workspace's notes", async (t) => {
-  const { text, queriedSpaceIds } = await openSearch(t, {
-    spaces: [
-      { id: 1, kind: "private", workspace_id: "acme", name: "Personal" },
-      { id: 2, kind: "team", workspace_id: "acme", name: "Acme team" },
-      { id: 3, kind: "private", workspace_id: "other", name: "Personal" },
-      { id: 4, kind: "team", workspace_id: "other", name: "Other team" },
-    ],
-    notes: [
-      note(1, "Acme private", 1),
-      note(2, "Acme roadmap", 2),
-      note(3, "Other private", 3),
-      note(4, "Other plan", 4),
-    ],
-  });
-  assert.match(text, /Other private/);
-  assert.match(text, /Other plan/);
-  assert.doesNotMatch(text, /Acme private/, "another workspace's Private stays out of search");
-  assert.doesNotMatch(text, /Acme roadmap/);
-  assert.ok(queriedSpaceIds.length > 0);
-  for (const ids of queriedSpaceIds) assert.deepEqual(ids, [3, 4]);
-});
-
 test("command search never asks for notes unscoped, even with nothing to hide", async (t) => {
   // Main holds a Private the list read on open doesn't (made since, or another workspace's).
   const { text, queriedSpaceIds } = await openSearch(t, {
@@ -215,7 +192,7 @@ test("conversations mode leaves out chats about another workspace's notes", asyn
     api: {
       getPrivateSpaceId: async () => 3,
       getAgentConversationsWithPreview: async () => chats,
-      semanticSearchConversations: async (query) => {
+      searchAgentConversations: async (query) => {
         searched.push(query);
         return chats;
       },

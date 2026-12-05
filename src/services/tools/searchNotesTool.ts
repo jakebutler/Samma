@@ -42,8 +42,8 @@ export function createSearchNotesTool(options: SearchToolOptions): ToolDefinitio
   return {
     name: "search_notes",
     description: fixedScope
-      ? "Search the notes in the folder or space the user is currently viewing, using semantic search. Understands meaning and context, not just keywords. Returns matching notes with title, date, relevance score, space, and a preview of content."
-      : "Search the user's notes using semantic search. Understands meaning and context, not just keywords. Searches every space the user can access by default; pass space to search within a single space. Returns matching notes with title, date, relevance score, space, and a preview of content.",
+      ? "Search the notes in the folder or space the user is currently viewing by keyword. Returns matching notes with title, date, space, and a preview of content."
+      : "Search the user's notes by keyword. Searches every space the user can access by default; pass space to search within a single space. Returns matching notes with title, date, space, and a preview of content.",
     parameters: {
       type: "object",
       properties: {
@@ -110,25 +110,12 @@ export function createSearchNotesTool(options: SearchToolOptions): ToolDefinitio
         ),
         privateWorkspaceId,
       };
-      // Keep main's cloud → semantic → keyword order. Folder filtering remains local-only.
+      // Keep main's cloud → keyword order. Folder filtering remains local-only.
       const strategies: Array<() => Promise<ToolResult>> = [
         () =>
           executeLocalSearch(
             query,
             limit,
-            true,
-            space,
-            spaces,
-            searchSpaceIds,
-            folderId,
-            isCurrent,
-            options.protectNotes
-          ),
-        () =>
-          executeLocalSearch(
-            query,
-            limit,
-            false,
             space,
             spaces,
             searchSpaceIds,
@@ -197,21 +184,15 @@ function spacesToSearch(
   return [space.id];
 }
 
-function summaryText(
-  count: number,
-  query: string,
-  space: SpaceItem | undefined,
-  semantic: boolean
-): string {
+function summaryText(count: number, query: string, space: SpaceItem | undefined): string {
   const scope = space ? ` in ${space.name}` : "";
   if (count === 0) return `No notes found for "${query}"${scope}`;
-  return `Found ${count} note${count === 1 ? "" : "s"} for "${query}"${scope}${semantic ? " (semantic search)" : ""}`;
+  return `Found ${count} note${count === 1 ? "" : "s"} for "${query}"${scope}`;
 }
 
 async function executeLocalSearch(
   query: string,
   limit: number,
-  semantic: boolean,
   space: SpaceItem | undefined,
   spaces: SpaceItem[],
   spaceIds: number[],
@@ -219,9 +200,7 @@ async function executeLocalSearch(
   isCurrent: () => boolean,
   protectNotes?: NoteScope["protectNotes"]
 ): Promise<ToolResult> {
-  const notes = semantic
-    ? await window.electronAPI.semanticSearchNotes(query, limit, null, folderId, spaceIds)
-    : await window.electronAPI.searchNotes(query, limit, null, folderId, spaceIds);
+  const notes = await window.electronAPI.searchNotes(query, limit, null, folderId, spaceIds);
 
   if (!isCurrent()) return CANCELLED_SEARCH;
   const spaceNameById = new Map(spaces.map((s) => [s.id, s.name]));
@@ -243,7 +222,7 @@ async function executeLocalSearch(
   return {
     success: true,
     data: results,
-    displayText: summaryText(results.length, query, space, semantic),
+    displayText: summaryText(results.length, query, space),
   };
 }
 
@@ -334,6 +313,6 @@ async function executeCloudSearch(
   return {
     success: true,
     data: results,
-    displayText: summaryText(results.length, query, space, true),
+    displayText: summaryText(results.length, query, space),
   };
 }

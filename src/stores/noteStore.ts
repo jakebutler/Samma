@@ -2,7 +2,6 @@ import { forgetHeldSpaces, isSpaceHeld } from "../lib/heldSpaceDeletes";
 import { forgetHeldTeams } from "../lib/heldTeamDeletes";
 import { create } from "zustand";
 import logger from "../utils/logger";
-import { syncService } from "../services/SyncService.js";
 import {
   recordNoteCreateAttempts,
   resolveRendererCloudNoteCreateBatch,
@@ -115,16 +114,6 @@ const useNoteStore = create<NoteState>()(() => ({
   shareByCloudId: new Map<string, NoteShareCacheEntry>(),
   noteConflicts: readNoteConflicts(),
 }));
-
-// Drive SyncService's faster pull off the open note. Keyed on activeNoteId (not
-// just open/closed) so switching notes also refreshes, and so account-reset
-// teardown that clears it via setState stops the fast pull too.
-let syncedActiveNoteId: number | null = null;
-useNoteStore.subscribe((state) => {
-  if (state.activeNoteId === syncedActiveNoteId) return;
-  syncedActiveNoteId = state.activeNoteId;
-  syncService.setNoteOpen(state.activeNoteId != null);
-});
 
 // Keeps the open note and container inside the active workspace (rules in
 // decideNoteWorkspaceScope). Leaving a hidden note takes two writes, and the
@@ -447,15 +436,6 @@ function ensureIpcListeners() {
         if (previous && noteContainerKey(previous) !== noteContainerKey(note)) {
           loadFolders();
         }
-        // Sharing is per-note consent, and so is team-space membership: edits
-        // to a shared or team note must reach the cloud promptly even when
-        // the global backup toggle is off (teammates poll for them). A note
-        // that just LEFT a team also pushes promptly — the server row stays
-        // visible to teammates until its scope retraction lands (D6).
-        const spaceKind = useNoteStore.getState().spaces.find((s) => s.id === note.space_id)?.kind;
-        if (note.is_shared || spaceKind === "team" || (note.left_team && note.cloud_id)) {
-          syncService.debouncedPush("note", note.id);
-        }
       }
     });
     if (typeof dispose === "function") {
@@ -467,9 +447,6 @@ function ensureIpcListeners() {
     const dispose = window.electronAPI.onNoteDeleted(({ id }) => {
       removeNote(id);
       loadFolders();
-      // Push the tombstone right away so a shared link stops serving now,
-      // not at the next ambient pass ("manual" bypasses the throttle).
-      syncService.requestSyncAll("manual");
     });
     if (typeof dispose === "function") {
       disposers.push(dispose);
@@ -690,9 +667,6 @@ export function subscribeMeetingNotificationFolders(): (() => void) | undefined 
   return window.electronAPI.onMeetingNotificationFolderCreated?.(async ({ folderId }) => {
     try {
       const folders = await loadFolders();
-      if (folders.some((folder) => folder.id === folderId)) {
-        syncService.debouncedPush("folder", folderId);
-      }
     } catch {
       /* Startup loading and pending SQLite rows recover a lost hint. */
     }
@@ -1199,7 +1173,6 @@ export async function createFolder(
   const result = await window.electronAPI.createFolder(name, spaceId, undefined, parentFolderId);
   if (result.success && result.folder) {
     await loadFolders();
-    syncService.debouncedPush("folder", result.folder.id);
   }
   return result;
 }
@@ -1211,7 +1184,6 @@ export async function renameFolder(
   const result = await window.electronAPI.renameFolder(id, name);
   if (result.success) {
     await loadFolders();
-    syncService.debouncedPush("folder", id);
   }
   return result;
 }
@@ -1224,7 +1196,6 @@ export async function setFolderParent(
   const result = await window.electronAPI.setFolderParent(id, parentFolderId);
   if (result.success) {
     await loadFolders();
-    syncService.debouncedPush("folder", id);
   }
   return result;
 }
@@ -1289,7 +1260,6 @@ export async function deleteFolder(id: number): Promise<{ success: boolean; erro
     }
   }
   await loadFolders();
-  syncService.requestSyncAll("manual");
   return result;
 }
 
@@ -1322,7 +1292,6 @@ export async function moveFolderToSpace(
   ) {
     useNoteStore.setState({ activeContext: { spaceId, folderId: activeContext.folderId } });
   }
-  syncService.requestSyncAll("manual");
   return result;
 }
 
@@ -1475,113 +1444,6 @@ export function useActiveNote(): NoteItem | null {
   return useNoteStore((state) =>
     state.activeNoteId != null ? findNoteInState(state, state.activeNoteId) : null
   );
-}
-
-export function useMigration(): { total: number; done: number } | null {
-  return useNoteStore((state) => state.migration);
-}
-
-export async function startMigration(): Promise<void> {
-  if (!syncService.canSync()) return;
-  const authGeneration = getValidatedAuthGeneration();
-  if (authGeneration == null) return;
-  const gen = ++migrationGeneration;
-  const accountGen = accountGeneration;
-  const requestStillCurrent = (): boolean =>
-    accountGen === accountGeneration && getValidatedAuthGeneration() === authGeneration;
-  const allNotes = (await window.electronAPI.getNotes(null, 9999, null)) ?? [];
-  await assertAuthGenerationCurrent(authGeneration);
-  const spaces = (await window.electronAPI.getSpaces?.()) ?? [];
-  await assertAuthGenerationCurrent(authGeneration);
-  if (gen !== migrationGeneration || !requestStillCurrent() || !syncService.canSync()) return;
-  // Private notes follow Backup consent. Team notes must carry their cloud
-  // scope so this upload sweep cannot file them as personal notes.
-  const teamScopes = new Map(
-    readTeamSpacesCapability()
-      ? spaces
-          .filter((s) => s.kind === "team" && s.cloud_space_id)
-          .map((s) => [s.id, { workspace_id: s.workspace_id, space_id: s.cloud_space_id }])
-      : []
-  );
-  const privateScopes = new Map(
-    spaces
-      .filter((space) => space.kind === "private")
-      .map((space) => [space.id, { private_workspace_id: space.workspace_id ?? null }])
-  );
-  const unsynced = allNotes.filter(
-    (note) => !note.cloud_id && (privateScopes.has(note.space_id) || teamScopes.has(note.space_id))
-  );
-  if (unsynced.length === 0) return;
-
-  useNoteStore.setState({ migration: { total: unsynced.length, done: 0 } });
-
-  const { NotesService } = await import("../services/NotesService.js");
-  const CHUNK_SIZE = 50;
-
-  for (let i = 0; i < unsynced.length; i += CHUNK_SIZE) {
-    if (gen !== migrationGeneration || !requestStillCurrent() || !syncService.canSync()) break;
-    const chunk = unsynced.slice(i, i + CHUNK_SIZE);
-    try {
-      const recorded = await recordNoteCreateAttempts(
-        chunk.map((n) => n.client_note_id),
-        authGeneration
-      );
-      await assertAuthGenerationCurrent(authGeneration);
-      const sendable = chunk.filter((n) => recorded.has(n.client_note_id));
-      if (sendable.length === 0) continue;
-      if (gen !== migrationGeneration || !requestStillCurrent() || !syncService.canSync()) break;
-      const { created } = await NotesService.batchCreate(
-        sendable.map((n) => ({
-          client_note_id: n.client_note_id,
-          title: n.title,
-          content: n.content,
-          enhanced_content: n.enhanced_content,
-          enhancement_prompt: n.enhancement_prompt,
-          enhancement_template_id: n.enhancement_template_id,
-          enhanced_at_content_hash: n.enhanced_at_content_hash,
-          note_type: n.note_type,
-          source_file: n.source_file,
-          audio_duration_seconds: n.audio_duration_seconds,
-          created_at: n.created_at,
-          updated_at: n.updated_at,
-          ...(teamScopes.get(n.space_id) ?? privateScopes.get(n.space_id)),
-        })),
-        authGeneration
-      );
-      // A reset may invalidate the UI migration while the POST is in flight.
-      // Still run every response through the atomic identity/snapshot guard so
-      // a purged fork is untouched and its proven cloud orphan is cleaned up.
-      await resolveRendererCloudNoteCreateBatch(
-        sendable,
-        created,
-        (cloudId) => NotesService.delete(cloudId, authGeneration),
-        // Migration POSTs intentionally omit transcript/diarization fields
-        // and folder mapping. Adopt the id/base but leave the row pending so
-        // SyncService follows with the complete PATCH.
-        {
-          settleIfUnchanged: false,
-          expectedAuthGeneration: authGeneration,
-          // Starting a newer migration supersedes only this run's progress.
-          // Both runs target the same account and idempotent cloud identity;
-          // only an account reset makes the response an orphan to delete.
-          requestStillCurrent,
-        }
-      );
-      if (gen !== migrationGeneration) return;
-      useNoteStore.setState((s) => ({
-        migration: s.migration
-          ? {
-              total: s.migration.total,
-              done: Math.min(s.migration.done + chunk.length, s.migration.total),
-            }
-          : null,
-      }));
-    } catch (err) {
-      console.error("Migration chunk failed:", err);
-    }
-  }
-
-  if (gen === migrationGeneration) useNoteStore.setState({ migration: null });
 }
 
 export function setNoteConflict(clientNoteId: string, cloudNote: CloudNote): void {

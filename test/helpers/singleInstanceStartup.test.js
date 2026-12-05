@@ -16,6 +16,12 @@ function runStartup({ lockAvailable, hidden }) {
     getPath: () => "/fixture/user-data",
     setPath() {},
     setDesktopName() {},
+    isDefaultProtocolClient: () => false,
+    setAsDefaultProtocolClient: () => {
+      events.push(["protocol"]);
+      return true;
+    },
+    getName: () => "Gransper",
     requestSingleInstanceLock: () => {
       events.push(["lock"]);
       return lockAvailable;
@@ -32,15 +38,7 @@ function runStartup({ lockAvailable, hidden }) {
     http: {},
     tls: { getCACertificates: () => [] },
     dotenv: { config: () => ({}) },
-    "./src/helpers/xwayland": {
-      XWAYLAND_FLAG: "--ozone-platform=x11",
-      shouldForceXWayland: () => false,
-    },
     "./src/helpers/hotkeyRepeatGate": { createHotkeyRepeatGate() {} },
-    "./src/helpers/linuxGpuCompositing": { shouldDisableGpuCompositing: () => false },
-    "./src/helpers/linuxUrlSchemeHandler": {
-      registerLinuxUrlSchemeHandler: () => ({ registered: true }),
-    },
   };
   const context = {
     require: (name) => {
@@ -54,7 +52,7 @@ function runStartup({ lockAvailable, hidden }) {
     __dirname: path.dirname(mainPath),
     __filename: mainPath,
     process: {
-      platform: "linux",
+      platform: "darwin",
       execPath: "/fixture/open-whispr",
       argv: ["/fixture/open-whispr", ...(hidden ? ["--hidden"] : []), "fixture-private-arg"],
       env: { OPENWHISPR_CHANNEL: "production" },
@@ -77,16 +75,20 @@ for (const hidden of [false, true]) {
     const events = runStartup({ lockAvailable: false, hidden });
     assert.deepEqual(
       events.map(([event]) => event),
-      ["lock", "warn", "exit"]
+      ["protocol", "lock", "warn", "exit"]
     );
-    assert.match(events[1][1], /single-instance lock/i);
-    assert.match(events[1][1], /another.*instance.*may/i);
-    assert.equal(events[2][1], 0);
+    assert.match(events[2][1], /single-instance lock/i);
+    assert.match(events[2][1], /another.*instance.*may/i);
+    assert.equal(events[3][1], 0);
     assert.ok(!JSON.stringify(events).includes("fixture-private-arg"));
     assert.ok(!JSON.stringify(events).includes("/fixture/user-data"));
   });
 }
 
 test("successful single-instance lock continues startup without failure logging", () => {
-  assert.deepEqual(runStartup({ lockAvailable: true, hidden: true }), [["lock"], ["continue"]]);
+  assert.deepEqual(runStartup({ lockAvailable: true, hidden: true }), [
+    ["protocol"],
+    ["lock"],
+    ["continue"],
+  ]);
 });

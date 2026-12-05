@@ -40,9 +40,6 @@ test("safe assistant edits and atomic Undo", async (t) => {
     },
   });
   const vite = await createRendererServer(t);
-  const { syncService } = await vite.ssrLoadModule("/services/SyncService.ts");
-  const pushes = [];
-  t.mock.method(syncService, "debouncedPush", (...args) => pushes.push(args));
   const { createUpdateNoteTool } = await vite.ssrLoadModule("/services/tools/updateNoteTool.ts");
   // Made for each edit, as a turn makes it: its scope is the Private of whoever is signed in.
   const updateNoteTool = () => createUpdateNoteTool({ spaceIds: [database.getPrivateSpaceId()] });
@@ -280,15 +277,13 @@ test("safe assistant edits and atomic Undo", async (t) => {
     assert.equal(tokenFor(note.id), undefined);
   });
 
-  await t.test("failed save rolls back and cannot create recovery or sync", async () => {
+  await t.test("failed save rolls back and cannot create recovery", async () => {
     const note = fresh();
-    const before = pushes.length;
     const stub = t.mock.method(database, "updateNote", () => ({ success: false }));
     const result = await edit(note, { title: "Failed" });
     stub.mock.restore();
     assert.equal(result.success, false);
     assert.equal(tokenFor(note.id), undefined);
-    assert.equal(pushes.length, before);
     assert.equal(database.getNote(note.id).title, note.title);
   });
 

@@ -1,43 +1,13 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { SpacesService } from "../services/SpacesService";
-import {
-  fetchCachedSpaceRoster,
-  readSpaceRosterVersion,
-  subscribeSpaceRoster,
-} from "../lib/spaceRosterCache";
+// Local-only fork: space rosters were the cloud workspace's member list. With
+// no account there is no roster — every query resolves to null, which the
+// consumers already render as "no member names to show".
 import type { TeamMember } from "../types/electron";
 
-export function fetchSpaceRoster(cloudSpaceId: string): Promise<TeamMember[]> {
-  return fetchCachedSpaceRoster(cloudSpaceId, () => SpacesService.listMembers(cloudSpaceId));
+/** No shared space exists to fetch a roster for. */
+export function fetchSpaceRoster(_cloudSpaceId: string): Promise<TeamMember[]> {
+  return Promise.resolve([]);
 }
 
-export function useSpaceRoster(cloudSpaceId: string | null): Map<string, TeamMember> | null {
-  const [membersById, setMembersById] = useState<Map<string, TeamMember> | null>(null);
-  const subscribe = useCallback(
-    (listener: () => void) =>
-      cloudSpaceId ? subscribeSpaceRoster(cloudSpaceId, listener) : () => {},
-    [cloudSpaceId]
-  );
-  const getVersion = useCallback(() => readSpaceRosterVersion(cloudSpaceId), [cloudSpaceId]);
-  const version = useSyncExternalStore(subscribe, getVersion, getVersion);
-
-  useEffect(() => {
-    if (!cloudSpaceId) {
-      setMembersById(null);
-      return;
-    }
-    let stale = false;
-    fetchSpaceRoster(cloudSpaceId)
-      .then((members) => {
-        if (!stale) setMembersById(new Map(members.map((m) => [m.user_id, m])));
-      })
-      .catch(() => {
-        if (!stale) setMembersById(null);
-      });
-    return () => {
-      stale = true;
-    };
-  }, [cloudSpaceId, version]);
-
-  return membersById;
+export function useSpaceRoster(_cloudSpaceId: string | null): Map<string, TeamMember> | null {
+  return null;
 }

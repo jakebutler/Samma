@@ -229,7 +229,7 @@ export default function CommandSearch({
       searchTimerRef.current = setTimeout(async () => {
         try {
           const r = await conversationsInScope((scopeSpaceIds) =>
-            window.electronAPI?.semanticSearchConversations?.(query, 20, scopeSpaceIds)
+            window.electronAPI?.searchAgentConversations?.(query, 20, scopeSpaceIds)
           );
           if (searchVersionRef.current === version && r) setConversations(r);
         } catch {

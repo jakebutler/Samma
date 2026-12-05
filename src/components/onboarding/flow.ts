@@ -91,32 +91,11 @@ export interface OnboardingSession {
 }
 
 export interface OnboardingRouteContext {
-  authPath: OnboardingAuthPath;
   setupMode: OnboardingSetupMode;
   agentAllowed: boolean;
-  /**
-   * Org-required local models are missing on disk. Inserts the blocking
-   * "required-models" step right after auth — account path only, since guests
-   * never fetch a policy. Callers latch this once the step is entered so a
-   * mid-download policy refresh can't yank the step from under the user.
-   */
-  requiredModelsPending?: boolean;
   /** A confirmed Enterprise workspace is already provisioned outside onboarding. */
   skipSetupChoice?: boolean;
 }
-
-// Dictation first, then Notes (the meeting recorder and its calendar
-// connections), then the assistant: the assistant demo suggests meeting times
-// from whatever calendar the Notes step connected.
-const ACCOUNT_ROUTE: OnboardingStepId[] = [
-  "auth",
-  "permissions",
-  "languages",
-  "use-cases",
-  "dictation-hotkey",
-  "dictation-demo",
-  "notes",
-];
 
 const SETUP_ROUTES: Record<Exclude<OnboardingSetupMode, null | "cloud">, OnboardingStepId[]> = {
   byok: ["byok-dictation", "byok-assistant"],
@@ -159,7 +138,6 @@ export function shouldInitializeMacAccessibilityFeatures(stepId: OnboardingStepI
  * counter on.
  */
 export const COMPACT_STEPS: ReadonlySet<OnboardingStepId> = new Set<OnboardingStepId>([
-  "auth",
   "permissions",
 ]);
 
@@ -210,9 +188,9 @@ export function createOnboardingResumeState(): OnboardingResumeState {
 export function createOnboardingSession(): OnboardingSession {
   return {
     version: ONBOARDING_FLOW_VERSION,
-    currentStepId: "auth",
+    currentStepId: "permissions",
     history: [],
-    authPath: null,
+    authPath: "guest",
     setupMode: null,
     selfHostedRequested: false,
     screenContextRequested: false,
@@ -237,28 +215,16 @@ export function resetOnboardingProgress(storage: OnboardingStorage): void {
 }
 
 export function getOnboardingRoute(context: OnboardingRouteContext): OnboardingStepId[] {
-  if (context.authPath === null) return ["auth"];
-
-  const setupChoice = context.skipSetupChoice ? [] : (["setup-choice"] as OnboardingStepId[]);
-
-  const route =
-    context.authPath === "guest"
-      ? // Guests still need the permission grants and a hotkey they have seen:
-        // finalizeOnboarding registers dictationHotkey either way, and skipping
-        // these steps shipped users who neither granted the mic nor knew their
-        // trigger key.
-        (["auth", "permissions", "dictation-hotkey", "setup-choice"] as OnboardingStepId[])
-      : [
-          ...ACCOUNT_ROUTE,
-          ...(context.agentAllowed
-            ? (["assistant-hotkey", "assistant-demo"] as OnboardingStepId[])
-            : []),
-          ...setupChoice,
-        ];
-
-  if (context.requiredModelsPending && context.authPath === "account") {
-    route.splice(route.indexOf("auth") + 1, 0, "required-models");
-  }
+  // Accounts are deleted outright in this fork: every launch is a guest
+  // session, so the auth step exists on no route. Legacy sessions saved on it
+  // (or on steps removed from the guest route) reconcile onto the nearest
+  // surviving step via reconcileStepWithRoute.
+  const route = [
+    "permissions",
+    "dictation-hotkey",
+    ...(context.agentAllowed ? (["assistant-hotkey", "assistant-demo"] as OnboardingStepId[]) : []),
+    ...(context.skipSetupChoice ? [] : (["setup-choice"] as OnboardingStepId[])),
+  ] as OnboardingStepId[];
 
   if (context.setupMode && context.setupMode !== "cloud") {
     route.push(

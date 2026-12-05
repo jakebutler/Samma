@@ -56,6 +56,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -90,263 +91,6 @@ jobs:
           # a skipped DB test here means the rebuild step above is gone: fail instead
           REQUIRE_DB_TESTS: "1"
 
-  build-linux:
-    # Surface packaging failures while tests run; Desktop CI still requires both.
-    needs: changes
-    if: >-
-      needs.changes.outputs.desktop == 'true' &&
-      (github.event_name != 'pull_request' ||
-      (github.base_ref == 'main' && needs.changes.outputs.build == 'true'))
-    # SQLite is compiled here and links the runner's glibc: on 24.04 or later it
-    # needs GLIBC_2.38 and the app no longer starts on Ubuntu 22.04 (#3114). The
-    # 26.04 runner's amd64v3 loader also cannot run the older-CPU checks.
-    runs-on: ubuntu-22.04
-    env:
-      # SQLite is loaded before windows open, including on CPUs without AVX2 (#3038).
-      CFLAGS: "-march=x86-64 -mtune=generic"
-      CXXFLAGS: "-march=x86-64 -mtune=generic"
-      # gcc 11 and 12 on this runner reject Electron 43's V8 headers; clang 15 ships with it.
-      CC: clang-15
-      CXX: clang++-15
-      OPENWHISPR_VERIFY_SQLITE_BASELINE: "1"
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-          cache: "npm"
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Install platform-specific native binaries
-        run: npm install @rollup/rollup-linux-x64-gnu lightningcss-linux-x64-gnu @tailwindcss/oxide-linux-x64-gnu --no-save
-
-      - name: Cache native binaries
-        uses: actions/cache@v4
-        with:
-          path: resources/bin
-          key: linux-x64-bin-${{ hashFiles('scripts/download-*.js', 'src/helpers/*CppRelease.js') }}
-
-      - name: Download whisper.cpp binaries
-        run: node scripts/download-whisper-cpp.js --current
-        env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
-
-      - name: Download llama-server binaries
-        run: node scripts/download-llama-server.js --current
-        env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
-
-      - name: Download sherpa-onnx binaries
-        run: node scripts/download-sherpa-onnx.js --current
-        env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
-
-      - name: Download yt-dlp binary
-        run: node scripts/download-yt-dlp.js --current
-
-      - name: Download Qdrant binary
-        run: node scripts/download-qdrant.js --current
-        env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
-
-      - name: Download meeting AEC helper
-        run: node scripts/download-meeting-aec-helper.js --current
-        env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
-
-      - name: Cache Electron
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/electron
-          key: linux-electron-${{ hashFiles('package-lock.json') }}
-          restore-keys: linux-electron-
-
-      - name: Install Linux build and packaging dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y rpm libx11-dev libxtst-dev libatspi2.0-dev libglib2.0-dev libpipewire-0.3-dev pkg-config libgtk-3-0 libnss3 libasound2
-
-      - name: Install current QEMU for SQLite CPU checks
-        # Jammy's QEMU 6.2 misexecutes Electron's JavaScript. Copy only a static
-        # emulator so the app keeps the older build host's glibc baseline.
-        run: |
-          qemu_dir="$RUNNER_TEMP/sqlite-qemu"
-          mkdir -p "$qemu_dir"
-          docker run --rm -v "$qemu_dir:/output" debian:trixie-slim sh -ec '
-            apt-get update
-            cd /tmp
-            apt-get download qemu-user
-            dpkg-deb --extract qemu-user_*.deb /tmp/qemu
-            cp /tmp/qemu/usr/bin/qemu-x86_64 /output/qemu-x86_64
-          '
-          "$qemu_dir/qemu-x86_64" --version
-          echo "$qemu_dir" >> "$GITHUB_PATH"
-
-      - name: Create runtime env
-        run: |
-          echo "GOOGLE_CALENDAR_CLIENT_ID=${{ secrets.GOOGLE_CALENDAR_CLIENT_ID }}" >> .env
-          echo "GOOGLE_CALENDAR_CLIENT_SECRET=${{ secrets.GOOGLE_CALENDAR_CLIENT_SECRET }}" >> .env
-          echo "MICROSOFT_CALENDAR_CLIENT_ID=${{ secrets.MICROSOFT_CALENDAR_CLIENT_ID }}" >> .env
-          echo "SLACK_CLIENT_ID=${{ secrets.SLACK_CLIENT_ID }}" >> .env
-          echo "LINEAR_CLIENT_ID=${{ secrets.LINEAR_CLIENT_ID }}" >> .env
-          echo "SALESFORCE_CLIENT_ID=${{ secrets.SALESFORCE_CLIENT_ID }}" >> .env
-          echo "GITHUB_APP_CLIENT_ID=${{ secrets.GH_APP_CLIENT_ID }}" >> .env
-          echo "GITHUB_APP_SLUG=${{ secrets.GH_APP_SLUG }}" >> .env
-
-      - name: Verify PipeWire system audio helper build
-        run: |
-          npm run compile:linux-system-audio
-          # supportsNativeCapture reflects compile-time PipeWire linkage, so this passes on CI runners with no PipeWire daemon (where "ok" is false).
-          resources/bin/linux-system-audio-helper probe | grep '"supportsNativeCapture":true'
-
-      - name: Build Application
-        run: npm run build:linux -- --publish never
-        env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
-          # Forks and Dependabot get no GH_TOKEN; github.token can't read the private font release.
-          BRAND_FONTS_REQUIRED: ${{ secrets.GH_TOKEN && '1' || '0' }}
-          VITE_AUTH_URL: ${{ vars.VITE_AUTH_URL || 'https://auth.openwhispr.com' }}
-          VITE_OPENWHISPR_API_URL: ${{ vars.VITE_OPENWHISPR_API_URL }}
-          VITE_OPENWHISPR_OAUTH_CALLBACK_URL: ${{ vars.VITE_OPENWHISPR_OAUTH_CALLBACK_URL }}
-
-      - name: Upload Artifacts
-        if: github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v7
-        with:
-          name: linux-build
-          path: dist/
-          retention-days: 7
-
-  build-windows:
-    needs: quality
-    if: needs.quality.outputs.build == 'true'
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-          cache: "npm"
-
-      - name: Setup MSVC environment
-        uses: ilammy/msvc-dev-cmd@v1
-
-      - name: Install dependencies
-        run: npm ci
-
-      # The release pins the catalog on this platform too, and starts with this check.
-      - name: Check the bundled model catalog on a Windows checkout
-        run: node scripts/sync-model-registry.mjs --check
-
-      - name: Verify Windows Authenticode checks
-        run: node --test test/scripts/afterSign.test.js
-
-      - name: Verify Windows hotwords file ACLs
-        # Match the powershell.exe subprocess so it inherits compatible module paths.
-        shell: powershell
-        run: >-
-          node --import tsx --test --test-name-pattern="current-user-only ACL"
-          test/helpers/parakeetWsStartup.test.js
-
-      - name: Install platform-specific native binaries
-        run: npm install @rollup/rollup-win32-x64-msvc lightningcss-win32-x64-msvc @tailwindcss/oxide-win32-x64-msvc --no-save
-
-      - name: Cache native binaries
-        uses: actions/cache@v4
-        with:
-          path: resources/bin
-          # Native helper sources are in the key so source changes cannot
-          # restore stale helper binaries from the cache.
-          key: windows-x64-bin-${{ hashFiles('scripts/download-*.js', 'src/helpers/*CppRelease.js', 'resources/windows-system-audio-helper.c', 'resources/windows-mic-listener.c') }}
-
-      - name: Download whisper.cpp binaries
-        run: node scripts/download-whisper-cpp.js --current
-        env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
-
-      - name: Download llama-server binaries
-        run: node scripts/download-llama-server.js --current
-        env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
-
-      - name: Download sherpa-onnx binaries
-        run: node scripts/download-sherpa-onnx.js --current
-        env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
-
-      - name: Download yt-dlp binary
-        run: node scripts/download-yt-dlp.js --current
-
-      - name: Download Qdrant binary
-        run: node scripts/download-qdrant.js --current
-        env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
-
-      - name: Download meeting AEC helper
-        run: node scripts/download-meeting-aec-helper.js --current
-        env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
-
-      - name: Download windows-fast-paste.exe
-        run: node scripts/download-windows-fast-paste.js
-        env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
-
-      - name: Compile windows-mic-listener.exe
-        shell: cmd
-        run: |
-          if not exist resources\bin mkdir resources\bin
-          cl /O2 /nologo resources\windows-mic-listener.c /Fe:resources\bin\windows-mic-listener.exe ole32.lib oleaut32.lib
-
-      - name: Cache Electron
-        uses: actions/cache@v4
-        with:
-          path: ~/AppData/Local/electron/Cache
-          key: windows-electron-${{ hashFiles('package-lock.json') }}
-          restore-keys: windows-electron-
-
-      - name: Create runtime env
-        shell: bash
-        run: |
-          echo "GOOGLE_CALENDAR_CLIENT_ID=${{ secrets.GOOGLE_CALENDAR_CLIENT_ID }}" >> .env
-          echo "GOOGLE_CALENDAR_CLIENT_SECRET=${{ secrets.GOOGLE_CALENDAR_CLIENT_SECRET }}" >> .env
-          echo "MICROSOFT_CALENDAR_CLIENT_ID=${{ secrets.MICROSOFT_CALENDAR_CLIENT_ID }}" >> .env
-          echo "SLACK_CLIENT_ID=${{ secrets.SLACK_CLIENT_ID }}" >> .env
-          echo "LINEAR_CLIENT_ID=${{ secrets.LINEAR_CLIENT_ID }}" >> .env
-          echo "SALESFORCE_CLIENT_ID=${{ secrets.SALESFORCE_CLIENT_ID }}" >> .env
-          echo "GITHUB_APP_CLIENT_ID=${{ secrets.GH_APP_CLIENT_ID }}" >> .env
-          echo "GITHUB_APP_SLUG=${{ secrets.GH_APP_SLUG }}" >> .env
-
-      - name: Build and Sign Application
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            npm run build:win -- --publish never --config electron-builder.unsigned-win.json
-          else
-            npm run build:win -- --publish never
-          fi
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
-          VITE_AUTH_URL: ${{ vars.VITE_AUTH_URL || 'https://auth.openwhispr.com' }}
-          VITE_OPENWHISPR_API_URL: ${{ vars.VITE_OPENWHISPR_API_URL }}
-          VITE_OPENWHISPR_OAUTH_CALLBACK_URL: ${{ vars.VITE_OPENWHISPR_OAUTH_CALLBACK_URL }}
-          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
-
-      - name: Upload Artifacts
-        if: github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v7
-        with:
-          name: windows-build
-          path: dist/
-          retention-days: 7
 
   build-macos:
     needs: quality
@@ -416,11 +160,6 @@ jobs:
       - name: Download yt-dlp binary
         run: node scripts/download-yt-dlp.js --current --platform darwin --arch ${{ matrix.arch }}
 
-      - name: Download Qdrant binary
-        run: node scripts/download-qdrant.js --current --platform darwin --arch ${{ matrix.arch }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
-
       - name: Download meeting AEC helper
         run: node scripts/download-meeting-aec-helper.js --current --platform darwin --arch ${{ matrix.arch }}
         env:
@@ -487,8 +226,8 @@ jobs:
 
       - name: Verify packaged macOS native binaries
         run: |
-          APP_PATH=$(ls -d dist/mac*/OpenWhispr.app | head -n1)
-          for bin in macos-audio-tap macos-globe-listener macos-fast-paste macos-mic-listener macos-calendar-listener macos-text-monitor macos-window-bounds macos-media-remote macos-managed-policy; do
+          APP_PATH=$(ls -d dist/mac*/Gransper.app | head -n1)
+          for bin in macos-audio-tap macos-globe-listener macos-fast-paste macos-mic-listener macos-calendar-listener macos-text-monitor macos-window-bounds macos-media-remote; do
             test -x "$APP_PATH/Contents/Resources/bin/$bin" || { echo "Missing in bundle: $bin"; exit 1; }
           done
           if [ "${{ matrix.arch }}" = "arm64" ]; then
@@ -515,7 +254,7 @@ jobs:
 
   desktop-status:
     name: Desktop CI
-    needs: [changes, quality, test, build-linux, build-windows, build-macos]
+    needs: [changes, quality, test, build-macos]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -528,8 +267,6 @@ jobs:
           QUALITY_RESULT: ${{ needs.quality.result }}
           TEST_RESULT: ${{ needs.test.result }}
           BUILD: ${{ needs.quality.outputs.build }}
-          LINUX_RESULT: ${{ needs.build-linux.result }}
-          WINDOWS_RESULT: ${{ needs.build-windows.result }}
           MACOS_RESULT: ${{ needs.build-macos.result }}
         run: |
           test "$CHANGES_RESULT" = success
@@ -537,8 +274,6 @@ jobs:
             test "$QUALITY_RESULT" = success
             test "$TEST_RESULT" = success
             if [ "$BUILD" = true ]; then
-              test "$LINUX_RESULT" = success
-              test "$WINDOWS_RESULT" = success
               test "$MACOS_RESULT" = success
             fi
           fi

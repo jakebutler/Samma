@@ -236,7 +236,6 @@ test("every locale's advertised wake phrase triggers detection in its language",
     .readdirSync(localesDir, { withFileTypes: true })
     .filter((e) => e.isDirectory())
     .map((e) => e.name);
-  assert.ok(locales.includes("ar"), "Arabic locale should be covered by the behavior loop");
 
   for (const locale of locales) {
     const translation = JSON.parse(

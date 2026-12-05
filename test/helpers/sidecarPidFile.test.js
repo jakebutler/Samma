@@ -26,10 +26,10 @@ function createUserDataDir(t) {
 test("an unreadable PID entry does not hide valid sidecar entries", (t) => {
   const pidDir = createUserDataDir(t);
   fs.mkdirSync(pidDir);
-  fs.writeFileSync(path.join(pidDir, "qdrant.pid"), "1234");
+  fs.writeFileSync(path.join(pidDir, "llama.pid"), "1234");
   fs.mkdirSync(path.join(pidDir, "broken.pid"));
 
-  assert.deepEqual(readAll(), [{ name: "qdrant", pid: 1234 }]);
+  assert.deepEqual(readAll(), [{ name: "llama", pid: 1234 }]);
 });
 
 test("an unreadable PID registry is treated as empty", (t) => {

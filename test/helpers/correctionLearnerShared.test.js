@@ -400,39 +400,6 @@ test("a capped prompt update cannot republish a departing account's Orukeet hint
   assert.deepEqual(hotwords(), ["SecondAccountWord"]);
 });
 
-test("initial account verification republishes a fresh shared hint snapshot", async (t) => {
-  const { hotwords } = setupOrukeet(t, null);
-  const { store, reconcileAccountScope, vite } = await loadDictionaryStore(
-    t,
-    { [ACCOUNT_SCOPE_USER_KEY]: null },
-    {
-      getSharedDictionary: async () => ({
-        entries: [{ word: "VerifiedName", cloudId: "verified", spaceId: null }],
-        hiddenIds: [],
-        meta: { paused: false, scopes: [{ space_id: null }] },
-      }),
-      getMovedDictionaryWords: async () => [],
-    }
-  );
-  const { useSharedDictionaryStore } = await vite.ssrLoadModule("/stores/sharedDictionaryStore.ts");
-  assert.equal(await useSharedDictionaryStore.getState().reload(), true);
-  assert.deepEqual(store.getState().sharedDictionaryHints.workspace, ["VerifiedName"]);
-  assert.deepEqual(hotwords(), []);
-
-  tokenState = { token: "first-verification-token", generation: 5 };
-  t.after(() => {
-    tokenState = { token: null, generation: 0 };
-  });
-  assert.deepEqual(await handlers.get("set-active-account-scope")({}, "first-account", 5), {
-    success: true,
-  });
-  assert.deepEqual(hotwords(), []);
-
-  await reconcileAccountScope("first-account", { verify: async () => {}, purge: async () => {} });
-  await new Promise(setImmediate);
-  assert.deepEqual(hotwords(), ["VerifiedName"]);
-});
-
 test("every dictionary write reloads Orukeet's hotwords in the background", async (t) => {
   const { ipc, databaseManager } = setupOrukeet(t);
   const refresh = t.mock.method(ipc.parakeetManager, "refreshHotwordsSoon", () => {});

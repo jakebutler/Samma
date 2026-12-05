@@ -116,37 +116,6 @@ async function loadCleanupManager(t) {
   };
 }
 
-test("personal STT with optional managed cleanup sends the verbatim text to Bedrock", async (t) => {
-  const { manager, window, vite, setSettings, usePolicyStore } = await loadCleanupManager(t);
-  const {
-    assemblyAiPolicy,
-    loadAssemblyAiDictationCatalog,
-    setManagedBedrockCleanup,
-  } = require("./harness/policyFixtures");
-  await loadAssemblyAiDictationCatalog(vite);
-  usePolicyStore.setState(assemblyAiPolicy(true, true));
-  await setManagedBedrockCleanup(vite, "managed_default");
-  setSettings({
-    transcriptionMode: "providers",
-    useLocalWhisper: false,
-    cloudTranscriptionMode: "byok",
-    cloudTranscriptionProvider: "assemblyai",
-    cloudTranscriptionModel: "dictation",
-    assemblyaiApiKey: "fixture",
-    enterpriseSetupMode: "auto",
-  });
-  window.electronAPI.proxyAssemblyAiTranscription = async () => ({
-    text: VERBATIM,
-    cleanedText: CLEANED,
-  });
-  const cleanup = t.mock.fn(async () => "Cleaned by Bedrock.");
-  manager.processWithReasoningModel = cleanup;
-  assert.equal(manager.isRecordingAllowedByPolicy(), true);
-  const result = await manager.processWithOpenAIAPI(new Blob(["audio"], { type: "audio/webm" }));
-  assert.equal(result.text, "Cleaned by Bedrock.");
-  assert.deepEqual(cleanup.mock.calls[0].arguments.slice(0, 2), [VERBATIM, "managed-model"]);
-});
-
 test("a spoken snippet survives a provider rewrite for expansion after dictation", async (t) => {
   const { dictate, cleanupRequests, setSettings } = await loadCleanupManager(t);
   const { expandSnippets } = require("../../src/utils/snippets.ts");

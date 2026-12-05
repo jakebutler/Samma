@@ -11,7 +11,6 @@ import {
   type ShareTarget,
   type SharedDictionaryActionReason,
 } from "../../services/sharedDictionaryActions";
-import { syncService } from "../../services/SyncService";
 import { useSharedDictionaryStore } from "../../stores/sharedDictionaryStore";
 import { parseDictionaryImportText } from "../../helpers/dictionaryImport";
 import logger from "../../utils/logger";
@@ -93,8 +92,6 @@ export interface DictionaryActions {
   deleteDescription: string | null;
   confirmDelete: () => void;
   cancelDelete: () => void;
-  syncing: boolean;
-  sync: () => Promise<void>;
   exportPersonal: () => Promise<void>;
   clearPersonal: () => void;
 }
@@ -126,7 +123,6 @@ export function useDictionaryActions({
 }: DictionaryActionsInput): DictionaryActions {
   const { t, i18n } = useTranslation();
   const { toast } = useToast();
-  const [syncing, setSyncing] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<PendingSharedDelete | null>(null);
 
   // A confirm dialog left open across a workspace switch would name words the
@@ -569,27 +565,6 @@ export function useDictionaryActions({
     void runDelete(request);
   };
 
-  const sync = async (): Promise<void> => {
-    setSyncing(true);
-    const { generation } = useSharedDictionaryStore.getState();
-    // The toolbar fires this without awaiting it, so a failure must not escape.
-    const logFailure = (error: unknown): "failed" => {
-      logger.warn("Dictionary sync failed", { error: (error as Error)?.message }, "dictionary");
-      return "failed";
-    };
-    try {
-      const results = await Promise.all([
-        syncService.syncSharedDictionaryNow().catch(logFailure),
-        syncService.syncDictionaryNow().catch(logFailure),
-      ]);
-      if (results.includes("synced") && !results.includes("failed")) {
-        useSharedDictionaryStore.getState().markSynced(generation);
-      }
-    } finally {
-      setSyncing(false);
-    }
-  };
-
   const exportPersonal = async (): Promise<void> => {
     // The export keeps the agent name, as it always has.
     const words = shownPersonalWords(customDictionary, movedPersonal, snapshot, access);
@@ -619,8 +594,6 @@ export function useDictionaryActions({
     deleteDescription,
     confirmDelete,
     cancelDelete: () => setPendingDelete(null),
-    syncing,
-    sync,
     exportPersonal,
     clearPersonal: () => updateCustomDictionary({ remove: visiblePersonal }),
   };

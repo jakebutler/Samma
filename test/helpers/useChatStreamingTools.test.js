@@ -862,7 +862,7 @@ test("a failed attendee lookup still answers, without the block", async (t) => {
 function libraryWithOneHit(searches) {
   return {
     getPrivateSpaceId: async () => 1,
-    semanticSearchNotes: async (query) => {
+    searchNotes: async (query) => {
       searches.push(query);
       return [{ id: 3, title: "Pricing sync Sep 29" }];
     },
@@ -1392,7 +1392,7 @@ test("product questions retain note, scoped search, selected text and screenshot
       electronAPI: {
         // The container is main's Private, all a chat reads with no workspace active.
         getPrivateSpaceId: async () => 12,
-        semanticSearchNotes: async (...args) => {
+        searchNotes: async (...args) => {
           searchCalls.push(args);
           return [{ id: 7, title: "Planning" }];
         },
@@ -1736,7 +1736,7 @@ test("automatic library context includes saved summaries and prioritizes private
     {
       electronAPI: {
         getPrivateSpaceId: async () => 1,
-        semanticSearchNotes: async () => [{ id: 3, title: "Pricing" }],
+        searchNotes: async () => [{ id: 3, title: "Pricing" }],
         getNote: async () => ({
           id: 3,
           space_id: 1,

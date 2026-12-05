@@ -142,10 +142,12 @@ test("required first sign-in preserves onboarding across the OAuth reload", asyn
 
   await reloadAfterSignIn();
   assert.equal(storage.getItem("onboardingCompleted"), null);
-  assert.equal(container.textContent, "onboarding:auth");
+  // The auth step is deleted outright in this fork: a first sign-in opens the
+  // flow at its first routed step, not an account screen.
+  assert.equal(container.textContent, "onboarding:permissions");
   assert.equal(
     flow.parseOnboardingSession(storage.getItem(flow.ONBOARDING_SESSION_KEY)).currentStepId,
-    "auth"
+    "permissions"
   );
 });
 

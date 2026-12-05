@@ -1,17 +1,6 @@
 // Chromium picks the display backend before JS runs, so appendSwitch is too
 // late — the flag has to come from a relaunch.
-const { XWAYLAND_FLAG, shouldForceXWayland } = require("./src/helpers/xwayland");
 const { createHotkeyRepeatGate } = require("./src/helpers/hotkeyRepeatGate");
-const { shouldDisableGpuCompositing } = require("./src/helpers/linuxGpuCompositing");
-
-if (shouldForceXWayland(process.argv)) {
-  const { spawn } = require("child_process");
-  spawn(process.execPath, [...process.argv.slice(1), XWAYLAND_FLAG], {
-    stdio: "inherit",
-    detached: true,
-  }).unref();
-  process.exit(0);
-}
 
 const {
   app,
@@ -44,11 +33,10 @@ try {
 
 const VALID_CHANNELS = new Set(["development", "staging", "production"]);
 const DEFAULT_OAUTH_PROTOCOL_BY_CHANNEL = {
-  development: "openwhispr-dev",
-  staging: "openwhispr-staging",
-  production: "openwhispr",
+  development: "gransper-dev",
+  staging: "gransper-staging",
+  production: "gransper",
 };
-const BASE_WINDOWS_APP_ID = "com.gizmolabs.openwhispr";
 const DEFAULT_AUTH_BRIDGE_PORT = 5199;
 
 function isElectronBinaryExec() {
@@ -87,7 +75,7 @@ function configureChannelUserDataPath() {
     return;
   }
 
-  const isolatedPath = path.join(app.getPath("appData"), `OpenWhispr-${APP_CHANNEL}`);
+  const isolatedPath = path.join(app.getPath("appData"), `Gransper-${APP_CHANNEL}`);
   app.setPath("userData", isolatedPath);
 }
 
@@ -99,47 +87,6 @@ require("dotenv").config({
   path: path.join(app.getPath("userData"), ".env"),
   override: false,
 });
-
-// Chromium's Windows-only occlusion tracker misclassifies the always-on-top
-// transparent pill as occluded, throttling its renderer and jittering animations.
-if (process.platform === "win32") {
-  app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
-}
-
-// Fix transparent window flickering on Linux: --enable-transparent-visuals requires
-// the compositor to set up an ARGB visual before any windows are created.
-if (process.platform === "linux") {
-  app.commandLine.appendSwitch("gtk-version", "3");
-  app.commandLine.appendSwitch("enable-transparent-visuals");
-}
-
-// Linux composites on the GPU except while an NVIDIA driver is loaded (#203). Anyone else whose
-// transparent windows flicker can add --disable-gpu-compositing to the launcher's flags file
-// (scripts/lib/linux-launcher.js).
-const gpuCompositingDisabledForNvidia = shouldDisableGpuCompositing();
-if (gpuCompositingDisabledForNvidia) {
-  app.commandLine.appendSwitch("disable-gpu-compositing");
-}
-
-// Wayland: packaged builds use the wrapper script (scripts/afterPack.js) to
-// force --ozone-platform=x11 before Electron starts. appendSwitch below is a
-// best-effort fallback for unpackaged dev mode (may not take effect on E39+).
-if (process.platform === "linux" && process.env.XDG_SESSION_TYPE === "wayland") {
-  app.commandLine.appendSwitch("enable-features", "WaylandWindowDecorations");
-}
-
-// Set desktop filename so Wayland compositors can match windows to the .desktop entry.
-// This allows XDG portals (e.g. PipeWire) to persist permissions across sessions.
-if (process.platform === "linux") {
-  app.setDesktopName("open-whispr.desktop");
-}
-
-// Group all windows under single taskbar entry on Windows
-if (process.platform === "win32") {
-  const windowsAppId =
-    APP_CHANNEL === "production" ? BASE_WINDOWS_APP_ID : `${BASE_WINDOWS_APP_ID}.${APP_CHANNEL}`;
-  app.setAppUserModelId(windowsAppId);
-}
 
 function getOAuthProtocol() {
   const fromEnv = (process.env.VITE_OPENWHISPR_PROTOCOL || process.env.OPENWHISPR_PROTOCOL || "")
@@ -157,64 +104,12 @@ function getOAuthProtocol() {
 
 const OAUTH_PROTOCOL = getOAuthProtocol();
 
-const { registerLinuxUrlSchemeHandler } = require("./src/helpers/linuxUrlSchemeHandler");
-
 function shouldRegisterProtocolWithAppArg() {
   return Boolean(process.defaultApp) || isElectronBinaryExec();
 }
 
-function getDefaultHtmlHandler() {
-  try {
-    const { execFileSync } = require("child_process");
-    return (
-      execFileSync("xdg-mime", ["query", "default", "text/html"], {
-        encoding: "utf8",
-        timeout: 3000,
-      }).trim() || null
-    );
-  } catch {
-    return null;
-  }
-}
-
-function restoreHtmlHandlerIfChanged(original) {
-  try {
-    const { execFileSync } = require("child_process");
-    const current = execFileSync("xdg-mime", ["query", "default", "text/html"], {
-      encoding: "utf8",
-      timeout: 3000,
-    }).trim();
-    if (current && current !== original) {
-      execFileSync("xdg-mime", ["default", original, "text/html"], { timeout: 3000 });
-    }
-  } catch {
-    // xdg-mime unavailable or failed
-  }
-}
-
-// True source of truth for whether openwhispr:// resolves on Linux — the same
-// MIME database xdg-open consults. Returns true for deb/rpm/flatpak/AUR installs
-// (scheme registered via the packaged .desktop MimeType; registerLinuxUrlSchemeHandler
-// first takes it back from an AppImage/tar.gz entry) and false for AppImage/tar.gz
-// runs whose own registration failed, so we never enable a dead-end OAuth flow.
-// Used to recover from setAsDefaultProtocolClient's KDE false negative.
-function isOAuthSchemeRegistered() {
-  if (process.platform !== "linux") return false;
-  try {
-    const { execFileSync } = require("child_process");
-    const handler = execFileSync(
-      "xdg-mime",
-      ["query", "default", `x-scheme-handler/${OAUTH_PROTOCOL}`],
-      { encoding: "utf8", timeout: 3000 }
-    ).trim();
-    return handler.length > 0;
-  } catch {
-    return false;
-  }
-}
-
-// In development, always include the app path argument so macOS/Windows/Linux
-// can launch the project app instead of opening bare Electron.
+// In development, include the app path argument so the project app launches
+// instead of opening bare Electron.
 function getProtocolAppArgs() {
   if (!shouldRegisterProtocolWithAppArg()) return [];
   return [process.argv[1] ? path.resolve(process.argv[1]) : path.resolve(".")];
@@ -223,36 +118,16 @@ function getProtocolAppArgs() {
 // Register custom protocol for OAuth callbacks.
 function registerOpenWhisprProtocol() {
   const protocol = OAUTH_PROTOCOL;
-  if (process.platform === "darwin" && app.isDefaultProtocolClient(protocol)) return true;
-  const htmlHandler = process.platform === "linux" ? getDefaultHtmlHandler() : null;
+  if (app.isDefaultProtocolClient(protocol)) return true;
   const appArgs = getProtocolAppArgs();
 
-  let result;
   if (appArgs.length > 0) {
-    result = app.setAsDefaultProtocolClient(protocol, process.execPath, appArgs);
-  } else {
-    result = app.setAsDefaultProtocolClient(protocol);
+    return app.setAsDefaultProtocolClient(protocol, process.execPath, appArgs);
   }
-
-  if (htmlHandler) {
-    restoreHtmlHandlerIfChanged(htmlHandler);
-  }
-
-  return result;
+  return app.setAsDefaultProtocolClient(protocol);
 }
 
-// On Linux, setAsDefaultProtocolClient can only name open-whispr.desktop, which
-// AppImage and tar.gz installs don't have, so those (and development) register
-// their own handler entry first and skip it. Otherwise it runs as before, and
-// since it returns a false negative on KDE/Wayland, fall back to probing the
-// system MIME database for an actual handler. This keeps OAuth enabled where the
-// callback can resolve and correctly gated where it can't.
-const linuxSchemeHandler =
-  process.platform === "linux"
-    ? registerLinuxUrlSchemeHandler(OAUTH_PROTOCOL, getProtocolAppArgs())
-    : null;
-const protocolRegistered =
-  linuxSchemeHandler?.registered || registerOpenWhisprProtocol() || isOAuthSchemeRegistered();
+const protocolRegistered = registerOpenWhisprProtocol();
 if (!protocolRegistered) {
   console.warn(`[Auth] Failed to register ${OAUTH_PROTOCOL}:// protocol handler`);
 }
@@ -261,7 +136,7 @@ const gotSingleInstanceLock = app.requestSingleInstanceLock();
 
 if (!gotSingleInstanceLock) {
   console.warn(
-    "[Startup] Could not acquire the single-instance lock; another OpenWhispr instance may already be running. Exiting."
+    "[Startup] Could not acquire the single-instance lock; another Gransper instance may already be running. Exiting."
   );
   app.exit(0);
 }
@@ -269,8 +144,8 @@ if (!gotSingleInstanceLock) {
 const isLiveWindow = (window) => window && !window.isDestroyed();
 
 // Ensure macOS menus use the proper casing for the app name
-if (process.platform === "darwin" && app.getName() !== "OpenWhispr") {
-  app.setName("OpenWhispr");
+if (process.platform === "darwin" && app.getName() !== "Gransper") {
+  app.setName("Gransper");
 }
 
 // Add global error handling for uncaught exceptions
@@ -312,8 +187,6 @@ let disposeRegistryIpc = null;
 const UpdateManager = require("./src/updater");
 const GlobeKeyManager = require("./src/helpers/globeKeyManager");
 const DevServerManager = require("./src/helpers/devServerManager");
-const WindowsKeyManager = require("./src/helpers/windowsKeyManager");
-const LinuxKeyManager = require("./src/helpers/linuxKeyManager");
 const TextEditMonitor = require("./src/helpers/textEditMonitor");
 const SelectionManager = require("./src/helpers/selectionManager");
 const { PermissionGuideManager } = require("./src/helpers/permissionGuideManager");
@@ -338,8 +211,6 @@ const {
   createExcludedProcessIdProvider,
 } = require("./src/helpers/electronProcessIds");
 const AudioTapManager = require("./src/helpers/audioTapManager");
-const LinuxPortalAudioManager = require("./src/helpers/linuxPortalAudioManager");
-const WindowsLoopbackAudioManager = require("./src/helpers/windowsLoopbackAudioManager");
 const MeetingAecManager = require("./src/helpers/meetingAecManager");
 const MeetingDetectionEngine = require("./src/helpers/meetingDetectionEngine");
 const { createManagedMeetingPolicy } = require("./src/helpers/managedMeetingPolicy");
@@ -348,7 +219,6 @@ const { createMeetingAuditLog } = require("./src/helpers/meetingAuditLog");
 const { installManagedNetworkGuard } = require("./src/helpers/devicePolicyNetwork");
 const { applyOpenWhisprOriginHeader } = require("./src/helpers/sessionHeaders");
 const { i18nMain, changeLanguage } = require("./src/helpers/i18nMain");
-const { ensureYdotool } = require("./src/helpers/ensureYdotool");
 const sidecarRegistry = require("./src/helpers/sidecarRegistry");
 const { reapStaleSidecars } = require("./src/helpers/sidecarReaper");
 const { resolvePrewarmModel } = require("./src/helpers/localServerPolicy");
@@ -369,8 +239,6 @@ let updateManager = null;
 let managedDevicePolicy = null;
 let meetingAuditLog = null;
 let globeKeyManager = null;
-let windowsKeyManager = null;
-let linuxKeyManager = null;
 let textEditMonitor = null;
 let selectionManager = null;
 let whisperCudaManager = null;
@@ -381,15 +249,10 @@ let appleCalendarManager = null;
 let calendarReminderScheduler = null;
 let meetingDetectionEngine = null;
 let audioTapManager = null;
-let linuxPortalAudioManager = null;
-let windowsLoopbackAudioManager = null;
 let meetingAecManager = null;
-let semanticSearch = null;
 let ipcHandlers = null;
 let cliBridge = null;
 let globeKeyAlertShown = false;
-let macAccessibilityFeaturesReady = false;
-let startMacAccessibilityFeatures = null;
 let authBridgeServer = null;
 let pendingNoteCloudId = null;
 let pendingNoteRetryTimer = null;
@@ -435,17 +298,6 @@ function setupProductionPath() {
 }
 
 // Phase 1: Initialize managers + IPC handlers before window content loads
-// Best-effort cleanup of the orphaned portal restore-token file older builds wrote. See PR #904.
-const LINUX_RESTORE_TOKEN_FILENAME = ".linux-system-audio-restore-token.json";
-
-function cleanupOrphanedLinuxRestoreToken() {
-  if (process.platform !== "linux") return;
-  try {
-    const fs = require("fs");
-    fs.unlinkSync(path.join(app.getPath("userData"), LINUX_RESTORE_TOKEN_FILENAME));
-  } catch {}
-}
-
 function syncAutoStartEntry() {
   try {
     if (autoStart.syncAutoStartEntry()) {
@@ -473,31 +325,10 @@ function initializeCoreManagers() {
 
   debugLogger = require("./src/helpers/debugLogger");
   debugLogger.ensureFileLogging();
-  if (process.platform === "linux") {
-    // The compositing mode is settled once the GPU process has reported its info; a GPU
-    // process crash can still drop it to software later, logged below.
-    app
-      .getGPUInfo("basic")
-      .catch(() => {})
-      .then(() => {
-        debugLogger.info("Linux GPU compositing", {
-          status: app.getGPUFeatureStatus().gpu_compositing,
-          disabledForNvidia: gpuCompositingDisabledForNvidia,
-        });
-      });
-  }
   app.on("child-process-gone", (_event, details) => {
     if (details.type !== "GPU") return;
     debugLogger.warn("GPU process gone", { reason: details.reason, exitCode: details.exitCode });
   });
-  // Registration runs before app ready, when the logger cannot write its file yet.
-  if (linuxSchemeHandler?.reason) {
-    debugLogger.warn("Could not register the Linux URL scheme handler entry", {
-      protocol: OAUTH_PROTOCOL,
-      reason: linuxSchemeHandler.reason,
-      protocolRegistered,
-    });
-  }
 
   environmentManager = new EnvironmentManager();
   const uiLanguage = environmentManager.getUiLanguage(app.getLocale());
@@ -696,11 +527,7 @@ function initializeCoreManagers() {
       // The capture-helper managers are created a few lines below; the provider
       // is only invoked on mic events, long after initialization completes.
       createExcludedProcessIdProvider(() =>
-        collectAudioCaptureHelperPids([
-          audioTapManager,
-          linuxPortalAudioManager,
-          windowsLoopbackAudioManager,
-        ])
+        collectAudioCaptureHelperPids([audioTapManager])
       ),
       () => meetingProcessDetector.getDetectedProcesses().length > 0,
       resolveCaptureApps
@@ -718,31 +545,15 @@ function initializeCoreManagers() {
     getPolicy: (options) => ipcHandlers?.getUpdatePolicy?.(options) ?? { success: false },
   });
   updateManager.setWindowManager(windowManager);
-  windowsKeyManager = new WindowsKeyManager();
-  linuxKeyManager = new LinuxKeyManager();
   textEditMonitor = new TextEditMonitor();
   selectionManager = new SelectionManager({ clipboardManager, textEditMonitor });
   audioTapManager = new AudioTapManager();
-  linuxPortalAudioManager = new LinuxPortalAudioManager();
-  windowsLoopbackAudioManager = new WindowsLoopbackAudioManager();
-  // Warm the capability cache off the hot path so the first meeting start
-  // doesn't pay the probe spawn. No-ops on non-Windows.
-  windowsLoopbackAudioManager.getCapability().catch(() => {});
-  cleanupOrphanedLinuxRestoreToken();
   syncAutoStartEntry();
   meetingAecManager = new MeetingAecManager();
   windowManager.textEditMonitor = textEditMonitor;
   windowManager.selectionManager = selectionManager;
-  windowManager.windowsKeyManager = windowsKeyManager;
-  windowManager.linuxKeyManager = linuxKeyManager;
   windowManager.permissionGuide = new PermissionGuideManager(windowManager);
   windowManager.agentWindow = new AgentWindowManager(windowManager);
-  if (process.platform === "linux") {
-    windowManager.hotkeyManager.nativeListenerProbe = (hotkey) =>
-      linuxKeyManager.checkAvailability(hotkey);
-  } else if (process.platform === "win32") {
-    windowManager.hotkeyManager.nativeListenerProbe = () => windowsKeyManager.checkAvailability();
-  }
 
   // IPC handlers must be registered before window content loads
   ipcHandlers = new IPCHandlers({
@@ -754,8 +565,6 @@ function initializeCoreManagers() {
     diarizationManager,
     windowManager,
     updateManager,
-    windowsKeyManager,
-    linuxKeyManager,
     textEditMonitor,
     selectionManager,
     whisperCudaManager,
@@ -769,10 +578,7 @@ function initializeCoreManagers() {
     managedDevicePolicy,
     meetingAuditLog,
     audioTapManager,
-    linuxPortalAudioManager,
-    windowsLoopbackAudioManager,
     meetingAecManager,
-    getSemanticSearch: () => semanticSearch,
     getTrayManager: () => trayManager,
     oauthProtocolRegistered: protocolRegistered,
     oauthProtocol: OAUTH_PROTOCOL,
@@ -793,13 +599,6 @@ function registerSidecars() {
 
 // Phase 2: Non-critical setup after windows are visible
 function initializeDeferredManagers() {
-  ensureYdotool().catch((err) => {
-    require("./src/helpers/debugLogger").warn(
-      "ydotool setup error",
-      { error: err?.message },
-      "clipboard"
-    );
-  });
   if (process.platform !== "darwin") {
     clipboardManager.preWarmAccessibility();
   }
@@ -841,33 +640,6 @@ function initializeDeferredManagers() {
   meetingDetectionEngine.start();
 }
 
-let pendingEnterpriseAudioTest = null;
-// The control panel acts on each link once, so a link it can't use never
-// reopens Settings on a later mount; Settings still reads it until consumed.
-let enterpriseAudioTestClaimed = false;
-ipcMain.handle("get-pending-enterprise-audio-test", (_event, consume = false) => {
-  const pending = pendingEnterpriseAudioTest;
-  if (consume) pendingEnterpriseAudioTest = null;
-  return pending;
-});
-ipcMain.handle("claim-enterprise-audio-test", () => {
-  if (enterpriseAudioTestClaimed) return null;
-  enterpriseAudioTestClaimed = true;
-  return pendingEnterpriseAudioTest;
-});
-function handleEnterpriseAudioLink(url) {
-  const request = require("./src/helpers/enterpriseAudioDeepLink").parseEnterpriseAudioDeepLink(
-    url,
-    OAUTH_PROTOCOL
-  );
-  if (!request) return false;
-  pendingEnterpriseAudioTest = request;
-  enterpriseAudioTestClaimed = false;
-  void windowManager?.showControlPanel();
-  windowManager?.controlPanelWindow?.webContents.send("enterprise-audio-test-requested");
-  return true;
-}
-
 app.on("open-url", (event, url) => {
   event.preventDefault();
   if (!url.startsWith(`${OAUTH_PROTOCOL}://`)) return;
@@ -877,8 +649,6 @@ app.on("open-url", (event, url) => {
     handleUpgradeDeepLink();
     return;
   }
-
-  if (handleEnterpriseAudioLink(url)) return;
 
   if (isNoteDeepLink(url)) {
     void handleNoteDeepLink(url);
@@ -946,33 +716,6 @@ ipcMain.handle("get-pending-invitation-token", () => {
   pendingInvitationDeepLinkToken = null;
   return token;
 });
-
-// A blocked Windows key listener is usually found while the dictation window is
-// still loading, before it listens. The window takes the notice once it mounts.
-let pendingWindowsListenerBlocked = null;
-
-ipcMain.handle("get-pending-windows-listener-blocked", () => {
-  const notice = pendingWindowsListenerBlocked;
-  pendingWindowsListenerBlocked = null;
-  return notice;
-});
-
-// The listener can reject several saved shortcuts before the pill mounts.
-const pendingLinuxHotkeyRefusals = [];
-const reportedLinuxHotkeyRefusals = new Set();
-function reportLinuxHotkeyRefusal(hotkey, error) {
-  // The startup probe and the running listener can both discover the same key.
-  if (reportedLinuxHotkeyRefusals.has(hotkey)) return;
-  reportedLinuxHotkeyRefusals.add(hotkey);
-  pendingLinuxHotkeyRefusals.push({ hotkey, error });
-  for (const browserWindow of BrowserWindow.getAllWindows()) {
-    if (isLiveWindow(browserWindow)) {
-      browserWindow.webContents.send("linux-hotkey-unrecognized", hotkey);
-    }
-  }
-}
-
-ipcMain.handle("take-linux-hotkey-refusals", () => pendingLinuxHotkeyRefusals.splice(0));
 
 function isNoteDeepLink(url) {
   return url.slice(`${OAUTH_PROTOCOL}://`.length).startsWith("notes/");
@@ -1214,8 +957,8 @@ async function confirmAccountSwitch({ currentEmail, incomingEmail }) {
     defaultId: 0,
     cancelId: 0,
     noLink: true,
-    title: "Switch OpenWhispr account?",
-    message: "Replace your current OpenWhispr session?",
+    title: "Switch Gransper account?",
+    message: "Replace your current Gransper session?",
     detail,
   };
   const { response } = parent
@@ -1402,13 +1145,13 @@ function startAuthBridgeServer() {
 
     if (!result.accepted) {
       res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("Sign-in request was not initiated by OpenWhispr or was declined");
+      res.end("Sign-in request was not initiated by Gransper or was declined");
       return;
     }
 
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     res.end(
-      "<html><body><h3>OpenWhispr sign-in complete.</h3><p>You can close this tab.</p></body></html>"
+      "<html><body><h3>Gransper sign-in complete.</h3><p>You can close this tab.</p></body></html>"
     );
   });
 
@@ -1441,7 +1184,6 @@ async function dropUnsupportedStartupHold() {
     : manager.getCurrentHotkey();
   const failure = manager.getHoldFailure(hotkey);
   if (failure) {
-    if (failure.reason === "unrecognized_key") reportLinuxHotkeyRefusal(hotkey, failure.error);
     const changed = await windowManager.setActivationModeCache("tap");
     if (changed) {
       windowManager.resetWindowsPushState();
@@ -1559,20 +1301,12 @@ async function startApp() {
         if (success) {
           environmentManager.saveActivationMode(effectiveMode);
         } else {
-          const listenerStartupFailed =
-            process.platform === "win32" &&
-            windowsKeyManager?.checkAvailability().reason === "startup_failed";
-          // The renderer optimistically saved the requested mode. A session-only
-          // Linux fallback must keep the saved Hold when a retry is refused.
-          const linuxSessionFallback =
-            process.platform === "linux" &&
-            effectiveMode !== environmentManager.getActivationMode();
           for (const browserWindow of BrowserWindow.getAllWindows()) {
             if (!browserWindow.isDestroyed()) {
               browserWindow.webContents.send("setting-updated", {
                 key: "activationMode",
                 value: effectiveMode,
-                persist: !listenerStartupFailed && !linuxSessionFallback,
+                persist: true,
               });
             }
           }
@@ -1636,8 +1370,6 @@ async function startApp() {
   const initialProtocolUrl = process.argv.find((arg) => arg.startsWith(`${OAUTH_PROTOCOL}://`));
   if (initialProtocolUrl && handleAffiliateDeepLink(initialProtocolUrl)) {
     await flushPendingNoteDeepLink();
-  } else if (initialProtocolUrl && handleEnterpriseAudioLink(initialProtocolUrl)) {
-    // The renderer consumes the saved setup request after settings mount.
   } else if (initialProtocolUrl && isNoteDeepLink(initialProtocolUrl)) {
     await handleNoteDeepLink(initialProtocolUrl);
   } else {
@@ -1836,20 +1568,6 @@ async function startApp() {
       });
     });
   }
-
-  const QdrantManager = require("./src/helpers/qdrantManager");
-  const SemanticSearchLifecycle = require("./src/helpers/semanticSearchLifecycle");
-  const localEmbeddings = require("./src/helpers/localEmbeddings");
-  const qdrantManager = new QdrantManager();
-  semanticSearch = new SemanticSearchLifecycle({
-    qdrant: qdrantManager,
-    vectorIndex: require("./src/helpers/vectorIndex"),
-    embeddings: localEmbeddings,
-    noteEmbedText: localEmbeddings.LocalEmbeddings.noteEmbedText,
-    database: databaseManager,
-    logger: debugLogger,
-  });
-  sidecarRegistry.register("qdrant", () => semanticSearch.stop());
 
   trayManager.setWindows(windowManager.mainWindow, windowManager.controlPanelWindow);
   trayManager.setWindowManager(windowManager);
@@ -2174,7 +1892,7 @@ async function startApp() {
     };
 
     let accessibilityFeaturesStarted = false;
-    startMacAccessibilityFeatures = () => {
+    const startMacAccessibilityFeatures = () => {
       if (accessibilityFeaturesStarted) return;
       accessibilityFeaturesStarted = true;
       clipboardManager.preWarmAccessibility();
@@ -2182,10 +1900,6 @@ async function startApp() {
       globeKeyManager.start();
       setTimeout(checkAndNotifyAccessibility, 3000);
     };
-
-    if (macAccessibilityFeaturesReady) {
-      startMacAccessibilityFeatures();
-    }
 
     hotkeyManager.on("hotkey-loaded", syncMacNativeHotkeyConfiguration);
 
@@ -2224,167 +1938,7 @@ async function startApp() {
       syncMacNativeHotkeyConfiguration();
     });
   }
-
-  // Windows and Linux share the same native low-level key listener model: one hook
-  // process per watched key (Electron globalShortcut can't see modifier-only or
-  // right-side-modifier combos), routed to the owning slot here. macOS is handled
-  // separately above via globeKeyManager.
-  if (process.platform === "win32" || process.platform === "linux") {
-    const isWindows = process.platform === "win32";
-    const nativeKeyManager = isWindows ? windowsKeyManager : linuxKeyManager;
-    debugLogger.debug("[Push-to-Talk] Native key listener setup starting");
-
-    // Dictation supports push-to-talk and needs the overlay window; meeting
-    // drives other windows (matching their globalShortcut callbacks and macOS).
-    const dispatchNativeKeyDown = (key) => {
-      hotkeyManager.logHotkeyEvent("native-listener", "down", key);
-      if (hotkeyManager.slotHasHotkey("dictation", key)) {
-        if (!isLiveWindow(windowManager.mainWindow)) return;
-        if (windowManager.getActivationMode() === "push") {
-          windowManager.startWindowsPushToTalk(key);
-        } else {
-          windowManager.sendToggleDictation();
-        }
-        return;
-      }
-      if (hotkeyManager.slotHasHotkey("voiceAgent", key)) {
-        windowManager.sendToggleVoiceAgent();
-      } else if (hotkeyManager.slotHasHotkey("translation", key)) {
-        windowManager.sendToggleTranslation();
-      } else if (hotkeyManager.slotHasHotkey("meeting", key)) {
-        windowManager.startManualMeeting({ activate: false, startSource: "hotkey" });
-      }
-    };
-
-    // Only dictation drives push-to-talk, so only its key-up matters.
-    const dispatchNativeKeyUp = (key) => {
-      hotkeyManager.logHotkeyEvent("native-listener", "up", key);
-      if (!hotkeyManager.slotHasHotkey("dictation", key)) return;
-      if (windowManager.winPushState?.active) {
-        windowManager.handleWindowsPushKeyUp(key);
-      } else if (
-        isLiveWindow(windowManager.mainWindow) &&
-        windowManager.getActivationMode() === "push"
-      ) {
-        windowManager.handleWindowsPushKeyUp(key);
-      }
-    };
-
-    nativeKeyManager.on("key-down", dispatchNativeKeyDown);
-    nativeKeyManager.on("key-up", dispatchNativeKeyUp);
-
-    nativeKeyManager.on("error", (error) => {
-      debugLogger.warn("[Push-to-Talk] Native key listener error", { error: error.message });
-      if (isWindows && isLiveWindow(windowManager.mainWindow)) {
-        windowManager.mainWindow.webContents.send("windows-ptt-unavailable", {
-          reason: "error",
-          message: error.message,
-        });
-      }
-    });
-
-    nativeKeyManager.on("unavailable", () => {
-      debugLogger.debug(
-        "[Push-to-Talk] Native key listener unavailable - falling back to toggle mode"
-      );
-      if (isWindows && isLiveWindow(windowManager.mainWindow)) {
-        windowManager.mainWindow.webContents.send("windows-ptt-unavailable", {
-          reason: "binary_not_found",
-          message: i18nMain.t("windows.pttUnavailable"),
-        });
-      }
-    });
-
-    nativeKeyManager.on("ready", () => {
-      debugLogger.debug("[Push-to-Talk] Native key listener ready and listening");
-    });
-
-    if (isWindows) {
-      nativeKeyManager.once("startup-failed", async () => {
-        if (windowManager.isQuitting || !isLiveWindow(windowManager.mainWindow)) return;
-        try {
-          await dropUnsupportedStartupHold();
-          const hotkey = hotkeyManager.useWindowsDictationTapFallback();
-          const notice = {
-            reason: "startup_failed",
-            hotkey,
-            message: hotkey
-              ? i18nMain.t("windows.listenerBlocked", { hotkey })
-              : i18nMain.t("windows.pttUnavailable"),
-          };
-          pendingWindowsListenerBlocked = notice;
-          for (const browserWindow of BrowserWindow.getAllWindows()) {
-            if (isLiveWindow(browserWindow)) {
-              browserWindow.webContents.send("windows-ptt-unavailable", notice);
-            }
-          }
-        } catch (error) {
-          debugLogger.warn("[Push-to-Talk] Windows hotkey fallback failed", {
-            error: error.message,
-          });
-        }
-      });
-    } else {
-      nativeKeyManager.on("permission-denied", () => {
-        debugLogger.warn(
-          "[Push-to-Talk] Linux key listener has no permission to access input devices"
-        );
-        // GNOME, KDE and Hyprland run this listener only as a spare release
-        // source in Hold; their own shortcut still presses and releases.
-        if (!hotkeyManager.reliesOnLinuxKeyListener()) return;
-        // Settings owns the recovery (toast, Hold disabled, back to Tap) and it
-        // renders in the control panel, not the pill this event used to reach.
-        for (const browserWindow of BrowserWindow.getAllWindows()) {
-          if (!browserWindow.isDestroyed()) {
-            browserWindow.webContents.send("linux-ptt-permission-denied");
-          }
-        }
-      });
-
-      // A desktop backend still owns the press and release. With evdev, keep
-      // working alternates and leave Hold only if the primary can no longer hold.
-      nativeKeyManager.on("unrecognized-key", (key) => {
-        if (!hotkeyManager.reliesOnLinuxKeyListener()) return;
-        if (windowManager.getActivationMode() !== "push") return;
-        if (!hotkeyManager.slotHasHotkey("dictation", key)) return;
-        reportLinuxHotkeyRefusal(key, hotkeyManager.getPushToTalkUnavailableReason(key));
-        dropUnsupportedStartupHold().catch((err) => {
-          debugLogger.warn("[Push-to-Talk] Leaving Hold for an unrecognized key failed", {
-            error: err.message,
-          });
-        });
-      });
-    }
-
-    windowManager.initializeNativeKeyListeners().catch((err) => {
-      debugLogger.warn("[Push-to-Talk] Native key listener startup failed", {
-        error: err.message,
-      });
-    });
-
-    ipcMain.on("hotkey-changed", () => {
-      windowManager.resetWindowsPushState();
-      windowManager.reconcileNativeKeyListeners();
-    });
-  }
 }
-
-ipcMain.on("mac-accessibility-features-ready", (_event, expectedAccountScope) => {
-  if (process.platform !== "darwin") return;
-  if (expectedAccountScope) {
-    const accountScopeBinding = require("./src/helpers/accountScopeBinding");
-    const currentAccountScope = accountScopeBinding.resolveActiveAccountScope({
-      ...require("./src/helpers/tokenStore").getState(),
-      binding: accountScopeBinding.read(),
-    });
-    if (!accountScopeBinding.matchesActiveAccountScope(expectedAccountScope, currentAccountScope)) {
-      debugLogger.info("[Accessibility] Ignoring stale account-scoped readiness signal");
-      return;
-    }
-  }
-  macAccessibilityFeaturesReady = true;
-  startMacAccessibilityFeatures?.();
-});
 
 // Listen for usage limit reached from dictation overlay, forward to control panel
 ipcMain.on("limit-reached", (_event, data) => {
@@ -2420,7 +1974,6 @@ if (gotSingleInstanceLock) {
     const url = commandLine.find((arg) => arg.startsWith(`${OAUTH_PROTOCOL}://`));
     if (url) {
       if (handleAffiliateDeepLink(url)) return;
-      if (handleEnterpriseAudioLink(url)) return;
       if (url.includes("upgrade-success")) {
         handleUpgradeDeepLink();
       } else if (isNoteDeepLink(url)) {
@@ -2596,16 +2149,12 @@ function performSyncTeardown() {
     globalShortcut.unregisterAll();
   }
   if (globeKeyManager) globeKeyManager.stop();
-  if (windowsKeyManager) windowsKeyManager.stop();
-  if (linuxKeyManager) linuxKeyManager.stop();
   if (meetingDetectionEngine) meetingDetectionEngine.stop();
   if (googleCalendarManager) googleCalendarManager.stop();
   if (microsoftCalendarManager) microsoftCalendarManager.stop();
   if (appleCalendarManager) appleCalendarManager.stop();
   if (calendarReminderScheduler) calendarReminderScheduler.stop();
   if (audioTapManager) audioTapManager.stop().catch(() => {});
-  if (linuxPortalAudioManager) linuxPortalAudioManager.stop().catch(() => {});
-  if (windowsLoopbackAudioManager) windowsLoopbackAudioManager.stop().catch(() => {});
   if (meetingAecManager) meetingAecManager.stop().catch(() => {});
   if (ipcHandlers) ipcHandlers._cleanupTextEditMonitor();
   if (textEditMonitor) textEditMonitor.stopMonitoring();

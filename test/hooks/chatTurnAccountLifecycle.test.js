@@ -1,8 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const vm = require("node:vm");
-const ts = require("typescript");
 const { setupChatTurns, until, flush } = require("../lib/chatTurnHarness");
 
 test("repeated account preparation preserves a turn but replacement clears all account state", async (t) => {
@@ -34,42 +32,6 @@ test("policy revocation cancels turns without a ChatView and preserves the unsen
   assert.equal(streams[0].signal.aborted, true);
   assert.equal(state().newChatDraft, "keep me");
   assert.equal(send(), false);
-});
-
-test("auth reconciliation prepares chat ownership before changing main's account scope", async () => {
-  const source = fs.readFileSync(require.resolve("../../src/hooks/useAuth.ts"), "utf8");
-  const ast = ts.createSourceFile("useAuth.ts", source, ts.ScriptTarget.Latest, true);
-  let runSource;
-  function visit(node) {
-    if (
-      ts.isVariableDeclaration(node) &&
-      node.name.getText(ast) === "run" &&
-      ts.isArrowFunction(node.initializer)
-    )
-      runSource = node.initializer.getText(ast);
-    ts.forEachChild(node, visit);
-  }
-  visit(ast);
-  assert.ok(runSource);
-  const calls = [];
-  const context = {
-    loadAccountDependencies: async () => ({
-      syncService: {},
-      resetRendererCaches() {},
-      prepareChatAccountScope: () => calls.push("chat prepared"),
-    }),
-    assertAuthGenerationCurrent: async () => {},
-    getAuthRequestContextSnapshot: () => ({ observedGeneration: 4 }),
-    requestActiveAccountScope: async () => {
-      calls.push("scope changed");
-      return { success: false };
-    },
-    resolvedUserId: "bob",
-    boundGeneration: 4,
-  };
-  const run = vm.runInNewContext(ts.transpile(`(${runSource})`), context);
-  await assert.rejects(run());
-  assert.deepEqual(calls, ["chat prepared", "scope changed"]);
 });
 
 test("main clearing the account scope stops turns even when the session never answers", async (t) => {
@@ -113,16 +75,10 @@ test("a guest's repeated null scope never touches their turn or draft", async (t
 });
 
 for (const [file, anchor, first] of [
-  ["src/components/SettingsPage.tsx", "const confirmDeleteAccount", "executeAccountDeletion("],
   [
     "src/components/SettingsPage.tsx",
     'title: t("settingsPage.developer.resetAll.title")',
     "signOut()",
-  ],
-  [
-    "src/components/AcceptInvitationModal.tsx",
-    "async function handleSwitchAccount",
-    "stopRecording(",
   ],
 ]) {
   test(`chat stops before ${first} after ${anchor}`, () => {

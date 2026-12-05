@@ -1,6 +1,6 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { CreditCard, Gift, LogOut, UserCircle } from "./icons";
+import { LogOut, UserCircle } from "./icons";
 import MemberAvatar from "./MemberAvatar";
 import { Badge } from "./ui/badge";
 import {
@@ -11,8 +11,6 @@ import {
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 import { useAuth } from "../hooks/useAuth";
-import { useUsage } from "../hooks/useUsage";
-import { useAccountPlan } from "../hooks/useAccountPlan";
 
 const triggerClass =
   "flex h-8 w-8 shrink-0 items-center justify-center rounded-full outline-none transition-opacity duration-150 hover:opacity-85 active:opacity-75 focus-visible:ring-2 focus-visible:ring-primary/40";
@@ -21,19 +19,15 @@ const itemIconClass = "shrink-0 text-foreground/60";
 
 interface ProfileMenuProps {
   onOpenSettings: (section: string) => void;
-  onOpenReferrals: () => void;
   onSignOut: () => void;
 }
 
 export default function ProfileMenu({
   onOpenSettings,
-  onOpenReferrals,
   onSignOut,
 }: ProfileMenuProps): React.ReactElement {
   const { t } = useTranslation();
   const { isSignedIn, isLoaded, user, isOfflineAccount } = useAuth();
-  const usage = useUsage();
-  const { planLabel } = useAccountPlan(usage);
 
   // Until the session settles a signed-in user reads as signed out; hold the slot instead of
   // flashing Sign in.
@@ -69,9 +63,9 @@ export default function ProfileMenu({
               <p dir="auto" className="min-w-0 truncate text-[13px] font-medium text-foreground">
                 {name}
               </p>
-              {(isOfflineAccount || planLabel) && (
+              {isOfflineAccount && (
                 <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[10px] font-medium">
-                  {isOfflineAccount ? t("settingsPage.account.offline") : planLabel}
+                  {t("settingsPage.account.offline")}
                 </Badge>
               )}
             </div>
@@ -86,14 +80,6 @@ export default function ProfileMenu({
         <DropdownMenuItem onSelect={() => onOpenSettings("account")} className={itemClass}>
           <UserCircle size={15} className={itemIconClass} />
           {t("settingsModal.sections.account.label")}
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => onOpenSettings("plansBilling")} className={itemClass}>
-          <CreditCard size={15} className={itemIconClass} />
-          {t("settingsModal.sections.plansBilling.label")}
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={onOpenReferrals} className={itemClass}>
-          <Gift size={15} className={itemIconClass} />
-          {t("sidebar.referral")}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={onSignOut} className={itemClass}>

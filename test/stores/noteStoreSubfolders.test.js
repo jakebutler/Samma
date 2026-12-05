@@ -177,26 +177,6 @@ test("a parent and then its subfolder deleted elsewhere leave the view on the sp
   assert.equal(store.getActiveFolderIdValue(), null);
 });
 
-test("creating a subfolder and moving it reload the folders and push the folder", async (t) => {
-  const { store, syncPushes } = await loadStore(t);
-
-  await store.createFolder("Q2", 1, 11);
-  await store.setFolderParent(12, null);
-
-  assert.deepEqual(
-    store.getFoldersValue().map((f) => [f.id, f.parent_folder_id]),
-    [
-      [1, null],
-      [11, null],
-      [12, null],
-      [13, 11],
-    ]
-  );
-  assert.deepEqual(syncPushes, [
-    ["folder", 13],
-    ["folder", 12],
-  ]);
-});
 
 test("moving a parent to another space refreshes its subfolder's loaded notes", async (t) => {
   const { store } = await loadStore(t);

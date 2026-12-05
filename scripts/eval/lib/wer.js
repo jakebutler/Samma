@@ -33,6 +33,13 @@ function tokenize(text) {
 /**
  * Levenshtein alignment returning error counts, not just distance.
  *
+ * Memory-efficient equivalent of the original four-coverage 2D number arrays:
+ * only two Int32 cost rows are kept live; a per-cell direction byte records
+ * which predecessor each cell chose (same unit costs, same tie-breaking:
+ * substitution, then deletion, then insertion) and the error counts are
+ * recovered by walking the alignment path backwards. Results are identical to
+ * the full-array version — verified against the pre-expansion AMI baseline.
+ *
  * @param {string[]} ref
  * @param {string[]} hyp
  * @returns {{ distance: number, substitutions: number, deletions: number, insertions: number }}
@@ -40,46 +47,70 @@ function tokenize(text) {
 function levenshteinOps(ref, hyp) {
   const rows = ref.length + 1;
   const cols = hyp.length + 1;
-  // cost[r][c] = edit distance; ops[r][c] = [subs, dels, ins]
-  const cost = Array.from({ length: rows }, () => new Array(cols).fill(0));
-  const subs = Array.from({ length: rows }, () => new Array(cols).fill(0));
-  const dels = Array.from({ length: rows }, () => new Array(cols).fill(0));
-  const ins = Array.from({ length: rows }, () => new Array(cols).fill(0));
+  // 0 = diagonal (match/substitution), 1 = up (deletion), 2 = left (insertion)
+  const from = new Uint8Array(rows * cols);
 
-  for (let r = 1; r < rows; r += 1) {
-    cost[r][0] = r;
-    dels[r][0] = r;
-  }
+  /** @type {Int32Array} previous and current cost rows */
+  let prev = new Int32Array(cols);
+  let curr = new Int32Array(cols);
   for (let c = 1; c < cols; c += 1) {
-    cost[0][c] = c;
-    ins[0][c] = c;
+    prev[c] = c;
+    from[c] = 2; // first row: every cell comes from the left
   }
 
   for (let r = 1; r < rows; r += 1) {
+    curr[0] = r;
+    from[r * cols] = 1; // first column: every cell comes from above
+    const refToken = ref[r - 1];
     for (let c = 1; c < cols; c += 1) {
-      if (ref[r - 1] === hyp[c - 1]) {
-        cost[r][c] = cost[r - 1][c - 1];
-        subs[r][c] = subs[r - 1][c - 1];
-        dels[r][c] = dels[r - 1][c - 1];
-        ins[r][c] = ins[r - 1][c - 1];
+      const idx = r * cols + c;
+      if (refToken === hyp[c - 1]) {
+        curr[c] = prev[c - 1];
+        from[idx] = 0;
         continue;
       }
-      const sub = { cost: cost[r - 1][c - 1] + 1, subs: subs[r - 1][c - 1] + 1, dels: dels[r - 1][c - 1], ins: ins[r - 1][c - 1] };
-      const del = { cost: cost[r - 1][c] + 1, subs: subs[r - 1][c], dels: dels[r - 1][c] + 1, ins: ins[r - 1][c] };
-      const insOp = { cost: cost[r][c - 1] + 1, subs: subs[r][c - 1], dels: dels[r][c - 1], ins: ins[r][c - 1] + 1 };
-      let best = sub;
-      if (del.cost < best.cost) best = del;
-      if (insOp.cost < best.cost) best = insOp;
-      cost[r][c] = best.cost;
-      subs[r][c] = best.subs;
-      dels[r][c] = best.dels;
-      ins[r][c] = best.ins;
+      const subCost = prev[c - 1] + 1;
+      const delCost = prev[c] + 1;
+      const insCost = curr[c - 1] + 1;
+      let bestCost = subCost;
+      let dir = 0;
+      if (delCost < bestCost) {
+        bestCost = delCost;
+        dir = 1;
+      }
+      if (insCost < bestCost) {
+        bestCost = insCost;
+        dir = 2;
+      }
+      curr[c] = bestCost;
+      from[idx] = dir;
     }
+    const swap = prev;
+    prev = curr;
+    curr = swap;
   }
 
-  const r = rows - 1;
-  const c = cols - 1;
-  return { distance: cost[r][c], substitutions: subs[r][c], deletions: dels[r][c], insertions: ins[r][c] };
+  // Backtrace the chosen path, counting the ops it encodes.
+  let substitutions = 0;
+  let deletions = 0;
+  let insertions = 0;
+  let r = rows - 1;
+  let c = cols - 1;
+  while (r > 0 || c > 0) {
+    const dir = from[r * cols + c];
+    if (dir === 0) {
+      if (r > 0 && c > 0 && ref[r - 1] !== hyp[c - 1]) substitutions += 1;
+      r -= 1;
+      c -= 1;
+    } else if (dir === 1) {
+      deletions += 1;
+      r -= 1;
+    } else {
+      insertions += 1;
+      c -= 1;
+    }
+  }
+  return { distance: prev[cols - 1], substitutions, deletions, insertions };
 }
 
 /**

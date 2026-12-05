@@ -43,7 +43,6 @@ import {
   updateNoteInStore,
   updateShareCache,
 } from "../../stores/noteStore";
-import { NoteSharingService } from "../../services/NoteSharingService";
 import { fetchSpaceRoster, useSpaceRoster } from "../../hooks/useSpaceRoster";
 import { useAuth } from "../../hooks/useAuth";
 import { RichTextEditor } from "../ui/RichTextEditor";
@@ -393,48 +392,6 @@ export default function NoteEditor({
     isTeamNote,
     hasCloudCopy: Boolean(note.cloud_id),
   });
-  useEffect(() => {
-    if (!isSignedIn || !note.cloud_id || shareCache) return;
-    const cloudId = note.cloud_id;
-    let cancelled = false;
-    setAclRequest({ cloudId, state: "loading" });
-    NoteSharingService.getShareSettings(cloudId)
-      .then((res) => {
-        if (cancelled) return;
-        updateShareCache(cloudId, (entry) => ({
-          share: res.share,
-          invitations: res.invitations,
-          access: res.access ?? entry?.access,
-          rawToken: entry?.rawToken ?? null,
-        }));
-        const update = reconcileLocalShareState(
-          { isShared: Boolean(note.is_shared), shareToken: note.share_token ?? null },
-          res.share
-        );
-        if (update) {
-          void persistNoteShareState(note.id, update).catch((err) =>
-            console.error("Share flag persist failed:", err)
-          );
-        }
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setAclRequest({ cloudId, state: "unavailable" });
-        console.error("Failed to load note permissions:", err);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    aclRetryVersion,
-    isSignedIn,
-    isTeamNote,
-    note.cloud_id,
-    note.id,
-    note.is_shared,
-    note.share_token,
-    shareCache,
-  ]);
   useEffect(() => {
     if (
       !isSignedIn ||

@@ -96,8 +96,6 @@ for (const boundary of [
     usePolicyStore.setState({ status: "unmanaged", policy: null });
     useSettingsStore.setState({ isSignedIn: true, chatAgentMode: "openwhispr" });
     reasoning = (await vite.ssrLoadModule("/services/ReasoningService.ts")).default;
-    const { syncService } = await vite.ssrLoadModule("/services/SyncService.ts");
-    t.mock.method(syncService, "debouncedPush", () => {});
     t.mock.method(reasoning, "processTextStreamingCloud", (_messages, config) =>
       (async function* () {
         requests += 1;

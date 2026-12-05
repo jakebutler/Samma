@@ -21,7 +21,6 @@ const {
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
-const { isRestorablePasteTarget } = require("./windowsPasteTarget");
 const crypto = require("crypto");
 const { AsyncLocalStorage } = require("node:async_hooks");
 const debugLogger = require("./debugLogger");
@@ -47,16 +46,11 @@ const { registerProductHelpIpc, remoteHelpPolicyState } = require("./productHelp
 const { captureAuthFence, createCloudApiRequestHandler } = require("./cloudApiRequest");
 const { MetaActivation } = require("./metaActivation");
 const { ProductEvents, createFileStore: createProductEventsStore } = require("./productEvents");
-const { decodeLeaderboardPngDataUrl, leaderboardImageFilename } = require("./leaderboardImage");
 const { withPolicyRequestHeaders } = require("./policyRequestHeaders");
 const {
   createWorkspacePolicyManager,
   isScreenContextBlocked,
 } = require("./workspacePolicyManager");
-const {
-  createEnterpriseIdentityManager,
-  CONFIG_REFRESH_MS,
-} = require("./enterpriseIdentityManager");
 const { createMeetingRecordingAdmission } = require("./meetingRecordingAdmission");
 const { createEffectivePolicyManager } = require("./effectivePolicyManager");
 const { devicePolicyNetworkAllowed } = require("./devicePolicyNetwork");
@@ -67,7 +61,6 @@ const {
   realtimeSelection,
   runningOperationAllowed,
 } = require("./productPolicy");
-const { createCloudConfigRequestHandler } = require("./cloudConfigRequest");
 const { extractAnthropicText, describeMissingAnthropicText } = require("./anthropicResponse");
 const {
   createPolicyResponseError,
@@ -225,7 +218,6 @@ const { createLocalCleanupPrewarm } = require("./localCleanupPrewarm");
 const { resolveLocalServerNeeds, shouldStopLocalServer } = require("./localServerPolicy");
 const autoStart = require("./autoStart");
 const { getRelaunchOptions, getRelaunchWaiter } = require("./autoStartPolicy");
-const HyprlandShortcutManager = require("./hyprlandShortcut");
 const AssemblyAiStreaming = require("./assemblyAiStreaming");
 const { i18nMain, changeLanguage } = require("./i18nMain");
 const DeepgramStreaming = require("./deepgramStreaming");
@@ -375,11 +367,6 @@ const byokSizeCapError = (sizeCapBytes) =>
   `File too large. Maximum size for bring-your-own-key is ${Math.floor(sizeCapBytes / (1024 * 1024))} MB.`;
 
 const CLOUD_INLINE_LIMIT = 4 * 1024 * 1024;
-// Hosted Fourier pilot: an offer older than the recheck window is refreshed in
-// the background; one older than the max age (or none) asks for no model.
-const FOURIER_MODEL = "oruk-fourier-2b";
-const FOURIER_OFFER_RECHECK_MS = 30 * 1000;
-const FOURIER_OFFER_MAX_AGE_MS = 15 * 60 * 1000;
 // The enterprise "Test Connection" probe only needs one word back, but the
 // Azure Responses API rejects max_output_tokens below 16.
 const CONNECTION_TEST_MAX_OUTPUT_TOKENS = 16;
@@ -390,10 +377,6 @@ const { describeCortiTokenFailure, testProviderConnection } = require("./provide
 const { createConnectionCheckCache } = require("./connectionCheckCache");
 const { PAID_KEY_CHECKS_FILE, createPaidKeyCheck } = require("./paidKeyCheck");
 const productEventsFile = () => path.join(app.getPath("userData"), "product-events.json");
-const {
-  ENTERPRISE_AUDIO_DEVICE_ID_FILE,
-  registerEnterpriseAudioSetup,
-} = require("./enterpriseAudioSetup");
 const { createUploadCancelRegistry } = require("./uploadCancelRegistry");
 const { applyOpenWhisprOriginHeader } = require("./sessionHeaders");
 const {
@@ -899,8 +882,6 @@ class IPCHandlers {
     this.diarizationManager = managers.diarizationManager;
     this.windowManager = managers.windowManager;
     this.updateManager = managers.updateManager;
-    this.windowsKeyManager = managers.windowsKeyManager;
-    this.linuxKeyManager = managers.linuxKeyManager;
     this.textEditMonitor = managers.textEditMonitor;
     this.selectionManager = managers.selectionManager;
     this.getTrayManager = managers.getTrayManager;
@@ -916,10 +897,7 @@ class IPCHandlers {
     this.meetingAuditLog = managers.meetingAuditLog;
     this._remoteProductRetirement = new AbortController();
     this.audioTapManager = managers.audioTapManager;
-    this.linuxPortalAudioManager = managers.linuxPortalAudioManager;
-    this.windowsLoopbackAudioManager = managers.windowsLoopbackAudioManager;
     this.meetingAecManager = managers.meetingAecManager;
-    this.getSemanticSearch = managers.getSemanticSearch;
     this.oauthProtocolRegistered = managers.oauthProtocolRegistered === true;
     this.oauthProtocol = managers.oauthProtocol || "openwhispr";
     this.sessionId = crypto.randomUUID();
@@ -1252,17 +1230,6 @@ class IPCHandlers {
       }
     }
     this.windowManager.retireMeetingNotificationScope();
-    // Like the jobs above, enterprise audio outlives a token rotation; a
-    // different account or workspace retires it once it is learned.
-    if (!token) {
-      if (!provenGuest) this._retireAccountProductStreams?.(this.databaseManager.activeAccountId);
-      this._retireEnterpriseAudio?.(false, "accountChanged");
-      this._enterpriseAudioOwner = null;
-    }
-    this._enterpriseAudioBinding = null;
-    this._enterpriseAudioScope = null;
-    this._enterpriseAudioScopeRevision = (this._enterpriseAudioScopeRevision ?? 0) + 1;
-    this.enterpriseIdentityManager?.clear({ preserveActiveStreams: Boolean(token) });
     if (!token) {
       this._activeAccountSessionStartGeneration = generation;
       const scopeChanged = this.databaseManager.activeAccountId !== null;
@@ -1298,11 +1265,11 @@ class IPCHandlers {
   _claimSignedOutPrivateNotes() {
     try {
       const claimed = this.databaseManager.claimSignedOutPrivateNotes();
-      if (claimed.notes > 0 || claimed.folders > 0) this.notifyVectorChanges();
-      if (claimed.notes > 0) {
-        this.noteFiles.notesMoved();
-        broadcastToWindows("device-notes-changed");
-      }
+      if (claimed.notes > 0 || claimed.folders > 0)
+        if (claimed.notes > 0) {
+          this.noteFiles.notesMoved();
+          broadcastToWindows("device-notes-changed");
+        }
       return true;
     } catch (error) {
       debugLogger.error(
@@ -1545,12 +1512,6 @@ class IPCHandlers {
       vadEnabled: resolveContextSileroEnabled(settings, context),
       vadConfig,
     };
-  }
-
-  // Note writes are journaled by SQLite triggers (pending_vector_changes); this
-  // only wakes an active semantic index to drain them.
-  notifyVectorChanges() {
-    this.getSemanticSearch?.()?.notifyChanges();
   }
 
   get noteFiles() {
@@ -2717,7 +2678,9 @@ class IPCHandlers {
       const isCurrent = () => {
         if (this.databaseManager.accountChangedSince(command?.spokenAt)) return false;
         if (!workspaceSignal) return true;
-        return !workspaceSignal.aborted && command.workspaceId === dictationWorkspace();
+        // Local-only: there are no workspaces to re-check, only the dispatch
+        // signal's liveness.
+        return !workspaceSignal.aborted;
       };
       if (!isCurrent()) return false;
       return this.windowManager.agentWindow?.deliverCommand(command, { isCurrent }) ?? false;
@@ -3649,7 +3612,6 @@ class IPCHandlers {
         );
         if (result?.success && result?.note) {
           setImmediate(() => broadcastToWindows("note-added", result.note));
-          this.notifyVectorChanges();
           this._asyncMirrorWrite(result.note);
         }
         return result;
@@ -3679,7 +3641,6 @@ class IPCHandlers {
       const result = this.databaseManager.undoNoteUpdate(token);
       if (result?.success && result?.note) {
         setImmediate(() => broadcastToWindows("note-updated", result.note));
-        this.notifyVectorChanges();
         this._asyncMirrorWrite(result.note);
       }
       return result;
@@ -3691,7 +3652,6 @@ class IPCHandlers {
       const result = this.databaseManager.updateNote(id, updates, options);
       if (result?.success && result?.note) {
         setImmediate(() => broadcastToWindows("note-updated", result.note));
-        this.notifyVectorChanges();
         this._asyncMirrorWrite(result.note);
         if (updates.participants) {
           this._tryAutoLabelOneOnOne(id);
@@ -3715,74 +3675,6 @@ class IPCHandlers {
       );
     });
 
-    ipcMain.handle(
-      "db-semantic-search-notes",
-      async (event, query, limit = 5, spaceId, folderId, requestedSpaceIds) => {
-        // The assistant names the spaces in its workspace scope; an empty or
-        // malformed list reads nothing rather than everything.
-        const spaceIds = spaceIdsArgument(requestedSpaceIds);
-        if (spaceIds?.length === 0) return [];
-        try {
-          // Qdrant payload updates are best-effort. Use its space filter to
-          // reduce the candidate set, then validate every scoped vector hit
-          // against SQLite before it can enter the fused ranking.
-          const overFetch = folderId != null ? limit * 4 : limit * 2;
-          const must = [];
-          if (spaceId != null) must.push({ key: "space_id", match: { value: spaceId } });
-          if (spaceIds) must.push({ key: "space_id", match: { any: spaceIds } });
-          const vectorFilter = must.length > 0 ? { must } : undefined;
-          const [ftsResults, vectorResults] = await Promise.all([
-            this.databaseManager.searchNotes(query, overFetch, spaceId, folderId, spaceIds),
-            this.getSemanticSearch?.()?.search(query, overFetch, vectorFilter),
-          ]);
-          if (vectorResults == null) return ftsResults.slice(0, limit);
-          const scopedIds = new Set(
-            this.databaseManager.getNoteIdsInScope(
-              spaceId,
-              folderId,
-              vectorResults.map(({ noteId }) => noteId),
-              spaceIds
-            )
-          );
-
-          // Filter low-confidence semantic matches before RRF
-          const filteredVectorResults = vectorResults.filter(
-            ({ noteId, score }) => score > 0.3 && scopedIds.has(noteId)
-          );
-
-          // Reciprocal Rank Fusion (K=60, matching cloud implementation)
-          const scores = new Map();
-          ftsResults.forEach((note, i) => {
-            scores.set(note.id, (scores.get(note.id) || 0) + 1 / (60 + i));
-          });
-          filteredVectorResults.forEach(({ noteId }, i) => {
-            scores.set(noteId, (scores.get(noteId) || 0) + 1 / (60 + i));
-          });
-
-          const rankedIds = [...scores.entries()]
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, limit)
-            .map(([id]) => id);
-
-          const noteMap = new Map();
-          ftsResults.forEach((n) => noteMap.set(n.id, n));
-          for (const id of rankedIds) {
-            if (!noteMap.has(id)) {
-              const note = this.databaseManager.getNote(id);
-              if (note) noteMap.set(id, note);
-            }
-          }
-
-          return rankedIds.map((id) => noteMap.get(id)).filter(Boolean);
-        } catch (error) {
-          debugLogger.error("Semantic search failed, falling back to FTS5", {
-            error: error.message,
-          });
-          return this.databaseManager.searchNotes(query, limit, spaceId, folderId, spaceIds);
-        }
-      }
-    );
-
     ipcMain.handle("db-update-note-cloud-id", async (event, id, cloudId) => {
       return this.databaseManager.updateNoteCloudId(id, cloudId);
     });
@@ -3802,7 +3694,6 @@ class IPCHandlers {
     // Notes that left the device-only list are filed, indexed and visible in
     // every window, and the list itself changed.
     const publishDeviceNoteChange = (movedNotes) => {
-      this.notifyVectorChanges();
       this.noteFiles.notesMoved();
       setImmediate(() => {
         // A claimed tombstone syncs but must not appear in the renderer's list.
@@ -3883,7 +3774,6 @@ class IPCHandlers {
       this._captureSubfolderDeletionNotes(id, snapshots);
       const result = this.databaseManager.deleteFolder(id);
       if (result?.success) {
-        this.notifyVectorChanges();
         this._mirrorRemovedFolder(result, snapshots);
         // Subfolders first, as the database deleted them. Each event names every
         // note the delete took, so a recording in one of them hears of it.
@@ -3909,8 +3799,6 @@ class IPCHandlers {
     ipcMain.handle("db-move-folder-to-space", async (event, id, spaceId) => {
       const result = this.databaseManager.moveFolderToSpace(id, spaceId);
       if (result?.success) {
-        // Qdrant payloads carry space_id — the triggers journaled the moved notes.
-        this.notifyVectorChanges();
         this.noteFiles.containersChanged();
         if (result.folder) {
           setImmediate(() => broadcastToWindows("folder-synced", result.folder));
@@ -3954,10 +3842,6 @@ class IPCHandlers {
         return ACCOUNT_CHANGED_RESULT;
       }
       this.databaseManager.setActiveWorkspaceScope({ activeWorkspaceId, defaultWorkspaceId });
-      observeDictationWorkspace({
-        accountId: getScope().accountId,
-        workspaceId: activeWorkspaceId,
-      });
       return { success: true };
     });
 
@@ -3992,8 +3876,7 @@ class IPCHandlers {
         "space-synced",
         this.databaseManager.getSpace(this.databaseManager.getDefaultPrivateSpaceId())
       );
-      // Moved notes carry their space in Qdrant payloads; the triggers journaled them.
-      this.notifyVectorChanges();
+      // Moved notes are picked up by the mirror reconcile on next write.
       return { success: true };
     });
 
@@ -4008,7 +3891,6 @@ class IPCHandlers {
       const note = this.databaseManager.copyNoteToSpace(noteId, targetSpaceId, folderId);
       if (note) {
         setImmediate(() => broadcastToWindows("note-added", note));
-        this.notifyVectorChanges();
         this._asyncMirrorWrite(note);
       }
       return note;
@@ -4039,8 +3921,6 @@ class IPCHandlers {
               : this.databaseManager.getPrivateSpaceId(toWorkspaceId);
           broadcastToWindows("space-synced", this.databaseManager.getSpace(targetId));
         }
-        // Moved notes carry their space in Qdrant payloads; the triggers journaled them.
-        if (moved.notes > 0) this.notifyVectorChanges();
         return { success: true, ...moved };
       }
     );
@@ -4112,10 +3992,6 @@ class IPCHandlers {
         if (leftAccount) {
           this._audioFeaturePolicy?.cancelJobs();
           this._stopMeetingForPolicy?.("accountChanged");
-        }
-        if (accountChanged) {
-          this._retireEnterpriseAudio?.(false, "accountChanged");
-          this._enterpriseAudioOwner = null;
         }
         this.windowManager.retireMeetingNotificationScope();
         this._cancelCalendarAuthorizations();
@@ -4224,7 +4100,6 @@ class IPCHandlers {
           }
           this.audioStorageManager.deleteAudioForTranscriptions(result.deletedTranscriptionIds);
           this.metaActivation?.purge(accountId);
-          this.notifyVectorChanges();
           for (const noteId of result.deletedNoteIds) {
             this._asyncMirrorDelete(noteId, snapshots);
           }
@@ -4232,15 +4107,6 @@ class IPCHandlers {
             if (!note.deleted_at) this._asyncMirrorWrite(note);
           }
           this.noteFiles.containersChanged();
-          // The account's rows are already gone, so a vault that won't delete
-          // must not report the deletion as failed; a later deletion retries it.
-          try {
-            await this.enterpriseAudioCredentials?.removeAccount(accountId);
-          } catch (error) {
-            debugLogger.warn("Enterprise audio credential removal failed", {
-              error: error.message,
-            });
-          }
           if (productEventsFailure) throw productEventsFailure;
           return { success: true, ...result };
         } catch (error) {
@@ -4273,9 +4139,6 @@ class IPCHandlers {
       const result = this.databaseManager.purgeSpace(id, options);
       if (result?.success) {
         if (!result.preservedForOtherAccounts) {
-          // The purge row and the relocated notes' trigger rows drain together.
-          this.databaseManager.addPendingVectorPurge(result.spaceId);
-          this.notifyVectorChanges();
           for (const note of result.relocatedNotes ?? []) {
             this._asyncMirrorWrite(note);
           }
@@ -4412,9 +4275,6 @@ class IPCHandlers {
 
     ipcMain.handle("db-delete-agent-conversation", async (event, id) => {
       const result = this.databaseManager.deleteAgentConversation(id);
-      if (this.vectorIndex?.isReady?.()) {
-        this.vectorIndex.deleteConversationChunks(id).catch(() => {});
-      }
       return result;
     });
 
@@ -4431,14 +4291,6 @@ class IPCHandlers {
           content,
           metadata
         );
-        if (result && this.vectorIndex?.isReady?.()) {
-          const conv = this.databaseManager.getAgentConversation(conversationId);
-          if (conv && conv.messages?.length % 3 === 0) {
-            this.vectorIndex
-              .upsertConversationChunks(conversationId, conv.title, conv.messages)
-              .catch(() => {});
-          }
-        }
         return result;
       }
     );
@@ -4497,44 +4349,6 @@ class IPCHandlers {
       return this.databaseManager.updateAgentConversationCloudId(id, cloudId);
     });
 
-    ipcMain.handle(
-      "db-semantic-search-conversations",
-      async (event, query, limit = 20, spaceIds = null) => {
-        const scopeSpaceIds = spaceIdsArgument(spaceIds);
-        const allowedIds = this.databaseManager.getConversationIdsInScope(scopeSpaceIds);
-        if (allowedIds.length === 0) return [];
-        if (this.vectorIndex?.isReady?.()) {
-          try {
-            const vectorResults = await this.vectorIndex.searchConversations(
-              query,
-              limit,
-              allowedIds
-            );
-            if (vectorResults?.length > 0) {
-              const currentIds = new Set(
-                this.databaseManager.getConversationIdsInScope(scopeSpaceIds)
-              );
-              const ids = vectorResults
-                .map((r) => r.conversationId)
-                .filter((id) => currentIds.has(id));
-              const previews = ids
-                .map((id) => this.databaseManager.getAgentConversation(id))
-                .filter(Boolean)
-                .map((c) => ({
-                  ...c,
-                  message_count: c.messages?.length ?? 0,
-                  last_message: c.messages?.[c.messages.length - 1]?.content,
-                }));
-              if (previews.length > 0) return previews;
-            }
-          } catch {
-            // fall through to keyword search
-          }
-        }
-        return this.databaseManager.searchAgentConversations(query, limit, scopeSpaceIds);
-      }
-    );
-
     // Notes sync
     // Full Backup reads personal rows too; SyncService applies the current consent.
     ipcMain.handle("db-get-pending-notes", (_, scope) =>
@@ -4564,7 +4378,6 @@ class IPCHandlers {
         );
         if (note) {
           setImmediate(() => broadcastToWindows("note-synced", note));
-          this.notifyVectorChanges();
           this.noteFiles.queueNote(note.id);
         }
         return note;
@@ -4649,7 +4462,6 @@ class IPCHandlers {
         );
         if (result.note) {
           setImmediate(() => broadcastToWindows("note-synced", result.note));
-          this.notifyVectorChanges();
           this.noteFiles.queueNote(result.note.id);
         }
         return result;
@@ -4682,7 +4494,6 @@ class IPCHandlers {
         // The ack took the server's copy of a field: refresh open editors.
         if (result.note) {
           setImmediate(() => broadcastToWindows("note-synced", result.note));
-          this.notifyVectorChanges();
           this.noteFiles.queueNote(result.note.id);
         }
         return result;
@@ -4730,7 +4541,6 @@ class IPCHandlers {
       const snapshots = this._captureMirrorDeletionNotes({ id });
       const result = this.databaseManager.hardDeleteNote(id, { expected });
       if (result?.success) {
-        this.notifyVectorChanges();
         this._asyncMirrorDelete(id, snapshots);
         setImmediate(() => broadcastToWindows("note-deleted", { id }));
       }
@@ -4836,7 +4646,6 @@ class IPCHandlers {
     ipcMain.handle("db-restore-folder-after-denied-delete", (_, id) => {
       const result = this.databaseManager.restoreFolderAfterDeniedDelete(id);
       if (!result?.success) return result;
-      this.notifyVectorChanges();
       this.noteFiles.containersChanged();
       for (const note of result.notes ?? []) {
         this._asyncMirrorWrite(note);
@@ -4861,7 +4670,6 @@ class IPCHandlers {
       const snapshots = this._captureMirrorDeletionNotes({ folder_id: id });
       const result = this.databaseManager.hardDeleteFolder(id, options);
       if (result?.success) {
-        this.notifyVectorChanges();
         // Notes a pulled delete unfiled to their space's top level are among the
         // relocated notes, so _mirrorRemovedFolder writes them.
         this._mirrorRemovedFolder(result, snapshots);
@@ -4886,7 +4694,6 @@ class IPCHandlers {
       if (result?.success) {
         // The triggers journaled the relocated and deleted notes. Mirror files live by
         // folder, so rewrite the relocated notes and drop the server-owned ones.
-        this.notifyVectorChanges();
         this.noteFiles.containersChanged();
         const movedNotes = [...(result.relocatedNotes ?? []), ...(result.unfiledNotes ?? [])];
         for (const note of movedNotes) {
@@ -5421,32 +5228,11 @@ class IPCHandlers {
       // of ms — too slow for the paste hot path.
       const textToPaste = raw === true ? text : applySmartSpacing(text);
 
-      // Windows: restore the foreground window captured at record start so the
-      // paste lands in the field the user was dictating into, not wherever focus
-      // drifted during transcription (#859). macOS handles this via
-      // activateTargetPid above; Linux re-detects the target inside pasteLinux.
-      const winTarget =
-        process.platform === "win32"
-          ? ((await this.selectionManager?.getWinTarget?.()) ?? null)
-          : null;
-      const targetWindow =
-        winTarget &&
-        isRestorablePasteTarget({
-          target: winTarget,
-          ownExeName: path.basename(process.execPath),
-          ownWindowHandles: BrowserWindow.getAllWindows()
-            .filter((win) => !win.isDestroyed())
-            .map((win) => win.getNativeWindowHandle()),
-        })
-          ? winTarget.id
-          : null;
-
       let pasteResult;
       try {
         pasteResult = await this.clipboardManager.pasteText(textToPaste, {
           ...pasteOptions,
           webContents: event.sender,
-          targetWindow,
           silentAccessibilityCheck: true,
         });
       } catch (error) {
@@ -5509,47 +5295,6 @@ class IPCHandlers {
 
     ipcMain.handle("write-clipboard", async (event, text) => {
       return this.clipboardManager.writeClipboard(text, event.sender);
-    });
-
-    ipcMain.handle("leaderboard-copy-image", async (_event, dataUrl) => {
-      try {
-        const { clipboard, nativeImage } = require("electron");
-        const image = nativeImage.createFromBuffer(decodeLeaderboardPngDataUrl(dataUrl));
-        if (image.isEmpty()) throw new Error("Leaderboard image could not be decoded");
-        clipboard.writeImage(image);
-        return { success: true };
-      } catch (error) {
-        debugLogger.error(
-          "Failed to copy leaderboard image",
-          { error: error.message },
-          "analytics"
-        );
-        return { success: false, error: error.message };
-      }
-    });
-
-    ipcMain.handle("leaderboard-save-image", async (event, dataUrl, suggestedName) => {
-      try {
-        const { dialog } = require("electron");
-        const parentWindow = BrowserWindow.fromWebContents(event.sender);
-        const options = {
-          defaultPath: leaderboardImageFilename(suggestedName),
-          filters: [{ name: "PNG image", extensions: ["png"] }],
-        };
-        const result = parentWindow
-          ? await dialog.showSaveDialog(parentWindow, options)
-          : await dialog.showSaveDialog(options);
-        if (result.canceled || !result.filePath) return { success: true, canceled: true };
-        await fs.promises.writeFile(result.filePath, decodeLeaderboardPngDataUrl(dataUrl));
-        return { success: true, canceled: false };
-      } catch (error) {
-        debugLogger.error(
-          "Failed to save leaderboard image",
-          { error: error.message },
-          "analytics"
-        );
-        return { success: false, error: error.message };
-      }
     });
 
     ipcMain.handle("check-paste-tools", async () => {
@@ -6446,11 +6191,6 @@ class IPCHandlers {
         errors.push(`Diarization stop: ${e.message}`);
       }
       try {
-        await this.getSemanticSearch?.()?.stop();
-      } catch (e) {
-        errors.push(`Vector index stop: ${e.message}`);
-      }
-      try {
         const onnxWorkerClient = require("./onnxWorkerClient");
         await onnxWorkerClient.stop();
       } catch (e) {
@@ -6536,7 +6276,7 @@ class IPCHandlers {
       // These caches are not owned by one account. Remove them only through
       // the explicit device-erasure path, never during normal account deletion.
       const homeCacheRoot = path.join(os.homedir(), ".cache", "openwhispr");
-      for (const cacheName of ["embedding-models", "qdrant-data", "qdrant-data-dev", "yt-dlp"]) {
+      for (const cacheName of ["yt-dlp"]) {
         try {
           fs.rmSync(path.join(homeCacheRoot, cacheName), { recursive: true, force: true });
         } catch (e) {
@@ -6570,11 +6310,6 @@ class IPCHandlers {
         errors.push(`Authentication token: ${e.message}`);
       }
       try {
-        this.enterpriseIdentityManager?.clear();
-      } catch (e) {
-        errors.push(`Enterprise settings: ${e.message}`);
-      }
-      try {
         for (const fileName of [
           "workspace-policy.json",
           "managed-enterprise-config.json",
@@ -6598,11 +6333,8 @@ class IPCHandlers {
           recursive: true,
           force: true,
         });
-        for (const fileName of ["enterprise-audio-bootstrap.json", ENTERPRISE_AUDIO_DEVICE_ID_FILE])
+        for (const fileName of ["enterprise-audio-bootstrap.json", "enterprise-audio-device-id"])
           fs.rmSync(path.join(app.getPath("userData"), fileName), { force: true });
-        await require("./enterpriseAudioBootstrap").removeClaimedBootstraps(
-          app.getPath("userData")
-        );
       } catch (error) {
         errors.push(`Enterprise audio credentials: ${error.message}`);
       }
@@ -6713,18 +6445,6 @@ class IPCHandlers {
               globalShortcut.unregister(accel);
             } catch {}
           }
-        }
-
-        // On Windows, stop the Windows key listener
-        if (process.platform === "win32" && this.windowsKeyManager) {
-          debugLogger.log("[IPC] Stopping Windows key listener for hotkey capture mode");
-          this.windowsKeyManager.stop();
-        }
-
-        // On Linux, stop the Linux key listener
-        if (process.platform === "linux" && this.linuxKeyManager) {
-          debugLogger.log("[IPC] Stopping Linux key listener for hotkey capture mode");
-          this.linuxKeyManager.stop();
         }
 
         // On GNOME, unregister all native keybindings during capture
@@ -7532,6 +7252,15 @@ class IPCHandlers {
       "save-vertex-api-key",
       saveSecretKey("getVertexApiKey", "saveVertexApiKey", "vertexApiKey")
     );
+
+    // Local-only: managed workspaces are gone, so the runtime resolves from
+    // the caller's own key and endpoint configuration alone.
+    const resolveEnterpriseRuntime = (event, provider, model, config = {}) => ({
+      provider,
+      model,
+      apiKey: config.apiKey || "",
+      enterprise: require("./enterpriseProviderErrors").pickEnterpriseConfig(config),
+    });
 
     // Enterprise provider test connection
     handleRemoteProduct("test-enterprise-connection", async (event, provider, config) => {
@@ -8769,66 +8498,7 @@ class IPCHandlers {
       ...partial,
     });
 
-    const getLinuxSystemAudioAccess = async () => {
-      const capability = await this.linuxPortalAudioManager?.getCapability().catch((error) => ({
-        available: false,
-        supportsPersistentGrant: false,
-        supportsPersistentPortalGrant: false,
-        supportsSystemAudio: false,
-        supportsNativeCapture: false,
-        portalVersion: null,
-        error: error.message,
-      }));
-      const available = !!capability?.available;
-      const supportsSystemAudio = !!capability?.supportsSystemAudio;
-      const supportsNativeCapture = !!capability?.supportsNativeCapture;
-      const granted = available && supportsSystemAudio && supportsNativeCapture;
-      const helperError =
-        typeof capability?.error === "string" &&
-        !capability.error.includes("helper binary not found")
-          ? capability.error
-          : undefined;
-
-      return buildSystemAudioAccess({
-        granted,
-        status: granted ? "granted" : "unknown",
-        mode: granted ? "loopback" : "unsupported",
-        supportsNativeCapture,
-        strategy: granted ? "pipewire-loopback" : "unsupported",
-        portalVersion: capability?.portalVersion ?? null,
-        error: helperError,
-      });
-    };
-
-    // System audio is always capturable on Windows: via the native WASAPI
-    // process-loopback helper when available (hears every output device),
-    // otherwise via Chromium's default-device loopback in the renderer.
-    const getWindowsSystemAudioAccess = async ({ refreshCapability = false } = {}) => {
-      const capability = await this.windowsLoopbackAudioManager
-        ?.getCapability({ force: refreshCapability })
-        .catch(() => ({
-          available: false,
-        }));
-      const helperAvailable = !!capability?.available;
-
-      return buildSystemAudioAccess({
-        granted: true,
-        status: "granted",
-        mode: "loopback",
-        supportsNativeCapture: helperAvailable,
-        strategy: helperAvailable ? "wasapi-loopback" : "loopback",
-      });
-    };
-
     const getSystemAudioAccess = async () => {
-      if (process.platform === "win32") {
-        return getWindowsSystemAudioAccess();
-      }
-
-      if (process.platform === "linux") {
-        return getLinuxSystemAudioAccess();
-      }
-
       if (!this.audioTapManager?.isSupported()) {
         return buildSystemAudioAccess();
       }
@@ -8851,14 +8521,6 @@ class IPCHandlers {
     });
 
     ipcMain.handle("request-system-audio-access", async () => {
-      if (process.platform === "win32") {
-        return getWindowsSystemAudioAccess();
-      }
-
-      if (process.platform === "linux") {
-        return getLinuxSystemAudioAccess();
-      }
-
       if (!this.audioTapManager?.isSupported()) {
         return buildSystemAudioAccess();
       }
@@ -9474,278 +9136,12 @@ class IPCHandlers {
       shell,
       broadcast: broadcastToWindows,
     });
-    const { createEnterpriseAudioCredentials } = require("./enterpriseAudioCredentials");
-    const {
-      createEnterpriseAudioTransport,
-      requiresEnterpriseTransport,
-    } = require("./enterpriseAudioTransport");
-    const {
-      createEnterpriseAudioRuntime,
-      createEnterpriseAudioRequestResolver,
-      createEnterpriseAudioConfigChangedError,
-      enforcesEnterpriseTranscription,
-      enterpriseAudioBindingChanged,
-    } = require("./enterpriseAudioRuntime");
-    let audioRetirement = new AbortController();
-    this._retireEnterpriseAudio = (required = false, reason = undefined) => {
-      audioRetirement.abort(createEnterpriseAudioConfigChangedError());
-      audioRetirement = new AbortController();
-      if (required || this._activeEnterpriseAudioMeeting) void this._stopMeetingForPolicy?.(reason);
-    };
-    // _enterpriseAudioOwner is the last binding enterprise audio ran under. A
-    // token rotation drops the binding (its auth generation is stale) but keeps
-    // the owner, so a snapshot for the same account, workspace and config
-    // doesn't retire the running work.
-    const sameEnterpriseAudioScope = (previous, next) =>
-      previous?.accountId === next.accountId && previous?.workspaceId === next.workspaceId;
-    // Personal uploads also have a workspace owner, even without an enterprise
-    // audio binding. Reconfirming the same personal workspace keeps them alive.
-    let dictationWorkspaceBinding;
-    const observeDictationWorkspace = (scope) => {
-      if (
-        !dictationWorkspaceBinding ||
-        !sameEnterpriseAudioScope(dictationWorkspaceBinding, scope)
-      ) {
-        dictationWorkspaceBinding?.controller.abort(createEnterpriseAudioConfigChangedError());
-        dictationWorkspaceBinding = { ...scope, controller: new AbortController() };
-      }
-      return dictationWorkspaceBinding.controller.signal;
-    };
-    const enterpriseAudioStopReason = (previous, next) =>
-      !previous
-        ? undefined
-        : previous.accountId !== next.accountId
-          ? "accountChanged"
-          : previous.workspaceId !== next.workspaceId
-            ? "workspaceChanged"
-            : undefined;
-    // The binding a snapshot continues: the current one or, after a token
-    // rotation, the owner when the snapshot keeps its account and workspace.
-    const continuedEnterpriseAudioBinding = (snapshot) =>
-      this._enterpriseAudioBinding ??
-      (sameEnterpriseAudioScope(this._enterpriseAudioOwner, snapshot)
-        ? this._enterpriseAudioOwner
-        : null);
-    const syncMeetingAudioGeneration = (snapshot) => {
-      const currentMeeting = this.getMeetingTranscriptionOptions?.();
-      if (
-        currentMeeting?.provider !== "enterprise-realtime" ||
-        !snapshot?.config ||
-        !sameEnterpriseAudioScope(currentMeeting.managedContext, snapshot)
-      )
-        return;
-      currentMeeting.managedContext = {
-        ...currentMeeting.managedContext,
-        generation: snapshot.config.generation,
-      };
-      if (currentMeeting.enterpriseConnection) {
-        currentMeeting.enterpriseConnection = {
-          ...currentMeeting.enterpriseConnection,
-          generation: snapshot.config.generation,
-        };
-      }
-    };
-    const bindEnterpriseAudio = (binding) => {
-      this._enterpriseAudioBinding = binding;
-      if (binding?.config) this._enterpriseAudioOwner = binding;
-    };
-    this.enterpriseAudioCredentials = createEnterpriseAudioCredentials({
-      directory: path.join(app.getPath("userData"), "enterprise-audio-keys"),
-      onChanged: () => this._retireEnterpriseAudio(),
-    });
-    const enterpriseAudioTransport = createEnterpriseAudioTransport({
-      resolveProxy: (url) => require("electron").session.defaultSession.resolveProxy(url),
-    });
-    const getEnterpriseAudioRequest = createEnterpriseAudioRequestResolver({
-      getScopeRevision: () => this._enterpriseAudioScopeRevision ?? 0,
-      getIdentity: () => {
-        const state = tokenStore.getState();
-        const scope = accountScopeBinding.resolveActiveAccountScope({
-          ...state,
-          binding: accountScopeBinding.read(),
-        });
-        return {
-          accountId: scope?.accountId ?? null,
-          authGeneration: state.generation,
-          signedIn: Boolean(state.token || this.databaseManager.activeAccountId),
-        };
-      },
-      getBinding: () => this._enterpriseAudioBinding,
-      setBinding: bindEnterpriseAudio,
-      getAuthHeaders: getAuthHeader,
-      getWorkspaces: async (authHeaders) => {
-        const response = await proxyFetch(`${getApiUrl()}/api/workspaces`, {
-          headers: { ...authHeaders, "x-openwhispr-version": app.getVersion() },
-          signal: AbortSignal.timeout(15000),
-        });
-        if (!response.ok) throw new Error("Enterprise workspace lookup failed");
-        const workspaces = (await response.json()).data;
-        if (!Array.isArray(workspaces)) throw new Error("Enterprise workspace response is invalid");
-        return workspaces;
-      },
-      getConfig: (request) => {
-        this._enterpriseAudioScope = {
-          accountId: request.accountId,
-          workspaceId: request.workspaceId,
-          authGeneration: request.expectedAuthGeneration,
-        };
-        observeDictationWorkspace(this._enterpriseAudioScope);
-        return this.enterpriseIdentityManager.getConfig(request);
-      },
-    });
-    const matchesEnterpriseAudioScope = (snapshot) => {
-      const scope = this._enterpriseAudioScope;
-      return (
-        scope &&
-        scope.accountId === snapshot.accountId &&
-        scope.workspaceId === snapshot.workspaceId &&
-        scope.authGeneration === snapshot.authGeneration
-      );
-    };
-    // Give a confirmed personal scope the same freshness window as an enterprise config.
-    let personalDictationScope;
-    const rememberPersonalDictationScope = (scope) => {
-      personalDictationScope = {
-        ...scope,
-        revision: this._enterpriseAudioScopeRevision,
-        expiresAt: Date.now() + CONFIG_REFRESH_MS,
-      };
-    };
-    this.enterpriseIdentityManager = createEnterpriseIdentityManager({
-      cachePath: path.join(app.getPath("userData"), "managed-enterprise-config.json"),
-      getApiUrl,
-      getAppVersion: () => app.getVersion(),
-      proxyFetch,
-      tokenStore,
-      enterpriseFetch: (url, init, network, bundles, identity) => {
-        if (!requiresEnterpriseTransport(network)) return proxyFetch(url, init);
-        const caPem = network.caBundleId
-          ? bundles?.find((bundle) => bundle.id === network.caBundleId)?.pem
-          : undefined;
-        if (network.caBundleId && !caPem)
-          throw Object.assign(new Error("Certificate bundle is unavailable"), {
-            code: "MANAGED_CA_UNAVAILABLE",
-          });
-        return enterpriseAudioTransport.request(url, {
-          ...init,
-          network,
-          caPem,
-          readCredential: (slot) =>
-            this.enterpriseAudioCredentials.read(identity.accountId, identity.workspaceId, slot),
-        });
-      },
-      broadcast: (snapshot) => {
-        if (!matchesEnterpriseAudioScope(snapshot)) return;
-        if (snapshot.code === "ENTERPRISE_REQUIRED") rememberPersonalDictationScope(snapshot);
-        else {
-          if (
-            personalDictationScope &&
-            sameEnterpriseAudioScope(personalDictationScope, snapshot)
-          ) {
-            dictationWorkspaceBinding?.controller.abort(createEnterpriseAudioConfigChangedError());
-            dictationWorkspaceBinding = undefined;
-          }
-          personalDictationScope = null;
-        }
-        const old = continuedEnterpriseAudioBinding(snapshot);
-        const required = enforcesEnterpriseTranscription(snapshot);
-        const audioChanged =
-          old &&
-          (!sameEnterpriseAudioScope(old, snapshot) ||
-            enterpriseAudioBindingChanged(old, snapshot));
-        if (audioChanged)
-          this._retireEnterpriseAudio(required, enterpriseAudioStopReason(old, snapshot));
-        else if (!old && required) this._retireEnterpriseAudio(true);
-        if (snapshot.config) {
-          bindEnterpriseAudio({ ...snapshot, generation: snapshot.config.generation });
-          if (old && !audioChanged) syncMeetingAudioGeneration(snapshot);
-        } else {
-          // A known enforced workspace whose config was evicted keeps failing closed.
-          this._enterpriseAudioBinding = required ? snapshot : null;
-          this._retireEnterpriseAudio(required);
-        }
-        broadcastToWindows("managed-enterprise-config-changed", snapshot);
-      },
-      logger: debugLogger,
-    });
-    // Even callers that only use verbatim text cause this endpoint to run cleanup.
-    const dictationWorkspace = () => {
-      const databaseWorkspace = this.databaseManager.activeWorkspaceId;
-      const enterpriseWorkspace = this._enterpriseAudioScope?.workspaceId;
-      if (databaseWorkspace && enterpriseWorkspace && databaseWorkspace !== enterpriseWorkspace)
-        throw createEnterpriseAudioConfigChangedError();
-      return databaseWorkspace ?? enterpriseWorkspace ?? null;
-    };
-    const captureDictationWorkspace = () => {
-      try {
-        return observeDictationWorkspace({
-          accountId: getScope().accountId,
-          workspaceId: dictationWorkspace(),
-        });
-      } catch (error) {
-        // A disagreement at dispatch stays a refusal even if the scopes later agree.
-        return AbortSignal.abort(error);
-      }
-    };
+    // Local-only dictation: no hosted workspace can retire a request
+    // mid-flight, so the cleanup signal is simply the dispatch-time signal.
+    const captureDictationWorkspace = () => new AbortController().signal;
     const getDictationCleanupSignal = async (event, workspaceSignal) => {
-      workspaceSignal.throwIfAborted();
-      const { accountId, authGeneration, authenticated } = getScope();
-      const workspaceId = dictationWorkspace();
-      if (workspaceSignal !== observeDictationWorkspace({ accountId, workspaceId }))
-        throw createEnterpriseAudioConfigChangedError();
-      const revision = this._enterpriseAudioScopeRevision;
-      if (!authenticated && !workspaceId) return workspaceSignal;
-      if (!accountId) throw createEnterpriseAudioConfigChangedError();
-      if (
-        personalDictationScope &&
-        personalDictationScope.accountId === accountId &&
-        personalDictationScope.authGeneration === authGeneration &&
-        personalDictationScope.workspaceId === workspaceId &&
-        personalDictationScope.revision === revision &&
-        personalDictationScope.expiresAt > Date.now()
-      )
-        return workspaceSignal;
-
-      let personal = true;
-      if (workspaceId) {
-        try {
-          const cleanup = await this.enterpriseIdentityManager.resolveProvider({
-            accountId,
-            workspaceId,
-            expectedAuthGeneration: authGeneration,
-            authHeaders: await getAuthHeader(event),
-            inferenceScope: "dictationCleanup",
-            setupMode: "manual",
-          });
-          if (cleanup.managed)
-            throw Object.assign(new Error(i18nMain.t("common.managedPolicyConflict")), {
-              code: "PROVIDER_POLICY_CONFLICT",
-              messageKey: "common.managedPolicyConflict",
-            });
-          personal = false;
-        } catch (error) {
-          if (error.code !== "ENTERPRISE_REQUIRED") throw error;
-        }
-      } else {
-        // At sign-in and during a switch, a missing workspace can still be resolving.
-        if (await getEnterpriseAudioRequest(event, undefined, "load"))
-          throw createEnterpriseAudioConfigChangedError();
-      }
-      workspaceSignal.throwIfAborted();
-      const current = getScope();
-      if (
-        revision !== this._enterpriseAudioScopeRevision ||
-        workspaceId !== dictationWorkspace() ||
-        current.accountId !== accountId ||
-        current.authGeneration !== authGeneration ||
-        current.authenticated !== authenticated
-      )
-        throw createEnterpriseAudioConfigChangedError();
-      if (personal) {
-        rememberPersonalDictationScope({ accountId, workspaceId, authGeneration });
-        return workspaceSignal;
-      }
-      return AbortSignal.any([workspaceSignal, audioRetirement.signal]);
+      workspaceSignal?.throwIfAborted();
+      return workspaceSignal ?? new AbortController().signal;
     };
     const transcribeAssemblyAiDictation = async (event, options) => {
       options.signal.throwIfAborted();
@@ -9767,351 +9163,6 @@ class IPCHandlers {
         signal.throwIfAborted();
       }
     };
-    this.getEnterpriseAudioRequest = getEnterpriseAudioRequest;
-    this.enterpriseAudioTransport = enterpriseAudioTransport;
-    this.enterpriseAudioRuntime = createEnterpriseAudioRuntime({
-      resolveProvider: async (request) => {
-        const resolved = await this.enterpriseIdentityManager.resolveProvider(request);
-        if (!resolved.managed) return resolved;
-        const snapshot = await this.effectivePolicyManager.getPolicy(request);
-        if (!snapshot.success || (snapshot.managed && !snapshot.policy))
-          throw Object.assign(new Error(i18nMain.t("common.policyUnresolved")), {
-            code: "POLICY_UNRESOLVABLE",
-          });
-        const { isTranscriptionSelectionAllowed } = await import("../stores/policyRules.ts");
-        if (
-          !isTranscriptionSelectionAllowed(
-            {
-              status: snapshot.managed ? "managed" : "unmanaged",
-              policy: snapshot.policy ?? null,
-              appVersion: app.getVersion(),
-            },
-            { mode: "enterprise", provider: resolved.provider }
-          )
-        ) {
-          if (resolved.mode !== "managed_required" && resolved.allowManualSetup)
-            return { ...resolved, managed: false };
-          throw Object.assign(new Error(i18nMain.t("common.managedPolicyConflict")), {
-            code: "PROVIDER_POLICY_CONFLICT",
-            messageKey: "common.managedPolicyConflict",
-          });
-        }
-        return resolved;
-      },
-      transport: enterpriseAudioTransport,
-      credentials: this.enterpriseAudioCredentials,
-      systemFetch: proxyFetch,
-      getRetirementSignal: () => audioRetirement.signal,
-    });
-    registerEnterpriseAudioSetup({
-      ipcMain,
-      getRequest: getEnterpriseAudioRequest,
-      credentials: this.enterpriseAudioCredentials,
-      runtime: this.enterpriseAudioRuntime,
-      transport: enterpriseAudioTransport,
-      getVersion: () => app.getVersion(),
-      bootstrapDirectory: app.getPath("userData"),
-      getRetirementSignal: () => audioRetirement.signal,
-      systemFetch: proxyFetch,
-      fetchApi: async (request, endpoint, { method = "GET", body } = {}) => {
-        const response = await proxyFetch(`${getApiUrl()}${endpoint}`, {
-          method,
-          headers: {
-            ...request.authHeaders,
-            "x-openwhispr-version": app.getVersion(),
-            ...(body ? { "Content-Type": "application/json" } : {}),
-          },
-          ...(body ? { body: JSON.stringify(body) } : {}),
-          signal: AbortSignal.timeout(15000),
-        });
-        if (!response.ok) {
-          const detail = await response.json().catch(() => null);
-          throw Object.assign(new Error(`Enterprise setup request failed (${response.status})`), {
-            status: response.status,
-            code: typeof detail?.code === "string" ? detail.code : undefined,
-          });
-        }
-        return (await response.json()).data;
-      },
-    });
-    const resolveEnterpriseRuntime = async (event, provider, model, config = {}) => {
-      const context = config.managedContext;
-      let workspaceSignal;
-      if (provider === "anthropic") {
-        const active = getScope();
-        if (
-          context?.provider !== provider ||
-          active.accountId !== context.accountId ||
-          active.authGeneration !== context.authGeneration ||
-          dictationWorkspace() !== context.workspaceId
-        ) {
-          throw Object.assign(
-            new Error("Managed Anthropic requires the current workspace connection."),
-            {
-              code:
-                active.authGeneration !== context?.authGeneration
-                  ? "AUTH_CONTEXT_CHANGED"
-                  : "MANAGED_CONFIG_CHANGED",
-            }
-          );
-        }
-        // The binding of the current account and workspace, made again if a
-        // personal-to-managed change retired it, so switching away still stops this request.
-        workspaceSignal = observeDictationWorkspace({
-          accountId: context.accountId,
-          workspaceId: context.workspaceId,
-        });
-      }
-      if (!context)
-        return {
-          provider,
-          model,
-          apiKey: config.apiKey || "",
-          enterprise: require("./enterpriseProviderErrors").pickEnterpriseConfig(config),
-        };
-      const authHeaders = await getAuthHeader(event);
-      workspaceSignal?.throwIfAborted();
-      const resolved = await this.enterpriseIdentityManager.resolveProvider({
-        accountId: context.accountId,
-        workspaceId: context.workspaceId,
-        expectedAuthGeneration: context.authGeneration,
-        inferenceScope: context.inferenceScope,
-        setupMode:
-          provider === "anthropic" && context.setupMode === "manual" ? "auto" : context.setupMode,
-        authHeaders,
-      });
-      workspaceSignal?.throwIfAborted();
-      if (!resolved.managed) {
-        throw Object.assign(
-          new Error("Managed enterprise configuration changed. Retry the request."),
-          { code: "MANAGED_CONFIG_CHANGED" }
-        );
-      }
-      if (
-        resolved.provider !== provider ||
-        resolved.provider !== context.provider ||
-        (provider !== "anthropic" && resolved.generation !== context.generation) ||
-        resolved.version !== context.providerVersion
-      ) {
-        throw Object.assign(
-          new Error("Managed enterprise configuration changed. Retry the request."),
-          { code: "MANAGED_CONFIG_CHANGED" }
-        );
-      }
-      if (provider === "anthropic") {
-        const selectedModel = model || resolved.model;
-        if (!resolved.config.allowedModels.includes(selectedModel))
-          throw Object.assign(new Error("Model is not allowed by workspace policy."), {
-            code: "MODEL_NOT_ALLOWED",
-          });
-        return {
-          provider,
-          model: selectedModel,
-          apiKey: "",
-          enterprise: {
-            anthropicRelay: resolved.anthropicRelay,
-            workspaceSignal: AbortSignal.any([workspaceSignal, resolved.anthropicRelay.signal]),
-          },
-        };
-      }
-      if (context.inferenceScope === "transcription") {
-        const audio = await this.enterpriseAudioRuntime.resolve(
-          await getEnterpriseAudioRequest(event, context),
-          "batch"
-        );
-        if (
-          !audio ||
-          audio.generation !== context.generation ||
-          audio.providerVersion !== context.providerVersion ||
-          audio.provider !== context.provider
-        )
-          throw Object.assign(new Error("Enterprise audio configuration changed"), {
-            code: "MANAGED_CONFIG_CHANGED",
-          });
-        return {
-          provider: audio.provider,
-          model: audio.model,
-          apiKey: "",
-          enterprise: { audioProfile: audio },
-        };
-      }
-      if (resolved.provider === "bedrock") {
-        return {
-          provider: resolved.provider,
-          model: resolved.model,
-          apiKey: "",
-          enterprise: {
-            bedrockRegion: resolved.config.region,
-            managedCredentialProvider: resolved.credentialProvider,
-          },
-        };
-      }
-      return {
-        provider: resolved.provider,
-        model: resolved.model,
-        apiKey: "",
-        enterprise: {
-          azureEndpoint: resolved.config.endpoint,
-          azureApiVersion: resolved.config.apiVersion,
-          managedTokenProvider: resolved.tokenProvider,
-        },
-      };
-    };
-    const { createManagedTranscriptionExecutor } = require("./managedTranscriptionExecutor");
-    const executeManagedTranscription = createManagedTranscriptionExecutor({
-      resolveEnterpriseRuntime,
-      proxyFetch,
-      buildUrl: async (endpoint, deployment, apiVersion) => {
-        const { buildManagedAzureTranscriptionUrl } = await import("../utils/urlUtils.ts");
-        return buildManagedAzureTranscriptionUrl(endpoint, deployment, apiVersion);
-      },
-    });
-    this.executeManagedTranscription = executeManagedTranscription;
-    const transcribeManagedAudio = async (event, route, input) => {
-      const { runAbortableOperation } = require("./enterpriseProviderErrors");
-      const runtime = await runAbortableOperation(
-        () =>
-          resolveEnterpriseRuntime(event, route.provider, null, {
-            managedContext: route.context,
-          }),
-        input.signal
-      );
-      const signal = AbortSignal.any(
-        [input.signal, runtime.enterprise.audioProfile.signal].filter(Boolean)
-      );
-      const { transcribeManagedAudioFile } = require("./managedAudioFileTranscription");
-      const result = await transcribeManagedAudioFile({
-        ...input,
-        signal,
-        maxUploadBytes:
-          route.provider === "azure"
-            ? 25 * 1024 * 1024
-            : Math.min(
-                runtime.enterprise.audioProfile.section.maxUploadBytes ?? 25 * 1024 * 1024,
-                100 * 1024 * 1024
-              ),
-        transcribe: (audioBuffer, fileName, contentType) =>
-          executeManagedTranscription(event, route, {
-            audioBuffer,
-            fileName,
-            contentType,
-            prompt: input.prompt,
-            signal,
-          }),
-      });
-      return {
-        ...result,
-        ...(result.failedChunks
-          ? {
-              warning: i18nMain.t("enterprise.audio.partialUpload", { count: result.failedChunks }),
-            }
-          : {}),
-      };
-    };
-
-    handleRemoteProduct(
-      "managed-transcribe",
-      serializeIpcError(
-        async (event, { audioBuffer, fileName, mimeType, language, prompt, managed }) => {
-          return transcribeManagedAudio(
-            event,
-            { provider: managed.provider, context: managed.context, language },
-            {
-              audioBuffer: Buffer.from(audioBuffer),
-              fileName: fileName || "audio.webm",
-              contentType: mimeType || "audio/webm",
-              prompt,
-              signal: await trackTranscriptionRoute({
-                transport: "managed",
-                provider: managed.provider,
-              }),
-            }
-          );
-        }
-      )
-    );
-    const fetchSttConfig = createCloudConfigRequestHandler({
-      getApiUrl,
-      getAuthHeader,
-      proxyFetch,
-      withPolicyHeaders,
-      logger: debugLogger,
-      configPath: "stt-config",
-    });
-    // The account a bearer token belongs to, or null (cookie auth, signed out).
-    const bearerAccountId = (authHeader) => {
-      const state = tokenStore.getState();
-      if (!state.token || authHeader?.Authorization !== `Bearer ${state.token}`) return null;
-      return (
-        accountScopeBinding.resolveActiveAccountScope({
-          ...state,
-          binding: accountScopeBinding.read(),
-        })?.accountId ?? null
-      );
-    };
-    // What the last stt-config said about the hosted Fourier pilot, for the
-    // account it was fetched under. The renderer keeps an opt-in after the
-    // server withdraws the pilot (so a restored pilot resumes it), and history
-    // retries and voice drafts don't read stt-config, so main only asks for the
-    // model while the pilot is still offered. Mirrors fourierPreferenceKey.
-    let fourierOffer = null;
-    let fourierOfferRefresh = null;
-    const offeredFourierAccount = (config) =>
-      config?.success &&
-      !config.managed &&
-      typeof config.optionalBatchModelAccount === "string" &&
-      config.optionalBatchModels?.some(
-        (model) => model?.id === FOURIER_MODEL && model.languages?.includes("en")
-      )
-        ? config.optionalBatchModelAccount
-        : null;
-    const handleSttConfigRequest = async (event) => {
-      const fetchedFor = bearerAccountId(await getAuthHeader(event));
-      const config = await fetchSttConfig(event);
-      if (
-        config?.success &&
-        fetchedFor &&
-        bearerAccountId(await getAuthHeader(event)) === fetchedFor
-      ) {
-        fourierOffer = {
-          accountId: fetchedFor,
-          offered: offeredFourierAccount(config) === fetchedFor,
-          at: Date.now(),
-        };
-      }
-      return config;
-    };
-    const fourierDictationFields = (accountId, language, authHeader, event) => {
-      if (!accountId) return {};
-      const drop = (reason) => {
-        debugLogger.debug("Fourier pilot not requested", { reason }, "transcription");
-        return {};
-      };
-      if (language?.toLowerCase().split(/[-_]/)[0] !== "en") return drop("language");
-      if (bearerAccountId(authHeader) !== accountId) return drop("account");
-      const offer = fourierOffer?.accountId === accountId ? fourierOffer : null;
-      const age = offer ? Date.now() - offer.at : Infinity;
-      // Recheck in the background, so the next request follows a withdrawal or
-      // a restored pilot without holding this upload up.
-      if (age > FOURIER_OFFER_RECHECK_MS && event && !fourierOfferRefresh) {
-        fourierOfferRefresh = handleSttConfigRequest(event)
-          .catch(() => {})
-          .finally(() => {
-            fourierOfferRefresh = null;
-          });
-      }
-      if (!offer || age > FOURIER_OFFER_MAX_AGE_MS) return drop("offer-unknown");
-      if (!offer.offered) return drop("not-offered");
-      return { model: FOURIER_MODEL, language: "en" };
-    };
-    const handleNoteRecordingConfigRequest = createCloudConfigRequestHandler({
-      getApiUrl,
-      getAuthHeader,
-      proxyFetch,
-      withPolicyHeaders,
-      logger: debugLogger,
-      configPath: "note-recording-config",
-    });
 
     handleRemoteProduct("cloud-transcribe", async (event, audioBuffer, opts = {}) => {
       const sender = event.sender;
@@ -10134,7 +9185,6 @@ class IPCHandlers {
         const multipartFields = {
           source: "dictation",
           language: opts.language,
-          ...fourierDictationFields(opts.fourierAccount, opts.language, authHeader, event),
           prompt: opts.prompt,
           sendLogs: opts.sendLogs,
           clientType: "desktop",
@@ -10357,19 +9407,7 @@ class IPCHandlers {
           };
         }
 
-        if (route.transport === "managed") {
-          const transcription = await transcribeManagedAudio(event, route, {
-            signal,
-            audioBuffer: buffer,
-            fileName: "audio.webm",
-            contentType: "audio/webm",
-          });
-          result = {
-            ...transcription,
-            source: `${route.provider}-managed`,
-            model: route.deployment,
-          };
-        } else if (route.transport === "http-batch" && route.provider === "self-hosted") {
+        if (route.transport === "http-batch" && route.provider === "self-hosted") {
           const formData = new FormData();
           formData.append("file", new Blob([buffer], { type: "audio/webm" }), "audio.webm");
           if (route.model) {
@@ -10436,7 +9474,6 @@ class IPCHandlers {
               if (apiUrl) {
                 const multipartFields = {
                   language: getCloudTranscriptionLanguageHint(language),
-                  ...fourierDictationFields(settings.fourierAccount, language, authHeader, event),
                   clientType: "desktop",
                   source: "dictation",
                   appVersion: app.getVersion(),
@@ -11505,7 +10542,6 @@ class IPCHandlers {
             maxAttempts: MAX_MEETING_RECONNECTS,
           });
 
-          let connectOptsGeneration = options.managedContext?.generation;
           const connectOpts = {
             model: options.model,
             language: options.language,
@@ -11516,9 +10552,6 @@ class IPCHandlers {
             keyterms: options.keyterms,
             sarvamMode: options.sarvamMode,
             sampleRate: MEETING_STREAM_SAMPLE_RATE,
-            ...(await retryOnSyncedGeneration(() =>
-              enterpriseMeetingConnectOptions(tokenEvent, options)
-            )),
           };
 
           if (!isCurrent()) return true;
@@ -11544,19 +10577,6 @@ class IPCHandlers {
           }
 
           if (!isCurrent()) return true;
-          if (
-            options.provider === "enterprise-realtime" &&
-            options.managedContext?.generation !== connectOptsGeneration
-          ) {
-            connectOptsGeneration = options.managedContext?.generation;
-            Object.assign(
-              connectOpts,
-              await retryOnSyncedGeneration(() =>
-                enterpriseMeetingConnectOptions(tokenEvent, options)
-              )
-            );
-            if (!isCurrent()) return true;
-          }
           await Promise.all(
             pairs.map(({ streaming, secret, source }) =>
               streaming.connect({
@@ -11694,49 +10714,7 @@ class IPCHandlers {
         throw Object.assign(new Error(i18nMain.t("common.managedPolicyConflict")), {
           code: "DEVICE_POLICY_BLOCKED",
         });
-      if (policy.localOnly) return options;
-      const request = await getEnterpriseAudioRequest(
-        event,
-        options.managedContext ?? options.enterpriseIdentity,
-        options.provider === "enterprise-realtime" || options.managedContext ? "load" : "personal"
-      );
-      if (!request) {
-        if (options.provider === "enterprise-realtime" || options.managedContext)
-          throw Object.assign(new Error("Enterprise audio configuration is unavailable"), {
-            code: "MANAGED_CONFIG_CHANGED",
-            messageKey: "common.managedConfigUnavailable",
-          });
-        this._activeEnterpriseAudioMeeting = false;
-        return options;
-      }
-      if (!options.managedContext && options.enterpriseSetupMode === "manual")
-        request.setupMode = "manual";
-      const runtime = await this.enterpriseAudioRuntime.resolve(request, "realtime");
-      this._activeEnterpriseAudioMeeting = Boolean(runtime);
-      if (!runtime) return options;
-      return {
-        ...options,
-        provider: "enterprise-realtime",
-        mode: "enterprise",
-        model: runtime.model,
-        managedContext: {
-          accountId: request.accountId,
-          workspaceId: request.workspaceId,
-          authGeneration: request.expectedAuthGeneration,
-          setupMode: request.setupMode,
-          inferenceScope: "transcription",
-          operation: "realtime",
-          provider: runtime.provider,
-          generation: runtime.generation,
-          providerVersion: runtime.providerVersion,
-        },
-        enterpriseConnection: {
-          endpoint: runtime.endpoint,
-          protocol: runtime.protocol,
-          generation: runtime.generation,
-          credentialGeneration: runtime.credentialGeneration,
-        },
-      };
+      return options;
     };
     const assertLocalMeetingModelInstalled = ({ localModel, localProvider }) => {
       const manager = isSherpaLocalProvider(localProvider)
@@ -11767,43 +10745,8 @@ class IPCHandlers {
         throw error;
       }
     };
-    const enterpriseMeetingConnectOptions = async (event, options) => {
-      if (options.provider !== "enterprise-realtime") return {};
-      const runtime = await this.enterpriseAudioRuntime.resolve(
-        await getEnterpriseAudioRequest(event, options.managedContext),
-        "realtime"
-      );
-      const context = options.managedContext;
-      if (
-        !runtime ||
-        runtime.generation !== context?.generation ||
-        runtime.providerVersion !== context?.providerVersion ||
-        runtime.provider !== context?.provider
-      )
-        throw Object.assign(new Error("Enterprise audio configuration changed"), {
-          code: "MANAGED_CONFIG_CHANGED",
-        });
-      return {
-        preconfigured: false,
-        protocol: runtime.protocol,
-        inputRate: runtime.section.sampleRate,
-        connectTimeoutMs: runtime.network.connectTimeoutMs,
-        sessionMaxMs: runtime.network.sessionMaxMs,
-        idleTimeoutMs: runtime.network.idleTimeoutMs,
-        createSocket: (socketSignal) => runtime.createSocket(socketSignal),
-      };
-    };
     const fetchRealtimeToken = async (event, options, { streams, signal } = {}) => {
       if (options.purpose === "meeting") assertMeetingAllowed();
-      if (options.provider === "enterprise-realtime") {
-        assertMeetingProductAllowed(options);
-        await enterpriseMeetingConnectOptions(event, options);
-        assertMeetingProductAllowed(options);
-        assertMeetingAllowed();
-        return streams
-          ? Array.from({ length: streams }, () => "enterprise-device-credential")
-          : "enterprise-device-credential";
-      }
       const postServerToken = createServerTokenPoster({
         getApiUrl,
         getAuthHeader: () => getAuthHeader(event),
@@ -11848,8 +10791,6 @@ class IPCHandlers {
 
     const getMeetingSystemAudioCapabilityMode = () => {
       if (this.audioTapManager?.isSupported()) return "native";
-      if (process.platform === "win32") return "loopback";
-      if (process.platform === "linux") return "loopback";
       return "unsupported";
     };
 
@@ -11865,23 +10806,7 @@ class IPCHandlers {
         return { mode, strategy: "native" };
       }
 
-      if (process.platform === "linux") {
-        const linuxAccess = await getLinuxSystemAudioAccess();
-        return {
-          mode: linuxAccess.mode,
-          strategy: linuxAccess.strategy || "unsupported",
-        };
-      }
-
-      if (process.platform === "win32") {
-        const windowsAccess = await getWindowsSystemAudioAccess({
-          refreshCapability: refreshWindowsCapability,
-        });
-        return { mode: windowsAccess.mode, strategy: windowsAccess.strategy };
-      }
-
-      // Unreachable today (loopback implies win32 or linux, both handled
-      // above), but callers destructure the result, so never return undefined.
+      // Callers destructure the result, so never return undefined.
       return { mode, strategy: "unsupported" };
     };
 
@@ -11919,7 +10844,6 @@ class IPCHandlers {
         keyterms: options.keyterms,
         sarvamMode: options.sarvamMode,
         sampleRate: MEETING_STREAM_SAMPLE_RATE,
-        ...(await enterpriseMeetingConnectOptions(event, options)),
       };
       const { mode: systemAudioMode } = await getMeetingSystemAudioPlan();
       signal.throwIfAborted();
@@ -13179,12 +12103,6 @@ class IPCHandlers {
       if (this.audioTapManager) {
         await this.audioTapManager.stop().catch(() => {});
       }
-      if (this.linuxPortalAudioManager) {
-        await this.linuxPortalAudioManager.stop().catch(() => {});
-      }
-      if (this.windowsLoopbackAudioManager) {
-        await this.windowsLoopbackAudioManager.stop().catch(() => {});
-      }
       await stopMeetingAec();
       await stopLiveSpeakerIdentification().catch(() => {});
       // Late finals from either path must land before the reset clears them.
@@ -14018,50 +12936,8 @@ class IPCHandlers {
         }
       }
 
-      if (systemAudioStrategy === "wasapi-loopback") {
-        try {
-          await startManagedMeetingSystemAudio(
-            event,
-            this.windowsLoopbackAudioManager,
-            "Windows system audio warning",
-            (code) => {
-              if (code === "capture_silent") {
-                degradeMeetingSystemAudioToLoopback(event);
-              }
-            }
-          );
-          return { systemAudioMode, systemAudioStrategy };
-        } catch (error) {
-          debugLogger.warn(
-            `Windows system audio helper failed ${context}, falling back to renderer loopback`,
-            { error: error.message },
-            "meeting"
-          );
-          // The renderer captures via Chromium's display-media loopback when
-          // it sees the downgraded strategy in the start result.
-          return { systemAudioMode, systemAudioStrategy: "loopback" };
-        }
-      }
-
-      if (systemAudioStrategy !== "pipewire-loopback") {
+      if (systemAudioStrategy !== "native") {
         return { systemAudioMode, systemAudioStrategy };
-      }
-
-      try {
-        await startManagedMeetingSystemAudio(
-          event,
-          this.linuxPortalAudioManager,
-          "Linux PipeWire system audio warning"
-        );
-        return { systemAudioMode, systemAudioStrategy };
-      } catch (error) {
-        debugLogger.warn(
-          `Linux PipeWire helper failed ${context}, falling back to mic-only`,
-          { error: error.message },
-          "meeting"
-        );
-        await fallBackToMicOnly("PipeWire");
-        return { systemAudioMode: "unsupported", systemAudioStrategy: "unsupported" };
       }
     };
 
@@ -14099,7 +12975,6 @@ class IPCHandlers {
         isMeetingStreamingConnected();
       meetingConnectionOptions = null;
       stopMeetingReconnect();
-      this._activeEnterpriseAudioMeeting = false;
       for (const stream of new Set([
         this._meetingMicStreaming,
         this._meetingSystemStreaming,
@@ -14147,12 +13022,6 @@ class IPCHandlers {
       try {
         if (this.audioTapManager) {
           await this.audioTapManager.stop();
-        }
-        if (this.linuxPortalAudioManager) {
-          await this.linuxPortalAudioManager.stop().catch(() => {});
-        }
-        if (this.windowsLoopbackAudioManager) {
-          await this.windowsLoopbackAudioManager.stop().catch(() => {});
         }
 
         flushPendingMeetingMicChunks(true);
@@ -15401,7 +14270,28 @@ class IPCHandlers {
       affiliateLinks.resolveLink(link, generation)
     );
 
-    ipcMain.handle("get-stt-config", handleSttConfigRequest);
+    ipcMain.handle("get-stt-config", () => {
+      // Local-mode STT config. Upstream fetched this from OpenWhispr Cloud
+      // (server-driven managed streaming routes plus the hosted Fourier
+      // pilot); the Gransper hard fork has no cloud, so the handler answers
+      // with the static local-only shape. The renderer's recording-start path
+      // invokes this unconditionally before deciding the dictation route
+      // (#1673 flow); every managed route checks a field this config omits
+      // (streamingProvider, dictation.mode, optionalBatchModels), so callers
+      // fall through to the local/batch routing that Gransper ships.
+      return { success: true, managed: false };
+    });
+
+    ipcMain.handle("get-note-recording-config", () => {
+      // Local-mode note-recording config. Upstream fetched the managed
+      // streaming-provider list from OpenWhispr Cloud; the Gransper hard fork
+      // has no cloud, so the handler answers with an empty provider list. The
+      // renderer's streamingProvidersStore seeds its zustand store from this
+      // answer (meetingRecordingStore routes managed streaming through it),
+      // and an empty list is the correct local-only answer: recording falls
+      // through to the local transcription path.
+      return { success: true, providers: [] };
+    });
 
     // Answers at once: only the device read gates a window, and the
     // workspace verdict arrives by broadcast.
@@ -15409,91 +14299,6 @@ class IPCHandlers {
       void this.refreshEffectivePolicy(event, { refresh: options?.refresh === true });
       return this.effectivePolicyManager.getCurrent();
     });
-
-    ipcMain.handle(
-      "get-managed-enterprise-config",
-      async (event, accountId, workspaceId, expectedAuthGeneration, forceRefresh = false) => {
-        const active = accountScopeBinding.resolveActiveAccountScope({
-          ...tokenStore.getState(),
-          binding: accountScopeBinding.read(),
-        });
-        if (active?.accountId !== accountId || active?.authGeneration !== expectedAuthGeneration)
-          throw Object.assign(new Error("Enterprise audio identity changed"), {
-            code: "AUTH_CONTEXT_CHANGED",
-          });
-        const scope = { accountId, workspaceId, authGeneration: expectedAuthGeneration };
-        observeDictationWorkspace(scope);
-        const scopeChanged = !matchesEnterpriseAudioScope(scope);
-        if (scopeChanged) {
-          this._enterpriseAudioScopeRevision = (this._enterpriseAudioScopeRevision ?? 0) + 1;
-          this._enterpriseAudioScope = scope;
-          this._enterpriseAudioBinding = null;
-          // Only an enterprise meeting belongs to the old scope; a personal one
-          // continues, and so does one a token rotation leaves in its scope.
-          if (!sameEnterpriseAudioScope(this._enterpriseAudioOwner, scope))
-            this._retireEnterpriseAudio(
-              false,
-              enterpriseAudioStopReason(this._enterpriseAudioOwner, scope)
-            );
-        }
-        const authHeaders = await getAuthHeader(event);
-        const snapshot = await this.enterpriseIdentityManager.getConfig({
-          accountId,
-          workspaceId,
-          expectedAuthGeneration,
-          authHeaders,
-          forceRefresh,
-        });
-        if (snapshot.success && snapshot.config && matchesEnterpriseAudioScope(snapshot)) {
-          const previous = continuedEnterpriseAudioBinding(snapshot);
-          // A cached envelope skips the broadcast, which would otherwise enforce the new scope.
-          const required = scopeChanged && enforcesEnterpriseTranscription(snapshot);
-          const audioChanged =
-            previous &&
-            (!sameEnterpriseAudioScope(previous, snapshot) ||
-              enterpriseAudioBindingChanged(previous, snapshot));
-          if (audioChanged)
-            this._retireEnterpriseAudio(required, enterpriseAudioStopReason(previous, snapshot));
-          else if (!previous && required) this._retireEnterpriseAudio(true);
-          bindEnterpriseAudio({ ...snapshot, generation: snapshot.config.generation });
-          if (previous && !audioChanged) syncMeetingAudioGeneration(snapshot);
-        }
-        return snapshot;
-      }
-    );
-    // Any window clears its identity (at boot, on a token rotation, on a purge),
-    // so a clear alone retires nothing; sign-out and account changes retire
-    // enterprise audio where main learns them. A clear that names the scope the
-    // renderer moves to ends work another scope owns, even before it resolves,
-    // and leaves that scope's own requests running.
-    ipcMain.handle("clear-managed-enterprise-identity", async (_event, options) => {
-      const next = options?.next;
-      if (typeof next?.accountId === "string" && isWorkspaceIdArgument(next.workspaceId))
-        observeDictationWorkspace(next);
-      const owner = this._enterpriseAudioOwner;
-      if (
-        owner &&
-        typeof next?.accountId === "string" &&
-        (typeof next.workspaceId === "string" || next.workspaceId === null) &&
-        !sameEnterpriseAudioScope(owner, next)
-      ) {
-        this._retireEnterpriseAudio(false, enterpriseAudioStopReason(owner, next));
-        this._enterpriseAudioOwner = null;
-      }
-      const keepsAudioScope =
-        this._enterpriseAudioScope &&
-        typeof next?.accountId === "string" &&
-        typeof next?.workspaceId === "string" &&
-        sameEnterpriseAudioScope(this._enterpriseAudioScope, next);
-      if (!keepsAudioScope) {
-        this._enterpriseAudioBinding = null;
-        this._enterpriseAudioScope = null;
-        this._enterpriseAudioScopeRevision = (this._enterpriseAudioScopeRevision ?? 0) + 1;
-      }
-      this.enterpriseIdentityManager.clear({ keep: next });
-    });
-
-    ipcMain.handle("get-note-recording-config", handleNoteRecordingConfigRequest);
 
     handleRemoteFile("transcribe-audio-file-cloud", async (cancel, event, filePath, opts = {}) => {
       const requestId = typeof opts?.requestId === "string" ? opts.requestId : null;
@@ -15516,9 +14321,6 @@ class IPCHandlers {
 
           const multipartFields = {
             source: purpose === "dictation" ? "dictation" : "file_upload",
-            ...(purpose === "dictation"
-              ? fourierDictationFields(opts.fourierAccount, opts.language, authHeader, event)
-              : {}),
             clientType: "desktop",
             appVersion: app.getVersion(),
             clientVersion: app.getVersion(),
@@ -15659,17 +14461,7 @@ class IPCHandlers {
 
             await trackTranscriptionRoute(route, transcriptionMode);
 
-            if (route.transport === "managed") {
-              const result = await transcribeManagedAudio(event, route, {
-                filePath: sourcePath,
-                signal,
-                onProgress: (payload) =>
-                  event.sender.send("upload-transcription-progress", payload),
-              });
-              return { success: true, ...result };
-            }
-
-            // Every branch but the managed one calls a BYOK provider or the user's own server.
+            // Every remaining branch calls a BYOK provider or the user's own server.
             const byokErrorContext = {
               provider: transcriptionProviderName(route.provider),
               selfHosted: route.provider === "self-hosted" || route.provider === "custom",
@@ -16176,11 +14968,6 @@ class IPCHandlers {
         debugLogger.error("Failed to open model cache folder:", error);
         return { success: false, error: error.message };
       }
-    });
-
-    ipcMain.handle("get-ydotool-status", () => {
-      const { getYdotoolStatus } = require("./ensureYdotool");
-      return getYdotoolStatus();
     });
 
     ipcMain.handle("get-debug-state", async () => {
@@ -17940,7 +16727,6 @@ class IPCHandlers {
           // never per-note work (sync storm / O(notes × files) mirror scans).
           setImmediate(() => {
             try {
-              this.notifyVectorChanges();
               if (this.noteFiles.enabled) {
                 this.noteFiles.rebuild().catch((error) => {
                   debugLogger.error(
@@ -18763,7 +17549,6 @@ class IPCHandlers {
     const result = this.databaseManager.deleteNote(id);
     if (result?.success) {
       setImmediate(() => broadcastToWindows("note-deleted", { id }));
-      this.notifyVectorChanges();
       this._asyncMirrorDelete(id, snapshots);
     }
     return result;

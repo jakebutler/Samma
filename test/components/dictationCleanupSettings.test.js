@@ -130,18 +130,6 @@ test("a stale or failed disk lookup cannot mark the current local cleanup model 
   assert.equal(missingNotice(panel), undefined);
 });
 
-test("managed cleanup keeps the enterprise editor visible even with personal AssemblyAI dictation selected", async (t) => {
-  const {
-    assemblyAiPolicy,
-    setManagedBedrockCleanup,
-  } = require("../helpers/harness/policyFixtures");
-  const panel = await mount(t, { policy: assemblyAiPolicy(true, true) });
-  await React.act(() => setManagedBedrockCleanup(panel.vite));
-  assert.equal(advanced(panel), undefined);
-  assert.equal(cleanupRow(panel).props.description, ordinaryCopy);
-  assert.equal(editor(panel).props.selectedLabel, undefined);
-});
-
 test("a completed download or deletion updates the notice for the same selected model", async (t) => {
   let downloaded = false;
   const panel = await mount(t, {

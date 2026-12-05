@@ -189,7 +189,8 @@ class TrayManager {
         );
       }
     } else {
-      const fileName = platform === "win32" ? "icon.ico" : "icon.png";
+      // Windows targets are stripped from this fork; the tray always loads the png.
+      const fileName = "icon.png";
       if (isDevelopment) {
         candidatePaths.push(
           path.join(__dirname, "..", "assets", fileName),

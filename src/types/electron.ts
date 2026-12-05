@@ -7,15 +7,10 @@ import type { UsageResponse } from "../lib/usageStore";
 import type { DictationTone, ToneAppCategory } from "../config/toneStyle";
 import type { EffectivePolicySnapshot } from "./policy";
 import type { SplitLiveSpeakers } from "../utils/transcriptSpeakerState";
-import type { EnterpriseAudioSetupContext, EnterpriseAudioTestLink } from "./enterpriseAudio";
 import type { TechnicalErrorDetailsData } from "../components/ui/useToast";
 import type { ProviderSettingsTarget } from "../utils/describeProviderError";
 import type { RemovedTranscriptSegment } from "../utils/diarizationCompletion";
 import type { SettingsTarget } from "./agentInteractions";
-import type {
-  ManagedEnterpriseConfig,
-  ManagedEnterpriseRequestContext,
-} from "./enterpriseIdentity";
 import type {
   CalendarAvailabilityRequest,
   CalendarAvailabilityResult,
@@ -2111,12 +2106,6 @@ declare global {
           remoteTranscriptionType?: SelfHostedType;
           remoteTranscriptionUrl?: string;
           remoteTranscriptionModel?: string;
-          managed?: {
-            kind: "managed";
-            provider: "azure" | "openai-compatible";
-            deployment: string;
-            context: ManagedEnterpriseRequestContext;
-          };
         }
       ) => Promise<{
         success: boolean;
@@ -2279,14 +2268,6 @@ declare global {
         spaceId?: number | null,
         folderId?: number | null,
         spaceIds?: number[] | null
-      ) => Promise<NoteItem[]>;
-      // spaceIds: the spaces the assistant may read; an empty list reads nothing.
-      semanticSearchNotes: (
-        query: string,
-        limit?: number,
-        spaceId?: number | null,
-        folderId?: number | null,
-        spaceIds?: readonly number[] | null
       ) => Promise<NoteItem[]>;
       updateNoteCloudId: (id: number, cloudId: string) => Promise<NoteItem>;
       updateNoteShareState: (
@@ -2630,11 +2611,6 @@ declare global {
       promptAccessibilityPermission: () => Promise<boolean>;
       readClipboard: () => Promise<string>;
       writeClipboard: (text: string) => Promise<{ success: boolean; xwaylandOnly?: boolean }>;
-      copyLeaderboardImage: (dataUrl: string) => Promise<{ success: boolean; error?: string }>;
-      saveLeaderboardImage: (
-        dataUrl: string,
-        suggestedName: string
-      ) => Promise<{ success: boolean; canceled?: boolean; error?: string }>;
       checkPasteTools: () => Promise<PasteToolsResult>;
 
       // Audio
@@ -2826,7 +2802,7 @@ declare global {
         config: any
       ) => Promise<{ success: boolean; text?: string } & Partial<IpcErrorFields>>;
 
-      // Enterprise reasoning (Bedrock, Azure, Vertex, Managed Anthropic)
+      // Enterprise reasoning (Bedrock, Azure, Vertex)
       processEnterpriseReasoning: (
         text: string,
         modelId: string,
@@ -3045,24 +3021,12 @@ declare global {
         callback: (data: { key: string; value: unknown; persist?: boolean }) => void
       ) => () => void;
       onDictationKeyActive?: (callback: (key: string) => void) => () => void;
-      onWindowsPushToTalkUnavailable?: (
-        callback: (data: { reason: string; message: string; hotkey?: string | null }) => void
-      ) => () => void;
-      getPendingWindowsListenerBlocked?: () => Promise<{
-        reason: string;
-        message: string;
-        hotkey: string | null;
-      } | null>;
-      onLinuxHotkeyUnrecognized?: (callback: (hotkey: string) => void) => () => void;
-      takeLinuxHotkeyRefusals?: () => Promise<{ hotkey: string; error: string }[]>;
-      onLinuxPttPermissionDenied?: (callback: () => void) => () => void;
 
       // Settings shortcut (Cmd+, / Ctrl+,)
       onShowSettings?: (callback: () => void) => () => void;
       getPendingSettingsSection?: () => Promise<string | null>;
 
       // Accessibility permission events (macOS)
-      markMacAccessibilityFeaturesReady?: (expectedAccountScope?: ActiveAccountScope) => void;
       onAccessibilityMissing?: (callback: () => void) => () => void;
       checkAccessibilityTrusted?: () => Promise<boolean>;
 
@@ -3170,7 +3134,7 @@ declare global {
       getChatAgentCustomKey?: () => Promise<string | null>;
       saveChatAgentCustomKey?: (key: string) => Promise<void>;
 
-      // Enterprise provider key persistence
+      // BYOK provider key persistence (Bedrock / Azure / Vertex — user's own keys)
       getBedrockRegion?: () => Promise<string | null>;
       saveBedrockRegion?: (value: string) => Promise<void>;
       getBedrockProfile?: () => Promise<string | null>;
@@ -3195,6 +3159,7 @@ declare global {
       saveVertexLocation?: (value: string) => Promise<void>;
       getVertexApiKey?: () => Promise<string | null>;
       saveVertexApiKey?: (key: string) => Promise<void>;
+
       testEnterpriseConnection?: (
         provider: string,
         config: Record<string, unknown>
@@ -3212,88 +3177,6 @@ declare global {
           requestId?: string;
           underlyingError?: string;
         };
-      }>;
-      getManagedEnterpriseConfig?: (
-        accountId: string,
-        workspaceId: string,
-        expectedAuthGeneration: number,
-        forceRefresh?: boolean
-      ) => Promise<{
-        success: boolean;
-        status?: "network" | "current" | "cached" | "error";
-        accountId?: string | null;
-        workspaceId?: string | null;
-        authGeneration?: number | null;
-        config?: ManagedEnterpriseConfig;
-        code?: string;
-        error?: string;
-        enforcementRequired?: boolean;
-        enforcedScopes?: string[];
-        enforcedAudioOperations?: string[];
-      }>;
-      onManagedEnterpriseConfigChanged?: (
-        callback: (snapshot: {
-          accountId: string;
-          workspaceId: string;
-          authGeneration: number;
-          config: ManagedEnterpriseConfig | null;
-          code: string | null;
-          enforcementRequired?: boolean;
-          enforcedScopes?: string[];
-          enforcedAudioOperations?: string[];
-        }) => void
-      ) => () => void;
-      clearManagedEnterpriseIdentity?: (options?: {
-        next?: { accountId: string; workspaceId: string | null };
-      }) => Promise<void>;
-      getPendingEnterpriseAudioTest?: (
-        consume?: boolean
-      ) => Promise<EnterpriseAudioTestLink | null>;
-      claimEnterpriseAudioTest?: () => Promise<EnterpriseAudioTestLink | null>;
-      onEnterpriseAudioTestRequested?: (callback: () => void) => () => void;
-      enterpriseAudioImportBootstrap?: (data: {
-        provider: "azure" | "openai-compatible";
-        context: EnterpriseAudioSetupContext;
-      }) => Promise<{ success: boolean; imported?: boolean; messageKey?: string }>;
-      enterpriseAudioStatus?: (data: {
-        provider: "azure" | "openai-compatible";
-        context: EnterpriseAudioSetupContext;
-      }) => Promise<{
-        success: boolean;
-        slots?: { slot: string; present: boolean }[];
-        operations?: ("batch" | "realtime")[];
-        configFingerprint?: string;
-        messageKey?: string;
-      }>;
-      enterpriseAudioSaveCredential?: (data: {
-        provider: "azure" | "openai-compatible";
-        context: EnterpriseAudioSetupContext;
-        slot: string;
-        secret?: string;
-        remove?: boolean;
-      }) => Promise<{ success: boolean; messageKey?: string }>;
-      enterpriseAudioTest?: (data: {
-        provider: "azure" | "openai-compatible";
-        context: EnterpriseAudioSetupContext;
-        operation: "batch" | "realtime";
-        allowInferenceValidation: boolean;
-      }) => Promise<{ success: boolean; passed?: boolean; code?: string; messageKey?: string }>;
-      managedTranscribe?: (data: {
-        audioBuffer: ArrayBuffer;
-        fileName: string;
-        mimeType: string;
-        language?: string;
-        prompt?: string;
-        managed: {
-          provider: "azure" | "openai-compatible";
-          context: ManagedEnterpriseRequestContext;
-        };
-      }) => Promise<{
-        text?: string;
-        warning?: string;
-        error?: string;
-        code?: string;
-        messageKey?: string;
       }>;
 
       // Dictation key persistence (file-based for reliable startup)
@@ -3628,12 +3511,6 @@ declare global {
         transcriptionMode?: string;
         remoteTranscriptionUrl?: string;
         remoteTranscriptionModel?: string;
-        managed?: {
-          kind: "managed";
-          provider: "azure" | "openai-compatible";
-          deployment: string;
-          context: ManagedEnterpriseRequestContext;
-        };
       }) => Promise<{
         success: boolean;
         provider?: string;
@@ -3839,11 +3716,6 @@ declare global {
         id: number,
         cloudId: string
       ) => Promise<{ success: boolean }>;
-      semanticSearchConversations?: (
-        query: string,
-        limit?: number,
-        spaceIds?: number[]
-      ) => Promise<ConversationPreview[]>;
 
       // Deepgram Streaming
       deepgramStreamingWarmup?: (options?: { sampleRate?: number; language?: string }) => Promise<{
@@ -4099,22 +3971,12 @@ declare global {
 
       // Meeting transcription (streaming, dual-channel)
       meetingTranscriptionPrepare?: (options: {
-        enterpriseSetupMode?: ManagedEnterpriseRequestContext["setupMode"];
-        enterpriseIdentity?: Pick<
-          ManagedEnterpriseRequestContext,
-          "accountId" | "workspaceId" | "authGeneration"
-        >;
         provider?: string;
         model?: string;
         sarvamMode?: SarvamMode;
         language?: string;
       }) => Promise<{ success: boolean; alreadyPrepared?: boolean } & PolicyFailureMetadata>;
       meetingTranscriptionStart?: (options: {
-        enterpriseSetupMode?: ManagedEnterpriseRequestContext["setupMode"];
-        enterpriseIdentity?: Pick<
-          ManagedEnterpriseRequestContext,
-          "accountId" | "workspaceId" | "authGeneration"
-        >;
         provider?: string;
         model?: string;
         sarvamMode?: SarvamMode;

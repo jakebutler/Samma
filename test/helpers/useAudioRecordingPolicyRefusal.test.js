@@ -165,7 +165,6 @@ for (const [model, sttAllowed, llmAllowed, permitted, managedCleanup = false] of
   ["dictation", true, false, false],
   ["dictation", false, true, false],
   ["dictation", true, true, true],
-  ["dictation", true, true, false, true],
   ["universal-3-6-pro", true, true, true, true],
   ["universal-3-6-pro", true, false, true],
 ]) {

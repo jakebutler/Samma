@@ -1721,30 +1721,6 @@ test("upsertFolderFromCloud never takes over a namesake that is another cloud fo
   assert.equal(folderRow(db.db, placed.id).cloud_id, "cloud-placed");
 });
 
-test("pending vector purges persist across relaunches until cleared", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  db.addPendingVectorPurge(42);
-  db.addPendingVectorPurge(42);
-  db.addPendingVectorPurge(7);
-  assert.deepEqual(
-    db
-      .getPendingVectorPurges()
-      .map((row) => row.space_id)
-      .sort((a, b) => a - b),
-    [7, 42]
-  );
-  db.db.close();
-
-  const db2 = new DatabaseManager();
-  assert.equal(db2.getPendingVectorPurges().length, 2, "queue must survive a relaunch");
-  db2.clearPendingVectorPurge(42);
-  assert.deepEqual(
-    db2.getPendingVectorPurges().map((row) => row.space_id),
-    [7]
-  );
-});
-
 test("setSpaceSyncStatus flips a space's sync_status", (t) => {
   const db = createDb(t);
   if (!db) return;
@@ -5821,7 +5797,6 @@ test("copyNoteToSpace copies a team note into Private without its cloud identity
   const source = sharedTeamMeeting(db, team);
   const original = { ...db.db.prepare("SELECT * FROM notes WHERE id = ?").get(source.id) };
   const sourceSpeakers = speakerRows(db.db, source.id);
-  db.db.prepare("DELETE FROM pending_vector_changes").run();
 
   const copy = db.copyNoteToSpace(source.id, w2);
 
@@ -5881,13 +5856,6 @@ test("copyNoteToSpace copies a team note into Private without its cloud identity
       .count,
     2,
     "the copy is searchable as a note of its own"
-  );
-  assert.deepEqual(
-    db.db
-      .prepare("SELECT note_id FROM pending_vector_changes")
-      .all()
-      .map((row) => row.note_id),
-    [copy.id]
   );
 
   // Into a folder of the target, or the default's Private.

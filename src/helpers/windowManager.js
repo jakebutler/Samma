@@ -6,15 +6,12 @@ const {
   describeMeetingNote,
   meetingDestinationContext,
 } = require("./meetingNotificationDestination");
-const { createLinuxWindowInputRegion } = require("./linuxWindowInputRegion");
-const { createWin32WindowShape } = require("./win32WindowShape");
 // Aliased: this class has an openExternalUrl method wrapping the helper.
 const { openExternalUrl: openUrlInExternalBrowser } = require("./externalUrlOpener");
 const HotkeyManager = require("./hotkeyManager");
 const { isGlobeLikeHotkey } = HotkeyManager;
 const DragManager = require("./dragManager");
 const MainWindowPlacementCoordinator = require("./mainWindowPlacementCoordinator");
-const { plasmaWorkAreas } = require("./plasmaWorkAreas");
 const MenuManager = require("./menuManager");
 const DevServerManager = require("./devServerManager");
 const {
@@ -138,12 +135,7 @@ class WindowManager {
   async createMainWindow() {
     // The agent window anchors above a center-docked dictation pill, so it
     // follows once the pill has moved.
-    void plasmaWorkAreas.start(async () => {
-      await this._reanchorMainWindow();
-      this.agentWindow?.refit();
-    });
-    const cursorPos = screen.getCursorScreenPoint();
-    const display = plasmaWorkAreas.resolve(screen.getDisplayNearestPoint(cursorPos));
+    const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     const position = WindowPositionUtil.getMainWindowPosition(
       display,
       null,
@@ -249,45 +241,12 @@ class WindowManager {
     }
   }
 
-  _mainWindowInputRegion() {
-    const win = this.mainWindow;
-    if (this._linuxWindowInputRegion?.window !== win) {
-      this._linuxWindowInputRegion?.stop();
-      this._linuxWindowInputRegion = { window: win, ...createLinuxWindowInputRegion(win) };
-    }
-    return this._linuxWindowInputRegion;
-  }
-
-  _win32MainWindowShape() {
-    const win = this.mainWindow;
-    if (this._win32WindowShape?.window !== win) {
-      this._win32WindowShape = { window: win, ...createWin32WindowShape(win) };
-    }
-    return this._win32WindowShape;
-  }
-
   async setMainWindowInputRegion(region) {
     const win = this.mainWindow;
     if (!win || win.isDestroyed()) return false;
-    if (process.platform === "win32") {
-      const visible = win.isVisible() && !win.isMinimized();
-      // A hidden pill shows whole; the renderer shapes it again once shown.
-      this._win32MainWindowShape().set(visible ? region : null);
-      return visible;
-    }
-    if (process.platform !== "linux") return false;
-    try {
-      // Electron reapplies this flag on every bounds, state and theme change. Clear it for
-      // full-window input and let the helper set the exact clickable area for a collapsed pill.
-      win.setIgnoreMouseEvents(region !== null);
-      await this._mainWindowInputRegion().set(region);
-      return !win.isDestroyed() && win.isVisible() && !win.isMinimized();
-    } catch (error) {
-      // The writer rejects after its process closes, so an old shape cannot
-      // overwrite this fallback and leave native hover unreachable.
-      if (!win.isDestroyed()) win.setIgnoreMouseEvents(false);
-      throw error;
-    }
+    // macOS shapes the pill through setIgnoreMouseEvents (see
+    // setMainWindowInteractivity); no per-OS input-region plumbing applies.
+    return false;
   }
 
   // Every token or account change retires the prompt first, so only the
@@ -510,12 +469,10 @@ class WindowManager {
   // The pill is bottom-anchored, so the display that owns its bottom-center
   // point is the one that must keep it through resizes and repositions.
   _getMainWindowDisplayFor(bounds) {
-    return plasmaWorkAreas.resolve(
-      screen.getDisplayNearestPoint({
-        x: bounds.x + bounds.width / 2,
-        y: bounds.y + bounds.height,
-      })
-    );
+    return screen.getDisplayNearestPoint({
+      x: bounds.x + bounds.width / 2,
+      y: bounds.y + bounds.height,
+    });
   }
 
   _resolveMainWindowSize(sizeKey, workArea, request) {
@@ -533,9 +490,6 @@ class WindowManager {
   }
 
   _setResizedMainWindowBounds(bounds) {
-    // A Windows shape measured at the old size would cover the wrong part of
-    // the resized window, or none of it, until the resize event clears it.
-    if (process.platform === "win32") this._win32MainWindowShape().prepareResize(bounds);
     this.mainWindow.setBounds(bounds);
   }
 
@@ -1577,17 +1531,12 @@ class WindowManager {
       }
     }
     const bounds = pid ? await this.textEditMonitor.getTargetWindowBounds(pid) : null;
-    return plasmaWorkAreas.resolve(
-      bounds
-        ? screen.getDisplayMatching(bounds)
-        : screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
-    );
+    return bounds
+      ? screen.getDisplayMatching(bounds)
+      : screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
   }
 
   _repositionToActiveDisplay(targetPidPromise) {
-    // A panel edit that leaves the root work area unchanged raises no display
-    // event, so look again on every show; a change re-anchors the pill.
-    void plasmaWorkAreas.refresh();
     return this._mainWindowPlacementCoordinator.request(
       () => this._resolveActiveDisplay(targetPidPromise),
       (activeDisplay, isCurrent) =>
@@ -1650,35 +1599,6 @@ class WindowManager {
     this._activeHorizontalDirection = null;
     this._notifyMainWindowHorizontalDirection();
     return { applied: true, bounds: newPos };
-  }
-
-  // Corrected work areas can arrive after the pill was placed: plasmashell
-  // answers after startup, or a panel changed. An auto-placed pill moves to its
-  // display's anchor; one the user dragged stays where they put it.
-  _reanchorMainWindow() {
-    return this._enqueueMainWindowMutation(() => {
-      if (
-        !this.mainWindow ||
-        this.mainWindow.isDestroyed() ||
-        this.dragManager.isDragActive() ||
-        this._mainWindowPlacementCoordinator.hasManualPosition()
-      ) {
-        return;
-      }
-      const currentBounds = this.mainWindow.getBounds();
-      const newPos = WindowPositionUtil.getMainWindowPosition(
-        this._getMainWindowDisplayFor(currentBounds),
-        { width: currentBounds.width, height: currentBounds.height },
-        this._panelStartPosition
-      );
-      if (newPos.x === currentBounds.x && newPos.y === currentBounds.y) return;
-      debugLogger.debug(
-        "[WindowManager] Re-anchoring dictation panel to the corrected work area",
-        { from: currentBounds, to: newPos },
-        "window"
-      );
-      this._moveMainWindowTo(newPos);
-    });
   }
 
   // hide() also hides Chromium's child input window (Chrome_RenderWidgetHostHWND),
@@ -2008,14 +1928,6 @@ class WindowManager {
             win.isVisible() && !win.isMinimized()
           );
         });
-      }
-    }
-
-    if (process.platform === "win32") {
-      const shape = this._win32MainWindowShape();
-      win.on("hide", () => shape.set(null));
-      for (const event of ["resize", "move"]) {
-        win.on(event, shape.revalidate);
       }
     }
 

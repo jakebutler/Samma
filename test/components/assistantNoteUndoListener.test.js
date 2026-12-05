@@ -113,7 +113,6 @@ test("a background window offers Undo once focused; it targets the edited note",
   assert.equal(state.toasts[0].actions[0].dismissOnClick, false);
   await React.act(async () => state.toasts[0].actions[0].onClick());
   assert.deepEqual(state.calls, ["first"]);
-  assert.deepEqual(state.pushes, [["note", 7]]);
   assert.ok(state.dismissed.includes("toast-1"));
 });
 

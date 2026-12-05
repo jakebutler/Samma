@@ -51,7 +51,7 @@ const MOCKS = {
     export const transcribeFileWithSpeakers = async () => ({});
     export const resolveDiarizationSettings = async () => ({});
     export const shouldUseByokDiarize = () => false;
-    export const getTranscriptionApiKey = () => "";
+    export const getTranscriptionApiKey = () => "test-key";
   `,
   // Its reasoning service starts a cleanup interval when it loads, which would keep the
   // test process alive; titles are only generated after a transcription.

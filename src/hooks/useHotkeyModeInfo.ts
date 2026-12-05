@@ -73,24 +73,7 @@ export function useHotkeyModeInfo(scope: string, hotkey?: string): HotkeyModeInf
         logger.error("Failed to check hotkey mode", { error }, scope);
       }
     };
-    const unsubscribeWindows = window.electronAPI?.onWindowsPushToTalkUnavailable?.(
-      ({ reason }) => {
-        if (reason === "startup_failed") void checkHotkeyMode();
-      }
-    );
-    const unsubscribeLinux = window.electronAPI?.onLinuxHotkeyUnrecognized?.((refusedKey) => {
-      if (!hotkey || parseHotkeyList(hotkey).includes(refusedKey)) void checkHotkeyMode();
-    });
-    const unsubscribeLinuxPermission = window.electronAPI?.onLinuxPttPermissionDenied?.(() => {
-      void checkHotkeyMode();
-    });
     void checkHotkeyMode();
-    return () => {
-      cancelled = true;
-      unsubscribeWindows?.();
-      unsubscribeLinux?.();
-      unsubscribeLinuxPermission?.();
-    };
   }, [scope, hotkey]);
 
   return modeInfo;

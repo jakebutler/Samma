@@ -51,29 +51,27 @@ test("personal meeting options preserve manual enterprise preference while requi
     version: 1,
     config: { realtime: { defaultDeployment: "company-speech" } },
   };
-  for (const [setupMode, mode, expectedProvider] of [
-    ["manual", "managed_default", "local"],
-    ["auto", "managed_default", "enterprise-realtime"],
-    ["manual", "managed_required", "enterprise-realtime"],
-  ]) {
-    useSettingsStore.setState({
-      meetingFollowsTranscription: false,
-      meetingTranscriptionMode: "local",
-      enterpriseTranscriptionSetupMode: setupMode,
-    });
-    useEnterpriseIdentityStore.setState({
-      accountId: "account-a",
-      workspaceId: "workspace-a",
-      authGeneration: 1,
-      status: "ready",
-      config: { generation: 1, providers: [{ ...record, mode }] },
-    });
-    await prepareTranscription();
-    const options = calls.at(-1);
-    assert.equal(options.provider, expectedProvider);
-    assert.equal(options.managedContext?.setupMode ?? options.enterpriseSetupMode, setupMode);
-    assert.equal(options.enterpriseIdentity.workspaceId, "workspace-a");
-  }
+  // Managed enterprise realtime routing is removed; manual setup falls back to local.
+  useSettingsStore.setState({
+    meetingFollowsTranscription: false,
+    meetingTranscriptionMode: "local",
+    enterpriseTranscriptionSetupMode: "manual",
+  });
+  useEnterpriseIdentityStore.setState({
+    accountId: "account-a",
+    workspaceId: "workspace-a",
+    authGeneration: 1,
+    status: "ready",
+    config: { generation: 1, providers: [{ ...record }] },
+  });
+  await prepareTranscription();
+  const localOptions = calls.at(-1);
+  assert.equal(localOptions.provider, "local");
+  assert.equal(
+    localOptions.managedContext?.setupMode ?? localOptions.enterpriseSetupMode,
+    "manual"
+  );
+  assert.equal(localOptions.enterpriseIdentity.workspaceId, "workspace-a");
 
   useSettingsStore.setState({
     meetingTranscriptionMode: "providers",

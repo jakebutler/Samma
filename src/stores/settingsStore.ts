@@ -37,6 +37,7 @@ import {
   inheritsFallbackEndpoint,
 } from "../helpers/reasoningRouting";
 import { findStaleLocalModelKeys } from "../helpers/localModelSelections";
+import type { EnterpriseSetupMode } from "../types/enterpriseIdentity";
 import {
   INFERENCE_SCOPES,
   type InferenceScope,
@@ -118,9 +119,6 @@ import {
   selectDictionaryPromptTiers,
   WHISPER_DECODER_PROMPT_CHARS,
 } from "../utils/dictionaryPromptCap";
-import type { EnterpriseSetupMode } from "../types/enterpriseIdentity";
-import { bindInferenceRouteSetupMode, getManagedScopeResolution } from "./enterpriseIdentityStore";
-import { syncAfterLocalWrite } from "../services/syncAfterLocalWrite";
 
 let _ReasoningService: typeof import("../services/ReasoningService").default | null = null;
 
@@ -1510,9 +1508,15 @@ export interface SettingsState
   setCortiEnvironment: (value: string) => void;
   setCortiTenant: (value: string) => void;
 
-  // Enterprise providers
+  // Managed-enterprise setup modes. The local-only fork has no managed
+  // provider, so these read "manual" everywhere; the setters persist for
+  // callers the fork keeps (a no-managed resolution ignores the value).
   enterpriseSetupMode: EnterpriseSetupMode;
   enterpriseTranscriptionSetupMode: EnterpriseSetupMode;
+  setEnterpriseSetupMode: (value: EnterpriseSetupMode) => void;
+  setEnterpriseTranscriptionSetupMode: (value: EnterpriseSetupMode) => void;
+
+  // Enterprise BYOK providers (user's own corporate keys)
   bedrockAuthMode: string;
   bedrockRegion: string;
   bedrockProfile: string;
@@ -1528,8 +1532,6 @@ export interface SettingsState
   vertexLocation: string;
   vertexApiKey: string;
   setBedrockAuthMode: (value: string) => void;
-  setEnterpriseSetupMode: (value: EnterpriseSetupMode) => void;
-  setEnterpriseTranscriptionSetupMode: (value: EnterpriseSetupMode) => void;
   setBedrockRegion: (value: string) => void;
   setBedrockProfile: (value: string) => void;
   setBedrockAccessKeyId: (key: string) => void;
@@ -1942,17 +1944,10 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   customTranscriptionApiKey: "",
   cleanupCustomApiKey: "",
 
-  // Enterprise providers
-  enterpriseSetupMode: (() => {
-    const v = readString("enterpriseSetupMode", "auto");
-    if (v === "auto" || v === "managed" || v === "manual") return v;
-    return "auto" as EnterpriseSetupMode;
-  })(),
-  enterpriseTranscriptionSetupMode: (() => {
-    const v = readString("enterpriseTranscriptionSetupMode", "auto");
-    if (v === "auto" || v === "managed" || v === "manual") return v;
-    return "auto" as EnterpriseSetupMode;
-  })(),
+  enterpriseSetupMode: "manual" as EnterpriseSetupMode,
+  enterpriseTranscriptionSetupMode: "manual" as EnterpriseSetupMode,
+
+  // Enterprise BYOK providers
   bedrockAuthMode: readString("bedrockAuthMode", "sso"),
   bedrockRegion: readString("bedrockRegion", "us-east-1"),
   bedrockProfile: readString("bedrockProfile", ""),
@@ -2556,9 +2551,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     set({ customDictionary: words });
     window.electronAPI
       ?.setDictionary(words, listsAccountId)
-      .then((result) =>
-        result?.stale ? adoptStoredDictionary() : syncAfterLocalWrite("syncDictionaryNow")
-      )
+      .then((result) => (result?.stale ? adoptStoredDictionary() : undefined))
       .catch((err) => {
         logger.warn(
           "Failed to sync dictionary to SQLite",
@@ -2600,7 +2593,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
         if (listsAccountId !== owner) return;
         // SQLite owns ordering, casing and dedupe — adopt what it stored.
         await adoptStoredDictionary();
-        if (listsAccountId === owner) syncAfterLocalWrite("syncDictionaryNow");
       })
       .catch((err) => {
         logger.warn(
@@ -2623,9 +2615,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     set({ snippets });
     window.electronAPI
       ?.setSnippets?.(snippets, listsAccountId)
-      .then((result) =>
-        result?.stale ? adoptStoredSnippets() : syncAfterLocalWrite("syncSnippetsNow")
-      )
+      .then((result) => (result?.stale ? adoptStoredSnippets() : undefined))
       .catch((err) => {
         logger.warn(
           "Failed to sync snippets to SQLite",
@@ -2696,13 +2686,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     invalidateApiKeyCaches("custom");
   },
 
-  // Enterprise provider setters
-  setEnterpriseSetupMode: createStringSetter("enterpriseSetupMode") as (
-    value: EnterpriseSetupMode
-  ) => void,
-  setEnterpriseTranscriptionSetupMode: createStringSetter("enterpriseTranscriptionSetupMode") as (
-    value: EnterpriseSetupMode
-  ) => void,
+  // Enterprise BYOK provider setters
   setBedrockAuthMode: (value: string) => {
     if (isBrowser) localStorage.setItem("bedrockAuthMode", value);
     set({ bedrockAuthMode: value });
@@ -2773,6 +2757,12 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     set({ vertexApiKey: key });
     debouncedSaveSecret("vertexApiKey", key);
   },
+  setEnterpriseSetupMode: createStringSetter("enterpriseSetupMode") as (
+    value: EnterpriseSetupMode
+  ) => void,
+  setEnterpriseTranscriptionSetupMode: createStringSetter("enterpriseTranscriptionSetupMode") as (
+    value: EnterpriseSetupMode
+  ) => void,
 
   setDictationKey: (key: string) => {
     if (isBrowser) localStorage.setItem("dictationKey", key);
@@ -3228,15 +3218,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   },
 }));
 
-// Choosing personal setup moves optional managed scopes to the member's own route.
-bindInferenceRouteSetupMode(
-  () => useSettingsStore.getState().enterpriseSetupMode,
-  (onChange) =>
-    useSettingsStore.subscribe((state, previous) => {
-      if (state.enterpriseSetupMode !== previous.enterpriseSetupMode) onChange();
-    })
-);
-
 // Which shared words reach the prompt also depends on the personal words and
 // snippet triggers ahead of them and on the script bias beside them, so main's
 // copy is re-derived on any of these.
@@ -3259,10 +3240,7 @@ if (isBrowser) {
 // Route cleanup to Cloud on this, never on cleanupCloudMode alone: picking a local
 // model or the notes onboarding mode toggle sets cleanupMode and leaves that field stale.
 export const selectIsCloudCleanupMode = (state: SettingsState) =>
-  state.isSignedIn &&
-  state.cleanupMode === "openwhispr" &&
-  state.cleanupCloudMode === "openwhispr" &&
-  getManagedScopeResolution("dictationCleanup", state.enterpriseSetupMode).kind === "manual";
+  state.isSignedIn && state.cleanupMode === "openwhispr" && state.cleanupCloudMode === "openwhispr";
 
 // The calendar tools read the shared provider-deduped events table, so any
 // connected provider enables them.
@@ -3275,20 +3253,17 @@ export const selectEffectiveCleanupProvider = (state: SettingsState) =>
 export const selectIsCloudChatAgentMode = (state: SettingsState) =>
   state.isSignedIn &&
   state.chatAgentMode === "openwhispr" &&
-  state.chatAgentCloudMode === "openwhispr" &&
-  getManagedScopeResolution("chatIntelligence", state.enterpriseSetupMode).kind === "manual";
+  state.chatAgentCloudMode === "openwhispr";
 
 export const selectIsCloudDictationAgentMode = (state: SettingsState) =>
   state.isSignedIn &&
   state.dictationAgentMode === "openwhispr" &&
-  state.dictationAgentCloudMode === "openwhispr" &&
-  getManagedScopeResolution("dictationAgent", state.enterpriseSetupMode).kind === "manual";
+  state.dictationAgentCloudMode === "openwhispr";
 
 export const selectIsCloudTranslationMode = (state: SettingsState) =>
   state.isSignedIn &&
   state.translationMode === "openwhispr" &&
-  state.translationCloudMode === "openwhispr" &&
-  getManagedScopeResolution("dictationTranslation", state.enterpriseSetupMode).kind === "manual";
+  state.translationCloudMode === "openwhispr";
 
 export const selectIsCloudNoteFormattingMode = (state: SettingsState) => {
   const cfg = selectResolvedNoteFormatting(state);
@@ -3457,17 +3432,6 @@ export const selectResolvedLLMConfig = (
   const disableThinkingKey = def.storeKeys.disableThinking;
   const disableThinking = disableThinkingKey ? (state[disableThinkingKey] as boolean) : true;
   const reasoningEffort = read("reasoningEffort");
-  const managed = getManagedScopeResolution(scope, state.enterpriseSetupMode);
-  if (managed.kind !== "manual") {
-    return {
-      scope,
-      mode: "enterprise",
-      provider: managed.kind === "managed" ? managed.provider : "",
-      model: managed.kind === "managed" ? managed.model : "",
-      disableThinking,
-      reasoningEffort,
-    };
-  }
   const mode = state[def.storeKeys.mode] as InferenceMode;
   const parent = def.fallbackScope
     ? selectResolvedLLMConfig(state, def.fallbackScope as InferenceScope)
@@ -3744,14 +3708,6 @@ export function selectPolicyEffectiveSettings(
 
   for (const scope of Object.keys(INFERENCE_SCOPES) as InferenceScope[]) {
     const definition: InferenceScopeDefinition = INFERENCE_SCOPES[scope];
-    const managed = getManagedScopeResolution(scope, state.enterpriseSetupMode);
-    if (managed.kind !== "manual") {
-      writable[definition.storeKeys.mode] = "enterprise";
-      if (definition.storeKeys.cloudMode) writable[definition.storeKeys.cloudMode] = "byok";
-      writable[definition.storeKeys.provider] = managed.kind === "managed" ? managed.provider : "";
-      writable[definition.storeKeys.model] = managed.kind === "managed" ? managed.model : "";
-      continue;
-    }
     // An optional override with no model of its own is not a choice to clamp.
     const rawModel = state[definition.storeKeys.model] as string | undefined;
     if (definition.optional && !rawModel?.trim()) continue;
@@ -3860,9 +3816,7 @@ export function meetingUsesLocalModel(modelType: "whisper" | "parakeet", modelId
   if (
     state.meetingTranscriptionMode !== "local" ||
     state.meetingRemovedLocalModel ||
-    state.policyBlockedLocalScopes?.includes("meeting") ||
-    getManagedScopeResolution("transcription", state.enterpriseTranscriptionSetupMode, "realtime")
-      .kind !== "manual"
+    state.policyBlockedLocalScopes?.includes("meeting")
   )
     return false;
   const resolved = selectResolvedMeetingTranscription(state);
@@ -4354,11 +4308,6 @@ export async function initializeSettings(): Promise<void> {
         dictationAgentCustom,
         dictationAgentVisionCustom,
         chatAgentCustom,
-        bedrockAccessKeyId,
-        bedrockSecretAccessKey,
-        bedrockSessionToken,
-        azureApiKey,
-        vertexApiKey,
         deepgram,
         assemblyai,
         elevenlabs,
@@ -4383,11 +4332,6 @@ export async function initializeSettings(): Promise<void> {
         window.electronAPI.getDictationAgentCustomKey?.(),
         window.electronAPI.getDictationAgentVisionCustomKey?.(),
         window.electronAPI.getChatAgentCustomKey?.(),
-        window.electronAPI.getBedrockAccessKeyId?.(),
-        window.electronAPI.getBedrockSecretAccessKey?.(),
-        window.electronAPI.getBedrockSessionToken?.(),
-        window.electronAPI.getAzureApiKey?.(),
-        window.electronAPI.getVertexApiKey?.(),
         window.electronAPI.getDeepgramKey?.(),
         window.electronAPI.getAssemblyAIKey?.(),
         window.electronAPI.getElevenlabsKey?.(),
@@ -4409,7 +4353,6 @@ export async function initializeSettings(): Promise<void> {
         selfHostedSttHeaders: parseSelfHostedSttHeaders(selfHostedSttHeaders),
         customTranscriptionApiKey: customTx || "",
         cleanupCustomApiKey: customRx || "",
-        bedrockAccessKeyId: bedrockAccessKeyId || "",
         ...(await migrateScopeCustomKeys([
           ["noteFormattingCustomApiKey", noteFormattingCustom, "saveNoteFormattingCustomKey"],
           ["translationCustomApiKey", translationCustom, "saveTranslationCustomKey"],
@@ -4421,10 +4364,6 @@ export async function initializeSettings(): Promise<void> {
           ],
           ["chatAgentCustomApiKey", chatAgentCustom, "saveChatAgentCustomKey"],
         ])),
-        bedrockSecretAccessKey: bedrockSecretAccessKey || "",
-        bedrockSessionToken: bedrockSessionToken || "",
-        azureApiKey: azureApiKey || "",
-        vertexApiKey: vertexApiKey || "",
         deepgramApiKey: deepgram || "",
         assemblyaiApiKey: assemblyai || "",
         elevenlabsApiKey: elevenlabs || "",
@@ -4438,22 +4377,7 @@ export async function initializeSettings(): Promise<void> {
       }
 
       if (!localStorage.getItem("enterpriseSetupMode")) {
-        // One-time migration. "Managed by default" is meant to equip employees who never chose a
-        // provider — not to move someone who deliberately set up local, self-hosted, BYOK, or
-        // enterprise inference. Anyone with an existing choice starts on "manual" and opts in.
-        const hasChosenProvider =
-          Object.values(INFERENCE_SCOPES).some((scope) => {
-            const stored = localStorage.getItem(scope.storeKeys.mode as string);
-            return Boolean(stored) && stored !== "openwhispr";
-          }) ||
-          Boolean(
-            useSettingsStore.getState().bedrockProfile.trim() ||
-            (bedrockAccessKeyId && bedrockSecretAccessKey) ||
-            azureApiKey
-          );
-        const enterpriseSetupMode: EnterpriseSetupMode = hasChosenProvider ? "manual" : "auto";
-        localStorage.setItem("enterpriseSetupMode", enterpriseSetupMode);
-        useSettingsStore.setState({ enterpriseSetupMode });
+        localStorage.setItem("enterpriseSetupMode", "manual");
       }
 
       for (const key of STALE_SECRET_LOCALSTORAGE_KEYS) {

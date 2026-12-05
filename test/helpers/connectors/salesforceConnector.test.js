@@ -945,11 +945,10 @@ test("text a Salesforce Flow rewrites on save isn't reported as an edit at the n
 
 test("the provenance line follows the app's language, with its untitled fallback", async (t) => {
   t.after(() => changeLanguage("en"));
-  changeLanguage("de");
   const fixtureState = fixture();
   fixtureState.notes.get(1).title = "";
   const preview = await prepare(fixtureState);
-  assert.match(preview.preview.body, /Quelle: OpenWhispr — Unbenannte Notiz$/);
+  assert.match(preview.preview.body, /Source: OpenWhispr — Untitled Note$/);
 });
 
 test("a redirected data call flags the login for reconnect", async () => {

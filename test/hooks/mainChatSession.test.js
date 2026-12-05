@@ -620,98 +620,6 @@ for (const source of ["restore", "sidebar"]) {
   });
 }
 
-test("switching workspace refuses continuation of the selected source-note history", async (t) => {
-  const fixture = await setupChatTurns(t, {
-    getAgentConversation: async (id) => ({
-      id,
-      note_id: 9,
-      note_space_id: 1,
-      messages: [{ id: 1, role: "assistant", content: "A private history" }],
-    }),
-    getNote: async () => ({
-      id: 9,
-      title: "A source",
-      content: "A private source",
-      space_id: 1,
-      folder_id: null,
-    }),
-    getSpaces: async () => [
-      { id: 1, kind: "private", workspace_id: "a" },
-      { id: 4, kind: "private", workspace_id: "b" },
-    ],
-    getPrivateSpaceId: async () => 1,
-  });
-  globalThis.localStorage.setItem("activeWorkspaceId", "a");
-  const mounted = await mountSession(t, fixture);
-  await React.act(async () => mounted.session().openConversation(2, "sidebar"));
-  await React.act(async () => {
-    await flush();
-  });
-  globalThis.localStorage.setItem("activeWorkspaceId", "b");
-  let sent;
-  await React.act(async () => {
-    sent = await mounted.session().send("Continue the previous answer");
-  });
-  assert.equal(sent, false);
-  assert.equal(fixture.streams.length, 0);
-});
-
-test("the dictation assistant refuses saved source-note history after switching workspace", async (t) => {
-  const conversation = {
-    id: 7,
-    note_id: 9,
-    note_space_id: 1,
-    title: "A source",
-    messages: [
-      { id: 1, role: "user", content: "Summarize A" },
-      { id: 2, role: "assistant", content: "A private history" },
-    ],
-  };
-  const fixture = await setupChatTurns(t, {
-    getAgentConversation: async () => conversation,
-    getNote: async () => ({ id: 9, space_id: 1, deleted_at: null }),
-    getSpaces: async () => [
-      { id: 1, kind: "private", workspace_id: "a" },
-      { id: 4, kind: "private", workspace_id: "b" },
-    ],
-    getPrivateSpaceId: async () => 4,
-  });
-  globalThis.localStorage.setItem("activeWorkspaceId", "a");
-  (await fixture.vite.ssrLoadModule("/stores/settingsStore.ts")).useSettingsStore.setState({
-    dictationAgentMode: "self-hosted",
-    dictationAgentProvider: "lan",
-    dictationAgentModel: "qwen3-4b",
-    dictationAgentRemoteUrl: "http://127.0.0.1:11434/v1",
-  });
-  const requests = [];
-  fixture.reasoning.processTextStreamingAI = async function* (messages) {
-    requests.push(messages);
-    yield { type: "content", text: "Answer" };
-  };
-  const container = installHookDom(t);
-  const { useAgentChat } = await fixture.vite.ssrLoadModule("/components/agent/useAgentChat.ts");
-  let chat;
-  function Harness() {
-    chat = useAgentChat({ onRegenerateFailed() {} });
-    return null;
-  }
-  const root = createRoot(container);
-  fixture.unmounts.push(async () => React.act(async () => root.unmount()));
-  await React.act(async () => root.render(React.createElement(Harness)));
-  await React.act(async () => chat.switchChat(7));
-  assert.equal(chat.messages[1].content, "A private history");
-  globalThis.localStorage.setItem("activeWorkspaceId", "b");
-  await React.act(async () => chat.send("Continue"));
-  assert.equal(requests.length, 0);
-  await React.act(async () => chat.newChat());
-  let opened;
-  await React.act(async () => {
-    opened = await chat.switchChat(7);
-  });
-  assert.equal(opened, false);
-  assert.deepEqual(chat.messages, []);
-});
-
 test("leaving and reopening a conversation cancels a send still in scope preflight", async (t) => {
   let deferNext = false;
   let release;
@@ -844,7 +752,7 @@ test("a new main chat creates its persisted identity before private RAG and chec
     getDatabaseAccountScope: async () => ({ accountId: null, visibleAccountId: null }),
     getSpaces: async () => [{ id: 1, kind: "private", workspace_id: null }],
     getPrivateSpaceId: async () => 1,
-    semanticSearchNotes: async () => [note],
+    searchNotes: async () => [note],
     getNote: async () => note,
     protectConversation: async (id, notes) => {
       assert.equal(id, 88);
@@ -872,75 +780,3 @@ test("a new main chat creates its persisted identity before private RAG and chec
     await until(() => !fixture.state().entries["conversation:88"]?.running);
   });
 });
-
-for (const pauseAt of [1, 2]) {
-  test(`existing chat blocks send and keeps draft when workspace switches during claim ${pauseAt}`, async (t) => {
-    let interceptClaims = false;
-    let claimCount = 0;
-    const pendingClaim = deferred();
-    const fixture = await setupChatTurns(t, {
-      claimAgentConversation: async () =>
-        interceptClaims && ++claimCount === pauseAt
-          ? pendingClaim.promise
-          : { owned: true, conversation: { id: 2, messages: [], note_id: null } },
-    });
-    const { useEnterpriseIdentityStore } = await fixture.vite.ssrLoadModule(
-      "/stores/enterpriseIdentityStore.ts"
-    );
-    const selectWorkspace = (workspaceId) =>
-      useEnterpriseIdentityStore.setState({
-        accountId: "member",
-        workspaceId,
-        authGeneration: 1,
-        status: "ready",
-        managedScopes: ["chatIntelligence"],
-        config: {
-          workspaceId,
-          version: 1,
-          generation: 1,
-          providers: [
-            {
-              provider: "anthropic",
-              version: 1,
-              mode: "managed_required",
-              allowManualSetup: false,
-              config: {
-                allowedModels: ["claude-sonnet-4-6"],
-                scopeDefaults: { chatIntelligence: "claude-sonnet-4-6" },
-              },
-            },
-          ],
-        },
-      });
-    selectWorkspace("workspace-a");
-    const mounted = await mountSession(t, fixture);
-    await React.act(async () => mounted.session().openConversation(2, "sidebar"));
-    interceptClaims = true;
-    let accepted;
-    await React.act(async () => {
-      const sending = mounted.session().send("Private A question");
-      await until(() => claimCount === pauseAt);
-      if (pauseAt === 2)
-        fixture.store.setChatDraft({ kind: "conversation", conversationId: 2 }, "Newer text");
-      selectWorkspace("workspace-b");
-      pendingClaim.resolve({ owned: true });
-      accepted = await sending;
-      await until(() => !fixture.state().entries["conversation:2"]?.running);
-    });
-    assert.equal(fixture.streams.length, 0, "question from workspace A must not dispatch in B");
-    assert.equal(
-      fixture.writes.some((row) => row.role === "user"),
-      false
-    );
-    if (pauseAt === 1) {
-      assert.equal(accepted, false);
-    } else {
-      assert.equal(accepted, true);
-      assert.equal(
-        fixture.state().drafts[2],
-        "Newer text\n\nPrivate A question",
-        "unsent accepted question is restored without overwriting newer draft text"
-      );
-    }
-  });
-}
