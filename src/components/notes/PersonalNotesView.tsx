@@ -103,6 +103,7 @@ import { isRegenerableNoteTitle } from "../../helpers/regenerableNoteTitle";
 import { getMeetingNoteRecordingArgs } from "../../helpers/meetingRecordingNote";
 import { handleMeetingRecordingRequest } from "../../helpers/meetingRecordingRequest";
 import { markIntroSeen, NOTES_STRUCTURE_INTRO, shouldShowIntro } from "../../lib/versionedIntro";
+import { bindMeetingReportTrigger } from "../../stores/meetingReportTrigger";
 import { useModalGate } from "../../stores/modalGateStore";
 import type { InvitationNotesEntry } from "../../hooks/useInvitationNotesEntry";
 import {
@@ -508,6 +509,12 @@ export default function PersonalNotesView({
 
   useEffect(() => {
     initializeNotesTree();
+  }, []);
+
+  // Typed after-action reports generate on the note lifecycle (a meeting
+  // note's transcript landing). One binding per window; later calls no-op.
+  useEffect(() => {
+    bindMeetingReportTrigger();
   }, []);
 
   // Due once only the notes tree is still loading; the workspace intro waits for it from then on.

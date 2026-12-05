@@ -21,6 +21,7 @@ import {
   Users,
   AlertTriangle,
   X,
+  ScrollText,
 } from "../icons";
 import ShareNoteDialog, { type NoteExportOption } from "./ShareNoteDialog";
 import { reconcileLocalShareState } from "./shareNoteRules";
@@ -83,7 +84,8 @@ import transcriptsEmptyDark from "../../assets/empty-states/notes-transcripts-da
 import { Button } from "../ui/button";
 import { BIDI_VALUE_TOKEN, BidiInterpolatedText } from "../ui/BidiInterpolatedText";
 import { useSettingsStore } from "../../stores/settingsStore";
-import { GENERATE_NOTES_KEY } from "../../helpers/builtinActions";
+import { GENERATE_NOTES_KEY, MEETING_TYPE_TEMPLATE_KEYS } from "../../helpers/builtinActions";
+import { resolveMeetingType } from "../../helpers/meetingTypeClassifier";
 import EmbeddedChat, { type EmbeddedChatMode } from "./EmbeddedChat";
 import { useEmbeddedChat } from "../../hooks/useEmbeddedChat";
 import ActionChips from "./ActionChips";
@@ -1128,6 +1130,60 @@ export default function NoteEditor({
               canEdit={canEditNote}
               ownedByUser={ownedByUser}
             />
+            {note.note_type === "meeting" && canEditNote && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className={NOTE_META_CHIP_CLASS}
+                    aria-label={t("notes.meeting.reportType.label")}
+                  >
+                    <ScrollText size={14} className="shrink-0 text-foreground/60" />
+                    <span className="truncate max-w-40">
+                      {t(
+                        `notes.meeting.reportType.${
+                          resolveMeetingType({
+                            override: note.meeting_type,
+                            calendarTitle: linkedEvent?.summary ?? note.title,
+                          })
+                        }`
+                      )}
+                    </span>
+                    <ChevronDown size={10} className="shrink-0 text-foreground/45" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" sideOffset={6} className="min-w-44 p-1">
+                  {([null, ...Object.keys(MEETING_TYPE_TEMPLATE_KEYS), "general"] as const).map(
+                    (choice) => {
+                      const isCurrent =
+                        (choice === null ? null : choice) === (note.meeting_type ?? null);
+                      return (
+                        <DropdownMenuItem
+                          key={choice ?? "auto"}
+                          disabled={isCurrent}
+                          onClick={() =>
+                            void window.electronAPI?.updateNote(note.id, {
+                              meeting_type: choice,
+                            })
+                          }
+                          className="text-xs gap-2 rounded-md px-2 py-1.5"
+                        >
+                          {choice === null && <Sparkles size={11} className="text-foreground/45 shrink-0" />}
+                          <span className="flex-1">
+                            {t(
+                              choice === null
+                                ? "notes.meeting.reportType.auto"
+                                : `notes.meeting.reportType.${choice}`
+                            )}
+                          </span>
+                          {isCurrent && <Check size={9} className="text-primary shrink-0" />}
+                        </DropdownMenuItem>
+                      );
+                    }
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
             {isTeamNote && space && (
               <>
                 <button
