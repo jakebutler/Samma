@@ -56,13 +56,9 @@ test("silent system audio warning arms on start and clears on every teardown pat
   assert.match(stopSection, /clearMeetingSystemAudioSilenceTimer\(\);/);
 });
 
-test("a silent Windows capture hands the live session to renderer loopback", () => {
-  // probe/activation success cannot see this failure, so the helper's own
-  // capture_silent warning is the only trigger back to the Chromium fallback.
-  assert.match(
-    source,
-    /if \(code === "capture_silent"\) \{\s*degradeMeetingSystemAudioToLoopback\(event\);/
-  );
+test("the system-audio handover gates native chunks and resets its latch with the silence state", () => {
+  // Native tap chunks flow through the handover's gate; the helper-silence
+  // degrade that once opened the trial phase died with the Windows helper.
   assert.match(
     source,
     /onChunk: \(chunk, nativeClock\) => \{\s*if \(!meetingSystemAudioHandover\.acceptNativeChunk\(chunk\)\) return;/

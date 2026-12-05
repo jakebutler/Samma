@@ -262,7 +262,7 @@ test("Upload counts ready skills and replaced ones", async (t) => {
   ]);
   assert.deepEqual(calls.done, [["dup-skill", "ready-one"]]);
   assert.deepEqual(toasts, [{ title: 'skills.toasts.uploaded{"count":2}', variant: "success" }]);
-  assert.deepEqual(pushes, ["syncSkillsNow"], "one backup for the whole upload");
+  assert.deepEqual(pushes, [], "uploads stay local without cloud sync");
 });
 
 test("a skill dropped again in a later drop asks Replace or Skip too", async (t) => {

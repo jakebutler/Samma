@@ -144,7 +144,8 @@ test("a filled form creates the skill, clears the draft and toasts", async (t) =
   assert.deepEqual(toasts, [
     { title: 'skills.toasts.created{"name":"Weekly status report"}', variant: "success" },
   ]);
-  assert.deepEqual(pushes, ["syncSkillsNow"]);
+  // Skills stay local in Gransper: creating one pushes no cloud backup.
+  assert.deepEqual(pushes, []);
 });
 
 test("leaving with unsaved text shows the bar; Keep editing stays and Discard leaves", async (t) => {
@@ -530,7 +531,7 @@ test("a Create response from an earlier screen cannot discard a newer draft", as
   assert.equal(field(container, "instructions").value, "New text");
   assert.deepEqual(created, []);
   assert.deepEqual(toasts, []);
-  assert.deepEqual(pushes, ["syncSkillsNow"], "the completed write is backed up after leaving");
+  assert.deepEqual(pushes, [], "nothing is backed up without cloud sync");
 });
 
 for (const [outcome, result] of [

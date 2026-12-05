@@ -20,7 +20,10 @@ function createWorkspacePolicyManager({ getValidatedAccountId } = {}) {
       accountId: isValidatedAccount(request)
         ? request.accountId
         : (getValidatedAccountId?.() ?? null),
-      authGeneration: request.expectedAuthGeneration ?? request.authGeneration ?? null,
+      // No hosted workspace ever stamped a generation in Gransper. Leave it
+      // undefined rather than null: the gate treats any defined, mismatched
+      // authGeneration as a stale credential's answer and discards the verdict.
+      authGeneration: request.expectedAuthGeneration ?? request.authGeneration,
       managed: false,
       policy: null,
       policyUpdatedAt: null,
