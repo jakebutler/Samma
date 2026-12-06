@@ -9,6 +9,8 @@ interface MeetingNotificationCardProps {
   startLabel: string;
   onStart?: () => void;
   picker?: ReactNode;
+  /** Optional row below the main card content (e.g. the premium picker). */
+  footer?: ReactNode;
   busy?: boolean;
   dismissLabel?: string;
   onDismiss?: () => void;
@@ -33,6 +35,7 @@ export function MeetingNotificationCard({
   startLabel,
   onStart,
   picker,
+  footer,
   busy = false,
   dismissLabel,
   onDismiss,
@@ -120,6 +123,7 @@ export function MeetingNotificationCard({
           </button>
           {picker}
         </div>
+        {footer && <div className="mt-1.5 w-full">{footer}</div>}
       </div>
     </div>
   );

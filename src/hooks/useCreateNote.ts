@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import type { MeetingStartSource, NoteItem } from "../types/electron";
+import type { MeetingPremiumProvider } from "../stores/settingsStore";
 import {
   revealContainer,
   setActiveContext,
@@ -21,7 +22,10 @@ export function startRecordingForNote(
   recorderName: string | undefined,
   startSource: MeetingStartSource,
   canAutoStart?: () => boolean,
-  noteSessionId?: string
+  noteSessionId?: string,
+  // Phase 4b: the overlay's per-meeting premium choice, delivered with the
+  // note navigation (its own window's settings store never hydrates).
+  meetingPremiumProvider?: MeetingPremiumProvider
 ): Promise<StartRecordingResult> {
   return startRecording({
     ...getMeetingNoteRecordingArgs(note),
@@ -29,6 +33,7 @@ export function startRecordingForNote(
     noteSessionId,
     startSource,
     canAutoStart,
+    ...(meetingPremiumProvider ? { meetingPremiumProvider } : {}),
   });
 }
 

@@ -11,6 +11,7 @@ import {
 import { useTranslation } from "react-i18next";
 import type {
   MeetingDetectionApp,
+  MeetingExistingNote,
   MeetingNotificationData,
   MeetingDestinationContext,
   MeetingError,
@@ -19,9 +20,11 @@ import type {
 } from "../types/electron";
 import { MeetingNotificationCard } from "./MeetingNotificationCard";
 import { MeetingNotificationFolderPicker } from "./MeetingNotificationFolderPicker";
+import { MeetingPremiumPicker } from "./MeetingPremiumPicker";
 import { meetingFolderLabel } from "./meetingFolderLabel";
 import { Check, ChevronDown } from "./icons";
 import { useSettingsStore } from "../stores/settingsStore";
+import { resolvePremiumPickerOptions } from "../helpers/meetingPremiumPicker";
 import "../styles/meeting-notification.css";
 import {
   getMeetingNotificationPresentation,
@@ -57,6 +60,15 @@ export default function MeetingNotificationOverlay(): ReactElement {
   const [feedback, setFeedback] = useState<"idle" | "enter" | "hold" | "exit">("idle");
   const [announcement, setAnnouncement] = useState("");
   const [maxHeight, setMaxHeight] = useState(512);
+  // Phase 4b premium picker: this window's settings store never hydrates, so
+  // key presence comes from the same key-getter IPC the store itself uses —
+  // booleans only, never key values (build spec: no keys in the renderer).
+  const [keyPresence, setKeyPresence] = useState({
+    hasAssemblyAIKey: false,
+    hasElevenLabsKey: false,
+  });
+  const [premiumEnabled, setPremiumEnabled] = useState(false);
+  const [premiumProvider, setPremiumProvider] = useState<"assemblyai" | "scribe">("assemblyai");
   const surfaceRef = useRef<HTMLDivElement>(null);
   const dataRef = useRef<MeetingNotificationData | null>(null);
   const modeRef = useRef<MeetingSurfaceState["mode"]>("closed");
@@ -121,6 +133,32 @@ export default function MeetingNotificationOverlay(): ReactElement {
     [loadContext]
   );
   useEffect(() => () => feedbackTimers.current.forEach(clearTimeout), []);
+  // Phase 4b: probe key presence once per notification arrival. These getters
+  // return the key string or null; the overlay keeps only whether one exists.
+  useEffect(() => {
+    let stale = false;
+    void Promise.all([
+      window.electronAPI?.getAssemblyAIKey?.() ?? Promise.resolve(null),
+      window.electronAPI?.getElevenlabsKey?.() ?? Promise.resolve(null),
+    ]).then(([assemblyai, elevenlabs]) => {
+      if (!stale)
+        setKeyPresence({
+          hasAssemblyAIKey: Boolean(assemblyai),
+          hasElevenLabsKey: Boolean(elevenlabs),
+        });
+    });
+    return () => {
+      stale = true;
+    };
+  }, [data?.detectionId]);
+  useEffect(() => {
+    const gated = resolvePremiumPickerOptions(keyPresence);
+    // A key deleted between notifications must not leave a provider armed
+    // that the picker no longer offers: snap back to the gated default.
+    if (premiumProvider !== "assemblyai" && premiumProvider !== "scribe") return;
+    if (!gated.options.some((option) => option.id === premiumProvider))
+      setPremiumProvider(gated.defaultProvider as "assemblyai" | "scribe");
+  }, [keyPresence, premiumProvider]);
   useEffect(() => {
     const offClose = window.electronAPI.onMeetingNotificationSurfaceClosed?.((state) => {
       layoutRevision.current = Math.max(layoutRevision.current, state.revision);
@@ -271,6 +309,13 @@ export default function MeetingNotificationOverlay(): ReactElement {
   );
 
   const presentation = getMeetingNotificationPresentation(data);
+  // Phase 4b: hidden-not-disabled gating (build spec) — options without keys
+  // never render, and with no keys the picker renders nothing at all. The
+  // picker's default lands on AssemblyAI whenever its key exists.
+  const premiumPickerOptions = resolvePremiumPickerOptions(keyPresence).options.map((option) => ({
+    id: option.id as "assemblyai" | "scribe",
+    label: t(option.labelKey),
+  }));
   const respond = useCallback(
     async (action: string): Promise<void> => {
       const current = dataRef.current;
@@ -280,6 +325,14 @@ export default function MeetingNotificationOverlay(): ReactElement {
       setBusy(true);
       loadGeneration.current++;
       const closesCard = action === "dismiss" || action === "ignore";
+      // Phase 4b: the per-meeting premium choice rides the respond options;
+      // an unarmed toggle sends nothing and the note view's setting applies.
+      const respondOptions: {
+        existingNote?: MeetingExistingNote;
+        // Phase 4b: the per-meeting premium choice rides the respond options.
+        meetingPremiumProvider?: "assemblyai" | "scribe";
+      } = context?.existingNote ? { existingNote: context.existingNote } : {};
+      if (premiumEnabled) respondOptions.meetingPremiumProvider = premiumProvider;
       try {
         if (closesCard) {
           // Main closes the window as soon as it handles these: slide out first.
@@ -289,7 +342,7 @@ export default function MeetingNotificationOverlay(): ReactElement {
         const result = await window.electronAPI?.meetingNotificationRespond?.(
           current.detectionId,
           action,
-          context?.existingNote ? { existingNote: context.existingNote } : {}
+          respondOptions
         );
         // A dismiss or ignore that fails leaves nothing to choose, so it never opens the picker.
         if (result?.success === true || closesCard) setIsVisible(false);
@@ -320,7 +373,7 @@ export default function MeetingNotificationOverlay(): ReactElement {
         }
       }
     },
-    [context, changeMode]
+    [context, changeMode, premiumEnabled, premiumProvider]
   );
 
   const dismiss = useCallback((): void => {
@@ -492,6 +545,17 @@ export default function MeetingNotificationOverlay(): ReactElement {
               ) : undefined
             }
             onDismiss={presentation.dismissible ? dismiss : undefined}
+            footer={
+              <MeetingPremiumPicker
+                options={premiumPickerOptions}
+                enabled={premiumEnabled}
+                onEnabledChange={setPremiumEnabled}
+                provider={premiumProvider}
+                onProviderChange={setPremiumProvider}
+                label={t("meetingPremium.overlayToggle")}
+                disabled={busy}
+              />
+            }
             ignoreLabel={
               appToIgnore
                 ? t("meetingNotification.ignoreApp", { app: appToIgnore.name })

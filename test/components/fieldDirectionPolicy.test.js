@@ -90,6 +90,8 @@ const EXPECTED_SHARED_FIELD_DIRECTIONS = {
 const EXPECTED_NATIVE_FIELD_DIRECTIONS = {
   "src/components/ApiKeysSection.tsx": ["inherit"],
   "src/components/CommandSearch.tsx": ["auto"],
+  // A checkbox holds no text; direction does not apply (ApiKeysSection precedent).
+  "src/components/MeetingPremiumPicker.tsx": ["inherit"],
   // Folder names and search accept user text in any script.
   "src/components/MeetingNotificationFolderPicker.tsx": ["auto", "auto"],
   // The agent's typed request: prose in any script.

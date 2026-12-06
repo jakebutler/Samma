@@ -707,6 +707,28 @@ interface SegmentRowProps {
   t: (key: string, opts?: Record<string, unknown>) => string;
 }
 
+/**
+ * Per-segment provenance (Phase 4b): which engine produced this row, shown when
+ * the row's transcript did not come from the live local stream — a premium
+ * batch pass (AssemblyAI / Scribe) or a tagged local fallback.
+ */
+const TranscriptionSourceBadge = memo(function TranscriptionSourceBadge({
+  source,
+  t,
+}: {
+  source: NonNullable<TranscriptSegment["transcriptionSource"]>;
+  t: (key: string, opts?: Record<string, unknown>) => string;
+}) {
+  return (
+    <span
+      className="shrink-0 rounded border border-border/60 px-1 py-px text-[9px] uppercase tracking-wide text-muted-foreground"
+      title={t("meetingPremium.badge.title", { provider: t(`meetingPremium.badge.${source}`) })}
+    >
+      {t(`meetingPremium.badge.${source}`)}
+    </span>
+  );
+});
+
 // Memoized so live partials (several per second) only re-render the two partial
 // bubbles, not every settled row. Everything a row displays arrives as a prop
 // whose identity/value only changes when that row's rendering changes. Only the
@@ -751,39 +773,44 @@ const SegmentRow = memo(function SegmentRow({
     !isYouSpeakerName(matchedProfile.display_name, t("notes.speaker.you")) &&
     !!onAttachSpeakerEmail;
 
-  const labelElement = hasSpeaker ? (
+  const labelElement = (
     <div className="flex items-center gap-1">
-      <SpeakerLabel
-        speakerId={segment.speaker!}
-        segment={segment}
-        resolvedName={activeName}
-        isNameFromMapping={isNameFromMapping}
-        speakerProfiles={speakerProfiles}
-        participants={participants}
-        colorIdx={colorIdx}
-        isOriginallyYou={isOriginallyYou}
-        recorderLabel={segment.recorderName || recorderLabel}
-        self={self}
-        onMap={onMapSpeaker}
-        onConfirm={onConfirmSuggestion}
-        onDismiss={onDismissSuggestion}
-        t={t}
-      />
-      {canAddContact && matchedProfile && matchedProfile.id != null && (
+      {hasSpeaker ? (
+        <SpeakerLabel
+          speakerId={segment.speaker!}
+          segment={segment}
+          resolvedName={activeName}
+          isNameFromMapping={isNameFromMapping}
+          speakerProfiles={speakerProfiles}
+          participants={participants}
+          colorIdx={colorIdx}
+          isOriginallyYou={isOriginallyYou}
+          recorderLabel={segment.recorderName || recorderLabel}
+          self={self}
+          onMap={onMapSpeaker}
+          onConfirm={onConfirmSuggestion}
+          onDismiss={onDismissSuggestion}
+          t={t}
+        />
+      ) : segment.source === "mic" ? (
+        <span className="text-[11px] font-medium mb-0.5 px-1.5" dir="auto">
+          {activeName && !isYouSpeakerName(activeName, t("notes.speaker.you"))
+            ? activeName
+            : segment.recorderName || recorderLabel}
+        </span>
+      ) : null}
+      {hasSpeaker && canAddContact && matchedProfile && matchedProfile.id != null && (
         <AddContactButton
           profile={{ id: matchedProfile.id, display_name: matchedProfile.display_name }}
           onAttachEmail={onAttachSpeakerEmail!}
           t={t}
         />
       )}
+      {segment.transcriptionSource && (
+        <TranscriptionSourceBadge source={segment.transcriptionSource} t={t} />
+      )}
     </div>
-  ) : segment.source === "mic" ? (
-    <span className="text-[11px] font-medium mb-0.5 px-1.5" dir="auto">
-      {activeName && !isYouSpeakerName(activeName, t("notes.speaker.you"))
-        ? activeName
-        : segment.recorderName || recorderLabel}
-    </span>
-  ) : null;
+  );
 
   return (
     <div

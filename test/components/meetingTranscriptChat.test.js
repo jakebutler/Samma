@@ -300,3 +300,30 @@ test("the assumed-count hint says more are detected only while the session hears
   });
   assert.ok(!touched.includes("assuming 2"));
 });
+
+// Phase 4b: per-segment provenance badges render from the persisted
+// transcriptionSource field (PR 4a) — premium batch rows and tagged local
+// fallback rows show which engine produced them; live rows show nothing.
+test("provenance badges render from persisted transcriptionSource fields", async () => {
+  const tagged = await renderChat({
+    segments: [
+      { id: "p1", text: "premium mic line", source: "mic", transcriptionSource: "assemblyai" },
+      {
+        id: "p2",
+        text: "premium remote line",
+        source: "system",
+        speaker: "speaker_0",
+        transcriptionSource: "scribe",
+      },
+      { id: "l1", text: "local fallback", source: "mic", transcriptionSource: "local" },
+      { id: "live1", text: "live row", source: "mic" },
+    ],
+  });
+  assert.ok(tagged.includes("AssemblyAI"));
+  assert.ok(tagged.includes("Scribe"));
+  assert.ok(tagged.includes("Local"));
+  // One badge per tagged row, and none on rows without a persisted source.
+  assert.equal(tagged.split("Transcribed by").length - 1, 3);
+  const live = await renderChat({ segments: [{ id: "live1", text: "live row", source: "mic" }] });
+  assert.ok(!live.includes("Transcribed by"));
+});

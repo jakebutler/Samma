@@ -84,6 +84,11 @@ import transcriptsEmptyDark from "../../assets/empty-states/notes-transcripts-da
 import { Button } from "../ui/button";
 import { BIDI_VALUE_TOKEN, BidiInterpolatedText } from "../ui/BidiInterpolatedText";
 import { useSettingsStore } from "../../stores/settingsStore";
+import type { MeetingPremiumProvider } from "../../stores/settingsStore";
+import {
+  resolvePremiumPickerOptions,
+  snapPremiumProviderChoice,
+} from "../../helpers/meetingPremiumPicker";
 import { GENERATE_NOTES_KEY, MEETING_TYPE_TEMPLATE_KEYS } from "../../helpers/builtinActions";
 import { resolveMeetingType } from "../../helpers/meetingTypeClassifier";
 import EmbeddedChat, { type EmbeddedChatMode } from "./EmbeddedChat";
@@ -481,6 +486,30 @@ export default function NoteEditor({
   const templates = useActionsOfKind("template");
   const noteActions = useActionsOfKind("action");
   const defaultSummaryTemplateId = useSettingsStore((state) => state.defaultSummaryTemplateId);
+  // Phase 4b: the note view's per-meeting premium choice (the hydrated store's
+  // setting, reset to "off" by the stop path after each recording). Gated by
+  // saved-key presence — hidden, not disabled (build spec). Writing the choice
+  // through the setting reaches the stop path: start options copy it, and the
+  // plan it fixes runs PR 4a's engine when this note's recording ends.
+  const meetingPremiumProviderSetting = useSettingsStore((state) => state.meetingPremiumProvider);
+  const hasAssemblyAIKey = useSettingsStore((state) => Boolean(state.assemblyaiApiKey));
+  const hasElevenLabsKey = useSettingsStore((state) => Boolean(state.elevenlabsApiKey));
+  const setMeetingPremiumProvider = useSettingsStore((state) => state.setMeetingPremiumProvider);
+  // A stored choice whose key was deleted snaps to off for display and start
+  // options alike; the menu always lists off plus every keyed provider.
+  const meetingPremiumProvider = snapPremiumProviderChoice(meetingPremiumProviderSetting, {
+    hasAssemblyAIKey,
+    hasElevenLabsKey,
+  });
+  const notePremiumChoices: MeetingPremiumProvider[] = useMemo(
+    () => [
+      "off",
+      ...resolvePremiumPickerOptions({ hasAssemblyAIKey, hasElevenLabsKey }).options.map(
+        (option) => option.id as MeetingPremiumProvider
+      ),
+    ],
+    [hasAssemblyAIKey, hasElevenLabsKey]
+  );
   const defaultTemplate = resolveDefaultTemplate(templates, defaultSummaryTemplateId);
   const noteTemplate = resolveTemplate(templates, note.enhancement_template_id);
   const isDefaultAiSummary = defaultTemplate?.translation_key === GENERATE_NOTES_KEY;
@@ -1181,6 +1210,50 @@ export default function NoteEditor({
                       );
                     }
                   )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            {note.note_type === "meeting" && canEditNote && notePremiumChoices.length > 1 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className={NOTE_META_CHIP_CLASS}
+                    aria-label={t("meetingPremium.noteToggle")}
+                    // A change mid-recording arms the NEXT recording into this
+                    // note; the active session's plan was fixed at its start.
+                    title={t("meetingPremium.noteToggle")}
+                  >
+                    <Sparkles size={14} className="shrink-0 text-foreground/60" />
+                    <span className="truncate max-w-40">
+                      {meetingPremiumProvider === "off"
+                        ? t("meetingPremium.noteToggle")
+                        : t("meetingPremium.armedNotice", {
+                            provider: t(`meetingPremium.providers.${meetingPremiumProvider}`),
+                          })}
+                    </span>
+                    <ChevronDown size={10} className="shrink-0 text-foreground/45" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" sideOffset={6} className="min-w-44 p-1">
+                  {notePremiumChoices.map((choice) => {
+                    const isCurrent = choice === meetingPremiumProvider;
+                    return (
+                      <DropdownMenuItem
+                        key={choice}
+                        disabled={isCurrent}
+                        onClick={() => setMeetingPremiumProvider(choice)}
+                        className="text-xs gap-2 rounded-md px-2 py-1.5"
+                      >
+                        <span className="flex-1">
+                          {choice === "off"
+                            ? t("meetingPremium.off")
+                            : t(`meetingPremium.providers.${choice}`)}
+                        </span>
+                        {isCurrent && <Check size={9} className="text-primary shrink-0" />}
+                      </DropdownMenuItem>
+                    );
+                  })}
                 </DropdownMenuContent>
               </DropdownMenu>
             )}

@@ -11,6 +11,7 @@ import {
 } from "./meetingModelRecovery";
 import i18n from "../i18n";
 import { getSettings, selectResolvedMeetingTranscription, useSettingsStore } from "./settingsStore";
+import type { MeetingPremiumProvider } from "./settingsStore";
 import { useStreamingProvidersStore } from "./streamingProvidersStore";
 import { getMeetingStreamingTranscriptionProviders } from "../models/ModelRegistry";
 import { resolveMeetingTranscriptionOptions } from "../helpers/meetingTranscriptionRouting";
@@ -95,6 +96,7 @@ import {
 import { getMeetingNoteRecordingArgs } from "../helpers/meetingRecordingNote";
 import { persistFinalTranscriptAroundStop } from "../helpers/meetingTranscriptPersistence";
 import { premiumTranscriptReplacedNote } from "./meetingPremiumRegeneration";
+import { snapPremiumProviderChoice } from "../helpers/meetingPremiumPicker";
 
 export interface TranscriptSegment {
   id: string;
@@ -249,7 +251,12 @@ const describeMeetingSetupError = (err: unknown): string => {
   return message || error || "Failed to start meeting transcription";
 };
 
-const getMeetingTranscriptionOptions = (cloudForThisRecording = false) => {
+const getMeetingTranscriptionOptions = (
+  cloudForThisRecording = false,
+  // Phase 4b: the overlay's per-meeting choice, when the start args carry one.
+  // Undefined (note view, pre-warm) falls back to the setting.
+  meetingPremiumOverride?: MeetingPremiumProvider
+) => {
   const { accountId, authGeneration } = usePolicyStore.getState();
   const workspaceId = useWorkspaceStore.getState().activeWorkspaceId;
   const enterpriseIdentity =
@@ -301,7 +308,16 @@ const getMeetingTranscriptionOptions = (cloudForThisRecording = false) => {
     }),
     // Phase 4a: the per-meeting premium batch provider, fixed at start and
     // carried to main so the stop path knows whether to run a batch pass.
-    meetingPremiumProvider: state.meetingPremiumProvider,
+    // Phase 4b: a start-args choice (overlay) wins over the setting (note view);
+    // both snap to "off" unless their key is present, so a choice whose key was
+    // deleted can never arm the batch engine.
+    meetingPremiumProvider: snapPremiumProviderChoice(
+      meetingPremiumOverride ?? state.meetingPremiumProvider,
+      {
+        hasAssemblyAIKey: Boolean(state.assemblyaiApiKey),
+        hasElevenLabsKey: Boolean(state.elevenlabsApiKey),
+      }
+    ),
     // A model revoked mid-start stays blank for main to refuse, not the default chosen above.
     ...(!cloudForThisRecording && state.policyBlockedLocalScopes?.includes("meeting")
       ? { localModel: "" }
@@ -749,7 +765,7 @@ async function resolveReadyMeetingStart(
   args: StartRecordingArgs;
 } | null> {
   const { args } = pending;
-  const options = getMeetingTranscriptionOptions();
+  const options = getMeetingTranscriptionOptions(false, args.meetingPremiumProvider);
   const start = { args, options };
   if (options.provider !== "local" || !("localProvider" in options)) return start;
 
@@ -785,7 +801,7 @@ async function resolveReadyMeetingStart(
   const cloud = choice.mode === "cloud";
   if (cloud ? !canUseMeetingRecoveryCloud() : !isMeetingAllowedByPolicy(usePolicyStore.getState()))
     return null;
-  const confirmed = getMeetingTranscriptionOptions(cloud);
+  const confirmed = getMeetingTranscriptionOptions(cloud, args.meetingPremiumProvider);
   if (cloud ? confirmed.mode !== "openwhispr" : confirmed.provider !== "local") return null;
   return {
     options: confirmed,
@@ -1290,6 +1306,10 @@ export interface StartRecordingArgs {
   startSource?: MeetingStartSource;
   noteSessionId?: string;
   canAutoStart?: () => boolean;
+  // Phase 4b: a choice made on the meeting notification (a separate window whose
+  // settings store never hydrates) rides the start args instead of the setting.
+  // Undefined falls back to the note view's setting; "off" overrides it.
+  meetingPremiumProvider?: MeetingPremiumProvider;
 }
 
 export type StartRecordingResult = boolean | "cancelled" | "busy";
@@ -3082,6 +3102,14 @@ export async function stopRecording(
       recordingStartedAt: null,
       ...(state.error === "recordingInAnotherNote" ? { error: null } : {}),
     }));
+
+    // Premium is opt-in per meeting, never a default (build spec): the note
+    // view's choice arms exactly one recording, then resets so it cannot leak
+    // into later meetings. An overlay choice rides start args and never touches
+    // the setting, so only the setting path can carry a stale value here.
+    if (useSettingsStore.getState().meetingPremiumProvider !== "off") {
+      useSettingsStore.getState().setMeetingPremiumProvider("off");
+    }
 
     logger.info("Meeting transcription stopped", {}, "meeting");
     // Reaching here means this call ended a live recording and its transcript
