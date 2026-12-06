@@ -7333,5 +7333,21 @@
     "unavailable": "We couldn’t check your link. Try again, or clear the field to continue.",
     "privacy": "Creator links are unavailable with your current tracking settings. Clear the field to continue.",
     "review": "Your referral is saved for review."
+  },
+  "meetingPremium": {
+    "off": "Off (local only)",
+    "providers": {
+      "assemblyai": "AssemblyAI",
+      "scribe": "ElevenLabs Scribe"
+    },
+    "overlayToggle": "Premium transcription",
+    "noteToggle": "Premium transcription for next recording",
+    "armedNotice": "Premium ({{provider}}) armed for the next recording",
+    "badge": {
+      "local": "Local",
+      "assemblyai": "AssemblyAI",
+      "scribe": "Scribe",
+      "title": "Transcribed by {{provider}}"
+    }
   }
 }

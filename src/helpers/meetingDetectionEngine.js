@@ -707,7 +707,17 @@ class MeetingDetectionEngine {
       acceptedMicPrompt: owner.detection.source === "audio",
     });
     const navigation = await this.windowManager.queueMeetingNoteNavigation(
-      { ...owner.authorizedNote, navigationId: randomUUID(), noteSessionId },
+      {
+        ...owner.authorizedNote,
+        navigationId: randomUUID(),
+        noteSessionId,
+        // Phase 4b: the card's per-meeting premium choice rides to the Control
+        // Panel's start call — the notification window's settings store never
+        // hydrates, so it cannot hand the choice over any other way.
+        ...(options.meetingPremiumProvider
+          ? { meetingPremiumProvider: options.meetingPremiumProvider }
+          : {}),
+      },
       { owner, activate: action !== "join" }
     );
     if (!navigation.success) {

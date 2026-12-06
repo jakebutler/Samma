@@ -452,7 +452,10 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
                   recordingRecorderName(note, recordingUser, translate),
                   "prompt",
                   args.canAutoStart,
-                  data.noteSessionId
+                  data.noteSessionId,
+                  // Phase 4b: the card's per-meeting premium choice (absent =
+                  // no choice made on the card; the note view's setting applies).
+                  data.meetingPremiumProvider
                 ),
               restoreFromMeetingMode: () => window.electronAPI?.restoreFromMeetingMode?.(),
               onSuppressed: () =>

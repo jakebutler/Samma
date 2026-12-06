@@ -4430,6 +4430,8 @@ declare global {
         action: string,
         options?: {
           existingNote?: Pick<MeetingExistingNote, "noteId" | "spaceId" | "folderId">;
+          // Phase 4b: the notification card's per-meeting premium choice.
+          meetingPremiumProvider?: "assemblyai" | "scribe";
         }
       ) => Promise<MeetingResult<null>>;
       confirmMeetingNoteNavigation: (
@@ -4451,6 +4453,9 @@ declare global {
         event: any;
         trigger?: "hotkey" | "manual" | "calendar-join";
         startSource?: MeetingStartSource;
+        // Phase 4b: the card's per-meeting premium choice, absent when the
+        // card was answered without one.
+        meetingPremiumProvider?: "assemblyai" | "scribe";
       } | null>;
       onMeetingNoteNavigationPending?: (callback: () => void) => () => void;
       meetingNoteOpenedWithoutRecording?: (noteSessionId: string) => Promise<void>;
