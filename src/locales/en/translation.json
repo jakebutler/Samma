@@ -4904,6 +4904,22 @@
       "waitingForMicrophone": "Waiting for microphone",
       "micMuted": "Microphone muted"
     },
+    "tutorialPill": {
+      "starting": "Starting tutorial…",
+      "recording": "Recording tutorial",
+      "stopping": "Finishing up…",
+      "generating": "Generating tutorial…",
+      "stop": "Stop and generate",
+      "dismiss": "Dismiss",
+      "clickFallbackAccessibility": "Click capture unavailable — use the manual capture hotkey (⌥⌘S) for screenshots",
+      "clickFallbackUnavailable": "Click capture unavailable — use the manual capture hotkey (⌥⌘S) for screenshots",
+      "errorScreenRecording": "Screen recording permission needed",
+      "errorNeedsRelaunch": "Restart Gransper to finish granting screen recording",
+      "errorStartFailed": "Tutorial session could not start",
+      "errorMicUnavailable": "Microphone unavailable",
+      "errorStopFailed": "Tutorial session could not be saved",
+      "errorGenerationFailed": "Tutorial generation failed — the session audio is saved"
+    },
     "empty": {
       "title": "No notes here yet",
       "description": "Create your first note to start writing",

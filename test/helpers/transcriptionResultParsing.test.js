@@ -30,9 +30,12 @@ test("whisper: blank CLI transcription is genuine silence", () => {
 });
 
 test("whisper: real text passes through with normalized whitespace", () => {
+  // Phase 3: every successful parse now carries a `segments` array (empty for
+  // flat server responses) so callers can opt into segment timing uniformly.
   assert.deepEqual(whisper.parseWhisperResult({ text: "hello\nworld " }), {
     success: true,
     text: "hello world",
+    segments: [],
   });
 });
 

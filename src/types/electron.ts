@@ -1367,6 +1367,22 @@ export interface SystemAudioAccessResult {
   error?: string;
 }
 
+// A finished tutorial session's raw record (build spec Pillar 2): everything
+// needed to regenerate the tutorial later, independent of the renderer that
+// recorded it.
+export interface TutorialSessionRecord {
+  id: string;
+  startedAt: number;
+  endedAt: number;
+  audioPath: string;
+  events: {
+    t: number;
+    screenshotPath: string;
+    source: "click" | "manual";
+    nearUniform?: boolean;
+  }[];
+}
+
 export interface ScreenRecordingAccessResult {
   granted: boolean;
   status: "granted" | "denied" | "not-determined" | "restricted" | "unknown" | "unsupported";
@@ -3248,6 +3264,48 @@ declare global {
       openLoginItemsSettings?: () => Promise<{ success: boolean; error?: string }>;
       checkScreenRecordingAccess?: () => Promise<ScreenRecordingAccessResult>;
       requestScreenRecordingAccess?: () => Promise<ScreenRecordingAccessResult>;
+
+      // Tutorial sessions (build spec Pillar 2). Result shapes are flat
+      // success+optional-field objects, matching the repo's other IPC results
+      // (the project typechecks with strict:false, where union narrowing is
+      // unreliable).
+      tutorialSessionStart?: (targetBounds?: {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+      } | null) => Promise<{ success: boolean; id?: string; startedAt?: number; reason?: string }>;
+      tutorialSessionAudio?: (pcmChunk: ArrayBuffer) => Promise<{ success: boolean; reason?: string; error?: string }>;
+      tutorialSessionCapture?: (source: "click" | "manual") => Promise<{
+        success: boolean;
+        t?: number;
+        reason?: string;
+      }>;
+      tutorialSessionStop?: () => Promise<{
+        success: boolean;
+        record?: TutorialSessionRecord;
+        clickFallback?: string | null;
+        reason?: string;
+        error?: string;
+      }>;
+      tutorialSessionGenerate?: (request: {
+        record: TutorialSessionRecord;
+        title?: string;
+        modelId?: string | null;
+        language?: string;
+        whisperModel?: string;
+      }) => Promise<{
+        success: boolean;
+        noteId?: number;
+        stepCount?: number;
+        unattachedCount?: number;
+        error?: string;
+        message?: string;
+      }>;
+      onTutorialClickFallback?: (
+        callback: (payload: { reason: string }) => void
+      ) => () => void;
+      onTutorialToggleRequested?: (callback: () => void) => () => void;
       captureScreenContext?: () => Promise<ScreenContextImage | null>;
       setScreenContextEnabled?: (enabled: boolean) => Promise<{ success: boolean }>;
       toggleMediaPlayback?: () => Promise<boolean>;

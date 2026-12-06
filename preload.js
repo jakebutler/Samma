@@ -281,6 +281,25 @@ contextBridge.exposeInMainWorld("electronAPI", {
   undoLearnedCorrections: (words) => ipcRenderer.invoke("undo-learned-corrections", words),
 
   // Note functions
+  // Tutorial sessions (build spec Pillar 2): the renderer captures the mic,
+  // forwards 16 kHz PCM16 chunks, and triggers manual captures; the main
+  // process owns the session clock, the click tap, and generation.
+  tutorialSessionStart: (targetBounds) => ipcRenderer.invoke("tutorial-session-start", { targetBounds }),
+  tutorialSessionAudio: (pcmChunk) => ipcRenderer.invoke("tutorial-session-audio", pcmChunk),
+  tutorialSessionCapture: (source) => ipcRenderer.invoke("tutorial-session-capture", { source }),
+  tutorialSessionStop: () => ipcRenderer.invoke("tutorial-session-stop"),
+  tutorialSessionGenerate: (request) => ipcRenderer.invoke("tutorial-session-generate", request),
+  onTutorialClickFallback: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("tutorial-click-fallback", listener);
+    return () => ipcRenderer.removeListener("tutorial-click-fallback", listener);
+  },
+  onTutorialToggleRequested: (callback) => {
+    const listener = () => callback();
+    ipcRenderer.on("tutorial-toggle-requested", listener);
+    return () => ipcRenderer.removeListener("tutorial-toggle-requested", listener);
+  },
+
   saveNote: (
     title,
     content,
