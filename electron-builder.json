@@ -108,6 +108,7 @@
         "yt-dlp-*",
         "macos-audio-tap",
         "macos-globe-listener",
+        "macos-click-listener",
         "macos-fast-paste",
         "macos-mic-listener",
         "macos-calendar-listener",

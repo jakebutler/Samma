@@ -9,6 +9,7 @@
   },
   "scripts": {
     "compile:globe": "node scripts/build-globe-listener.js",
+    "compile:click-listener": "node scripts/build-click-listener.js",
     "compile:fast-paste": "node scripts/build-macos-fast-paste.js",
     "compile:text-monitor": "node scripts/build-text-monitor.js",
     "compile:media-remote": "node scripts/build-media-remote.js",
@@ -18,7 +19,7 @@
     "compile:audio-tap": "node scripts/build-macos-audio-tap.js",
     "compile:window-bounds": "node scripts/build-macos-window-bounds.js",
     "compile:parakeet-coreml": "node scripts/build-macos-parakeet-coreml.js",
-    "compile:native": "npm run compile:globe && npm run compile:fast-paste && npm run compile:text-monitor && npm run compile:media-remote && npm run compile:mediaremote-adapter && npm run compile:mic-listener && npm run compile:calendar-listener && npm run compile:audio-tap && npm run compile:window-bounds && npm run compile:parakeet-coreml",
+    "compile:native": "npm run compile:globe && npm run compile:click-listener && npm run compile:fast-paste && npm run compile:text-monitor && npm run compile:media-remote && npm run compile:mediaremote-adapter && npm run compile:mic-listener && npm run compile:calendar-listener && npm run compile:audio-tap && npm run compile:window-bounds && npm run compile:parakeet-coreml",
     "prestart": "npm run compile:native && npm run download:meeting-aec-helper && npm run download:sherpa-onnx && npm run download:yt-dlp && npm run download:whisper-vad-model",
     "start": "electron .",
     "dev": "concurrently -k -r \"npm:dev:renderer\" \"npm:dev:main\"",

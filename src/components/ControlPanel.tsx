@@ -91,6 +91,7 @@ import {
 } from "./meetingNotificationNavigation";
 import MeetingRecordingMount from "./MeetingRecordingMount";
 import MeetingRecordingPill from "./notes/MeetingRecordingPill";
+import TutorialRecordingPill from "./notes/TutorialRecordingPill";
 import NewNoteMenu from "./notes/NewNoteMenu";
 import ProfileMenu from "./ProfileMenu";
 
@@ -1136,6 +1137,7 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
           setActiveNoteId(recordingNoteId);
         }}
       />
+      <TutorialRecordingPill />
       <ConfirmDialog
         open={confirmDialog.open}
         onOpenChange={hideConfirmDialog}
