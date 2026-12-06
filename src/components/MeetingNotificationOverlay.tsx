@@ -320,9 +320,7 @@ export default function MeetingNotificationOverlay(): ReactElement {
   }));
   // Phase 4c: the compact meter line under the armed picker — read once per
   // notification through main's TTL cache, never re-fetched on re-render.
-  const premiumUsage = usePremiumUsage(
-    premiumPickerOptions.map((option) => option.id)
-  );
+  const premiumUsage = usePremiumUsage(premiumPickerOptions.map((option) => option.id));
   const respond = useCallback(
     async (action: string): Promise<void> => {
       const current = dataRef.current;

@@ -7,7 +7,6 @@ const Module = require("node:module");
 const { managedPolicy } = require("./harness/policyFixtures");
 const { deferred } = require("./harness/deferred");
 const { withDevicePolicy } = require("./harness/devicePolicy");
-const { productOperationAllowed } = require("../../src/helpers/productPolicy");
 
 const handlersModulePath = require.resolve("../../src/helpers/ipcHandlers");
 const originalLoad = Module._load;

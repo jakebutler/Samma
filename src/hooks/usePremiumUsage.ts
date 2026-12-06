@@ -5,12 +5,8 @@
 // "unavailable" without breaking the picker.
 
 import { useEffect, useState } from "react";
-import type {
-  PremiumProviderId,
-} from "../helpers/meetingPremiumPicker";
-import type {
-  PremiumProviderUsageResult,
-} from "../helpers/meetingPremiumUsageTypes";
+import type { PremiumProviderId } from "../helpers/meetingPremiumPicker";
+import type { PremiumProviderUsageResult } from "../helpers/meetingPremiumUsageTypes";
 
 export type PremiumUsageByProvider = Partial<Record<PremiumProviderId, PremiumProviderUsageResult>>;
 

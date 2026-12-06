@@ -100,7 +100,10 @@ const readJson = async (response) => {
 
 const refuse = async (response, provider) => {
   const body = await readJson(response);
-  const message = body?.error ?? body?.detail ?? `${provider} usage request failed with status ${response.status}`;
+  const message =
+    body?.error ??
+    body?.detail ??
+    `${provider} usage request failed with status ${response.status}`;
   throw new PremiumUsageError(typeof message === "string" ? message : "usage request failed", {
     code:
       response.status === 401 || response.status === 403
@@ -138,9 +141,12 @@ const fetchAssemblyAiUsage = async (apiKey, { fetchImpl, signal, nowMs = Date.no
     const lastCreated = Date.parse(
       typeof pageTranscripts.at(-1)?.created === "string" ? pageTranscripts.at(-1).created : ""
     );
-    url = pageTranscripts.length > 0 && (Number.isNaN(lastCreated) || lastCreated >= monthStartMs)
-      ? (typeof body?.page_details?.next_url === "string" ? body.page_details.next_url : null)
-      : null;
+    url =
+      pageTranscripts.length > 0 && (Number.isNaN(lastCreated) || lastCreated >= monthStartMs)
+        ? typeof body?.page_details?.next_url === "string"
+          ? body.page_details.next_url
+          : null
+        : null;
   }
   return {
     status: "ok",
