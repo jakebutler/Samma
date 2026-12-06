@@ -916,7 +916,11 @@ class WhisperManager extends EventEmitter {
       if (!text || this.isBlankAudioMarker(text)) {
         return { success: false, message: "No audio detected" };
       }
-      return { success: true, text, segments: segmentsFromTranscriptionArray(result.transcription) };
+      return {
+        success: true,
+        text,
+        segments: segmentsFromTranscriptionArray(result.transcription),
+      };
     }
 
     // Handle whisper-server format (has "text" field directly)

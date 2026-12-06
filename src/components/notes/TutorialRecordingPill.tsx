@@ -79,7 +79,11 @@ export default function TutorialRecordingPill() {
                 aria-hidden="true"
               />
             ) : (
-              <Loader2 aria-hidden="true" size={14} className="shrink-0 animate-spin text-foreground/60" />
+              <Loader2
+                aria-hidden="true"
+                size={14}
+                className="shrink-0 animate-spin text-foreground/60"
+              />
             )}
             <span className="text-xs font-medium text-foreground/80 whitespace-nowrap">
               {t(STATUS_KEY[status] ?? STATUS_KEY.recording)}

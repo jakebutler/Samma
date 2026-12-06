@@ -79,14 +79,21 @@ function teardownMicCapture(): void {
   audioContext = null;
 }
 
-function resolveTutorialSettings(): { modelId: string | null; language?: string; whisperModel?: string } {
+function resolveTutorialSettings(): {
+  modelId: string | null;
+  language?: string;
+  whisperModel?: string;
+} {
   const settings = getSettings();
   const effective = selectPolicyEffectiveSettings(settings, usePolicyStore.getState());
   const cloudMode = selectIsCloudNoteFormattingMode(effective);
   const modelId = cloudMode ? null : selectResolvedNoteFormatting(effective).model;
   return {
     modelId: modelId || null,
-    language: settings.preferredLanguage && settings.preferredLanguage !== "auto" ? settings.preferredLanguage : undefined,
+    language:
+      settings.preferredLanguage && settings.preferredLanguage !== "auto"
+        ? settings.preferredLanguage
+        : undefined,
     whisperModel: settings.whisperModel || undefined,
   };
 }

@@ -8696,7 +8696,11 @@ class IPCHandlers {
     setImmediate(() => {
       const hotkeyManager = this.windowManager?.hotkeyManager;
       if (!hotkeyManager) {
-        debugLogger.warn("Hotkey manager unavailable; tutorial hotkeys unregistered", {}, "tutorial");
+        debugLogger.warn(
+          "Hotkey manager unavailable; tutorial hotkeys unregistered",
+          {},
+          "tutorial"
+        );
         return;
       }
       hotkeyManager.registerSlot("tutorialCapture", "Alt+Command+S", () => {

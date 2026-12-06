@@ -3269,13 +3269,17 @@ declare global {
       // success+optional-field objects, matching the repo's other IPC results
       // (the project typechecks with strict:false, where union narrowing is
       // unreliable).
-      tutorialSessionStart?: (targetBounds?: {
-        x: number;
-        y: number;
-        width: number;
-        height: number;
-      } | null) => Promise<{ success: boolean; id?: string; startedAt?: number; reason?: string }>;
-      tutorialSessionAudio?: (pcmChunk: ArrayBuffer) => Promise<{ success: boolean; reason?: string; error?: string }>;
+      tutorialSessionStart?: (
+        targetBounds?: {
+          x: number;
+          y: number;
+          width: number;
+          height: number;
+        } | null
+      ) => Promise<{ success: boolean; id?: string; startedAt?: number; reason?: string }>;
+      tutorialSessionAudio?: (
+        pcmChunk: ArrayBuffer
+      ) => Promise<{ success: boolean; reason?: string; error?: string }>;
       tutorialSessionCapture?: (source: "click" | "manual") => Promise<{
         success: boolean;
         t?: number;
@@ -3302,9 +3306,7 @@ declare global {
         error?: string;
         message?: string;
       }>;
-      onTutorialClickFallback?: (
-        callback: (payload: { reason: string }) => void
-      ) => () => void;
+      onTutorialClickFallback?: (callback: (payload: { reason: string }) => void) => () => void;
       onTutorialToggleRequested?: (callback: () => void) => () => void;
       captureScreenContext?: () => Promise<ScreenContextImage | null>;
       setScreenContextEnabled?: (enabled: boolean) => Promise<{ success: boolean }>;

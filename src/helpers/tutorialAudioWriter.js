@@ -65,7 +65,13 @@ class TutorialAudioWriter {
   finalize() {
     if (this._fd === null) return;
     try {
-      this._fs.writeSync(this._fd, wavHeader(this._dataBytes, this._sampleRate), 0, WAV_HEADER_BYTES, 0);
+      this._fs.writeSync(
+        this._fd,
+        wavHeader(this._dataBytes, this._sampleRate),
+        0,
+        WAV_HEADER_BYTES,
+        0
+      );
     } finally {
       this._fs.closeSync(this._fd);
       this._fd = null;

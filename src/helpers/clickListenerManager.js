@@ -16,12 +16,18 @@ const { recordCaptureEvent } = require("./tutorialSession.js");
 // callback — never a silent stop of click capture.
 
 const BINARY_CANDIDATES = [
-  path => path.join(__dirname, "..", "..", "resources", "bin", "macos-click-listener"),
-  path => path.join(__dirname, "..", "..", "resources", "macos-click-listener"),
-  path => path.join(process.resourcesPath || "", "macos-click-listener"),
-  path => path.join(process.resourcesPath || "", "bin", "macos-click-listener"),
-  path => path.join(process.resourcesPath || "", "resources", "macos-click-listener"),
-  path => path.join(process.resourcesPath || "", "app.asar.unpacked", "resources", "macos-click-listener"),
+  (path) => path.join(__dirname, "..", "..", "resources", "bin", "macos-click-listener"),
+  (path) => path.join(__dirname, "..", "..", "resources", "macos-click-listener"),
+  (path) => path.join(process.resourcesPath || "", "macos-click-listener"),
+  (path) => path.join(process.resourcesPath || "", "bin", "macos-click-listener"),
+  (path) => path.join(process.resourcesPath || "", "resources", "macos-click-listener"),
+  (path) =>
+    path.join(
+      process.resourcesPath || "",
+      "app.asar.unpacked",
+      "resources",
+      "macos-click-listener"
+    ),
 ];
 
 function resolveListenerPath() {
