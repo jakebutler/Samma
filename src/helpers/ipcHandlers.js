@@ -294,6 +294,9 @@ const {
   resolveMeetingPremiumPlan,
   PremiumTranscriptionError,
 } = require("./meetingPremiumTranscription");
+const {
+  createPremiumUsageIpcHandler,
+} = require("./meetingPremiumUsage");
 const { applySmartSpacing } = require("./smartSpacing");
 const { evaluatePasteTarget } = require("./secureFieldGuard");
 const { applyAutoLearnSetting } = require("./autoLearnSetting");
@@ -3139,6 +3142,16 @@ class IPCHandlers {
       ipcMain.handle(`get-${k.base}-key`, () => this.environmentManager[k.get]());
       ipcMain.handle(`save-${k.base}-key`, saveSecretKey(k.get, k.save, k.storeKey));
     }
+
+    // Phase 4c: the premium-usage meter read, cached (5 min TTL) so the
+    // overlay and settings never hammer the account endpoints. Key values
+    // never leave the main process; the renderer gets counts only.
+    const premiumUsageHandler = createPremiumUsageIpcHandler({
+      environmentManager: this.environmentManager,
+    });
+    ipcMain.handle("get-premium-provider-usage", (_event, provider) =>
+      premiumUsageHandler(provider)
+    );
 
     ipcMain.handle("db-save-transcription", async (event, text, rawText, options) => {
       const result = this.databaseManager.saveTranscription(text, rawText, options);

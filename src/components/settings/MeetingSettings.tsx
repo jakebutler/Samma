@@ -14,6 +14,7 @@ import type { InferenceModeOption } from "../ui/SettingsSection";
 import { Toggle } from "../ui/toggle";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import TranscriptionModelPicker from "../TranscriptionModelPicker";
+import { PremiumUsageSettings } from "./PremiumUsageSettings";
 import type { InferenceMode } from "../../types/electron";
 import { getMeetingStreamingTranscriptionProviders } from "../../models/ModelRegistry";
 
@@ -197,6 +198,7 @@ export function MeetingTranscriptionPanel() {
       <MeetingSpeakerDetectionRow />
       <MeetingMicChannelRow />
       <MeetingEchoCancellationRow />
+      <PremiumUsageSettings />
     </div>
   );
 }

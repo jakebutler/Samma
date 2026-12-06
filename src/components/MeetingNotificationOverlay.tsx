@@ -21,10 +21,12 @@ import type {
 import { MeetingNotificationCard } from "./MeetingNotificationCard";
 import { MeetingNotificationFolderPicker } from "./MeetingNotificationFolderPicker";
 import { MeetingPremiumPicker } from "./MeetingPremiumPicker";
+import { PremiumUsageMeter } from "./PremiumUsageMeter";
 import { meetingFolderLabel } from "./meetingFolderLabel";
 import { Check, ChevronDown } from "./icons";
 import { useSettingsStore } from "../stores/settingsStore";
 import { resolvePremiumPickerOptions } from "../helpers/meetingPremiumPicker";
+import { usePremiumUsage } from "../hooks/usePremiumUsage";
 import "../styles/meeting-notification.css";
 import {
   getMeetingNotificationPresentation,
@@ -316,6 +318,11 @@ export default function MeetingNotificationOverlay(): ReactElement {
     id: option.id as "assemblyai" | "scribe",
     label: t(option.labelKey),
   }));
+  // Phase 4c: the compact meter line under the armed picker — read once per
+  // notification through main's TTL cache, never re-fetched on re-render.
+  const premiumUsage = usePremiumUsage(
+    premiumPickerOptions.map((option) => option.id)
+  );
   const respond = useCallback(
     async (action: string): Promise<void> => {
       const current = dataRef.current;
@@ -554,6 +561,12 @@ export default function MeetingNotificationOverlay(): ReactElement {
                 onProviderChange={setPremiumProvider}
                 label={t("meetingPremium.overlayToggle")}
                 disabled={busy}
+                hint={
+                  <PremiumUsageMeter
+                    result={premiumUsage.usage[premiumProvider]}
+                    loaded={premiumUsage.ready}
+                  />
+                }
               />
             }
             ignoreLabel={
