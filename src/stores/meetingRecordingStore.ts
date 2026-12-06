@@ -94,7 +94,7 @@ import {
 } from "../helpers/meetingRecordingSession";
 import { getMeetingNoteRecordingArgs } from "../helpers/meetingRecordingNote";
 import { persistFinalTranscriptAroundStop } from "../helpers/meetingTranscriptPersistence";
-import { premiumTranscriptReplacedNote } from "./meetingReportTrigger";
+import { premiumTranscriptReplacedNote } from "./meetingPremiumRegeneration";
 
 export interface TranscriptSegment {
   id: string;

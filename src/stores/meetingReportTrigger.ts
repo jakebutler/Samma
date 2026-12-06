@@ -9,6 +9,7 @@
 // in PR #6 (browser-meeting detection); when it merges, its note-creation path
 // needs no further wiring — reports hook the note lifecycle, not detection.
 
+import { consumePremiumRegeneration } from "./meetingPremiumRegeneration";
 import { MEETING_TYPE_TEMPLATE_KEYS } from "../helpers/builtinActions";
 import { resolveMeetingType } from "../helpers/meetingTypeClassifier";
 import {
@@ -40,21 +41,7 @@ const generatedNoteIds = new Set<number>();
 // The override each note last broadcast, so a manual type change (the spec's
 // "wrong type classified" edge) can replace the report in place.
 const lastSeenOverride = new Map<number, string | null>();
-// A premium batch transcript replaced a note's transcript after its report
-// was already generated: the next broadcast of that note may regenerate the
-// report from the premium text. One entry per swap, consumed by the run.
-const premiumRegenerationNoteIds = new Set<number>();
 let bound = false;
-
-/**
- * Arms one report regeneration for a note whose transcript a premium batch
- * run just replaced (Phase 4a). Called by the premium swap before its
- * note-updated broadcast, so a report built from the local transcript is
- * rebuilt from the premium one.
- */
-export function premiumTranscriptReplacedNote(noteId: number): void {
-  premiumRegenerationNoteIds.add(noteId);
-}
 
 // enhancement_template_id stores the action's client_id, which for built-ins is
 // their translation key. A report enhancement is one of the four typed
@@ -103,7 +90,7 @@ async function maybeGenerateReport(note: NoteItem): Promise<void> {
   lastSeenOverride.set(note.id, override);
   // Consumed once per swap, before any gate can return early, so a late
   // premium transcript always gets its regeneration attempt.
-  const premiumRegeneration = premiumRegenerationNoteIds.delete(note.id);
+  const premiumRegeneration = consumePremiumRegeneration(note.id);
   // The user already ran an action on this note; their choice stands — unless
   // what stands is one of this trigger's own reports and the type just
   // changed, or the premium transcript just landed, in which case the report

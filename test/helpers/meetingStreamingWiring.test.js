@@ -557,6 +557,11 @@ for (const when of ["before token lookup", "during token lookup", "during handsh
         assertMeetingAllowed() {},
         assertMeetingProductAllowed() {},
         isTransientMeetingConnectionError,
+        // The premium batch plan is resolved at connect time and read by the
+        // stop path, which this slice does not include; the plan itself is a
+        // closure variable in the real module.
+        resolveMeetingPremiumPlan: () => null,
+        meetingPremiumPlan: null,
       }
     );
     const ready = connect(
