@@ -165,9 +165,43 @@ Module._load = function loadWindowManagerWithStubs(request, parent, isMain) {
   }
   return originalLoad.call(this, request, parent, isMain);
 };
-const WindowManager = require("../../src/helpers/windowManager");
+const RealWindowManager = require("../../src/helpers/windowManager");
 const { getNotificationTimeoutMs } = require("../../src/helpers/notificationTimer");
 Module._load = originalLoad;
+
+// Every manager a test creates registers here. A test that abandons a manager
+// mid-lifecycle (replaced prompt, undismissed card) leaves its ready-fallback
+// and dismiss-countdown timers armed; after the last test they would keep the
+// event loop alive for up to two minutes, so the file hangs after passing.
+const createdManagers = [];
+class TrackedWindowManager extends RealWindowManager {
+  constructor(...args) {
+    super(...args);
+    createdManagers.push(this);
+  }
+}
+const WindowManager = TrackedWindowManager;
+
+// The same cleanup windowManager runs on a real dismissal/replacement.
+function releaseManagerTimers(manager) {
+  manager._notificationDismissTimer?.cancel();
+  if (manager._notificationReadyFallback) {
+    clearTimeout(manager._notificationReadyFallback);
+    manager._notificationReadyFallback = null;
+  }
+  manager._clearControlPanelVisibilityTimer?.();
+  if (manager._meetingNavigationOperation?.timer) {
+    clearTimeout(manager._meetingNavigationOperation.timer);
+    manager._meetingNavigationOperation.timer = null;
+  }
+}
+
+// Clean up after EVERY test (idempotent): a test that abandons a manager
+// mid-lifecycle leaves timers armed, and the final guard below must observe
+// a process where none remain.
+test.afterEach(() => {
+  for (const manager of createdManagers) releaseManagerTimers(manager);
+});
 
 const notificationWindowFor = (index) => createdWindows[index];
 
@@ -1121,4 +1155,20 @@ test("closing the dictation window releases a confirmed take if its renderer nev
   manager.mainWindow.emit("closed");
   assert.deepEqual(states, ["recording", "idle"]);
   assert.equal(manager.isDictationActive(), false);
+});
+
+// Regression guard: after every test has run, no abandoned manager may still
+// hold an armed timer. If one does, this fails the run loudly here instead of
+// letting the process hang for minutes after all tests have passed.
+test("tests release every window manager timer they arm", () => {
+  const offenders = [];
+  for (const manager of createdManagers) {
+    const live = [];
+    if (manager._notificationReadyFallback) live.push("ready-fallback");
+    if (manager._notificationDismissTimer?._timer) live.push("dismiss-countdown");
+    if (manager._controlPanelVisibilityTimer) live.push("control-panel-visibility");
+    if (manager._meetingNavigationOperation?.timer) live.push("meeting-navigation");
+    if (live.length) offenders.push({ live, manager });
+  }
+  assert.deepEqual(offenders, []);
 });
