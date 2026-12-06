@@ -63,6 +63,14 @@ export class SecureCache<T> {
 
   startAutoCleanup(intervalMs: number = 60000): () => void {
     const interval = setInterval(() => this.cleanup(), intervalMs);
+    // A janitor interval must never hold the host alive: in the Electron
+    // renderer the loop always has other work, but in plain Node (tests,
+    // tooling) a ref'd repeating interval keeps the process running forever —
+    // its only other release was a beforeunload listener, which never fires
+    // there. Returns a number in the browser, so guard the unref.
+    if (typeof interval === "object" && interval !== null && typeof interval.unref === "function") {
+      interval.unref();
+    }
     return () => clearInterval(interval);
   }
 }
