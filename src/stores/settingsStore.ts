@@ -339,6 +339,13 @@ function snapMeetingMicChannel(value: number): MeetingMicChannel {
   return value === 1 ? 1 : 0;
 }
 
+const MEETING_PREMIUM_PROVIDERS = ["off", "assemblyai", "scribe"] as const;
+export type MeetingPremiumProvider = (typeof MEETING_PREMIUM_PROVIDERS)[number];
+const snapMeetingPremiumProvider = (value: unknown): MeetingPremiumProvider =>
+  MEETING_PREMIUM_PROVIDERS.includes(value as MeetingPremiumProvider)
+    ? (value as MeetingPremiumProvider)
+    : "off";
+
 const SHARED_HINTS_KEY = "sharedDictionaryHints";
 // workspaceStore's ACTIVE_WORKSPACE_KEY. Not imported, so this store stays off
 // the workspace service's import graph.
@@ -1238,6 +1245,7 @@ export interface SettingsState
   meetingSileroEnabled: boolean;
   meetingAecEnabled: boolean;
   meetingMicChannel: MeetingMicChannel;
+  meetingPremiumProvider: MeetingPremiumProvider;
   meetingMicChannelHintDismissed: boolean;
   whisperVadThreshold: number;
   whisperVadMinSpeechDurationMs: number;
@@ -1590,6 +1598,7 @@ export interface SettingsState
   setNoteRecordingSileroEnabled: (value: boolean) => void;
   setMeetingSileroEnabled: (value: boolean) => void;
   setMeetingAecEnabled: (value: boolean) => void;
+  setMeetingPremiumProvider: (value: MeetingPremiumProvider) => void;
   setMeetingMicChannel: (value: MeetingMicChannel) => void;
   setMeetingMicChannelHintDismissed: (value: boolean) => void;
   setWhisperVadThreshold: (value: number) => void;
@@ -2049,6 +2058,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   // Acoustic echo cancellation for meetings is opt-in: on headsets there's no
   // echo to cancel and it can suppress the mic entirely. See ipcHandlers AEC gate.
   meetingAecEnabled: readBoolean("meetingAecEnabled", false),
+  meetingPremiumProvider: snapMeetingPremiumProvider(readString("meetingPremiumProvider", "off")),
   // Input 1 unless the user picked Input 2 (a stereo interface with the mic on
   // its second input, #2893). The recording only ever suggests the switch.
   meetingMicChannel: snapMeetingMicChannel(readNumber("meetingMicChannel", 0)),
@@ -2957,6 +2967,11 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     }
   },
   setMeetingAecEnabled: createBooleanSetter("meetingAecEnabled"),
+  setMeetingPremiumProvider: (value: MeetingPremiumProvider) => {
+    const next = snapMeetingPremiumProvider(value);
+    if (isBrowser) localStorage.setItem("meetingPremiumProvider", next);
+    useSettingsStore.setState({ meetingPremiumProvider: next });
+  },
   setMeetingMicChannel: (value: MeetingMicChannel) => {
     const next = snapMeetingMicChannel(value);
     if (isBrowser) localStorage.setItem("meetingMicChannel", String(next));

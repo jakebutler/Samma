@@ -4225,6 +4225,31 @@ declare global {
         }) => void
       ) => () => void;
 
+      // Phase 4a: a post-meeting premium batch run finished. ok:false carries
+      // the failure's code ("key_missing" among them) and message; the local
+      // transcript stands and the renderer marks its provenance instead.
+      onMeetingPremiumTranscriptionComplete?: (
+        callback: (data: {
+          sessionId?: string;
+          diarizationSessionId?: string;
+          noteId?: number | null;
+          provider: "assemblyai" | "scribe";
+          ok: boolean;
+          code?: string;
+          message?: string;
+          segments?: Array<{
+            text: string;
+            source: "mic" | "system";
+            timestamp?: number;
+            endTimestamp?: number;
+            speaker?: string;
+            transcriptionSource: "assemblyai" | "scribe";
+          }>;
+          audioDurationSeconds?: number | null;
+          model?: string;
+        }) => void
+      ) => () => void;
+
       // Speaker name mapping
       getSpeakerMappings?: (noteId: number) => Promise<
         Array<{

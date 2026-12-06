@@ -282,6 +282,7 @@ export const serializeTranscriptSegments = (segments: TranscriptSegment[]) =>
       speakerStatus: segment.speakerStatus,
       speakerLocked: segment.speakerLocked,
       speakerLockSource: segment.speakerLockSource,
+      transcriptionSource: segment.transcriptionSource,
     }))
   );
 
