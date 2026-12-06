@@ -114,6 +114,7 @@ function harness({
     let meetingSpeakerIndexBase = 0;
     let meetingStartedAt = null;
     let meetingConnectionOptions = null;
+    let meetingPremiumPlan = null;
     let meetingConnectionWin = null;
     let meetingConnectionKey = null;
     let meetingReconnectCount = 0;
@@ -158,6 +159,15 @@ function harness({
     };
     const buildOrderedTranscriptText = (segments) =>
       segments.map((segment) => segment.text).join(" ").trim();
+    // The premium plan resolver and its stop-side runner are real module code
+    // outside these slices; the plan semantics match meetingPremiumTranscription.
+    const resolveMeetingPremiumPlan = (options) => {
+      const provider = options?.meetingPremiumProvider;
+      return provider === "assemblyai" || provider === "scribe" ? { provider } : null;
+    };
+    // The sliced stop path reaches this as this._runPremiumBatchTranscription,
+    // so it must be a global of this context, not a lexical binding.
+    globalThis._runPremiumBatchTranscription = noop;
 
     // Mirrors the real chunk: a final lands in the segment list and goes to
     // the meeting window, whichever session those belong to by then.

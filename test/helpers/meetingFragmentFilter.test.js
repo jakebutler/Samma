@@ -144,6 +144,10 @@ function streamingHarness({ language, spokenLanguages, onSegment = () => {} }) {
     flushPendingMicFinals() {},
     resetMeetingStreamingState() {},
     captureMeetingDiarizationState: async () => ({ diarizationSegments: accepted }),
+    // The sliced stop path references the premium plan lifecycle; its runner
+    // is real module code outside this slice, so it is stubbed silent here.
+    meetingPremiumPlan: null,
+    _runPremiumBatchTranscription() {},
   };
   vm.createContext(context);
   vm.runInContext(

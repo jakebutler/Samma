@@ -291,6 +291,7 @@ const { deriveDetectorPreferences } = require("./meetingDetectionPreferencePolic
 const { resolveDiarizationInput } = require("./meetingDiarizationInput");
 const {
   transcribeMeetingAudioPremium,
+  resolveMeetingPremiumPlan,
   PremiumTranscriptionError,
 } = require("./meetingPremiumTranscription");
 const { applySmartSpacing } = require("./smartSpacing");
