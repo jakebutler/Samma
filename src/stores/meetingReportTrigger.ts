@@ -9,6 +9,7 @@
 // in PR #6 (browser-meeting detection); when it merges, its note-creation path
 // needs no further wiring — reports hook the note lifecycle, not detection.
 
+import { consumePremiumRegeneration } from "./meetingPremiumRegeneration";
 import { MEETING_TYPE_TEMPLATE_KEYS } from "../helpers/builtinActions";
 import { resolveMeetingType } from "../helpers/meetingTypeClassifier";
 import {
@@ -87,11 +88,19 @@ async function maybeGenerateReport(note: NoteItem): Promise<void> {
   const overrideChanged =
     lastSeenOverride.has(note.id) && lastSeenOverride.get(note.id) !== override;
   lastSeenOverride.set(note.id, override);
+  // Consumed once per swap, before any gate can return early, so a late
+  // premium transcript always gets its regeneration attempt.
+  const premiumRegeneration = consumePremiumRegeneration(note.id);
   // The user already ran an action on this note; their choice stands — unless
   // what stands is one of this trigger's own reports and the type just
-  // changed, in which case the report regenerates from the new template.
+  // changed, or the premium transcript just landed, in which case the report
+  // regenerates from the new material.
   if (note.enhanced_content?.trim() || note.enhancement_template_id) {
-    if (!(overrideChanged && isReportEnhancement(note.enhancement_template_id))) return;
+    if (
+      !premiumRegeneration &&
+      !(overrideChanged && isReportEnhancement(note.enhancement_template_id))
+    )
+      return;
   }
   // Nothing to report from.
   const transcript = note.transcript ?? "";
@@ -113,9 +122,11 @@ async function maybeGenerateReport(note: NoteItem): Promise<void> {
   const picked = reportTemplateFor(note, calendarTitle ?? note.title);
   if (!picked) return;
   // One generation per note per session — except a manual type change, which
-  // replaces the report in place; the action pipeline's processing guard
-  // keeps a re-run from ever double-firing while one is in flight.
-  if (generatedNoteIds.has(note.id) && !overrideChanged) return;
+  // replaces the report in place, or a premium transcript that just replaced
+  // this note's transcript after the report was built. The action pipeline's
+  // processing guard keeps a re-run from ever double-firing while one is in
+  // flight.
+  if (generatedNoteIds.has(note.id) && !overrideChanged && !premiumRegeneration) return;
 
   // A note recorded on this account is always "by the user" in the local-only
   // fork; resolveNoteRecorder still normalizes legacy rows.

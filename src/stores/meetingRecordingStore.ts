@@ -94,6 +94,7 @@ import {
 } from "../helpers/meetingRecordingSession";
 import { getMeetingNoteRecordingArgs } from "../helpers/meetingRecordingNote";
 import { persistFinalTranscriptAroundStop } from "../helpers/meetingTranscriptPersistence";
+import { premiumTranscriptReplacedNote } from "./meetingPremiumRegeneration";
 
 export interface TranscriptSegment {
   id: string;
@@ -114,6 +115,8 @@ export interface TranscriptSegment {
   speakerLockSource?: TranscriptSpeakerLockSource;
   /** A user named the current speaker, but later audio may still reassign the row. */
   speakerNameFromUser?: boolean;
+  /** Which transcription engine produced this row, when it is not the live local stream. */
+  transcriptionSource?: "local" | "assemblyai" | "scribe";
 }
 
 export const SIDE_PANEL_BREAKPOINT_PX = 1024;
@@ -296,6 +299,9 @@ const getMeetingTranscriptionOptions = (cloudForThisRecording = false) => {
           ? getEffectiveDictionaryWords(state)
           : getKeytermDictionaryWords(state).filter(Boolean),
     }),
+    // Phase 4a: the per-meeting premium batch provider, fixed at start and
+    // carried to main so the stop path knows whether to run a batch pass.
+    meetingPremiumProvider: state.meetingPremiumProvider,
     // A model revoked mid-start stays blank for main to refuse, not the default chosen above.
     ...(!cloudForThisRecording && state.policyBlockedLocalScopes?.includes("meeting")
       ? { localModel: "" }
@@ -3312,6 +3318,98 @@ if (typeof window !== "undefined") {
       recordingNoteDeletedByUser = false;
     }
     rememberRecordingNoteSpace(note);
+  });
+}
+
+// Phase 4a: a post-meeting premium batch run finished. Registered once at
+// module load, like the diarization listener above. Success replaces the
+// note's local rows for this session with the provider's diarized segments
+// (each already tagged with its provider provenance); every failure path
+// keeps the local transcript and tags its rows "local", so provenance never
+// claims a source that did not produce the text.
+if (typeof window !== "undefined") {
+  window.electronAPI?.onMeetingPremiumTranscriptionComplete?.((data) => {
+    const payloadNoteId = data.noteId;
+    if (payloadNoteId == null) return;
+    // The read-modify-write joins the diarization completion queue so the two
+    // never interleave around a note read; the enqueue waits for any pending
+    // stop first, so a stop's final write lands before the swap reads.
+    void meetingRecordingStopBarrier.waitForPendingStop().then(() =>
+      enqueueDiarizationCompletion(async () => {
+        let persisted: NoteItem | null | undefined;
+        try {
+          persisted = await window.electronAPI?.getNote?.(payloadNoteId);
+        } catch (error) {
+          logger.error(
+            "Premium transcript swap could not read its note",
+            { error: (error as Error).message, noteId: payloadNoteId },
+            "meeting"
+          );
+          return;
+        }
+        // A deleted note has no base to swap into, and writing one would
+        // resurrect its tombstone (the same rule the diarization listener applies).
+        if (!persisted || persisted.deleted_at) return;
+
+        const existing = parseSeedSegments(persisted.transcript);
+        if (data.ok) {
+          const premiumRows = (data.segments ?? []).map((segment, index) => ({
+            id: `premium-${data.diarizationSessionId ?? data.sessionId ?? "x"}-${index}`,
+            ...segment,
+          }));
+          const firstPremiumAt = premiumRows.find((row) => row.timestamp != null)?.timestamp;
+          // Rows this note carried before this recording (seed rows, earlier
+          // sessions, already-premium rows) survive; this session's local rows
+          // — everything at or after the premium audio begins — are replaced.
+          const kept = existing.filter(
+            (segment) =>
+              segment.transcriptionSource != null ||
+              (firstPremiumAt != null && (segment.timestamp ?? -Infinity) < firstPremiumAt - 1)
+          );
+          const merged = [...kept, ...premiumRows];
+          // Armed before the write: main broadcasts note-updated right after
+          // its DB update lands, and the trigger must already see the flag on
+          // that broadcast or the regeneration never fires.
+          premiumTranscriptReplacedNote(payloadNoteId);
+          const result = await window.electronAPI?.updateNote?.(payloadNoteId, {
+            transcript: serializeTranscriptSegments(merged),
+          });
+          if (result && !result.success) {
+            throw new Error(result.error || "Failed to save premium transcript");
+          }
+          const current = useMeetingRecordingStore.getState();
+          if (current.recordingNoteId === payloadNoteId && !current.isRecording) {
+            useMeetingRecordingStore.setState({
+              segments: merged,
+              transcript: buildTranscriptText(merged),
+            });
+          }
+          return;
+        }
+
+        // Failure: the local transcript stands; mark its provenance so the
+        // note never implies a premium source it does not have.
+        const tagged = existing.map((segment) =>
+          segment.transcriptionSource
+            ? segment
+            : { ...segment, transcriptionSource: "local" as const }
+        );
+        const changed =
+          tagged.length === existing.length &&
+          tagged.some((segment, index) => segment !== existing[index]);
+        if (!changed) return;
+        const result = await window.electronAPI?.updateNote?.(payloadNoteId, {
+          transcript: serializeTranscriptSegments(tagged),
+        });
+        if (result && !result.success) {
+          logger.error(
+            "Failed to mark local transcription provenance",
+            { error: result.error, noteId: payloadNoteId },
+            "meeting"
+          );
+        }
+      })
+    );
   });
 }
 

@@ -654,6 +654,10 @@ contextBridge.exposeInMainWorld("electronAPI", {
     "meeting-diarization-complete",
     (callback) => (_event, data) => callback(data)
   ),
+  onMeetingPremiumTranscriptionComplete: registerListener(
+    "meeting-premium-transcription-complete",
+    (callback) => (_event, data) => callback(data)
+  ),
 
   // Speaker name mapping
   getSpeakerMappings: (noteId) => ipcRenderer.invoke("get-speaker-mappings", noteId),

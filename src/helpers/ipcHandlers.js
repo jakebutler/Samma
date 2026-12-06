@@ -289,6 +289,11 @@ const {
 } = require("./meetingMicGate");
 const { deriveDetectorPreferences } = require("./meetingDetectionPreferencePolicy");
 const { resolveDiarizationInput } = require("./meetingDiarizationInput");
+const {
+  transcribeMeetingAudioPremium,
+  resolveMeetingPremiumPlan,
+  PremiumTranscriptionError,
+} = require("./meetingPremiumTranscription");
 const { applySmartSpacing } = require("./smartSpacing");
 const { evaluatePasteTarget } = require("./secureFieldGuard");
 const { applyAutoLearnSetting } = require("./autoLearnSetting");
@@ -10429,7 +10434,7 @@ class IPCHandlers {
     };
 
     const meetingClockByPcm = new WeakMap();
-    const captureMeetingDiarizationState = async () => {
+    const captureMeetingDiarizationState = async (premiumPlan = null) => {
       const systemPcmPath = meetingDiarizationPath;
       const systemStartedAt = meetingDiarizationStartedAt;
       const micPcmPath = meetingMicDiarizationPath;
@@ -10465,6 +10470,28 @@ class IPCHandlers {
         systemStartedAt,
         micStartedAt,
       });
+      // A premium batch plan reads this PCM after the meeting; the diarizer
+      // owns the file it chose, so the premium job keeps its own copy of it.
+      if (pcmPath && premiumPlan) {
+        try {
+          const premiumCopy = path.join(
+            os.tmpdir(),
+            `ow-premium-${Date.now()}${path.extname(pcmPath)}`
+          );
+          fs.copyFileSync(pcmPath, premiumCopy);
+          premiumPlan.pcmPath = premiumCopy;
+          premiumPlan.recordingStartedAt =
+            captureClocks[diarizedSource]?.firstSampleAt ?? startedAt;
+          premiumPlan.diarizedSource = diarizedSource;
+          premiumPlan.captureClock = captureClocks[diarizedSource] ?? null;
+          // Deleted by the premium job itself once its batch finishes — not by
+          // the stale-path sweep below, which runs before it can read this.
+        } catch (err) {
+          debugLogger.error("Premium batch: could not preserve meeting audio", {
+            error: err.message,
+          });
+        }
+      }
       for (const stalePath of cleanupPcmPaths) {
         fs.unlink(stalePath, () => {});
       }
@@ -11115,6 +11142,7 @@ class IPCHandlers {
       );
       signal.throwIfAborted();
       meetingConnectionOptions = options;
+      meetingPremiumPlan = resolveMeetingPremiumPlan(options);
       const win = BrowserWindow.fromWebContents(event.sender);
 
       const connectOpts = {
@@ -11315,6 +11343,9 @@ class IPCHandlers {
     const MEETING_RECONNECT_STABLE_MS = 10000;
     const MEETING_STOP_REPLAY_TIMEOUT_MS = 5000;
     let meetingConnectionOptions = null;
+    // The per-meeting premium batch plan (Phase 4a), carried from start to stop
+    // like the connection options; null unless the user opted this meeting in.
+    let meetingPremiumPlan = null;
     this.getMeetingTranscriptionOptions = () => meetingConnectionOptions;
     let meetingConnectionWin = null;
     let meetingConnectionKey = null;
@@ -12861,6 +12892,7 @@ class IPCHandlers {
         ) {
           debugLogger.debug("Meeting transcription start: reusing warm connections");
           meetingConnectionOptions = options;
+          meetingPremiumPlan = resolveMeetingPremiumPlan(options);
           const win = BrowserWindow.fromWebContents(event.sender);
           attachMeetingStreamingHandlers(this._meetingMicStreaming, win, "mic");
           if (systemAudioMode !== "unsupported") {
@@ -12886,6 +12918,7 @@ class IPCHandlers {
           await disconnectMeetingStreaming();
           // The reset clears the options and window this start already chose.
           meetingConnectionOptions = options;
+          meetingPremiumPlan = resolveMeetingPremiumPlan(options);
           meetingConnectionWin = BrowserWindow.fromWebContents(event.sender);
           meetingLocalMode = true;
           meetingLocalProvider = options.localProvider || "whisper";
@@ -13298,6 +13331,10 @@ class IPCHandlers {
         return { success: false, reason: "stale-session" };
       }
       this.meetingDetectionEngine?.setUserRecording(false);
+      // Consumed here once per stop — before disconnect/reset can clear it —
+      // so both stop entry paths (renderer and policy) hand the same plan on.
+      const premiumPlan = meetingPremiumPlan;
+      meetingPremiumPlan = null;
       const replayQueued = reason == null || reason === "user" || reason === "auto-end";
       if (!replayQueued) stopMeetingReconnect();
       clearMeetingSystemAudioSilenceTimer();
@@ -13330,7 +13367,7 @@ class IPCHandlers {
             retractedSegments,
             diarizationStartedAt,
             diarizedSource,
-          } = await captureMeetingDiarizationState();
+          } = await captureMeetingDiarizationState(premiumPlan);
           const transcript =
             buildOrderedTranscriptText(diarizationSegments) || meetingLocalTranscript;
           const sessionSpeakerConfigSnapshot = this.activeMeetingSpeakerConfig;
@@ -13353,6 +13390,13 @@ class IPCHandlers {
             speakerIndexBaseSnapshot,
             retractedSegments
           );
+          this._runPremiumBatchTranscription({
+            plan: premiumPlan,
+            sessionId: expectedSessionId,
+            noteId: noteIdSnapshot,
+            win: diarizationWin,
+            diarizationSessionId,
+          });
 
           return { success: true, transcript, diarizationSessionId };
         }
@@ -13368,7 +13412,7 @@ class IPCHandlers {
           diarizationStartedAt,
           diarizedSource,
           captureClock,
-        } = await captureMeetingDiarizationState();
+        } = await captureMeetingDiarizationState(premiumPlan);
         // An empty accepted transcript is intentional when every final was filtered.
         // Provider accumulators still contain those rejected rows.
         const transcript = buildOrderedTranscriptText(diarizationSegments);
@@ -13393,6 +13437,13 @@ class IPCHandlers {
           retractedSegments,
           ...(captureClock ? [captureClock] : [])
         );
+        this._runPremiumBatchTranscription({
+          plan: premiumPlan,
+          sessionId: expectedSessionId,
+          noteId: noteIdSnapshot,
+          win: diarizationWin,
+          diarizationSessionId,
+        });
 
         return {
           success: true,
@@ -17496,6 +17547,79 @@ class IPCHandlers {
     // candidate and similar voices can share an id, so its speaker ids can't
     // tell how many people spoke; clustering decides (#2641).
     return null;
+  }
+
+  // Phase 4a: post-meeting premium batch transcription, fired fire-and-forget
+  // right after the stop path starts diarization. A premium result replaces
+  // this session's rows in the note; every failure path reports back so the
+  // renderer keeps the local transcript and tags its provenance.
+  _runPremiumBatchTranscription({ plan, sessionId, noteId, win, diarizationSessionId }) {
+    if (!plan || noteId == null) return;
+    const provider = plan.provider;
+    const send = (payload) => {
+      if (win && !win.isDestroyed()) {
+        win.webContents.send("meeting-premium-transcription-complete", {
+          sessionId,
+          diarizationSessionId,
+          noteId,
+          provider,
+          ...payload,
+        });
+      }
+    };
+    if (!plan.pcmPath) {
+      // The stop path could not preserve this session's audio; the local
+      // transcript stands and the renderer marks its provenance.
+      send({ ok: false, code: "error", message: "Meeting audio unavailable for premium batch" });
+      return;
+    }
+    const apiKey =
+      provider === "assemblyai"
+        ? this.environmentManager.getAssemblyAIKey()
+        : this.environmentManager.getElevenlabsKey();
+    if (!apiKey) {
+      debugLogger.info("Premium batch skipped: no key saved for provider", { provider });
+      // Matches the engine's PROVIDER_ERROR_CODES.KEY_MISSING so the renderer
+      // sees one code for a missing key from either path.
+      send({ ok: false, code: "API_KEY_MISSING", message: "No API key saved for this provider" });
+      return;
+    }
+    (async () => {
+      try {
+        const result = await transcribeMeetingAudioPremium({
+          provider,
+          apiKey,
+          pcmPath: plan.pcmPath,
+          recordingStartedAt: plan.recordingStartedAt,
+          source: plan.diarizedSource || "system",
+          toTimelineMs: plan.captureClock
+            ? (offsetMs) => plan.captureClock.elapsedMs(offsetMs)
+            : undefined,
+        });
+        debugLogger.info("Premium batch transcription completed", {
+          provider,
+          noteId,
+          segments: result.segments.length,
+          audioDurationSeconds: result.audioDurationSeconds,
+          model: result.model,
+        });
+        send({ ok: true, ...result });
+      } catch (error) {
+        debugLogger.error("Premium batch transcription failed", {
+          provider,
+          noteId,
+          error: error.message,
+        });
+        send({
+          ok: false,
+          code: error instanceof PremiumTranscriptionError ? error.code : "error",
+          message: error.message,
+        });
+      } finally {
+        // The plan's PCM copy was this job's to clean up.
+        fs.unlink(plan.pcmPath, () => {});
+      }
+    })();
   }
 
   _startOrSkipDiarization(
