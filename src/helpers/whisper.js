@@ -127,6 +127,39 @@ function shouldRewarmOnWake({
   );
 }
 
+// Segment timing from a verbose_json response. The bundled whisper.cpp server
+// returns `segments` with start/end in seconds; the CLI's own JSON shape
+// carries `transcription[]` entries whose offsets are milliseconds. Both
+// normalize to milliseconds on the session clock, the unit alignment uses.
+function toMs(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function segmentsFromVerboseJson(result) {
+  if (!Array.isArray(result.segments)) return [];
+  const segments = [];
+  for (const seg of result.segments) {
+    const start = toMs(seg?.start == null ? undefined : Number(seg.start) * 1000);
+    const end = toMs(seg?.end == null ? undefined : Number(seg.end) * 1000);
+    const text = typeof seg?.text === "string" ? seg.text.trim() : "";
+    if (start !== null && end !== null && text) segments.push({ start, end, text });
+  }
+  return segments;
+}
+
+function segmentsFromTranscriptionArray(transcription) {
+  if (!Array.isArray(transcription)) return [];
+  const segments = [];
+  for (const seg of transcription) {
+    const start = toMs(seg?.offsets?.from);
+    const end = toMs(seg?.offsets?.to);
+    const text = typeof seg?.text === "string" ? seg.text.trim() : "";
+    if (start !== null && end !== null && text) segments.push({ start, end, text });
+  }
+  return segments;
+}
+
 // Emits "gpu-status-changed" when a wake re-warm or its retry has tried a GPU
 // that failed this session again, so the GPU cards re-read (ipcHandlers).
 class WhisperManager extends EventEmitter {
@@ -697,6 +730,7 @@ class WhisperManager extends EventEmitter {
       vadConfig,
       signal: options.signal,
       skipDecoderThresholds: options.skipDecoderThresholds === true,
+      withSegments: options.withSegments === true,
     });
   }
 
@@ -754,6 +788,10 @@ class WhisperManager extends EventEmitter {
     });
     this.currentServerModel = model;
 
+    // Segment timing rides verbose_json; the flat json format is one text
+    // field and nothing else. Tutorial alignment is the caller that needs it.
+    const responseFormat = options.withSegments === true ? "verbose_json" : "json";
+
     // Convert audioBlob to Buffer if needed
     let audioBuffer;
     if (Buffer.isBuffer(audioBlob)) {
@@ -787,6 +825,7 @@ class WhisperManager extends EventEmitter {
       initialPrompt,
       signal: options.signal,
       skipDecoderThresholds: options.skipDecoderThresholds,
+      responseFormat,
     });
     const elapsed = Date.now() - startTime;
 
@@ -877,7 +916,7 @@ class WhisperManager extends EventEmitter {
       if (!text || this.isBlankAudioMarker(text)) {
         return { success: false, message: "No audio detected" };
       }
-      return { success: true, text };
+      return { success: true, text, segments: segmentsFromTranscriptionArray(result.transcription) };
     }
 
     // Handle whisper-server format (has "text" field directly)
@@ -886,7 +925,7 @@ class WhisperManager extends EventEmitter {
       if (!text || this.isBlankAudioMarker(text)) {
         return { success: false, message: "No audio detected" };
       }
-      return { success: true, text };
+      return { success: true, text, segments: segmentsFromVerboseJson(result) };
     }
 
     // A response with neither shape is a broken backend, not silence. Reporting it

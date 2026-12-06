@@ -1,0 +1,76 @@
+// Write-through WAV capture for a tutorial session (build spec envelope:
+// "screenshots write through to disk at capture time, nothing accumulates in
+// memory" — the narration audio holds the same discipline). The renderer
+// streams 16 kHz mono PCM16 frames over IPC; this writer appends them to one
+// WAV whose header is patched at finalize. whisper.cpp decodes that file
+// directly, so its segment offsets are session-relative with no clock math.
+//
+// The header is written once with placeholder sizes at start (the session
+// length is unknown while recording) and corrected in place at finalize, so a
+// crash mid-session leaves every appended frame on disk behind a wrong
+// header — recoverable, and never a lost capture.
+
+const fs = require("fs");
+
+const SAMPLE_RATE = 16000;
+const CHANNELS = 1;
+const BITS_PER_SAMPLE = 16;
+const WAV_HEADER_BYTES = 44;
+
+// Canonical little-endian PCM WAV header (RIFF/WAVE/fmt /data).
+function wavHeader(dataBytes, sampleRate) {
+  const header = Buffer.alloc(WAV_HEADER_BYTES);
+  const byteRate = (sampleRate * CHANNELS * BITS_PER_SAMPLE) / 8;
+  const blockAlign = (CHANNELS * BITS_PER_SAMPLE) / 8;
+  header.write("RIFF", 0, "ascii");
+  header.writeUInt32LE(36 + dataBytes, 4);
+  header.write("WAVE", 8, "ascii");
+  header.write("fmt ", 12, "ascii");
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20); // PCM
+  header.writeUInt16LE(CHANNELS, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(BITS_PER_SAMPLE, 34);
+  header.write("data", 36, "ascii");
+  header.writeUInt32LE(dataBytes, 40);
+  return header;
+}
+
+class TutorialAudioWriter {
+  constructor({ filePath, fsModule = fs, sampleRate = SAMPLE_RATE }) {
+    this.filePath = filePath;
+    this._fs = fsModule;
+    this._sampleRate = sampleRate;
+    this._fd = null;
+    this._dataBytes = 0;
+  }
+
+  start() {
+    this._fd = this._fs.openSync(this.filePath, "w");
+    this._fs.writeSync(this._fd, wavHeader(0, this._sampleRate));
+  }
+
+  append(pcm) {
+    if (this._fd === null) throw new Error("Tutorial audio writer not started");
+    this._fs.writeSync(this._fd, pcm);
+    this._dataBytes += pcm.length;
+  }
+
+  get dataBytes() {
+    return this._dataBytes;
+  }
+
+  finalize() {
+    if (this._fd === null) return;
+    try {
+      this._fs.writeSync(this._fd, wavHeader(this._dataBytes, this._sampleRate), 0, WAV_HEADER_BYTES, 0);
+    } finally {
+      this._fs.closeSync(this._fd);
+      this._fd = null;
+    }
+  }
+}
+
+module.exports = { TutorialAudioWriter, wavHeader, SAMPLE_RATE, WAV_HEADER_BYTES };

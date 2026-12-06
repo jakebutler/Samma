@@ -12,6 +12,10 @@ const OTHER_SPACES = "Other spaces";
 // wherever they would otherwise fall. A meeting note moved into a folder keeps
 // that folder — the user organizes their own files.
 const MEETINGS_ROOT = "meetings";
+// Tutorial sessions (Pillar 2) live under tutorials/ the same way; their
+// screenshot assets take tutorials/<title>-assets/ beside the note file
+// (tutorialAssets.js), outside the mirror's ledger.
+const TUTORIALS_ROOT = "tutorials";
 
 const WORKSPACE_ID_LABEL_LENGTH = 8;
 const WORKSPACE_ID_SUFFIX_LENGTH = 6;
@@ -192,6 +196,9 @@ function buildNotePlacements({ spaces, folders, workspaceNames }) {
     // meetings/, wherever its space would have put it.
     if (note.note_type === "meeting") {
       return { segments: [MEETINGS_ROOT], space: "meetings" };
+    }
+    if (note.note_type === "tutorial") {
+      return { segments: [TUTORIALS_ROOT], space: "tutorials" };
     }
     if (note.space_id == null) {
       return { segments: [UNBOUND_PRIVATE_ROOT], space: PRIVATE_SECTION };
