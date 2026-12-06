@@ -4,10 +4,7 @@ import { KeyRound } from "../icons";
 import { PremiumUsageMeter } from "../PremiumUsageMeter";
 import { usePremiumUsage } from "../../hooks/usePremiumUsage";
 import type { PremiumUsageState } from "../../hooks/usePremiumUsage";
-import {
-  PREMIUM_PROVIDER_IDS,
-  type PremiumProviderId,
-} from "../../helpers/meetingPremiumPicker";
+import { PREMIUM_PROVIDER_IDS, type PremiumProviderId } from "../../helpers/meetingPremiumPicker";
 import { useSettingsStore } from "../../stores/settingsStore";
 
 interface PremiumProviderRowProps {

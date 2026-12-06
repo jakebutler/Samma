@@ -6,7 +6,8 @@
 import type { PremiumProviderId } from "./meetingPremiumPicker";
 
 /** Why a meter read has no number, phrased for the UI (i18n keys in meetingPremium.usage). */
-export type PremiumUsageFailureReason = "key_missing" | "auth_failed" | "rate_limited" | "unavailable";
+export type PremiumUsageFailureReason =
+  "key_missing" | "auth_failed" | "rate_limited" | "unavailable";
 
 /**
  * AssemblyAI's meter: seconds of completed batch audio this month (its

@@ -294,9 +294,7 @@ const {
   resolveMeetingPremiumPlan,
   PremiumTranscriptionError,
 } = require("./meetingPremiumTranscription");
-const {
-  createPremiumUsageIpcHandler,
-} = require("./meetingPremiumUsage");
+const { createPremiumUsageIpcHandler } = require("./meetingPremiumUsage");
 const { applySmartSpacing } = require("./smartSpacing");
 const { evaluatePasteTarget } = require("./secureFieldGuard");
 const { applyAutoLearnSetting } = require("./autoLearnSetting");
