@@ -34,7 +34,9 @@ test("the report trigger consumes the arm before any early-return gate", () => {
     path.join(__dirname, "../../src/stores/meetingReportTrigger.ts"),
     "utf8"
   );
-  const consumeAt = source.indexOf("const premiumRegeneration = consumePremiumRegeneration(note.id)");
+  const consumeAt = source.indexOf(
+    "const premiumRegeneration = consumePremiumRegeneration(note.id)"
+  );
   assert.ok(consumeAt > 0, "the trigger consumes the regeneration arm");
   // Every gate that could skip generation must come after the consume, or a
   // late premium transcript would silently keep a report built from the
