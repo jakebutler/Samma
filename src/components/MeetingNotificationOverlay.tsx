@@ -68,9 +68,7 @@ export default function MeetingNotificationOverlay(): ReactElement {
     hasElevenLabsKey: false,
   });
   const [premiumEnabled, setPremiumEnabled] = useState(false);
-  const [premiumProvider, setPremiumProvider] = useState<"assemblyai" | "scribe">(
-    "assemblyai"
-  );
+  const [premiumProvider, setPremiumProvider] = useState<"assemblyai" | "scribe">("assemblyai");
   const surfaceRef = useRef<HTMLDivElement>(null);
   const dataRef = useRef<MeetingNotificationData | null>(null);
   const modeRef = useRef<MeetingSurfaceState["mode"]>("closed");
@@ -333,9 +331,7 @@ export default function MeetingNotificationOverlay(): ReactElement {
         existingNote?: MeetingExistingNote;
         // Phase 4b: the per-meeting premium choice rides the respond options.
         meetingPremiumProvider?: "assemblyai" | "scribe";
-      } = context?.existingNote
-        ? { existingNote: context.existingNote }
-        : {};
+      } = context?.existingNote ? { existingNote: context.existingNote } : {};
       if (premiumEnabled) respondOptions.meetingPremiumProvider = premiumProvider;
       try {
         if (closesCard) {
