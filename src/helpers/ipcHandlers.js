@@ -10479,7 +10479,8 @@ class IPCHandlers {
           );
           fs.copyFileSync(pcmPath, premiumCopy);
           premiumPlan.pcmPath = premiumCopy;
-          premiumPlan.recordingStartedAt = captureClocks[diarizedSource]?.firstSampleAt ?? startedAt;
+          premiumPlan.recordingStartedAt =
+            captureClocks[diarizedSource]?.firstSampleAt ?? startedAt;
           premiumPlan.diarizedSource = diarizedSource;
           premiumPlan.captureClock = captureClocks[diarizedSource] ?? null;
           // Deleted by the premium job itself once its batch finishes — not by

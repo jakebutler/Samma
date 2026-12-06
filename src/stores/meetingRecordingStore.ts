@@ -3390,7 +3390,9 @@ if (typeof window !== "undefined") {
         // Failure: the local transcript stands; mark its provenance so the
         // note never implies a premium source it does not have.
         const tagged = existing.map((segment) =>
-          segment.transcriptionSource ? segment : { ...segment, transcriptionSource: "local" as const }
+          segment.transcriptionSource
+            ? segment
+            : { ...segment, transcriptionSource: "local" as const }
         );
         const changed =
           tagged.length === existing.length &&

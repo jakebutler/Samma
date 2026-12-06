@@ -64,17 +64,26 @@ const requireApiKey = (apiKey) => {
 };
 
 /** AssemblyAI utterances → store-shaped segments, ms offsets → epoch-ms. */
-const mapAssemblyAiUtterances = (utterances, { recordingStartedAt, source = "system", toTimelineMs }) =>
+const mapAssemblyAiUtterances = (
+  utterances,
+  { recordingStartedAt, source = "system", toTimelineMs }
+) =>
   (Array.isArray(utterances) ? utterances : [])
     .filter((utterance) => typeof utterance?.text === "string" && utterance.text.trim())
     .map((utterance) => ({
       text: utterance.text,
       source,
       ...(Number.isFinite(utterance.start) && recordingStartedAt != null
-        ? { timestamp: recordingStartedAt + (toTimelineMs ? toTimelineMs(utterance.start) : utterance.start) }
+        ? {
+            timestamp:
+              recordingStartedAt + (toTimelineMs ? toTimelineMs(utterance.start) : utterance.start),
+          }
         : {}),
       ...(Number.isFinite(utterance.end) && recordingStartedAt != null
-        ? { endTimestamp: recordingStartedAt + (toTimelineMs ? toTimelineMs(utterance.end) : utterance.end) }
+        ? {
+            endTimestamp:
+              recordingStartedAt + (toTimelineMs ? toTimelineMs(utterance.end) : utterance.end),
+          }
         : {}),
       ...(utterance.speaker != null ? { speaker: String(utterance.speaker) } : {}),
       transcriptionSource: "assemblyai",
@@ -88,10 +97,18 @@ const mapScribeSegments = (segments, { recordingStartedAt, source = "system", to
       text: segment.text,
       source,
       ...(Number.isFinite(segment.start) && recordingStartedAt != null
-        ? { timestamp: recordingStartedAt + (toTimelineMs ? toTimelineMs(segment.start * 1000) : segment.start * 1000) }
+        ? {
+            timestamp:
+              recordingStartedAt +
+              (toTimelineMs ? toTimelineMs(segment.start * 1000) : segment.start * 1000),
+          }
         : {}),
       ...(Number.isFinite(segment.end) && recordingStartedAt != null
-        ? { endTimestamp: recordingStartedAt + (toTimelineMs ? toTimelineMs(segment.end * 1000) : segment.end * 1000) }
+        ? {
+            endTimestamp:
+              recordingStartedAt +
+              (toTimelineMs ? toTimelineMs(segment.end * 1000) : segment.end * 1000),
+          }
         : {}),
       ...(segment.speaker != null ? { speaker: String(segment.speaker) } : {}),
       transcriptionSource: "scribe",
@@ -158,7 +175,11 @@ const pollDelayMs = (response, fallbackMs) => {
     : fallbackMs;
 };
 
-const assemblyAiPoll = async (transcriptId, apiKey, { fetchImpl, signal, pollIntervalMs, pollCapMs }) => {
+const assemblyAiPoll = async (
+  transcriptId,
+  apiKey,
+  { fetchImpl, signal, pollIntervalMs, pollCapMs }
+) => {
   const deadline = Date.now() + (pollCapMs || POLL_CAP_MS);
   const baseWaitMs = pollIntervalMs || POLL_INTERVAL_MS;
   let waitMs = baseWaitMs;
@@ -207,7 +228,11 @@ const readMeetingAudio = (pcmPath) => {
     ? // A WAV envelope preserves the tap's 24 kHz mono shape; providers
       // re-encode containers themselves, and pcm-to-mp3 adds a dependency
       // this path doesn't need.
-      { buffer: pcm16ToWav(buffer, PCM_SAMPLE_RATE), fileName: "meeting.wav", contentType: "audio/wav" }
+      {
+        buffer: pcm16ToWav(buffer, PCM_SAMPLE_RATE),
+        fileName: "meeting.wav",
+        contentType: "audio/wav",
+      }
     : { buffer, fileName: path.basename(pcmPath), contentType: undefined };
 };
 
@@ -251,7 +276,11 @@ const transcribeMeetingAudioPremium = async ({
       pollCapMs,
     });
     return {
-      segments: mapAssemblyAiUtterances(result.utterances, { recordingStartedAt, source, toTimelineMs }),
+      segments: mapAssemblyAiUtterances(result.utterances, {
+        recordingStartedAt,
+        source,
+        toTimelineMs,
+      }),
       audioDurationSeconds: Number.isFinite(result.audio_duration) ? result.audio_duration : null,
       model: result.speech_model_used ?? ASSEMBLYAI_STT_MODEL,
     };
