@@ -1,4 +1,5 @@
 import type { SarvamMode } from "../utils/sarvam.js";
+import type { PremiumProviderUsageResult } from "../helpers/meetingPremiumUsageTypes";
 import type { ModelDefinition } from "../models/ModelRegistry";
 import type { ReasoningConfig } from "../services/BaseReasoningService";
 import type { PermissionGuideState, PermissionGuideAction } from "./permissionGuide";
@@ -1911,6 +1912,11 @@ declare global {
         /** The provider gave no verdict (busy, down, unreachable); the setup may be used. */
         unverified?: boolean;
       }>;
+      /** The premium-transcription usage meter for one provider (Phase 4c).
+       * `ok: false` carries why: no key saved, or the fetch failed. */
+      getPremiumProviderUsage?: (
+        provider: "assemblyai" | "scribe"
+      ) => Promise<PremiumProviderUsageResult>;
       pasteText: (
         text: string,
         options?: {

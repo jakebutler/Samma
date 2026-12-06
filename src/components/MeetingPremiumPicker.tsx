@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 export interface PremiumPickerOption {
   id: "assemblyai" | "scribe";
@@ -17,6 +17,9 @@ interface MeetingPremiumPickerProps {
   onProviderChange: (provider: "assemblyai" | "scribe") => void;
   label: string;
   disabled?: boolean;
+  /** Optional compact line under the toggle (Phase 4c usage meter).
+   * Display only — it never changes the picker's own behavior. */
+  hint?: ReactNode;
 }
 
 /**
@@ -35,12 +38,13 @@ export function MeetingPremiumPicker({
   onProviderChange,
   label,
   disabled = false,
+  hint,
 }: MeetingPremiumPickerProps): ReactElement | null {
   if (!options.length) return null;
 
   return (
     <div
-      className="flex items-center gap-2 text-[11px] leading-tight"
+      className="flex flex-col gap-1 text-[11px] leading-tight"
       data-meeting-region="premium-picker"
     >
       <label className="flex cursor-pointer select-none items-center gap-1.5">
@@ -69,6 +73,7 @@ export function MeetingPremiumPicker({
           ))}
         </select>
       )}
+      {enabled && hint}
     </div>
   );
 }

@@ -7348,6 +7348,19 @@
       "assemblyai": "AssemblyAI",
       "scribe": "Scribe",
       "title": "Transcribed by {{provider}}"
+    },
+    "usage": {
+      "sectionTitle": "Premium transcription usage",
+      "keySaved": "Key saved",
+      "noKey": "No key",
+      "assemblyai": "{{hoursUsed}} h used this month · {{hoursLeft}} h left of the free tier",
+      "scribe": "{{used}} / {{limit}} credits used",
+      "unavailable": {
+        "key_missing": "No key",
+        "auth_failed": "Key rejected — check it in settings",
+        "rate_limited": "Meter paused — try again shortly",
+        "unavailable": "Usage unavailable"
+      }
     }
   }
 }
