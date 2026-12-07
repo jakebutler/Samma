@@ -528,8 +528,7 @@ export default function NoteEditor({
     !!onRunNoteAction && !!noteTemplate && canEditNote && !isRecording && hasNoteMaterial;
   // The AI Summary tab names the template that wrote the summary, when it still exists.
   const summaryLabel =
-    noteTemplate &&
-    noteTemplate.client_id === normalizeTemplateId(note.enhancement_template_id)
+    noteTemplate && noteTemplate.client_id === normalizeTemplateId(note.enhancement_template_id)
       ? getActionName(noteTemplate, t)
       : t("notes.editor.aiSummary");
 

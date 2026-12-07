@@ -820,8 +820,7 @@ const LEGACY_TEMPLATE_KEY_ALIASES = {
   "notes.actions.builtin.gransperStandup": "notes.actions.builtin.sammaStandup",
   "notes.actions.builtin.gransperTechReview": "notes.actions.builtin.sammaTechReview",
   "notes.actions.builtin.gransperSalesReport": "notes.actions.builtin.sammaSalesReport",
-  "notes.actions.builtin.gransperDiscoveryReport":
-    "notes.actions.builtin.sammaDiscoveryReport",
+  "notes.actions.builtin.gransperDiscoveryReport": "notes.actions.builtin.sammaDiscoveryReport",
 };
 
 export function normalizeTemplateId(templateId) {

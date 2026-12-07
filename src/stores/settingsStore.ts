@@ -3273,9 +3273,7 @@ export const selectEffectiveCleanupProvider = (state: SettingsState) =>
   selectIsCloudCleanupMode(state) ? "samma" : state.cleanupProvider;
 
 export const selectIsCloudChatAgentMode = (state: SettingsState) =>
-  state.isSignedIn &&
-  state.chatAgentMode === "samma" &&
-  state.chatAgentCloudMode === "samma";
+  state.isSignedIn && state.chatAgentMode === "samma" && state.chatAgentCloudMode === "samma";
 
 export const selectIsCloudDictationAgentMode = (state: SettingsState) =>
   state.isSignedIn &&
@@ -3283,9 +3281,7 @@ export const selectIsCloudDictationAgentMode = (state: SettingsState) =>
   state.dictationAgentCloudMode === "samma";
 
 export const selectIsCloudTranslationMode = (state: SettingsState) =>
-  state.isSignedIn &&
-  state.translationMode === "samma" &&
-  state.translationCloudMode === "samma";
+  state.isSignedIn && state.translationMode === "samma" && state.translationCloudMode === "samma";
 
 export const selectIsCloudNoteFormattingMode = (state: SettingsState) => {
   const cfg = selectResolvedNoteFormatting(state);
@@ -3750,8 +3746,7 @@ export function selectPolicyEffectiveSettings(
 
     writable[definition.storeKeys.mode] = selection.mode;
     if (definition.storeKeys.cloudMode) {
-      writable[definition.storeKeys.cloudMode] =
-        selection.mode === "samma" ? "samma" : "byok";
+      writable[definition.storeKeys.cloudMode] = selection.mode === "samma" ? "samma" : "byok";
     }
 
     // A local scope with no model is switched off on this device (onboarding's

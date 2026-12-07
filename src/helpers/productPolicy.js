@@ -171,8 +171,7 @@ function productOperationAllowed(snapshot, appVersion, channel, args = []) {
     channel
   );
   if (proxy) return transcription({ mode: "providers", provider: proxy[1] });
-  if (channel === "cloud-agent-stream-start")
-    return rules.isAgentAllowed(state) && llm("samma");
+  if (channel === "cloud-agent-stream-start") return rules.isAgentAllowed(state) && llm("samma");
   if (channel === "cloud-reason") return llm("samma");
   if (channel === "process-local-reasoning") return llm("local");
   if (channel === "process-anthropic-reasoning") return llm("providers", "anthropic");

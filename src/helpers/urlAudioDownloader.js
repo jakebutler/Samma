@@ -32,8 +32,7 @@ const USER_AGENT = "Samma/1.0";
 // self-update (the bundled copy is read-only / inside the signed bundle).
 // SAMMA_YTDLP_CACHE_DIR overrides the location (relocate it, or isolate it in tests).
 const YT_DLP_CACHE_DIR =
-  process.env.SAMMA_YTDLP_CACHE_DIR ||
-  path.join(os.homedir(), ".cache", "samma", "yt-dlp");
+  process.env.SAMMA_YTDLP_CACHE_DIR || path.join(os.homedir(), ".cache", "samma", "yt-dlp");
 const YT_DLP_UPDATE_THROTTLE_MS = 24 * 60 * 60 * 1000;
 // Bound the self-update so a stalled GitHub request can never hang a download
 // or wedge the single-flight flag. Overridable via options.timeoutMs for tests.

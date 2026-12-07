@@ -523,9 +523,7 @@ class EnvironmentManager {
         }
 
         const lines = content.split("\n");
-        const logLevelIndex = lines.findIndex((line) =>
-          line.trim().startsWith("SAMMA_LOG_LEVEL=")
-        );
+        const logLevelIndex = lines.findIndex((line) => line.trim().startsWith("SAMMA_LOG_LEVEL="));
         const logLevelLine = `SAMMA_LOG_LEVEL=${logLevel}`;
         if (logLevelIndex !== -1) {
           lines[logLevelIndex] = logLevelLine;

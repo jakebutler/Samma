@@ -5629,10 +5629,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
     // Self-hosted transcription is batch HTTP to the user's server, never cloud realtime WS.
     if (isSelfHostedTranscription(s)) return false;
 
-    if (
-      s.cloudTranscriptionMode === "samma" &&
-      this.sttConfig?.streamingProvider === "orukeet"
-    ) {
+    if (s.cloudTranscriptionMode === "samma" && this.sttConfig?.streamingProvider === "orukeet") {
       // A language the model does not cover takes the batch path, which
       // carries the language, instead of a socket that would ignore it.
       const route = resolveManagedOrukeetRoute({
@@ -7445,11 +7442,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
       ) {
         failBatchFallback(new Error("Transcription settings changed during recording"));
       } else if (target === "skip") {
-        logger.warn(
-          "Skipping batch fallback: Samma Cloud session signed out",
-          {},
-          "streaming"
-        );
+        logger.warn("Skipping batch fallback: Samma Cloud session signed out", {}, "streaming");
         failBatchFallback(cloudSignInRequiredError());
       } else {
         logger.info(

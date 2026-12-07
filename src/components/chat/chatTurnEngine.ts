@@ -664,11 +664,7 @@ export function createChatTurnEngine(
         return;
       }
       const policyProvider =
-        llmMode === "samma"
-          ? "samma"
-          : llmMode === "local"
-            ? "local"
-            : llmConfig.provider;
+        llmMode === "samma" ? "samma" : llmMode === "local" ? "local" : llmConfig.provider;
       if (
         !isLlmSelectionAllowed(policyState, {
           mode: llmMode,

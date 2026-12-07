@@ -12,16 +12,12 @@ const LEGACY_PERSISTED_VALUES: Record<string, string> = {
   "notes.actions.builtin.gransperStandup": "notes.actions.builtin.sammaStandup",
   "notes.actions.builtin.gransperTechReview": "notes.actions.builtin.sammaTechReview",
   "notes.actions.builtin.gransperSalesReport": "notes.actions.builtin.sammaSalesReport",
-  "notes.actions.builtin.gransperDiscoveryReport":
-    "notes.actions.builtin.sammaDiscoveryReport",
+  "notes.actions.builtin.gransperDiscoveryReport": "notes.actions.builtin.sammaDiscoveryReport",
 };
 
 const MIGRATED_FLAG = "legacyPersistedValuesMigrated";
 
-export type MinimalStorage = Pick<
-  Storage,
-  "length" | "key" | "getItem" | "setItem"
->;
+export type MinimalStorage = Pick<Storage, "length" | "key" | "getItem" | "setItem">;
 
 export function rewriteLegacyPersistedValues(storage: MinimalStorage): number {
   let rewritten = 0;

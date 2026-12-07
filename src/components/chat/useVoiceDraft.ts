@@ -125,9 +125,7 @@ export function useVoiceDraft({
   // take record straight into that failure.
   const config = buildConfig();
   const route =
-    config.isSammaCloud || config.useLocalWhisper
-      ? null
-      : resolveFileTranscriptionRoute(config);
+    config.isSammaCloud || config.useLocalWhisper ? null : resolveFileTranscriptionRoute(config);
   const assemblyAiDictationModel =
     route?.transport === "proxied" && route.provider === "assemblyai" ? route.model : null;
   const streamingOnlyProvider =

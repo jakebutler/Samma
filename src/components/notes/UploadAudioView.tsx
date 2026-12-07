@@ -369,8 +369,7 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
   );
   const managed = useManagedScopeResolution("transcription", enterpriseTranscriptionSetupMode);
 
-  const isSammaCloud =
-    isSignedIn && cloudTranscriptionMode === "samma" && !useLocalWhisper;
+  const isSammaCloud = isSignedIn && cloudTranscriptionMode === "samma" && !useLocalWhisper;
 
   // Mode detection
   const isSelfHosted = transcriptionMode === "self-hosted" && !useLocalWhisper;
