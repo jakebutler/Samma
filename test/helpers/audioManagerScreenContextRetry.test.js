@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createRendererServer, installBrowserGlobals } = require("../lib/rendererTestHarness");
 
-const MARKER_RE = /__OPENWHISPR_SELECTION_COMPLETE_[0-9a-f-]+/;
+const MARKER_RE = /__SAMMA_SELECTION_COMPLETE_[0-9a-f-]+/;
 
 // audioManager pulls in the whole renderer graph; ReasoningService is routed
 // through a globalThis slot so each test can script its responses.
@@ -48,7 +48,7 @@ async function loadAudioManager(t, { cachePrefix, settingsKey, reasoningKey }) {
 
 test("a selection edit survives a rejected screenshot via the text-only retry", async (t) => {
   const { window, setProcessText, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-sc-retry-test-",
+    cachePrefix: "samma-sc-retry-test-",
     settingsKey: "__scRetrySettings",
     reasoningKey: "__scRetryProcessText",
   });
@@ -104,7 +104,7 @@ test("a selection edit survives a rejected screenshot via the text-only retry", 
 
 test("the text-only retry swaps in the pre-built prompt verbatim", async (t) => {
   const { setProcessText, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-sc-retry-direct-test-",
+    cachePrefix: "samma-sc-retry-direct-test-",
     settingsKey: "__scRetryDirectSettings",
     reasoningKey: "__scRetryDirectProcessText",
   });
@@ -129,7 +129,7 @@ test("the text-only retry swaps in the pre-built prompt verbatim", async (t) => 
 
 test("a Cloud selection screenshot retry validates the same JSON contract", async (t) => {
   const { setProcessText, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-cloud-selection-retry-",
+    cachePrefix: "samma-cloud-selection-retry-",
     settingsKey: "__cloudSelectionRetrySettings",
     reasoningKey: "__cloudSelectionRetryProcessText",
   });
@@ -145,20 +145,20 @@ test("a Cloud selection screenshot retry validates the same JSON contract", asyn
     ["unclosed JSON object", '{"replacement":"Only the first paragraph"', null],
     [
       "question marker missing underscores",
-      '{"replacement":"__OPENWHISPR_SELECTION_QUESTION"}',
+      '{"replacement":"__SAMMA_SELECTION_QUESTION"}',
       null,
     ],
     [
       "question marker followed by clarification",
       JSON.stringify({
-        replacement: "__OPENWHISPR_SELECTION_QUESTION__\nWhat change should I make?",
+        replacement: "__SAMMA_SELECTION_QUESTION__\nWhat change should I make?",
       }),
       null,
     ],
     [
       "literal question marker in document text",
-      JSON.stringify({ replacement: "The document mentions __OPENWHISPR_SELECTION_QUESTION__." }),
-      "The document mentions __OPENWHISPR_SELECTION_QUESTION__.",
+      JSON.stringify({ replacement: "The document mentions __SAMMA_SELECTION_QUESTION__." }),
+      "The document mentions __SAMMA_SELECTION_QUESTION__.",
     ],
   ]) {
     await t.test(name, async () => {
@@ -179,7 +179,7 @@ test("a Cloud selection screenshot retry validates the same JSON contract", asyn
       });
       const run = () =>
         manager.processAgentCommand("Elaborate this", "", "Assistant", {
-          provider: "openwhispr",
+          provider: "samma",
           systemPrompt: "BASE SCREEN_SUFFIX_SENTINEL",
           textOnlySystemPrompt: "BASE",
           screenContext: { mediaType: "image/jpeg", data: "image" },
@@ -204,7 +204,7 @@ test("a Cloud selection screenshot retry validates the same JSON contract", asyn
   await t.test("a JSON question verdict after retry leaves the selection untouched", async () => {
     setProcessText(async (_text, _model, _agent, config) => {
       if (config.screenContext) throw new Error("image rejected");
-      return '{"replacement":"__OPENWHISPR_SELECTION_QUESTION__"}';
+      return '{"replacement":"__SAMMA_SELECTION_QUESTION__"}';
     });
     const manager = createManager({
       isProcessing: true,
@@ -217,7 +217,7 @@ test("a Cloud selection screenshot retry validates the same JSON contract", asyn
     });
     assert.equal(
       await manager.processAgentCommand("Explain this", "", "Assistant", {
-        provider: "openwhispr",
+        provider: "samma",
         systemPrompt: "BASE SCREEN_SUFFIX_SENTINEL",
         textOnlySystemPrompt: "BASE",
         screenContext: { mediaType: "image/jpeg", data: "image" },
@@ -235,7 +235,7 @@ test("a Cloud selection screenshot retry validates the same JSON contract", asyn
 
 test("a non-voice-agent recording clears a stale screen capture", async (t) => {
   const { createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-sc-stale-test-",
+    cachePrefix: "samma-sc-stale-test-",
     settingsKey: "__scStaleSettings",
     reasoningKey: "__scStaleProcessText",
   });
@@ -269,7 +269,7 @@ test("a non-voice-agent recording clears a stale screen capture", async (t) => {
 
 test("a screenshot rejection after an ownership change never retries the transcript", async (t) => {
   const { setProcessText, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-screen-workspace-switch-",
+    cachePrefix: "samma-screen-workspace-switch-",
     settingsKey: "__screenWorkspaceSettings",
     reasoningKey: "__screenWorkspaceReasoning",
   });
@@ -297,7 +297,7 @@ test("a screenshot rejection after an ownership change never retries the transcr
 
 test("a translation cannot send the previous workspace's cleanup result", async (t) => {
   const { setProcessText, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-translation-owner-",
+    cachePrefix: "samma-translation-owner-",
     settingsKey: "__translationOwnerSettings",
     reasoningKey: "__translationOwnerReasoning",
   });

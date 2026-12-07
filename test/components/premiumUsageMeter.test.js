@@ -16,7 +16,7 @@ let PremiumUsageMeter;
 
 test.before(async (t) => {
   installBrowserGlobals(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-premium-meter-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-premium-meter-" });
   ({ PremiumUsageMeter } = await vite.ssrLoadModule("/components/PremiumUsageMeter.tsx"));
 });
 

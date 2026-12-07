@@ -88,7 +88,7 @@ async function createAuthenticationRenderer(t) {
   });
 
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-authentication-step-",
+    cachePrefix: "samma-authentication-step-",
     noExternal: ["react", "react-dom", "react-i18next"],
     mockModules: {
       "/stores/affiliateStore": `export function useAffiliateStore() { return { enabled: false }; }`,

@@ -18,10 +18,10 @@ const snapshot = ({ speech = null, llm = null, speechModes, llmModes } = {}) => 
   policy: {
     ...managedPolicy({
       transcription: {
-        allowedModes: speechModes ?? ["local", "openwhispr"],
+        allowedModes: speechModes ?? ["local", "samma"],
         allowedLocalModels: speech,
       },
-      llm: { allowedModes: llmModes ?? ["local", "openwhispr"], allowedLocalModels: llm },
+      llm: { allowedModes: llmModes ?? ["local", "samma"], allowedLocalModels: llm },
     }),
     features: { agentEnabled: true, webSearchEnabled: false },
   },
@@ -157,22 +157,22 @@ test("a workspace with Local off moves members to an allowed mode, list or no li
     ["a dormant list", { speech: ["base"], llm: [LLM_MODEL] }],
   ]) {
     await t.test(label, () => {
-      const state = snapshot({ ...lists, speechModes: ["openwhispr"], llmModes: ["openwhispr"] });
+      const state = snapshot({ ...lists, speechModes: ["samma"], llmModes: ["samma"] });
       const effective = selectPolicyEffectiveSettings(raw, state);
       for (const mode of ["transcriptionMode", "meetingTranscriptionMode"]) {
-        assert.equal(effective[mode], "openwhispr", mode);
+        assert.equal(effective[mode], "samma", mode);
       }
-      assert.equal(effective.uploadTranscriptionMode, "openwhispr");
+      assert.equal(effective.uploadTranscriptionMode, "samma");
       assert.equal(effective.useLocalWhisper, false);
       assert.deepEqual(effective.policyBlockedLocalScopes, []);
       for (const scope of Object.keys(INFERENCE_SCOPES)) {
         if (INFERENCE_SCOPES[scope].optional) continue;
-        assert.equal(selectResolvedLLMConfig(effective, scope).mode, "openwhispr", scope);
+        assert.equal(selectResolvedLLMConfig(effective, scope).mode, "samma", scope);
       }
       assert.equal(raw.transcriptionMode, "local", "the saved preference is untouched");
 
       // The Settings tiles highlight the same mode the runtime uses, so no tile is a dead end.
-      const tiles = [{ id: "openwhispr" }, { id: "local" }, { id: "providers" }];
+      const tiles = [{ id: "samma" }, { id: "local" }, { id: "providers" }];
       assert.equal(
         reconcilePolicyModeSelection(tiles, "transcription", state, raw.transcriptionMode),
         effective.transcriptionMode
@@ -204,10 +204,10 @@ test("Local allowed but this model not: inert blank, no mode switch; a clamp ont
   // neither their saved model nor the catalog default may run unapproved.
   const cloudMember = {
     ...raw,
-    transcriptionMode: "openwhispr",
+    transcriptionMode: "samma",
     useLocalWhisper: false,
-    cleanupMode: "openwhispr",
-    cleanupProvider: "openwhispr",
+    cleanupMode: "samma",
+    cleanupProvider: "samma",
     cleanupModel: "",
   };
   const clamped = selectPolicyEffectiveSettings(
@@ -356,7 +356,7 @@ test("point-of-use refusals name a blocked model or Local-off and leave other re
     }
   );
   assert.deepEqual(
-    transcriptionChoiceRefusal(snapshot({ speechModes: ["openwhispr"] }), settings(), "dictation"),
+    transcriptionChoiceRefusal(snapshot({ speechModes: ["samma"] }), settings(), "dictation"),
     {
       code: "POLICY_LOCAL_MODE_BLOCKED",
       messageKey: "models.policy.modeBlocked",
@@ -412,7 +412,7 @@ test("Record can recover a deleted note model when policy requires Local", async
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
   usePolicyStore.setState(snapshot({ speech: ["small", "tiny"], speechModes: ["local"] }));
   useSettingsStore.setState({
-    meetingTranscriptionMode: "openwhispr",
+    meetingTranscriptionMode: "samma",
     meetingLocalTranscriptionProvider: "whisper",
     meetingWhisperModel: "small",
     whisperModel: "base",

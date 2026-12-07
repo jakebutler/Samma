@@ -4,7 +4,7 @@ const { loadAudioManager } = require("./harness/audioManager");
 
 test("safePaste preserves exact final text only for confirmed permission recovery", async (t) => {
   const { window, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-paste-recovery-",
+    cachePrefix: "samma-paste-recovery-",
     settingsKey: "__pasteRecoverySettings",
   });
   const errors = [];
@@ -71,7 +71,7 @@ test("safePaste preserves exact final text only for confirmed permission recover
 
 test("safePaste forwards the confirmed clipboard fallback reason without an error", async (t) => {
   const { window, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-clipboard-fallback-",
+    cachePrefix: "samma-clipboard-fallback-",
     settingsKey: "__clipboardFallbackSettings",
   });
   const manager = createManager({ onError: () => assert.fail("fallback is not an error") });

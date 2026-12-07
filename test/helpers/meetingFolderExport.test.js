@@ -65,7 +65,7 @@ describeExportSafety();
 
 function describeExportSafety() {
   const mirrorWith = (t) => {
-    const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "gransper-managed-folder-"));
+    const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "samma-managed-folder-"));
     t.after(() => fs.rmSync(basePath, { recursive: true, force: true }));
     markdownMirror.init(basePath);
     return basePath;

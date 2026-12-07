@@ -14,7 +14,7 @@ const { RECOMMENDED_DIR, skillText, writeFolder, listDir, readSkill } = require(
 function setup(t) {
   const database = createDb(t);
   if (!database) return null;
-  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-skill-sync-"));
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "samma-skill-sync-"));
   t.after(() => fs.rmSync(userDataDir, { recursive: true, force: true }));
   const library = new SkillLibrary({ userDataDir, database, recommendedDir: RECOMMENDED_DIR });
   return {
@@ -203,7 +203,7 @@ test("a skill with a path the cloud can't store is not exported", (t) => {
 test("a skill folder that is a link is never exported", (t) => {
   const ctx = setup(t);
   if (!ctx) return;
-  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-outside-"));
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "samma-outside-"));
   t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
   fs.writeFileSync(path.join(outside, "SKILL.md"), skillText("linked"));
   fs.mkdirSync(ctx.skillsDir, { recursive: true });

@@ -40,7 +40,7 @@ async function mountDragAndDrop(t) {
   installBrowserGlobals(t);
   const container = installHostDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-note-drag-and-drop-",
+    cachePrefix: "samma-note-drag-and-drop-",
     mockModules: {
       "/stores/noteStore": `
         export const folderContainerKey = (id) => "folder:" + id;

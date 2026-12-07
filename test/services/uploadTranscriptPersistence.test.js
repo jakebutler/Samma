@@ -59,7 +59,7 @@ for (const source of ["file", "url"]) {
             localTranscriptionProvider: "whisper",
             whisperModel: "base",
             parakeetModel: "unused",
-            isOpenWhisprCloud: false,
+            isSammaCloud: false,
             getApiKey: () => "",
             cloudTranscriptionProvider: "openai",
             cloudTranscriptionBaseUrl: "",

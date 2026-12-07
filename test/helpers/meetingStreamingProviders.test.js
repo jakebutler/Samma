@@ -78,7 +78,7 @@ test("note recording sends a language only Sarvam transcribes to Sarvam alone", 
     assert.equal(route.language, selectedProvider === "sarvam" ? "or" : undefined);
   }
   const cloud = resolveMeetingTranscriptionOptions({
-    transcriptionMode: "openwhispr",
+    transcriptionMode: "samma",
     language: "or",
   });
   assert.equal(cloud.language, undefined);
@@ -114,7 +114,7 @@ test("note recording routes both Saaras models through the personal Sarvam accou
       selectedModel,
       sarvamMode: "verbatim",
       language: "hi",
-      keyterms: ["OpenWhispr"],
+      keyterms: ["Samma"],
     });
     assert.equal(route.model, selectedModel ?? "saaras:v4");
     assert.equal(route.language, "hi");
@@ -123,7 +123,7 @@ test("note recording routes both Saaras models through the personal Sarvam accou
       getMeetingConnectionKey({ ...route, sarvamMode: "translate" })
     );
     assert.equal(route.sarvamMode, "verbatim");
-    assert.deepEqual(route.keyterms, selectedModel ? undefined : ["OpenWhispr"]);
+    assert.deepEqual(route.keyterms, selectedModel ? undefined : ["Samma"]);
     assert.equal(getMeetingStreamingClient(route.provider), SarvamMeetingStreaming);
     const credentials = { environmentManager: { getSarvamKey: () => "personal" } };
     assert.deepEqual(
@@ -207,7 +207,7 @@ test("connection identity includes every provider-specific option", async () => 
     mode: "byok",
     environment: "us",
     tenant: "tenant-a",
-    keyterms: ["OpenWhispr"],
+    keyterms: ["Samma"],
   };
 
   assert.equal(getMeetingConnectionKey(options), getMeetingConnectionKey({ ...options }));
@@ -229,7 +229,7 @@ test("connection identity follows key saves exactly when the token comes from a 
   for (const provider of Object.keys(STREAMING_CLIENT_BY_PROVIDER).filter(
     (id) => id !== "enterprise-realtime"
   )) {
-    for (const mode of ["byok", "openwhispr"]) {
+    for (const mode of ["byok", "samma"]) {
       let readsSavedKey = false;
       const savedKey = () => {
         readsSavedKey = true;

@@ -7,7 +7,7 @@ const { createRendererServer, installBrowserGlobals } = require("../lib/renderer
 async function renderCard(t, props) {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-toast-card-",
+    cachePrefix: "samma-toast-card-",
     noExternal: ["react-i18next"],
     mockModules: {
       "react-i18next": `

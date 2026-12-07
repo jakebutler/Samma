@@ -1,5 +1,5 @@
 export function resolveModeReachability({ mode, provider, model, isCloud, isSelfHosted }) {
-  if (mode === "openwhispr") return isCloud;
+  if (mode === "samma") return isCloud;
   if (mode === "self-hosted") return isSelfHosted;
 
   const hasModel = (model?.trim()?.length ?? 0) > 0;
@@ -85,8 +85,8 @@ export function resolveDictationTranslationReachability({
 
 export function resolveModeProvider({ isCloud, mode, provider }) {
   switch (mode) {
-    case "openwhispr":
-      return isCloud ? "openwhispr" : undefined;
+    case "samma":
+      return isCloud ? "samma" : undefined;
     case "local":
       return "local";
     case "self-hosted":
@@ -112,7 +112,7 @@ export function resolveDictationAgentProvider({
 }
 
 function resolveModeDisplayProvider(mode, provider) {
-  if (mode === "openwhispr") return "openwhispr";
+  if (mode === "samma") return "samma";
   if (mode === "local") return "local";
   if (mode === "self-hosted") return "self-hosted";
   return provider?.trim() || "none";
@@ -212,15 +212,15 @@ export function providerCleanupStandsIn(settings, { cleanupReachable, providerLl
 // broken setup the user was last warned about: the same one warns once, while a
 // different mode or provider, or signing out, warns again. Once cleanup is off or
 // reachable the warning is forgotten (`forget`), so the next broken setup warns.
-// Signed out of OpenWhispr Cloud gets its own message, since the fix is signing in,
+// Signed out of Samma Cloud gets its own message, since the fix is signing in,
 // and so does a model the org blocked, since the fix is choosing an approved one.
 // The "llm" surface gives it the same friendly cleanup toast as a provider failure.
 export function cleanupUnconfiguredNotice(shownKey, { skipped, cleanupReachable, settings }) {
   if (!settings.useCleanupModel || cleanupReachable) return { forget: true, notice: null };
   if (!skipped) return { forget: false, notice: null };
   const signedOut =
-    settings.cleanupMode === "openwhispr" &&
-    settings.cleanupCloudMode === "openwhispr" &&
+    settings.cleanupMode === "samma" &&
+    settings.cleanupCloudMode === "samma" &&
     !settings.isSignedIn;
   const policyBlocked = !!settings.policyBlockedLocalScopes?.includes("dictationCleanup");
   const setupKey = [
@@ -231,7 +231,7 @@ export function cleanupUnconfiguredNotice(shownKey, { skipped, cleanupReachable,
   if (setupKey === shownKey) return { forget: false, notice: null };
   const [message, messageKey] = signedOut
     ? [
-        "AI cleanup uses OpenWhispr Cloud, but you're signed out.",
+        "AI cleanup uses Samma Cloud, but you're signed out.",
         "hooks.audioRecording.cleanupSignedOut",
       ]
     : policyBlocked

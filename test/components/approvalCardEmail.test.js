@@ -111,7 +111,7 @@ async function mountEmailCard(
   });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-approval-card-email-test-",
+    cachePrefix: "samma-approval-card-email-test-",
     mockModules: {
       "/i18n": `export default { t: (key) => key };`,
       "/ui/button": `

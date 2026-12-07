@@ -12,7 +12,7 @@ async function createOnboardingRenderer(t, platform = "linux") {
     window: { electronAPI: { getPlatform: () => platform } },
   });
   return createRendererServer(t, {
-    cachePrefix: "openwhispr-onboarding-compatibility-",
+    cachePrefix: "samma-onboarding-compatibility-",
     noExternal: ["react-i18next"],
     mockModules: {
       "react-i18next": `
@@ -394,7 +394,7 @@ test("the Local card quotes the space its setup needs and offers no warning", as
     window: { electronAPI: { getPlatform: () => "darwin" } },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-onboarding-setup-choice-",
+    cachePrefix: "samma-onboarding-setup-choice-",
     noExternal: ["react-i18next"],
     resolveAlias: { "@": require("node:path").resolve(__dirname, "../../src") },
     mockModules: {

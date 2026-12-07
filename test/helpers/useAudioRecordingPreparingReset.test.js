@@ -4,7 +4,7 @@ const React = require("react");
 const fs = require("node:fs");
 const path = require("node:path");
 const Module = require("node:module");
-const sourceRoot = process.env.OPENWHISPR_TEST_SOURCE || path.resolve(__dirname, "../..");
+const sourceRoot = process.env.SAMMA_TEST_SOURCE || path.resolve(__dirname, "../..");
 const { createRoot } = require("react-dom/client");
 const en = require(path.join(sourceRoot, "src/locales/en/translation.json"));
 const { createRendererServer, installBrowserGlobals, installHookDom } = require(
@@ -152,7 +152,7 @@ async function mountRecording(t, fixture = {}) {
   });
   const container = installHookDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-audio-recording-preparing-reset-",
+    cachePrefix: "samma-audio-recording-preparing-reset-",
     mockModules: {
       "/helpers/audioManager": FAKE_AUDIO_MANAGER_SOURCE,
       "/utils/visualFrame": "export const waitForVisualFrames = async () => {};",

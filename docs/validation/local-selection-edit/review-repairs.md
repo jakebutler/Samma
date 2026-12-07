@@ -5,7 +5,7 @@ PR #2523 remains draft. This follow-up repairs the three confirmed code regressi
 ## Changes and evidence
 
 - The completion marker is inline at the end of the instruction, with no demonstrated period or newline. The extractor is unchanged: it removes only the exact marker, preserves document whitespace, and rejects missing, wrong, duplicate or trailing-junk markers.
-- Wake-address matching refines the prefix within the first detected name boundary. `B. OpenWhispr` retains `B.`, including short numbers/emoji and fuzzy/split names. It cannot extend a misspelled name over a following operand (`OpenWhisp, R.`), and quoted CJK wake routing is retained. Hotkey instructions remain untouched. Tests exercise actual AudioManager requests and captured-session banking.
+- Wake-address matching refines the prefix within the first detected name boundary. `B. Samma` retains `B.`, including short numbers/emoji and fuzzy/split names. It cannot extend a misspelled name over a following operand (`OpenWhisp, R.`), and quoted CJK wake routing is retained. Hotkey instructions remain untouched. Tests exercise actual AudioManager requests and captured-session banking.
 - Existing non-local empty/truncated message keys map to the existing selection-specific recovery copy. The original error remains intact; authentication/network/busy codes, parameters, settings actions and technical details survive. Failed edits never bank a replacement or fall back to ordinary dictation.
 
 Every finding was reproduced before correction. Four new/changed regression checks failed on the reviewed head; the repaired focused set passes. The independent wake reviewer also found two defects in the first repair (suffix operand loss and quoted Japanese routing). Both were reproduced, fixed and re-reviewed; the initial review remains preserved.
@@ -14,7 +14,7 @@ Code revisions: first repair `64147a39a2ca24263958252a19e4cc82e7bc8595`, final w
 
 ## Bounded live cloud comparison
 
-[Full requests, raw responses and banking results](review-repairs-cloud.jsonl) use the real AudioManager and OpenWhispr renderer adapter with an HTTP bridge replacing Electron IPC. Both members of each pair use the same nonce, synthetic input, English assistant template, actual auto-language instruction, empty custom preferences/dictionary and backend. Pair order alternates. The backend identified `parasail-gpt-oss-120b-openwhispr`.
+[Full requests, raw responses and banking results](review-repairs-cloud.jsonl) use the real AudioManager and Samma renderer adapter with an HTTP bridge replacing Electron IPC. Both members of each pair use the same nonce, synthetic input, English assistant template, actual auto-language instruction, empty custom preferences/dictionary and backend. Pair order alternates. The backend identified `parasail-gpt-oss-120b-samma`.
 
 Four cases (exact replacement, whitespace no-op, final-newline no-op, Markdown edit), two repeats each:
 
@@ -33,7 +33,7 @@ Across the complete investigation, 71 bounded synthetic cloud inference calls re
 
 ## Other providers and remaining quality limits
 
-The independent 51-case real-renderer matrix covers all 13 non-local provider IDs with synthetic boundary responses: valid edits, wrong markers, empty replies and truncation. Actual vendor services were not called except OpenWhispr Cloud. Source/fixture coverage is not live vendor proof; Cloud's success-plus-empty shape remains an invalid response because it supplies no keyed empty-output error.
+The independent 51-case real-renderer matrix covers all 13 non-local provider IDs with synthetic boundary responses: valid edits, wrong markers, empty replies and truncation. Actual vendor services were not called except Samma Cloud. Source/fixture coverage is not live vendor proof; Cloud's success-plus-empty shape remains an invalid response because it supplies no keyed empty-output error.
 
 [Custom/LAN live results](review-repairs-selfhost.json) use the actual adapters against an owned loopback Qwen server. Both final selected edits added a trailing space (0/2 exact); both ordinary cleanup controls were exact. This is a measured local-model limitation, not native acceptance. The separately recorded initial server configuration left thinking-tag wrappers in the custom output and was corrected to disable thinking before the final sample; neither sample is discarded.
 

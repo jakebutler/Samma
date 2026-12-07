@@ -89,9 +89,9 @@ export default function InferenceConfigEditor({
     (
       [
         {
-          id: "openwhispr",
-          label: t("settingsPage.aiModels.modes.openwhispr"),
-          description: t("settingsPage.aiModels.modes.openwhisprDesc"),
+          id: "samma",
+          label: t("settingsPage.aiModels.modes.samma"),
+          description: t("settingsPage.aiModels.modes.sammaDesc"),
           icon: <Cloud className="w-4 h-4" />,
           disabled: !isSignedIn,
           signInRequired: !isSignedIn,
@@ -141,7 +141,7 @@ export default function InferenceConfigEditor({
   const handleModeSelect = useCallback(
     (mode: InferenceMode) => {
       if (!isModeAllowed(mode)) return;
-      if (mode === "openwhispr" && !isSignedIn) {
+      if (mode === "samma" && !isSignedIn) {
         requestSignIn();
         return;
       }

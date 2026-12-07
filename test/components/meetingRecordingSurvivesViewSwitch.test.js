@@ -212,7 +212,7 @@ async function setup(t) {
   globalThis.document.hasFocus = () => true;
 
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-meeting-view-switch-test-",
+    cachePrefix: "samma-meeting-view-switch-test-",
     mockModules: MOCKS,
   });
   const { default: Mount } = await vite.ssrLoadModule("/components/MeetingRecordingMount.tsx");
@@ -254,8 +254,8 @@ async function setup(t) {
         appVersion: "1.11.1",
         policy: {
           version: 1,
-          transcription: { allowedModes: ["openwhispr", "local"], allowedByokProviders: [] },
-          llm: { allowedModes: ["openwhispr"], allowedByokProviders: [] },
+          transcription: { allowedModes: ["samma", "local"], allowedByokProviders: [] },
+          llm: { allowedModes: ["samma"], allowedByokProviders: [] },
           features: {},
           meetings: { transcriptionStart },
           sharing: { externalLinkSharing: "allowed" },

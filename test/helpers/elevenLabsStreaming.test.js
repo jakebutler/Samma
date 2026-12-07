@@ -147,7 +147,7 @@ test("the socket URL asks for 24 kHz PCM, VAD commits and word timestamps", () =
   const url = new URL(
     streaming.buildWebSocketUrl({
       language: "auto",
-      keyterms: ["OpenWhispr", "bad <tag>", "Kubernetes", "openwhispr"],
+      keyterms: ["Samma", "bad <tag>", "Kubernetes", "samma"],
     })
   );
 
@@ -161,7 +161,7 @@ test("the socket URL asks for 24 kHz PCM, VAD commits and word timestamps", () =
   assert.equal(url.searchParams.get("vad_silence_threshold_secs"), "0.8");
   assert.equal(url.searchParams.get("include_timestamps"), "true");
   assert.equal(url.searchParams.has("language_code"), false, "auto detection sends no language");
-  assert.deepEqual(url.searchParams.getAll("keyterms"), ["OpenWhispr", "Kubernetes"]);
+  assert.deepEqual(url.searchParams.getAll("keyterms"), ["Samma", "Kubernetes"]);
   assert.equal(url.toString().includes("xi-api-key"), false, "the key never rides in the URL");
 
   const pinned = new URL(streaming.buildWebSocketUrl({ language: "bg" }));
@@ -1915,7 +1915,7 @@ test("the ElevenLabs realtime canary passes only when the session starts and cle
     assert.deepEqual(await probeElevenLabsRealtime("test-key", streaming), { ok: true });
     const { headers, url } = sessions[0].request;
     assert.equal(headers["xi-api-key"], "test-key");
-    assert.deepEqual(new URL(url, "ws://loopback").searchParams.getAll("keyterms"), ["OpenWhispr"]);
+    assert.deepEqual(new URL(url, "ws://loopback").searchParams.getAll("keyterms"), ["Samma"]);
     assert.equal(streaming.ws, null, "the session it started is let go");
   });
   await withScribeServer(

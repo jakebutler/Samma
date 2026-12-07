@@ -6,11 +6,11 @@ const { isValidPolicyShape } = require("../../src/helpers/policyValidation");
 const validPolicy = () => ({
   version: 1,
   transcription: {
-    allowedModes: ["openwhispr", "local"],
+    allowedModes: ["samma", "local"],
     allowedByokProviders: [],
   },
   llm: {
-    allowedModes: ["openwhispr"],
+    allowedModes: ["samma"],
     allowedByokProviders: ["openai"],
     allowedEnterpriseProviders: ["bedrock"],
   },
@@ -124,7 +124,7 @@ test("rejects a malformed requiredLocalModels", () => {
 
 test("tolerates the retired memoryEnabled flag", () => {
   // Older API versions still send it after memory was removed
-  // (openwhispr-api#243); the app ignores it, so it must not invalidate a policy.
+  // (samma-api#243); the app ignores it, so it must not invalidate a policy.
   for (const value of [true, false]) {
     const policy = validPolicy();
     policy.features.memoryEnabled = value;
@@ -228,7 +228,7 @@ test("rejects non-array allowlists the renderer dereferences", () => {
     ["llm", "allowedEnterpriseProviders"],
   ]) {
     const policy = validPolicy();
-    policy[scope][field] = "openwhispr";
+    policy[scope][field] = "samma";
     assert.equal(isValidPolicyShape(policy), false, `${scope}.${field} as string`);
     delete policy[scope][field];
     assert.equal(isValidPolicyShape(policy), false, `${scope}.${field} missing`);

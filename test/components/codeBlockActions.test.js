@@ -53,7 +53,7 @@ test("the main chat shows Copy only on its code blocks", async (t) => {
   const container = installInteractiveDom(t);
   const { createRoot } = require("react-dom/client");
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-code-block-actions-chat-test-",
+    cachePrefix: "samma-code-block-actions-chat-test-",
     noExternal: ["react-i18next"],
     mockModules: {
       "react-i18next": SKILLS_MOCKS["react-i18next"],

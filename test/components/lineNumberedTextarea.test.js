@@ -14,7 +14,7 @@ async function renderEditor(t, props) {
   installBrowserGlobals(t);
   const container = installInteractiveDom(t);
   const { createRoot } = require("react-dom/client");
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-line-editor-test-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-line-editor-test-" });
   const { LineNumberedTextarea } = await vite.ssrLoadModule(
     "/components/ui/LineNumberedTextarea.tsx"
   );

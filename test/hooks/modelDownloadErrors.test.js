@@ -26,7 +26,7 @@ async function createDownloadRenderer(t, electronAPI, extraMocks = {}) {
   });
   const container = installHookDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-model-download-errors-",
+    cachePrefix: "samma-model-download-errors-",
     noExternal: ["react-i18next"],
     mockModules: {
       "react-i18next": `

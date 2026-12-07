@@ -112,7 +112,7 @@ async function renderChatView(t, { noteId, note, user = null, api = {} }) {
   });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-chat-view-source-note-test-",
+    cachePrefix: "samma-chat-view-source-note-test-",
     mockModules: MOCKS,
   });
   const { default: ChatView } = await vite.ssrLoadModule("/components/chat/ChatView.tsx");

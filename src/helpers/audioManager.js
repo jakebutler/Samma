@@ -348,7 +348,7 @@ const cleanupFailureFromError = (error) => ({
 
 const cloudSignInRequiredError = () => {
   const err = new Error(
-    "OpenWhispr Cloud requires sign-in. Please sign in again or switch to BYOK mode."
+    "Samma Cloud requires sign-in. Please sign in again or switch to BYOK mode."
   );
   err.code = "AUTH_REQUIRED";
   err.messageKey = "hooks.audioRecording.errorDescriptions.sessionExpired";
@@ -1087,7 +1087,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
   // The dictionary words a prompt keeps, highest priority first: personal words
   // and snippet triggers, then space and workspace words. A caller with a
   // provider request limit passes it and its shared limits. Without one
-  // (OpenWhispr Cloud, local engines, the proxied providers) the personal list
+  // (Samma Cloud, local engines, the proxied providers) the personal list
   // is sent whole, as it always was, and shared words only fill the Whisper
   // decoder's window beside the script bias, at most PROMPT_HEAD_TERMS terms in
   // all: past the window a decoder never reads them, and the Cloud API's Groq
@@ -2626,8 +2626,8 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
       const cloudTranscriptionMode = settings.cloudTranscriptionMode;
       const isSignedIn = settings.isSignedIn;
 
-      const isOpenWhisprCloudMode = !useLocalWhisper && cloudTranscriptionMode === "openwhispr";
-      const useCloud = isOpenWhisprCloudMode && isSignedIn;
+      const isSammaCloudMode = !useLocalWhisper && cloudTranscriptionMode === "samma";
+      const useCloud = isSammaCloudMode && isSignedIn;
       logger.debug(
         "Transcription routing",
         { useLocalWhisper, useCloud, isSignedIn, cloudTranscriptionMode },
@@ -2636,7 +2636,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
 
       let result;
       let activeModel;
-      // Managed enterprise STT outranks the local and OpenWhispr Cloud lanes,
+      // Managed enterprise STT outranks the local and Samma Cloud lanes,
       // matching the LLM scopes; users opt out via "Use personal setup" when
       // the administrator allows it. Error resolutions fail closed inside
       // processWithOpenAIAPI with their own code.
@@ -2691,10 +2691,10 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
             wasCancelled
           );
         }
-      } else if (isOpenWhisprCloudMode) {
+      } else if (isSammaCloudMode) {
         if (!isSignedIn) throw cloudSignInRequiredError();
-        activeModel = "openwhispr-cloud";
-        result = await this.processWithOpenWhisprCloud(audioBlob, metadata, wasCancelled);
+        activeModel = "samma-cloud";
+        result = await this.processWithSammaCloud(audioBlob, metadata, wasCancelled);
       } else {
         activeModel = this.getTranscriptionModel();
         result = await this.processWithOpenAIAPI(audioBlob, metadata, wasCancelled);
@@ -2724,7 +2724,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
 
       result = {
         ...result,
-        // Every lane's recording names its capture, as OpenWhispr Cloud's
+        // Every lane's recording names its capture, as Samma Cloud's
         // already do, so its Insights row and its funnel fact share one id.
         clientTranscriptionId: result?.clientTranscriptionId || crypto.randomUUID(),
         ...(metadata.analyticsOccurredAt
@@ -2748,7 +2748,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
       this._recordDictationCompleted(result);
       pipeline.resultHandled = this.onTranscriptionComplete?.(result, pipeline.sameOwner);
 
-      if (result?.source === "openwhispr") {
+      if (result?.source === "samma") {
         window.dispatchEvent(new Event("usage-changed"));
       }
 
@@ -3558,7 +3558,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
     };
     const isLocalSelection = config?.provider === "local";
     const isCloudScreenSelection =
-      config?.provider === "openwhispr" && Boolean(selectionConfig.screenContext);
+      config?.provider === "samma" && Boolean(selectionConfig.screenContext);
     const usesJsonResponse = isLocalSelection || isCloudScreenSelection;
     const toneSentence = toneStyle ? selectionEditToneSentence(toneStyle) : "";
     const withToneSentence = (prompt) =>
@@ -3808,7 +3808,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
           route.cleanupConfig?.language ?? settings.translationSourceLanguage,
           settings.translationTargetLanguage
         ),
-        translateIsCloud: route.config?.provider === "openwhispr",
+        translateIsCloud: route.config?.provider === "samma",
         onCleanupError: (cleanupError) => {
           throwIfRecordingCancelled(wasCancelled);
           const { level = "error", channel, extra } = cleanup.log || {};
@@ -3942,7 +3942,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
     const cleanupReachable = !!settings.useCleanupModel && (!!cleanupModel || isCloud);
     const agentReachable = dictationAgentReachable(settings);
     const agentName =
-      typeof window !== "undefined" && window.localStorage ? getAgentName() : "OpenWhispr";
+      typeof window !== "undefined" && window.localStorage ? getAgentName() : "Samma";
     const addressesAgent =
       !!agentName &&
       detectAgentName(
@@ -4281,7 +4281,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
     return result;
   }
 
-  async processWithOpenWhisprCloud(audioBlob, metadata = {}, wasCancelled = neverCancelled) {
+  async processWithSammaCloud(audioBlob, metadata = {}, wasCancelled = neverCancelled) {
     if (!navigator.onLine) {
       const err = new Error("You're offline. Cloud transcription requires an internet connection.");
       err.code = "OFFLINE";
@@ -4513,7 +4513,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
         afterCleanup: scriptHandled,
       }),
       rawText,
-      source: "openwhispr",
+      source: "samma",
       timings,
       limitReached: result.limitReached,
       wordsUsed: result.wordsUsed,
@@ -5630,7 +5630,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
     if (isSelfHostedTranscription(s)) return false;
 
     if (
-      s.cloudTranscriptionMode === "openwhispr" &&
+      s.cloudTranscriptionMode === "samma" &&
       this.sttConfig?.streamingProvider === "orukeet"
     ) {
       // A language the model does not cover takes the batch path, which
@@ -5647,12 +5647,12 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
       return Boolean(s.sarvamApiKey);
     }
 
-    // Corti (BYOK) streams over its own WSS — independent of OpenWhispr Cloud.
+    // Corti (BYOK) streams over its own WSS — independent of Samma Cloud.
     if (s.cloudTranscriptionProvider === "corti" && s.cloudTranscriptionMode === "byok") {
       return !!(s.cortiClientId && s.cortiClientSecret);
     }
 
-    // Tinfoil realtime streams without an OpenWhispr account.
+    // Tinfoil realtime streams without an Samma account.
     if (s.cloudTranscriptionProvider === "tinfoil") {
       const provider = getTranscriptionProvider("tinfoil");
       const model = provider?.models.find((m) => m.id === s.cloudTranscriptionModel);
@@ -5677,10 +5677,10 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
       return Boolean(getTranscriptionApiKey(s.cloudTranscriptionProvider, s));
     }
 
-    // The managed-cloud bootstrap only controls OpenWhispr Cloud. A user's
+    // The managed-cloud bootstrap only controls Samma Cloud. A user's
     // BYOK realtime model must not be downgraded because managed dictation is
     // configured for batch processing.
-    if (s.cloudTranscriptionMode === "openwhispr" && this.sttConfig?.dictation?.mode === "batch") {
+    if (s.cloudTranscriptionMode === "samma" && this.sttConfig?.dictation?.mode === "batch") {
       return false;
     }
 
@@ -5688,11 +5688,11 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
       // Realtime WS is OpenAI-only — other providers fall through to HTTP.
       if ((s.cloudTranscriptionProvider || "openai") !== "openai") return false;
       if (s.cloudTranscriptionMode === "byok") return !!s.openaiApiKey;
-      if (s.cloudTranscriptionMode === "openwhispr") return !!(isSignedInOverride ?? s.isSignedIn);
+      if (s.cloudTranscriptionMode === "samma") return !!(isSignedInOverride ?? s.isSignedIn);
       return false;
     }
 
-    if (s.cloudTranscriptionMode !== "openwhispr" || !(isSignedInOverride ?? s.isSignedIn)) {
+    if (s.cloudTranscriptionMode !== "samma" || !(isSignedInOverride ?? s.isSignedIn)) {
       return false;
     }
     if (!this.sttConfig) return false;
@@ -5710,10 +5710,10 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
     if (
       this.sttConfig?.orukeetPipeline !== "gemma12" ||
       settings.useLocalWhisper ||
-      settings.cloudTranscriptionMode !== "openwhispr" ||
+      settings.cloudTranscriptionMode !== "samma" ||
       !settings.useCleanupModel ||
       !isCloudCleanupMode() ||
-      !isLlmSelectionAllowed(usePolicyStore.getState(), { mode: "openwhispr" }) ||
+      !isLlmSelectionAllowed(usePolicyStore.getState(), { mode: "samma" }) ||
       voiceAgentRequested ||
       translationRequested
     )
@@ -6478,7 +6478,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
       if (error.code === "AUTH_EXPIRED" || error.code === "AUTH_REQUIRED") {
         errorTitle = "Sign-in Required";
         errorDescription =
-          "Your OpenWhispr Cloud session is unavailable. Please sign in again from Settings.";
+          "Your Samma Cloud session is unavailable. Please sign in again from Settings.";
       } else if (error.code === "NETWORK_ERROR") {
         errorTitle = "streaming.errors.cloudUnreachable.title";
         errorDescription = error.messageKey || "streaming.errors.cloudUnreachable.generic";
@@ -7092,7 +7092,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
       language: streamingSttLanguage,
       final: orukeetFinal,
       mode:
-        isOrukeetStream && stSettings.cloudTranscriptionMode === "openwhispr"
+        isOrukeetStream && stSettings.cloudTranscriptionMode === "samma"
           ? (this._activeStreamingConfig || this.sttConfig)?.orukeetLanguageRouting
           : undefined,
     });
@@ -7161,7 +7161,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
         }
       };
       try {
-        const batchResult = await this.processWithOpenWhisprCloud(
+        const batchResult = await this.processWithSammaCloud(
           fallbackBlob,
           {
             durationSeconds,
@@ -7446,7 +7446,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
         failBatchFallback(new Error("Transcription settings changed during recording"));
       } else if (target === "skip") {
         logger.warn(
-          "Skipping batch fallback: OpenWhispr Cloud session signed out",
+          "Skipping batch fallback: Samma Cloud session signed out",
           {},
           "streaming"
         );
@@ -7461,7 +7461,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
           // Cloud records usage server-side via /api/transcribe; BYOK has no metering.
           const batchResult =
             target === "cloud"
-              ? await this.processWithOpenWhisprCloud(
+              ? await this.processWithSammaCloud(
                   fallbackBlob,
                   {
                     durationSeconds,
@@ -7563,7 +7563,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
         sameOwner
       );
 
-      // Only a stream on OpenWhispr Cloud credentials draws on the account's
+      // Only a stream on Samma Cloud credentials draws on the account's
       // word allowance; opted-in history and insights sync push the local row
       // of every other stream themselves.
       if (!usedBatchFallback && meteredByCloud) {
@@ -7611,7 +7611,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
           }
           window.dispatchEvent(new Event("usage-changed"));
         })();
-      } else if (batchFallbackResult?.source === "openwhispr") {
+      } else if (batchFallbackResult?.source === "samma") {
         // /api/transcribe recorded the Cloud upload's words.
         window.dispatchEvent(new Event("usage-changed"));
       }

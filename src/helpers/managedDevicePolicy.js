@@ -11,12 +11,12 @@ const execute = promisify(execFile);
 const DEVICE_KEYS = ["Policy", "RequireSignIn", "AuditLogPath", "DisableMeetingRecording"];
 const BOOLEAN_DEVICE_KEYS = ["RequireSignIn", "DisableMeetingRecording"];
 const MAX_POLICY_BYTES = 1024 * 1024;
-const MODES = ["openwhispr", "providers", "local", "self-hosted", "enterprise"];
+const MODES = ["samma", "providers", "local", "self-hosted", "enterprise"];
 const FOCUS_REFRESH_THROTTLE_MS = 30 * 1000;
-const LINUX_POLICY_DIRECTORY = "/etc/openwhispr";
-const MACOS_PREFERENCES_DOMAIN = "com.gizmolabs.openwhispr";
+const LINUX_POLICY_DIRECTORY = "/etc/samma";
+const MACOS_PREFERENCES_DOMAIN = "com.gizmolabs.samma";
 const WINDOWS_POLICIES_KEY = "HKLM\\SOFTWARE\\Policies";
-const WINDOWS_POLICY_KEY = `${WINDOWS_POLICIES_KEY}\\OpenWhispr`;
+const WINDOWS_POLICY_KEY = `${WINDOWS_POLICIES_KEY}\\Samma`;
 const READER_TIMEOUT_MS = 5000;
 
 function defaultDevicePolicy() {
@@ -199,7 +199,7 @@ function runRegistryTool(run, args) {
   return run(tool, [...args, "/reg:64"], { timeout: READER_TIMEOUT_MS, windowsHide: true });
 }
 
-// The Policies key every Windows install has lists the OpenWhispr key when
+// The Policies key every Windows install has lists the Samma key when
 // one is deployed. reg.exe exits 1 for any failure, a missing key among
 // them, so this asks the key that is always there: a query that fails means
 // reg.exe itself can't read (an AppLocker rule, a policy against registry
@@ -278,7 +278,7 @@ function parseRegistryExport(text) {
 // console output uses the OEM code page. Returns the key's device values by
 // name (null where unset), or null when no key is deployed.
 async function readRegistryWithPowerShell(run) {
-  const directory = await fs.promises.mkdtemp(path.join(os.tmpdir(), "openwhispr-policy-"));
+  const directory = await fs.promises.mkdtemp(path.join(os.tmpdir(), "samma-policy-"));
   const file = path.join(directory, "policy.json");
   const quote = (text) => `'${text.replaceAll("'", "''")}'`;
   const key = quote(WINDOWS_POLICY_KEY.replace(/^HKLM\\/, "HKLM:\\"));
@@ -324,7 +324,7 @@ async function readWindowsValues(run = execute) {
     return values;
   }
   if (!deployed) return {};
-  const directory = await fs.promises.mkdtemp(path.join(os.tmpdir(), "openwhispr-policy-"));
+  const directory = await fs.promises.mkdtemp(path.join(os.tmpdir(), "samma-policy-"));
   const file = path.join(directory, "policy.reg");
   try {
     await runRegistryTool(run, ["export", WINDOWS_POLICY_KEY, file, "/y"]);
@@ -396,7 +396,7 @@ function createManagedDevicePolicy({
   function watchPolicyDirectory() {
     if (platform !== "linux" && platform !== "darwin") return;
     const parent = platform === "linux" ? "/etc" : "/Library";
-    const name = platform === "linux" ? "openwhispr" : "Managed Preferences";
+    const name = platform === "linux" ? "samma" : "Managed Preferences";
     for (const directory of [parent, path.join(parent, name)]) {
       if (watchers.has(directory)) continue;
       try {

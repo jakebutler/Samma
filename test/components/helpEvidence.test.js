@@ -168,11 +168,11 @@ test("current tool evidence combines citations without retaining settings snapsh
   const evidence = extractHelpEvidence([
     {
       ...call({ kind: "product-help", facts: [{ key: "dictationKey", value: "F9" }] }),
-      name: "search_openwhispr_help",
+      name: "search_samma_help",
     },
     {
       ...call({ kind: "product-help", sources: [], settingsRead: true }),
-      name: "get_openwhispr_context",
+      name: "get_samma_context",
     },
   ]);
   assert.equal(evidence.sources.length, 1);
@@ -183,7 +183,7 @@ test("current tool evidence combines citations without retaining settings snapsh
     extractHelpEvidence([
       {
         ...call({ kind: "product-help", sources: [], settingsRead: true }),
-        name: "get_openwhispr_context",
+        name: "get_samma_context",
       },
     ]),
     null

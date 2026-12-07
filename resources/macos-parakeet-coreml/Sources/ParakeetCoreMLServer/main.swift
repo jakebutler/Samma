@@ -493,7 +493,7 @@ struct ParakeetCoreMLMain {
         sigInt.resume()
 
         // Accept loop on a dedicated blocking thread, dispatching each client to Swift concurrency.
-        let acceptQueue = DispatchQueue(label: "com.openwhispr.parakeet-coreml.accept")
+        let acceptQueue = DispatchQueue(label: "com.samma.parakeet-coreml.accept")
         await withCheckedContinuation { (_: CheckedContinuation<Void, Never>) in
             acceptQueue.async {
                 while true {

@@ -31,10 +31,10 @@ function loadModelManager() {
 
   try {
     const modelManager = require("../../src/helpers/modelManagerBridge.js").default;
-    // Pin modelsDir to the temp home. getCacheRoot() prefers OPENWHISPR_CACHE_ROOT,
+    // Pin modelsDir to the temp home. getCacheRoot() prefers SAMMA_CACHE_ROOT,
     // XDG_CACHE_HOME (linux) and USERPROFILE (win32) over the stubbed home, and
     // migrates model folders when they differ, so it must not run here (#3244).
-    modelManager.getModelsDir = () => path.join(electronHome, ".cache", "openwhispr", "models");
+    modelManager.getModelsDir = () => path.join(electronHome, ".cache", "samma", "models");
     return modelManager;
   } finally {
     Module._load = originalLoad;
@@ -73,7 +73,7 @@ test("getDraftDownloadUrl mirrors the main URL shape", () => {
 });
 
 test("resolveDraftPath returns the path only when a valid drafter file exists", async () => {
-  await withHome("openwhispr-draft-resolve-", async () => {
+  await withHome("samma-draft-resolve-", async () => {
     const mm = loadModelManager();
     mm.ensureInitialized();
     await fs.mkdir(mm.modelsDir, { recursive: true });
@@ -98,7 +98,7 @@ test("resolveDraftPath returns the path only when a valid drafter file exists", 
 });
 
 test("deleteModel removes the drafter alongside the main file, ignoring a missing drafter", async () => {
-  await withHome("openwhispr-draft-delete-", async () => {
+  await withHome("samma-draft-delete-", async () => {
     const mm = loadModelManager();
     mm.ensureInitialized();
     await fs.mkdir(mm.modelsDir, { recursive: true });

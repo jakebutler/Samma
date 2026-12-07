@@ -39,7 +39,7 @@ async function mount(t, { search = "?panel=true", focused = true, queued = [EVEN
     removeEventListener() {},
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-retired-toast-test-",
+    cachePrefix: "samma-retired-toast-test-",
     noExternal: ["react-i18next"],
     mockModules: {
       "react-i18next": `

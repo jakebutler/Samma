@@ -63,7 +63,7 @@ test("live registry IDs reach the Gemini setup message while managed models stay
     assert.equal(received[0].setup.model, "models/registry-google-live");
     assert.equal(streaming.currentModel, "registry-google-live");
     assert.equal(
-      streaming.buildSetupMessage({ mode: "openwhispr", model: "registry-google-live" }).setup
+      streaming.buildSetupMessage({ mode: "samma", model: "registry-google-live" }).setup
         .model,
       "models/gemini-3.5-transcribe-live"
     );
@@ -76,7 +76,7 @@ test("url: the two Live methods are auth-disjoint and pinned per mode", () => {
     "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=AI-KEY"
   );
   assert.equal(
-    buildGeminiLiveUrl({ mode: "openwhispr", token: "auth_tokens/abc" }),
+    buildGeminiLiveUrl({ mode: "samma", token: "auth_tokens/abc" }),
     "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained?access_token=auth_tokens/abc"
   );
 });
@@ -84,11 +84,11 @@ test("url: the two Live methods are auth-disjoint and pinned per mode", () => {
 test("setup: the custom dictionary always ships; a language only when chosen", () => {
   const streaming = new GeminiLiveStreaming();
 
-  assert.deepEqual(streaming.buildSetupMessage({ keyterms: ["OpenWhispr", " ", ""] }), {
+  assert.deepEqual(streaming.buildSetupMessage({ keyterms: ["Samma", " ", ""] }), {
     setup: {
       model: "models/gemini-3.5-transcribe-live",
       generationConfig: { responseModalities: ["TEXT"] },
-      inputAudioTranscription: { customVocabulary: ["OpenWhispr"] },
+      inputAudioTranscription: { customVocabulary: ["Samma"] },
     },
   });
 
@@ -121,7 +121,7 @@ test("connect resolves on setupComplete, not on socket open", async () => {
       // Frames from the token-fetch / handshake window are buffered, not sent.
       assert.equal(streaming.sendAudio(FRAME), false);
 
-      const connected = streaming.connect({ token: "t", mode: "byok", keyterms: ["OpenWhispr"] });
+      const connected = streaming.connect({ token: "t", mode: "byok", keyterms: ["Samma"] });
       await new Promise((resolve) => setTimeout(resolve, 30));
       assert.equal(streaming.isConnected, false, "open alone must not mark the session ready");
       assert.equal(streaming.sendAudio(FRAME), false);
@@ -129,7 +129,7 @@ test("connect resolves on setupComplete, not on socket open", async () => {
       await connected;
       assert.equal(streaming.isConnected, true);
       assert.deepEqual(received[0].setup.inputAudioTranscription, {
-        customVocabulary: ["OpenWhispr"],
+        customVocabulary: ["Samma"],
       });
     },
     (socket, message) => {
@@ -252,11 +252,11 @@ test("transcripts: partials replace, finals accumulate", async () => {
       assert.deepEqual(partials, ["The quick brown", "the quick brown fox"]);
       assert.deepEqual(finals, [
         "The quick brown fox.",
-        "The quick brown fox. OpenWhispr transcription test.",
+        "The quick brown fox. Samma transcription test.",
       ]);
       assert.equal(
         streaming.getFullTranscript(),
-        "The quick brown fox. OpenWhispr transcription test."
+        "The quick brown fox. Samma transcription test."
       );
     },
     (socket, message) => {
@@ -273,7 +273,7 @@ test("transcripts: partials replace, finals accumulate", async () => {
       );
       socket.send(
         JSON.stringify({
-          serverContent: { inputTranscription: { text: "OpenWhispr transcription test." } },
+          serverContent: { inputTranscription: { text: "Samma transcription test." } },
         })
       );
     }
@@ -558,7 +558,7 @@ test("errors: a spent managed token is re-minted once and the session survives",
     async ({ streaming, urls }) => {
       await streaming.connect({
         token: "auth_tokens/spent",
-        mode: "openwhispr",
+        mode: "samma",
         refreshToken: async () => "auth_tokens/fresh",
       });
       assert.equal(streaming.isConnected, true);

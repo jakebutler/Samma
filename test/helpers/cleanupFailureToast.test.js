@@ -27,7 +27,7 @@ async function recordCleanupFailureToast(t, { dictationWindow, failure = CLASSIF
   installBrowserGlobals(t);
   const container = installHookDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-cleanup-failure-toast-llm-",
+    cachePrefix: "samma-cleanup-failure-toast-llm-",
     mockModules: {
       "/ui/useToast": `
         export const useToast = () => ({
@@ -135,18 +135,18 @@ test("a signed-out Cloud cleanup notice says the fix is signing in", async (t) =
   const toastProps = await recordCleanupFailureToast(t, {
     dictationWindow: false,
     failure: {
-      message: "AI cleanup uses OpenWhispr Cloud, but you're signed out.",
+      message: "AI cleanup uses Samma Cloud, but you're signed out.",
       messageKey: "hooks.audioRecording.cleanupSignedOut",
       surface: "llm",
       settingsTarget: "llms",
-      setupKey: "signedOut\0openwhispr\0",
+      setupKey: "signedOut\0samma\0",
       pasted: true,
     },
   });
   assert.equal(toastProps.title, "Cleanup failed");
   assert.equal(
     toastProps.description,
-    "AI cleanup uses OpenWhispr Cloud, but you're signed out.\nOriginal dictation pasted without AI cleanup."
+    "AI cleanup uses Samma Cloud, but you're signed out.\nOriginal dictation pasted without AI cleanup."
   );
   assert.deepEqual(
     toastProps.actions.map(({ label }) => label),

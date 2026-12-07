@@ -100,7 +100,7 @@ for (const [boundary, nextScope] of [
     });
     const container = installHookDom(t);
     const vite = await createRendererServer(t, {
-      cachePrefix: "openwhispr-agent-chat-scope-test-",
+      cachePrefix: "samma-agent-chat-scope-test-",
       mockModules: SIGNED_OUT_AUTH_MOCK,
     });
     const service = (await vite.ssrLoadModule("/services/ReasoningService.ts")).default;
@@ -247,7 +247,7 @@ async function renderConversationList(t, electronAPI) {
   });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-conversation-list-scope-test-",
+    cachePrefix: "samma-conversation-list-scope-test-",
   });
   const store = await vite.ssrLoadModule("/stores/chatTurnStore.ts");
   const { default: ConversationList } = await vite.ssrLoadModule(
@@ -348,7 +348,7 @@ test("the agent window's chat switcher forgets the departed account's chats", as
       }),
   };
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-agent-modal-scope-test-",
+    cachePrefix: "samma-agent-modal-scope-test-",
     mockModules: MENU_MOCK,
   });
   const { AgentModal } = await vite.ssrLoadModule("/components/agent/AgentModal.tsx");

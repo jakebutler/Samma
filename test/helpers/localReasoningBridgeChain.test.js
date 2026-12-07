@@ -46,10 +46,10 @@ function loadChain() {
   try {
     const bridge = require("../../src/services/localReasoningBridge.js").default;
     const modelManager = require("../../src/helpers/modelManagerBridge.js").default;
-    // Pin modelsDir to the temp home. getCacheRoot() prefers OPENWHISPR_CACHE_ROOT,
+    // Pin modelsDir to the temp home. getCacheRoot() prefers SAMMA_CACHE_ROOT,
     // XDG_CACHE_HOME (linux) and USERPROFILE (win32) over the stubbed home, and
     // migrates model folders when they differ, so it must not run here (#3244).
-    modelManager.getModelsDir = () => path.join(electronHome, ".cache", "openwhispr", "models");
+    modelManager.getModelsDir = () => path.join(electronHome, ".cache", "samma", "models");
     return { bridge, modelManager };
   } finally {
     Module._load = originalLoad;
@@ -65,7 +65,7 @@ const ROOMY_MACHINE_BYTES = 48 * 1024 * 1024 * 1024;
 // Stands up the stub server plus a bridge whose model manager already
 // believes llama-server is running that model on the stub's port.
 async function setupChain(t, respond) {
-  const home = await fs.mkdtemp(path.join(os.tmpdir(), "openwhispr-local-chain-"));
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), "samma-local-chain-"));
   electronHome = home;
   t.after(() => fs.rm(home, { recursive: true, force: true }));
 

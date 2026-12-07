@@ -4,24 +4,24 @@ const { createRendererServer, installBrowserGlobals } = require("../lib/renderer
 
 async function loadModules(t) {
   const { window } = installBrowserGlobals(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-tone-style-test-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-tone-style-test-" });
   return {
     window,
     prompts: await vite.ssrLoadModule("/config/prompts.ts"),
     toneStyle: await vite.ssrLoadModule("/config/toneStyle.ts"),
     settings: await vite.ssrLoadModule("/stores/settingsStore.ts"),
-    openwhispr: (await vite.ssrLoadModule("/services/ai/inferenceProviders/openwhispr.ts"))
-      .openwhisprProvider,
+    samma: (await vite.ssrLoadModule("/services/ai/inferenceProviders/samma.ts"))
+      .sammaProvider,
   };
 }
 
 test("the cleanup prompt ends with the app's medium, the tone and its priority", async (t) => {
   const { prompts } = await loadModules(t);
-  const base = prompts.getCleanupSystemPrompt(null, ["OpenWhispr"], "en", "en");
+  const base = prompts.getCleanupSystemPrompt(null, ["Samma"], "en", "en");
 
-  assert.equal(prompts.getCleanupSystemPrompt(null, ["OpenWhispr"], "en", "en", null), base);
+  assert.equal(prompts.getCleanupSystemPrompt(null, ["Samma"], "en", "en", null), base);
 
-  const email = prompts.getCleanupSystemPrompt(null, ["OpenWhispr"], "en", "en", {
+  const email = prompts.getCleanupSystemPrompt(null, ["Samma"], "en", "en", {
     appCategory: "email",
     tone: "excited",
   });
@@ -45,15 +45,15 @@ test("a custom cleanup prompt takes no tone", async (t) => {
   const { prompts, settings } = await loadModules(t);
   settings.useSettingsStore.getState().setCustomPrompt("cleanup", "Keep my exact words.");
 
-  const toned = prompts.getCleanupSystemPrompt(null, ["OpenWhispr"], "en", "en", {
+  const toned = prompts.getCleanupSystemPrompt(null, ["Samma"], "en", "en", {
     appCategory: "email",
     tone: "formal",
   });
-  assert.equal(toned, prompts.getCleanupSystemPrompt(null, ["OpenWhispr"], "en", "en"));
+  assert.equal(toned, prompts.getCleanupSystemPrompt(null, ["Samma"], "en", "en"));
   assert.ok(toned.startsWith("Keep my exact words."));
 });
 
-// openwhispr-api's lib/prompts.ts TONE_INSTRUCTIONS, which Cloud cleanup
+// samma-api's lib/prompts.ts TONE_INSTRUCTIONS, which Cloud cleanup
 // appends for the same tone: BYOK and local cleanup must send the same words.
 const SERVER_TONE_SENTENCES = {
   formal:
@@ -78,7 +78,7 @@ test("local cleanup sends the server's exact tone sentences", async (t) => {
 });
 
 test("Cloud cleanup sends the tone and category only for a toned dictation", async (t) => {
-  const { window, openwhispr } = await loadModules(t);
+  const { window, samma } = await loadModules(t);
   const requests = [];
   window.electronAPI.cloudReason = async (_text, options) => {
     requests.push(options);
@@ -90,7 +90,7 @@ test("Cloud cleanup sends the tone and category only for a toned dictation", asy
     getUiLanguage: () => "en",
   };
   const call = (config) =>
-    openwhispr.call({ text: "hey", model: "", agentName: null, config, ctx });
+    samma.call({ text: "hey", model: "", agentName: null, config, ctx });
 
   await call({
     inferenceScope: "dictationCleanup",

@@ -56,7 +56,7 @@ export interface FileTranscriptionConfig {
   whisperModel: string;
   parakeetModel: string;
   cohereModel: string;
-  isOpenWhisprCloud: boolean;
+  isSammaCloud: boolean;
   getApiKey: () => string;
   cloudTranscriptionProvider: string;
   cloudTranscriptionBaseUrl: string;
@@ -163,7 +163,7 @@ export async function transcribeFile(
     durationSeconds?: number;
   } = {}
 ): Promise<FileTranscriptionResult> {
-  // Managed enterprise STT outranks every personal lane, OpenWhispr Cloud and
+  // Managed enterprise STT outranks every personal lane, Samma Cloud and
   // local included: under managed_required no audio may leave the tenant.
   const refresh = refreshEnterpriseIdentityForUse();
   if (refresh) await refresh;
@@ -178,7 +178,7 @@ export async function transcribeFile(
     };
   }
 
-  if (!managed && cfg.isOpenWhisprCloud) {
+  if (!managed && cfg.isSammaCloud) {
     return withSessionRefresh(async () => {
       signal?.throwIfAborted();
       const r = await window.electronAPI.transcribeAudioFileCloud!(filePath, opts);
@@ -263,7 +263,7 @@ export function shouldUseByokDiarize(
   return (
     diarizationEnabled &&
     !cfg.useLocalWhisper &&
-    !cfg.isOpenWhisprCloud &&
+    !cfg.isSammaCloud &&
     cfg.transcriptionMode !== "self-hosted" &&
     (cfg.cloudTranscriptionProvider === "openai" ||
       cfg.cloudTranscriptionProvider === "mistral" ||

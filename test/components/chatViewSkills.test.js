@@ -92,7 +92,7 @@ async function renderChatView(t, skillRequest = null) {
   globalThis.__sends = [];
   const { createRoot } = require("react-dom/client");
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-chat-view-skills-test-",
+    cachePrefix: "samma-chat-view-skills-test-",
     noExternal: ["react-i18next"],
     mockModules: MOCKS,
   });
@@ -349,7 +349,7 @@ test("Draft with assistant sends once under React's development double mount", a
   const { createRoot } = require("react-dom/client");
   const mockModules = MOCKS;
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-chat-view-skills-strict-test-",
+    cachePrefix: "samma-chat-view-skills-strict-test-",
     noExternal: ["react-i18next"],
     mockModules,
   });

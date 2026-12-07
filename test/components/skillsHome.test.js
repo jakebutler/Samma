@@ -355,14 +355,14 @@ test("the gear opens Manage and the Add menu offers Create skill and Upload skil
 });
 
 test("the screens' size cap is the library's", async (t) => {
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-skill-copy-test-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-skill-copy-test-" });
   const { MAX_SKILL_BYTES } = await vite.ssrLoadModule("/components/skills/skillCopy.ts");
 
   assert.equal(MAX_SKILL_BYTES, SKILL_LIMITS.maxBytes);
 });
 
 test("the recommended skills are the ones the app ships", async (t) => {
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-skill-copy-test-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-skill-copy-test-" });
   const { RECOMMENDED_SKILL_IDS } = await vite.ssrLoadModule("/components/skills/skillCopy.ts");
 
   assert.deepEqual([...RECOMMENDED_SKILL_IDS].sort(), fs.readdirSync(RECOMMENDED_DIR).sort());

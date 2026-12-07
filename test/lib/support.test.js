@@ -15,8 +15,8 @@ test("engines name public providers and models but never private endpoints", asy
     "providers · openai · gpt-4o-mini-transcribe"
   );
   assert.equal(
-    describeEngine({ mode: "openwhispr", provider: "openwhispr", model: "" }),
-    "openwhispr"
+    describeEngine({ mode: "samma", provider: "samma", model: "" }),
+    "samma"
   );
   for (const mode of ["self-hosted", "enterprise"]) {
     assert.equal(describeEngine({ mode, provider: "acme-internal", model: "secret-model" }), mode);
@@ -48,7 +48,7 @@ test("the GitHub issue form opens with version and OS filled in", async () => {
   const { githubIssueUrl } = await load();
 
   const url = new URL(githubIssueUrl({ appVersion: "1.12.3", os: "macOS 26.1 (arm64)" }));
-  assert.equal(url.origin + url.pathname, "https://github.com/OpenWhispr/openwhispr/issues/new");
+  assert.equal(url.origin + url.pathname, "https://github.com/Samma/samma/issues/new");
   assert.equal(url.searchParams.get("template"), "bug_report.yml");
   assert.equal(url.searchParams.get("version"), "1.12.3");
   assert.equal(url.searchParams.get("os"), "macOS 26.1 (arm64)");

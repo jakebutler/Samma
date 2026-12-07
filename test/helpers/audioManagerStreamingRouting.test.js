@@ -4,7 +4,7 @@ const { loadAudioManager } = require("./harness/audioManager");
 
 async function loadManager(t) {
   const { createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-streaming-routing-test-",
+    cachePrefix: "samma-streaming-routing-test-",
     settingsKey: "__streamingRoutingSettings",
   });
   return createManager();
@@ -110,10 +110,10 @@ test("Gemini streaming needs a streaming model, plus a key (byok) or an account 
   gemini({ geminiApiKey: "" });
   assert.equal(manager.shouldUseStreaming(), false);
 
-  gemini({ cloudTranscriptionMode: "openwhispr", isSignedIn: true });
+  gemini({ cloudTranscriptionMode: "samma", isSignedIn: true });
   assert.equal(manager.shouldUseStreaming(), true);
 
-  gemini({ cloudTranscriptionMode: "openwhispr", isSignedIn: false });
+  gemini({ cloudTranscriptionMode: "samma", isSignedIn: false });
   assert.equal(manager.shouldUseStreaming(), false);
 
   // The batch Gemini model on the same provider stays on HTTP.
@@ -147,12 +147,12 @@ test("deepgram/assemblyai byok stream on the key alone, never on the batch path"
   }
 });
 
-test("managed OpenWhispr Cloud still respects its batch configuration", async (t) => {
+test("managed Samma Cloud still respects its batch configuration", async (t) => {
   const manager = await loadManager(t);
   manager.sttConfig = { dictation: { mode: "batch" } };
   setSettings({
-    transcriptionMode: "openwhispr",
-    cloudTranscriptionMode: "openwhispr",
+    transcriptionMode: "samma",
+    cloudTranscriptionMode: "samma",
   });
 
   assert.equal(manager.shouldUseStreaming(), false);
@@ -161,9 +161,9 @@ test("managed OpenWhispr Cloud still respects its batch configuration", async (t
 test("after Cloud onboarding, dictation follows the server's streaming configuration", async (t) => {
   const manager = await loadManager(t);
   setSettings({
-    transcriptionMode: "openwhispr",
-    cloudTranscriptionMode: "openwhispr",
-    cloudTranscriptionProvider: "openwhispr",
+    transcriptionMode: "samma",
+    cloudTranscriptionMode: "samma",
+    cloudTranscriptionProvider: "samma",
     cloudTranscriptionModel: "gpt-4o-mini-transcribe",
   });
 
@@ -209,7 +209,7 @@ test("new BYOK streaming models never override managed cloud routing", async (t)
       provider === "openai" ? "openai-realtime" : "gemini"
     );
     setSettings({
-      cloudTranscriptionMode: "openwhispr",
+      cloudTranscriptionMode: "samma",
       cloudTranscriptionProvider: provider,
       cloudTranscriptionModel: `${provider}-future-live`,
     });
@@ -243,7 +243,7 @@ test("managed Orukeet rollout overrides stale personal provider and model withou
   const manager = await loadManager(t);
   manager.sttConfig = { dictation: { mode: "streaming" }, streamingProvider: "orukeet" };
   setSettings({
-    cloudTranscriptionMode: "openwhispr",
+    cloudTranscriptionMode: "samma",
     cloudTranscriptionProvider: "gemini",
     cloudTranscriptionModel: "gemini-3.5-transcribe",
   });
@@ -255,13 +255,13 @@ test("managed Orukeet rollout overrides stale personal provider and model withou
     return { success: true };
   };
   await manager.warmupStreamingConnection();
-  assert.equal(calls[0].mode, "openwhispr");
+  assert.equal(calls[0].mode, "samma");
   assert.equal(calls[0].provider, "orukeet");
   assert.equal(calls[0].model, "orukeet-v0.1.0");
   assert.equal(calls[0].baseUrl, undefined);
-  setSettings({ cloudTranscriptionMode: "openwhispr", isSignedIn: false });
+  setSettings({ cloudTranscriptionMode: "samma", isSignedIn: false });
   assert.equal(manager.shouldUseStreaming(), false);
-  setSettings({ cloudTranscriptionMode: "openwhispr" });
+  setSettings({ cloudTranscriptionMode: "samma" });
   manager.sttConfig.dictation.mode = "batch";
   assert.equal(manager.shouldUseStreaming(), false);
   setSettings({ cloudTranscriptionMode: "byok" });
@@ -270,7 +270,7 @@ test("managed Orukeet rollout overrides stale personal provider and model withou
 
 const orukeetConfig = { dictation: { mode: "streaming" }, streamingProvider: "orukeet" };
 const managedSettings = (overrides) =>
-  setSettings({ cloudTranscriptionMode: "openwhispr", isSignedIn: true, ...overrides });
+  setSettings({ cloudTranscriptionMode: "samma", isSignedIn: true, ...overrides });
 
 test("managed Orukeet only streams languages the model covers", async (t) => {
   const manager = await loadManager(t);
@@ -334,7 +334,7 @@ test("a refused managed Orukeet session starts a batch recording instead of fail
 
 test("the weekly word quota on a managed Orukeet start opens the upgrade prompt", async (t) => {
   const { createManager, window } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-streaming-routing-test-",
+    cachePrefix: "samma-streaming-routing-test-",
     settingsKey: "__streamingRoutingSettings",
   });
   const manager = createManager();
@@ -416,7 +416,7 @@ test("a cloud upload reports why it was batch instead of the managed Orukeet str
   };
   const upload = () =>
     manager
-      .processWithOpenWhisprCloud(new Blob([new Uint8Array(16)], { type: "audio/webm" }))
+      .processWithSammaCloud(new Blob([new Uint8Array(16)], { type: "audio/webm" }))
       .catch((error) => {
         if (error.message !== "stop here") throw error;
       });
@@ -431,7 +431,7 @@ test("a cloud upload reports why it was batch instead of the managed Orukeet str
   await upload();
   // The stream came up but produced no final; the stop path names that itself.
   await manager
-    .processWithOpenWhisprCloud(new Blob([new Uint8Array(16)]), {
+    .processWithSammaCloud(new Blob([new Uint8Array(16)]), {
       streamingFallbackReason: "stream_no_final",
     })
     .catch((error) => {
@@ -456,10 +456,10 @@ async function loadCloudPipeline(
   { translationRequested, useCleanupModel, cleanupCloudMode, preferredLanguage = "en" }
 ) {
   const { createManager, window } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-fallback-cleanup-",
+    cachePrefix: "samma-fallback-cleanup-",
     settingsKey: "__fallbackCleanupSettings",
     settings: {
-      cloudTranscriptionMode: "openwhispr",
+      cloudTranscriptionMode: "samma",
       isSignedIn: true,
       useCleanupModel,
       cleanupCloudMode,
@@ -472,8 +472,8 @@ async function loadCloudPipeline(
       "/stores/settingsStore": `
         export const getSettings = () => globalThis.__fallbackCleanupSettings;
         export const getEffectiveCleanupModel = () => "cleanup-model";
-        export const selectResolvedLLMConfig = () => ({ model: "cleanup-model", provider: "openwhispr" });
-        export const isCloudCleanupMode = () => globalThis.__fallbackCleanupSettings.cleanupCloudMode === "openwhispr";
+        export const selectResolvedLLMConfig = () => ({ model: "cleanup-model", provider: "samma" });
+        export const isCloudCleanupMode = () => globalThis.__fallbackCleanupSettings.cleanupCloudMode === "samma";
         export const isCloudDictationAgentMode = () => false;
         export const isCloudTranslationMode = () => true;
       `,
@@ -487,7 +487,7 @@ async function loadCloudPipeline(
       `,
       "/dictationTranslationInference": `
         export const resolveDictationTranslationInference = () => ({
-          reachable: true, model: "translation-model", config: { provider: "openwhispr" }
+          reachable: true, model: "translation-model", config: { provider: "samma" }
         });
       `,
     },
@@ -518,19 +518,19 @@ for (const { name, translationRequested, useCleanupModel, cleanupCloudMode } of 
     name: "cloud cleanup",
     translationRequested: false,
     useCleanupModel: true,
-    cleanupCloudMode: "openwhispr",
+    cleanupCloudMode: "samma",
   },
   {
     name: "cloud translation cleanup",
     translationRequested: true,
     useCleanupModel: true,
-    cleanupCloudMode: "openwhispr",
+    cleanupCloudMode: "samma",
   },
   {
     name: "cloud translation without cleanup",
     translationRequested: true,
     useCleanupModel: false,
-    cleanupCloudMode: "openwhispr",
+    cleanupCloudMode: "samma",
   },
   {
     name: "cloud translation with BYOK cleanup",
@@ -555,7 +555,7 @@ for (const { name, translationRequested, useCleanupModel, cleanupCloudMode } of 
       cleanupRequests.push(opts);
       return { success: true, text: "clean transcript" };
     };
-    const combinedLog = useCleanupModel && cleanupCloudMode === "openwhispr";
+    const combinedLog = useCleanupModel && cleanupCloudMode === "samma";
     for (const reason of [
       "feature_disabled",
       "rate_limited",
@@ -564,7 +564,7 @@ for (const { name, translationRequested, useCleanupModel, cleanupCloudMode } of 
       "stream_no_final",
       undefined,
     ]) {
-      const result = await manager.processWithOpenWhisprCloud(new Blob([new Uint8Array(16)]), {
+      const result = await manager.processWithSammaCloud(new Blob([new Uint8Array(16)]), {
         streamingFallbackReason: reason,
       });
       assert.equal(
@@ -591,7 +591,7 @@ test("the language fallback upload declares auto, never the detected language", 
   const { manager, window } = await loadCloudPipeline(t, {
     translationRequested: false,
     useCleanupModel: false,
-    cleanupCloudMode: "openwhispr",
+    cleanupCloudMode: "samma",
     preferredLanguage: "auto",
   });
   const captured = [];
@@ -599,7 +599,7 @@ test("the language fallback upload declares auto, never the detected language", 
     captured.push(opts);
     return { success: true, text: "日本語のテキスト", sttProvider: "openai" };
   };
-  const result = await manager.processWithOpenWhisprCloud(new Blob([new Uint8Array(100)]), {
+  const result = await manager.processWithSammaCloud(new Blob([new Uint8Array(100)]), {
     streamingFallbackReason: "language_detected_unsupported",
     detectedLanguageFields: JA_DETECTION,
   });
@@ -616,7 +616,7 @@ test("a voice assistant upload writes its own log, since no cleanup call does", 
   const { manager, window } = await loadCloudPipeline(t, {
     translationRequested: false,
     useCleanupModel: true,
-    cleanupCloudMode: "openwhispr",
+    cleanupCloudMode: "samma",
     preferredLanguage: "auto",
   });
   const agentCommands = [];
@@ -638,7 +638,7 @@ test("a voice assistant upload writes its own log, since no cleanup call does", 
     reasonCalls.push(args);
     return { success: true, text: "" };
   };
-  await manager.processWithOpenWhisprCloud(new Blob([new Uint8Array(16)]), {
+  await manager.processWithSammaCloud(new Blob([new Uint8Array(16)]), {
     streamingFallbackReason: "language_detected_unsupported",
     detectedLanguageFields: JA_DETECTION,
   });
@@ -653,7 +653,7 @@ for (const translationRequested of [false, true]) {
     const { manager, window } = await loadCloudPipeline(t, {
       translationRequested,
       useCleanupModel: true,
-      cleanupCloudMode: "openwhispr",
+      cleanupCloudMode: "samma",
       preferredLanguage: "auto",
     });
     const reasonOpts = [];
@@ -666,7 +666,7 @@ for (const translationRequested of [false, true]) {
       reasonOpts.push(opts);
       return { success: true, text: "日本語。" };
     };
-    await manager.processWithOpenWhisprCloud(new Blob([new Uint8Array(100)]), {
+    await manager.processWithSammaCloud(new Blob([new Uint8Array(100)]), {
       streamingFallbackReason: "language_detected_unsupported",
       detectedLanguageFields: JA_DETECTION,
     });
@@ -705,7 +705,7 @@ test("combined-pipeline config expires after 30 seconds even when language routi
 test("an enrolled English dictation leaves the managed stream and requests Fourier on the normal cloud upload", async (t) => {
   const { manager, window } = await loadCloudPipeline(t, {
     preferredLanguage: "en",
-    cloudTranscriptionMode: "openwhispr",
+    cloudTranscriptionMode: "samma",
     isSignedIn: true,
     useCleanupModel: false,
   });
@@ -717,7 +717,7 @@ test("an enrolled English dictation leaves the managed stream and requests Fouri
     optionalBatchModels: [{ id: "oruk-fourier-2b", languages: ["en"] }],
   });
   const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-  const storage = { getItem: (key) => (key === "openwhispr:fourier-english:a" ? "1" : null) };
+  const storage = { getItem: (key) => (key === "samma:fourier-english:a" ? "1" : null) };
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage });
   t.after(() => {
     if (previous) Object.defineProperty(globalThis, "localStorage", previous);
@@ -731,10 +731,10 @@ test("an enrolled English dictation leaves the managed stream and requests Fouri
     received.push(opts);
     return { success: true, text: "Hello", sttProvider: "fourier" };
   };
-  await manager.processWithOpenWhisprCloud(new Blob([new Uint8Array(32)]));
+  await manager.processWithSammaCloud(new Blob([new Uint8Array(32)]));
   assert.equal(received[0].fourierAccount, "a");
   manager.getWhisperPrompt = () => "Kisfeld";
-  await manager.processWithOpenWhisprCloud(new Blob([new Uint8Array(32)]));
+  await manager.processWithSammaCloud(new Blob([new Uint8Array(32)]));
   assert.equal(received[1].fourierAccount, undefined);
   assert.equal(received[1].prompt, "Kisfeld");
 
@@ -745,6 +745,6 @@ test("an enrolled English dictation leaves the managed stream and requests Fouri
     workspace: ["Kisfeld"],
   };
   t.after(() => delete globalThis.__fallbackCleanupSettings?.sharedDictionaryHints);
-  await manager.processWithOpenWhisprCloud(new Blob([new Uint8Array(32)]));
+  await manager.processWithSammaCloud(new Blob([new Uint8Array(32)]));
   assert.equal(received[2].fourierAccount, undefined);
 });

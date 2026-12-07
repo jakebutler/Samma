@@ -69,7 +69,7 @@ async function mountCard(
   const container = installInteractiveDom(t);
   const { createRoot } = require("react-dom/client");
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-skill-approval-card-test-",
+    cachePrefix: "samma-skill-approval-card-test-",
     noExternal: ["react-i18next"],
     mockModules: SKILLS_MOCKS,
   });
@@ -614,7 +614,7 @@ async function mountSummary(t, record, { undoResult = { ok: true }, openSkill } 
   const container = installInteractiveDom(t);
   const { createRoot } = require("react-dom/client");
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-skill-card-summary-test-",
+    cachePrefix: "samma-skill-card-summary-test-",
     noExternal: ["react-i18next"],
     mockModules: SKILLS_MOCKS,
   });

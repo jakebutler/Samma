@@ -26,7 +26,7 @@ const STREAMING_SETTINGS = {
 
 async function load(t, settings = LOCAL_SETTINGS) {
   return loadAudioManager(t, {
-    cachePrefix: "openwhispr-dictation-fact-test-",
+    cachePrefix: "samma-dictation-fact-test-",
     settingsKey: "__dictationFactSettings",
     settings,
   });

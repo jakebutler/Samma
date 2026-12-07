@@ -6,13 +6,13 @@ const { createRendererServer, installBrowserGlobals } = require("../lib/renderer
 
 async function load(t) {
   installBrowserGlobals(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-billing-ui-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-billing-ui-" });
   return vite.ssrLoadModule("/components/settings/billing/BillingUi.tsx");
 }
 
 async function loadTones(t) {
   installBrowserGlobals(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-billing-tones-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-billing-tones-" });
   return vite.ssrLoadModule("/components/settings/billing/billingTones.ts");
 }
 

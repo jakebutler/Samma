@@ -8,7 +8,7 @@ const Module = require("node:module");
 const handlersModulePath = require.resolve("../../src/helpers/ipcHandlers");
 const originalLoad = Module._load;
 const handlers = new Map();
-const importDir = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-dragon-ipc-"));
+const importDir = fs.mkdtempSync(path.join(os.tmpdir(), "samma-dragon-ipc-"));
 
 const txtPath = path.join(importDir, "dragon-words.txt");
 fs.writeFileSync(

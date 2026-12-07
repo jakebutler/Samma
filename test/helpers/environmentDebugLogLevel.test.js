@@ -10,7 +10,7 @@ const { deferred } = require("./harness/deferred");
 // The real parser, taken before any test stubs dotenv's loader
 const { parse: parseDotenv } = require("dotenv");
 
-const ENV_KEYS = ["OPENWHISPR_LOG_LEVEL", "DICTATION_KEY", "ACTIVATION_MODE"];
+const ENV_KEYS = ["SAMMA_LOG_LEVEL", "DICTATION_KEY", "ACTIVATION_MODE"];
 
 function snapshotEnvironment() {
   return new Map(
@@ -87,7 +87,7 @@ function installDotenvStub(t, userDataEnvPath) {
 }
 
 function setup(t) {
-  const userDataDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-debug-log-level-"));
+  const userDataDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "samma-debug-log-level-"));
   const environmentSnapshot = snapshotEnvironment();
   const originalResourcesPath = process.resourcesPath;
   process.resourcesPath = userDataDirectory;
@@ -144,12 +144,12 @@ test("debug logging enabled in Settings survives a settings save and the next la
   fs.writeFileSync(
     envPath,
     [
-      "# OpenWhispr Environment Variables",
+      "# Samma Environment Variables",
       "DICTATION_KEY=Fn",
       "ACTIVATION_MODE=tap",
       "",
       "# Debug logging setting",
-      "OPENWHISPR_LOG_LEVEL=debug",
+      "SAMMA_LOG_LEVEL=debug",
     ].join("\n")
   );
 
@@ -161,12 +161,12 @@ test("debug logging enabled in Settings survives a settings save and the next la
 
   const saved = parseDotenv(fs.readFileSync(envPath, "utf8"));
   assert.equal(saved.ACTIVATION_MODE, "push");
-  assert.equal(saved.OPENWHISPR_LOG_LEVEL, "debug");
+  assert.equal(saved.SAMMA_LOG_LEVEL, "debug");
 
   // Next launch: a fresh process reads the level back from .env
   for (const name of ENV_KEYS) delete process.env[name];
   new EnvironmentManager();
-  assert.equal(process.env.OPENWHISPR_LOG_LEVEL, "debug");
+  assert.equal(process.env.SAMMA_LOG_LEVEL, "debug");
 });
 
 test("debug logging turned off persists as info; never enabled writes no line", async (t) => {
@@ -177,13 +177,13 @@ test("debug logging turned off persists as info; never enabled writes no line", 
   const saves = trackSaves(environmentManager);
   environmentManager.saveActivationMode("push");
   await saves.last;
-  assert.doesNotMatch(fs.readFileSync(envPath, "utf8"), /OPENWHISPR_LOG_LEVEL/);
+  assert.doesNotMatch(fs.readFileSync(envPath, "utf8"), /SAMMA_LOG_LEVEL/);
 
   // set-debug-logging(false) sets the session value to info
-  process.env.OPENWHISPR_LOG_LEVEL = "info";
+  process.env.SAMMA_LOG_LEVEL = "info";
   environmentManager.saveActivationMode("tap");
   await saves.last;
-  assert.equal(parseDotenv(fs.readFileSync(envPath, "utf8")).OPENWHISPR_LOG_LEVEL, "info");
+  assert.equal(parseDotenv(fs.readFileSync(envPath, "utf8")).SAMMA_LOG_LEVEL, "info");
 });
 
 test("the debug toggle creates a missing settings file", async (t) => {
@@ -191,7 +191,7 @@ test("the debug toggle creates a missing settings file", async (t) => {
   const notifications = [];
   const toggleDebugLogging = loadDebugLoggingHandler(new EnvironmentManager(), envPath, () => {
     notifications.push({
-      savedLevel: parseDotenv(fs.readFileSync(envPath, "utf8")).OPENWHISPR_LOG_LEVEL,
+      savedLevel: parseDotenv(fs.readFileSync(envPath, "utf8")).SAMMA_LOG_LEVEL,
       loggerLevel: require("../../src/helpers/debugLogger").getLevel(),
     });
   });
@@ -200,12 +200,12 @@ test("the debug toggle creates a missing settings file", async (t) => {
 
   assert.equal(result.success, true);
   assert.deepEqual(notifications, [{ savedLevel: "debug", loggerLevel: "debug" }]);
-  assert.equal(parseDotenv(fs.readFileSync(envPath, "utf8")).OPENWHISPR_LOG_LEVEL, "debug");
+  assert.equal(parseDotenv(fs.readFileSync(envPath, "utf8")).SAMMA_LOG_LEVEL, "debug");
 });
 
 test("a failed debug save reports failure and the next toggle can still persist", async (t) => {
   const { EnvironmentManager, envPath } = setup(t);
-  process.env.OPENWHISPR_LOG_LEVEL = "info";
+  process.env.SAMMA_LOG_LEVEL = "info";
   const environmentManager = new EnvironmentManager();
   const notifications = [];
   const toggleDebugLogging = loadDebugLoggingHandler(environmentManager, envPath, () => {
@@ -228,19 +228,19 @@ test("a failed debug save reports failure and the next toggle can still persist"
   assert.equal(fs.existsSync(envPath), false);
 
   await environmentManager.saveAllKeysToEnvFile();
-  assert.equal(parseDotenv(fs.readFileSync(envPath, "utf8")).OPENWHISPR_LOG_LEVEL, "info");
+  assert.equal(parseDotenv(fs.readFileSync(envPath, "utf8")).SAMMA_LOG_LEVEL, "info");
 
   const retried = await toggleDebugLogging(null, false);
   assert.equal(retried.success, true);
   assert.deepEqual(notifications, ["info"]);
-  assert.equal(parseDotenv(fs.readFileSync(envPath, "utf8")).OPENWHISPR_LOG_LEVEL, "info");
+  assert.equal(parseDotenv(fs.readFileSync(envPath, "utf8")).SAMMA_LOG_LEVEL, "info");
 });
 
 for (const enabled of [false, true]) {
   test(`turning debug logging ${enabled ? "on" : "off"} preserves unrelated environment lines`, async (t) => {
     const { EnvironmentManager, envPath } = setup(t);
-    const originalContent = "# Custom settings\nOPENWHISPR_CACHE_ROOT=/custom/models\n\n";
-    fs.writeFileSync(envPath, originalContent + "OPENWHISPR_LOG_LEVEL=debug\n");
+    const originalContent = "# Custom settings\nSAMMA_CACHE_ROOT=/custom/models\n\n";
+    fs.writeFileSync(envPath, originalContent + "SAMMA_LOG_LEVEL=debug\n");
     // Keep the custom setting on disk without importing it into the test process.
     const environmentManager = Object.create(EnvironmentManager.prototype);
     const toggleDebugLogging = loadDebugLoggingHandler(environmentManager, envPath);
@@ -250,13 +250,13 @@ for (const enabled of [false, true]) {
     assert.equal(result.success, true);
     assert.equal(
       fs.readFileSync(envPath, "utf8"),
-      originalContent + `OPENWHISPR_LOG_LEVEL=${enabled ? "debug" : "info"}\n`
+      originalContent + `SAMMA_LOG_LEVEL=${enabled ? "debug" : "info"}\n`
     );
   });
 
   test(`turning debug logging ${enabled ? "on" : "off"} survives an in-flight settings save`, async (t) => {
     const { EnvironmentManager, envPath } = setup(t);
-    fs.writeFileSync(envPath, `OPENWHISPR_LOG_LEVEL=${enabled ? "info" : "debug"}\n`);
+    fs.writeFileSync(envPath, `SAMMA_LOG_LEVEL=${enabled ? "info" : "debug"}\n`);
     const environmentManager = new EnvironmentManager();
     const toggleDebugLogging = loadDebugLoggingHandler(environmentManager, envPath);
     const writeStarted = deferred();
@@ -292,12 +292,12 @@ for (const enabled of [false, true]) {
     assert.equal(result.success, true);
     assert.equal(result.enabled, enabled);
     const saved = parseDotenv(fs.readFileSync(envPath, "utf8"));
-    assert.equal(saved.OPENWHISPR_LOG_LEVEL, enabled ? "debug" : "info");
+    assert.equal(saved.SAMMA_LOG_LEVEL, enabled ? "debug" : "info");
     assert.equal(saved.ACTIVATION_MODE, "push");
     assert.equal(settledBeforeWrite, false, "success must wait for queued persistence");
 
     for (const name of ENV_KEYS) delete process.env[name];
     new EnvironmentManager();
-    assert.equal(process.env.OPENWHISPR_LOG_LEVEL, enabled ? "debug" : "info");
+    assert.equal(process.env.SAMMA_LOG_LEVEL, enabled ? "debug" : "info");
   });
 }

@@ -38,7 +38,7 @@ async function mountNudge(t, { settings = {}, prompted = true } = {}) {
   globalThis.__cloudNudgeToasts = { toasts };
   t.after(() => delete globalThis.__cloudNudgeToasts);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-cloud-nudge-",
+    cachePrefix: "samma-cloud-nudge-",
     noExternal: ["react-i18next"],
     mockModules: {
       "react-i18next": `
@@ -139,9 +139,9 @@ test("dictation already on Cloud, or a policy that forbids it, gets no nudge", a
   await t.test("already on Cloud", async (t) => {
     const nudge = await mountNudge(t, {
       settings: {
-        transcriptionMode: "openwhispr",
-        cloudTranscriptionMode: "openwhispr",
-        cloudTranscriptionProvider: "openwhispr",
+        transcriptionMode: "samma",
+        cloudTranscriptionMode: "samma",
+        cloudTranscriptionProvider: "samma",
       },
     });
     await nudge.settlePolicy();
@@ -172,7 +172,7 @@ test("dictation already on Cloud, or a policy that forbids it, gets no nudge", a
     await nudge.signIn();
     await nudge.settlePolicy(
       "managed",
-      managedPolicy({ transcription: { allowedModes: ["openwhispr"] } })
+      managedPolicy({ transcription: { allowedModes: ["samma"] } })
     );
 
     assert.deepEqual(nudge.toasts, []);

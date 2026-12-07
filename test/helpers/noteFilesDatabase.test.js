@@ -37,7 +37,7 @@ try {
 }
 
 function setup(t) {
-  userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-note-files-db-"));
+  userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "samma-note-files-db-"));
   const basePath = path.join(userDataDir, "notes");
   t.after(() => fs.rmSync(userDataDir, { recursive: true, force: true }));
   let db;

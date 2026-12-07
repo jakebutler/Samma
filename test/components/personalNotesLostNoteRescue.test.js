@@ -168,8 +168,8 @@ async function mountView(t, { stored = null, accountId = OWNER, recording = fals
   const container = installHostDom(t);
   const vite = await createRendererServer(t, {
     cachePrefix: recording
-      ? "openwhispr-personal-notes-lost-recording-note-"
-      : "openwhispr-personal-notes-lost-note-",
+      ? "samma-personal-notes-lost-recording-note-"
+      : "samma-personal-notes-lost-note-",
     mockModules: recording ? { ...MOCKS, "/stores/meetingRecordingStore": RECORDING_STORE } : MOCKS,
   });
   const { default: PersonalNotesView } = await vite.ssrLoadModule(

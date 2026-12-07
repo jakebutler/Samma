@@ -142,7 +142,7 @@ async function mountWindow(t, { platform } = {}) {
   globalThis.requestAnimationFrame = (callback) => setTimeout(() => callback(Date.now()), 0);
   globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-agent-window-cards-",
+    cachePrefix: "samma-agent-window-cards-",
     mockModules: MOCKS,
   });
   const interactions = await vite.ssrLoadModule("/stores/agentInteractionStore.ts");

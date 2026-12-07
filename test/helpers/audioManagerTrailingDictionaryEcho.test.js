@@ -26,7 +26,7 @@ function respondWith(t, text) {
 
 test("OpenAI-compatible transcription drops a dictionary list recited after the speech", async (t) => {
   const { setSettings, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-trailing-dictionary-echo-test-",
+    cachePrefix: "samma-trailing-dictionary-echo-test-",
     settingsKey: "__trailingDictionaryEchoSettings",
   });
   // The prompt is built by the real getCustomDictionaryPrompt/getWhisperPrompt
@@ -55,9 +55,9 @@ test("OpenAI-compatible transcription drops a dictionary list recited after the 
   };
 
   await t.test("the recited tail is removed from text and rawText", async () => {
-    respondWith(t, "Appreciate the time. Thanks, all. Thanks, you. OpenWhispr, n8n.");
+    respondWith(t, "Appreciate the time. Thanks, all. Thanks, you. Samma, n8n.");
 
-    const result = await makeManager(["OpenWhispr", "n8n"]).processWithOpenAIAPI(audioBlob, {});
+    const result = await makeManager(["Samma", "n8n"]).processWithOpenAIAPI(audioBlob, {});
 
     assert.equal(result.success, true);
     assert.equal(result.rawText, "Appreciate the time. Thanks, all. Thanks, you.");
@@ -65,9 +65,9 @@ test("OpenAI-compatible transcription drops a dictionary list recited after the 
   });
 
   await t.test("a whole-response echo is still discarded as before", async () => {
-    respondWith(t, "OpenWhispr, n8n.");
+    respondWith(t, "Samma, n8n.");
 
-    await assert.rejects(makeManager(["OpenWhispr", "n8n"]).processWithOpenAIAPI(audioBlob, {}), {
+    await assert.rejects(makeManager(["Samma", "n8n"]).processWithOpenAIAPI(audioBlob, {}), {
       code: "DICTIONARY_ECHO",
     });
   });
@@ -91,7 +91,7 @@ test("OpenAI-compatible transcription drops a dictionary list recited after the 
 
   await t.test("a snippet trigger said as its own sentence is kept", async () => {
     respondWith(t, "Text him. On my way, see you.");
-    const manager = makeManager(["OpenWhispr", "n8n"], "whisper-1", [
+    const manager = makeManager(["Samma", "n8n"], "whisper-1", [
       { trigger: "on my way, see you", replacement: "On my way, see you soon!" },
     ]);
 
@@ -101,9 +101,9 @@ test("OpenAI-compatible transcription drops a dictionary list recited after the 
   });
 
   await t.test("gpt-transcribe compares against the terms it sent as keywords[]", async (t) => {
-    const prompts = respondWith(t, "Appreciate the time. Thanks, you. OpenWhispr, n8n.");
+    const prompts = respondWith(t, "Appreciate the time. Thanks, you. Samma, n8n.");
 
-    const result = await makeManager(["OpenWhispr", "n8n"], "gpt-transcribe").processWithOpenAIAPI(
+    const result = await makeManager(["Samma", "n8n"], "gpt-transcribe").processWithOpenAIAPI(
       audioBlob,
       {}
     );
@@ -113,21 +113,21 @@ test("OpenAI-compatible transcription drops a dictionary list recited after the 
   });
 
   await t.test("a model that is sent no prompt keeps its whole transcript", async () => {
-    const prompts = respondWith(t, "Thanks, you. OpenWhispr, n8n.");
+    const prompts = respondWith(t, "Thanks, you. Samma, n8n.");
 
-    const result = await makeManager(["OpenWhispr", "n8n"], "orukeet-v0.1.0").processWithOpenAIAPI(
+    const result = await makeManager(["Samma", "n8n"], "orukeet-v0.1.0").processWithOpenAIAPI(
       audioBlob,
       {}
     );
 
     assert.equal(prompts[0], null);
-    assert.equal(result.rawText, "Thanks, you. OpenWhispr, n8n.");
+    assert.equal(result.rawText, "Thanks, you. Samma, n8n.");
   });
 });
 
-test("OpenWhispr Cloud transcription drops a dictionary list recited after the speech", async (t) => {
+test("Samma Cloud transcription drops a dictionary list recited after the speech", async (t) => {
   const { window, setSettings, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-trailing-dictionary-echo-cloud-test-",
+    cachePrefix: "samma-trailing-dictionary-echo-cloud-test-",
     settingsKey: "__trailingDictionaryEchoCloudSettings",
   });
   const originalNavigator = globalThis.navigator;
@@ -144,7 +144,7 @@ test("OpenWhispr Cloud transcription drops a dictionary list recited after the s
   setSettings({
     preferredLanguage: "auto",
     useCleanupModel: false,
-    customDictionary: ["OpenWhispr", "n8n", "Traefik", "Tailscale", "Claude Code", "kubectl"],
+    customDictionary: ["Samma", "n8n", "Traefik", "Tailscale", "Claude Code", "kubectl"],
     snippets: [],
   });
   const audioBlob = { type: "audio/webm", size: 8, arrayBuffer: async () => new ArrayBuffer(8) };
@@ -162,20 +162,20 @@ test("OpenWhispr Cloud transcription drops a dictionary list recited after the s
   });
 
   await t.test("the recited tail is removed from text and rawText", async () => {
-    const prompts = respondWith("Appreciate the time. Thanks, you. OpenWhispr, n8n, Traefik.");
+    const prompts = respondWith("Appreciate the time. Thanks, you. Samma, n8n, Traefik.");
 
-    const result = await manager.processWithOpenWhisprCloud(audioBlob);
+    const result = await manager.processWithSammaCloud(audioBlob);
 
-    assert.equal(prompts[0], "OpenWhispr, n8n, Traefik, Tailscale, Claude Code, kubectl");
+    assert.equal(prompts[0], "Samma, n8n, Traefik, Tailscale, Claude Code, kubectl");
     assert.equal(result.rawText, "Appreciate the time. Thanks, you.");
     assert.equal(result.text, "Appreciate the time. Thanks, you.");
   });
 
   await t.test("a whole-response echo is judged before its tail is stripped", async () => {
-    // Stripped first, this would leave "OpenWhispr." and pass as speech.
-    respondWith("OpenWhispr. n8n, Traefik, Tailscale, Claude Code, kubectl.");
+    // Stripped first, this would leave "Samma." and pass as speech.
+    respondWith("Samma. n8n, Traefik, Tailscale, Claude Code, kubectl.");
 
-    await assert.rejects(manager.processWithOpenWhisprCloud(audioBlob), {
+    await assert.rejects(manager.processWithSammaCloud(audioBlob), {
       code: "DICTIONARY_ECHO",
     });
   });
@@ -183,10 +183,10 @@ test("OpenWhispr Cloud transcription drops a dictionary list recited after the s
 
 test("proxied transcription strips a recital only when the payload carried the dictionary", async (t) => {
   const { window, setSettings, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-trailing-dictionary-echo-proxy-test-",
+    cachePrefix: "samma-trailing-dictionary-echo-proxy-test-",
     settingsKey: "__trailingDictionaryEchoProxySettings",
   });
-  const recital = "Appreciate the time. Thanks, you. OpenWhispr, n8n.";
+  const recital = "Appreciate the time. Thanks, you. Samma, n8n.";
   window.electronAPI.proxyTinfoilTranscription = async () => ({ text: recital });
   window.electronAPI.proxyCortiTranscription = async () => ({ text: recital });
   const audioBlob = new Blob([new Uint8Array([1, 2, 3])], { type: "audio/webm" });
@@ -196,7 +196,7 @@ test("proxied transcription strips a recital only when the payload carried the d
       cloudTranscriptionProvider: provider,
       transcriptionMode: "providers",
       useLocalWhisper: false,
-      customDictionary: ["OpenWhispr", "n8n"],
+      customDictionary: ["Samma", "n8n"],
       snippets: [],
     });
     return createManager({
@@ -224,7 +224,7 @@ test("proxied transcription strips a recital only when the payload carried the d
 
 test("ElevenLabs judges dictionary echoes against the keyterms the service receives", async (t) => {
   const { window, setSettings, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-elevenlabs-echo-test-",
+    cachePrefix: "samma-elevenlabs-echo-test-",
     settingsKey: "__elevenlabsEchoSettings",
   });
   const phrase = "We should meet tomorrow at noon";
@@ -259,9 +259,9 @@ test("ElevenLabs judges dictionary echoes against the keyterms the service recei
     "a recital is stripped in the order that personal and shared terms were sent",
     async () => {
       const result = await transcribe(
-        ["OpenWhispr", "Tailscale"],
+        ["Samma", "Tailscale"],
         ["Anthropic", "Stripe"],
-        "We finished early. OpenWhispr, Tailscale."
+        "We finished early. Samma, Tailscale."
       );
       assert.equal(result.text, "We finished early.");
     }

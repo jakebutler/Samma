@@ -19,7 +19,7 @@ async function mountHook(t, bridge) {
   });
   installBrowserGlobals(t, { window: { electronAPI: bridge } });
   const container = installHookDom(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-premium-usage-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-premium-usage-" });
   const { usePremiumUsage } = await vite.ssrLoadModule("/hooks/usePremiumUsage.ts");
 
   let hookValue;

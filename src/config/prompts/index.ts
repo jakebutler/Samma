@@ -39,7 +39,7 @@ export function getDefaultPromptText(kind: PromptKind, uiLanguage?: string): str
 // The cleanup prompt tells the model its input arrives between <transcript>
 // tags; the trailing line re-anchors the output contract right after the
 // transcript, where models weight instructions most. Mirrors api/reason.ts
-// in openwhispr-api.
+// in samma-api.
 export function wrapCleanupTranscript(text: string): string {
   return `<transcript>\n${text}\n</transcript>\n\nOutput only the cleaned transcript.`;
 }
@@ -65,7 +65,7 @@ export function appendPlainTextResponseSuffix(prompt: string, requireDisposition
 
 // Auto-detect with a Chinese script preference: the script for Chinese passages
 // only, never a single output language, so mixed speech isn't translated. English
-// in every locale. A verbatim copy of openwhispr-api's cleanupScriptInstruction
+// in every locale. A verbatim copy of samma-api's cleanupScriptInstruction
 // (lib/prompts.ts), which builds the Cloud prompt; change both together.
 function cleanupScriptInstruction(script: ChineseScriptTarget): string {
   return `Use ${script === "simplified" ? "Simplified" : "Traditional"} characters for Chinese passages. Preserve the speaker's wording and regional vocabulary. Keep each passage in its original language, including English and Japanese.`;

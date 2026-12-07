@@ -12,7 +12,7 @@ const scope = { after: (fn) => cleanups.push(fn) };
 before(async () => {
   installBrowserGlobals(scope, { window: { electronAPI: {} } });
   vite = await createRendererServer(scope, {
-    cachePrefix: "openwhispr-interaction-tools-test-",
+    cachePrefix: "samma-interaction-tools-test-",
     // A saved key clears the reasoning service's cache; the real one would
     // keep the test process alive.
     mockModules: {

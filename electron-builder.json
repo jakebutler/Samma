@@ -1,10 +1,10 @@
 {
-  "appId": "com.corvolabs.gransper",
+  "appId": "com.corvolabs.samma",
   "afterPack": "scripts/afterPack.js",
-  "productName": "Gransper",
+  "productName": "Samma",
   "protocols": {
-    "name": "Gransper Protocol",
-    "schemes": ["gransper"]
+    "name": "Samma Protocol",
+    "schemes": ["samma"]
   },
   "directories": {
     "output": "dist"
@@ -154,16 +154,16 @@
     ],
     "extendInfo": {
       "LSUIElement": false,
-      "CFBundleIconName": "gransper",
-      "NSMicrophoneUsageDescription": "Gransper uses the microphone to capture your voice for transcription.",
-      "NSAudioCaptureUsageDescription": "Gransper uses system audio to capture other participants' audio from calls and meetings.",
-      "NSAccessibilityUsageDescription": "Gransper needs accessibility permissions to paste transcribed text into other applications.",
-      "NSCalendarsUsageDescription": "Gransper reads your calendar to detect upcoming meetings and link meeting notes to events.",
-      "NSCalendarsFullAccessUsageDescription": "Gransper reads your calendar to detect upcoming meetings and link meeting notes to events."
+      "CFBundleIconName": "samma",
+      "NSMicrophoneUsageDescription": "Samma uses the microphone to capture your voice for transcription.",
+      "NSAudioCaptureUsageDescription": "Samma uses system audio to capture other participants' audio from calls and meetings.",
+      "NSAccessibilityUsageDescription": "Samma needs accessibility permissions to paste transcribed text into other applications.",
+      "NSCalendarsUsageDescription": "Samma reads your calendar to detect upcoming meetings and link meeting notes to events.",
+      "NSCalendarsFullAccessUsageDescription": "Samma reads your calendar to detect upcoming meetings and link meeting notes to events."
     }
   },
   "dmg": {
-    "title": "Gransper",
+    "title": "Samma",
     "icon": "src/assets/icon.icns",
     "window": {
       "width": 540,

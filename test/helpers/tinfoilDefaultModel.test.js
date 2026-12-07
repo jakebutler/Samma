@@ -22,7 +22,7 @@ const LIVE_CATALOG = [
 test("tinfoil default model follows the glm-5-3 replacement", async (t) => {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-tinfoil-default-model-test-",
+    cachePrefix: "samma-tinfoil-default-model-test-",
   });
   const { pickDefaultTinfoilModel } = await vite.ssrLoadModule("/models/tinfoilModels.ts");
 
@@ -68,7 +68,7 @@ test("a cached catalog does not displace the named Tinfoil default", async (t) =
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-tinfoil-cached-default-test-",
+    cachePrefix: "samma-tinfoil-cached-default-test-",
   });
   // Loading the registry applies the cached list, exactly as app startup does.
   await vite.ssrLoadModule("/models/ModelRegistry.ts");
@@ -168,7 +168,7 @@ test("a persisted glm-5-2 selection is repointed before any request", async (t) 
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-tinfoil-retired-selection-test-",
+    cachePrefix: "samma-tinfoil-retired-selection-test-",
   });
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
 
@@ -191,7 +191,7 @@ test("a deepseek-v4-flash selection is repointed where the first sweep already r
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-tinfoil-rotated-sweep-test-",
+    cachePrefix: "samma-tinfoil-rotated-sweep-test-",
   });
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
 
@@ -219,7 +219,7 @@ test("the retirement notice fires when the startup sweep is what moved the user"
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-tinfoil-sweep-notice-test-",
+    cachePrefix: "samma-tinfoil-sweep-notice-test-",
   });
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
   const { consumeRetiredModelSwitches } = await vite.ssrLoadModule(
@@ -243,7 +243,7 @@ test("a Groq remap is announced as Groq's retirement, not Tinfoil's", async (t) 
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-groq-sweep-notice-test-",
+    cachePrefix: "samma-groq-sweep-notice-test-",
   });
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
   const { consumeRetiredModelSwitches } = await vite.ssrLoadModule(
@@ -261,7 +261,7 @@ test("a Groq remap is announced as Groq's retirement, not Tinfoil's", async (t) 
 test("a provider's named default beats its list position", async (t) => {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-provider-default-hops-test-",
+    cachePrefix: "samma-provider-default-hops-test-",
   });
   const { pickDefaultModelId } = await vite.ssrLoadModule("/models/providerDefaultModel.ts");
 
@@ -301,7 +301,7 @@ test("a replacement with no curated name is still announced, by id", async (t) =
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-tinfoil-unnamed-replacement-test-",
+    cachePrefix: "samma-tinfoil-unnamed-replacement-test-",
   });
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
   const { consumeRetiredModelSwitches } = await vite.ssrLoadModule(
@@ -326,7 +326,7 @@ test("a Kimi K2.6 selection is announced moving to Kimi K3 by name", async (t) =
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-tinfoil-kimi-k3-name-test-",
+    cachePrefix: "samma-tinfoil-kimi-k3-name-test-",
   });
   await vite.ssrLoadModule("/stores/settingsStore.ts");
   const { consumeRetiredModelSwitches } = await vite.ssrLoadModule(

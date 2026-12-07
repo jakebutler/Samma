@@ -8,7 +8,7 @@ const { createRendererServer, installBrowserGlobals } = require("../lib/renderer
 async function renderFailedRow(t, { errorCode, errorMessage }) {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-history-failed-row-test-",
+    cachePrefix: "samma-history-failed-row-test-",
   });
   const { default: TranscriptionItem } = await vite.ssrLoadModule(
     "/components/ui/TranscriptionItem.tsx"

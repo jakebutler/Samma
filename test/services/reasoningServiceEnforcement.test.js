@@ -33,7 +33,7 @@ function buildPolicy({ agentEnabled = true, llmModes = [], llmByokProviders = []
 test("ReasoningService entry points enforce the org policy", async (t) => {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-reasoning-enforcement-test-",
+    cachePrefix: "samma-reasoning-enforcement-test-",
   });
 
   const reasoningService = (await vite.ssrLoadModule("/services/ReasoningService.ts")).default;
@@ -53,7 +53,7 @@ test("ReasoningService entry points enforce the org policy", async (t) => {
   };
 
   await t.test("blocked local models never reach inference or streaming dispatch", async () => {
-    setPolicy({ llmModes: ["local", "openwhispr"] });
+    setPolicy({ llmModes: ["local", "samma"] });
     usePolicyStore.setState({
       policy: {
         ...usePolicyStore.getState().policy,
@@ -143,9 +143,9 @@ test("ReasoningService entry points enforce the org policy", async (t) => {
     );
   });
 
-  await t.test("dispatch-mode mapping: openwhispr is not smuggled through providers", async () => {
+  await t.test("dispatch-mode mapping: samma is not smuggled through providers", async () => {
     setPolicy({ llmModes: ["providers"], llmByokProviders: ["openai"] });
-    await assert.rejects(reasoningService.processText("hi", "", null, { provider: "openwhispr" }), {
+    await assert.rejects(reasoningService.processText("hi", "", null, { provider: "samma" }), {
       message: REASONING_RESTRICTED,
     });
   });
@@ -185,7 +185,7 @@ test("ReasoningService entry points enforce the org policy", async (t) => {
     await assert.rejects(stream.next(), { message: REASONING_RESTRICTED });
   });
 
-  await t.test("cloud agent streaming enforces the openwhispr mode", async () => {
+  await t.test("cloud agent streaming enforces the samma mode", async () => {
     setPolicy({ llmModes: ["providers"], llmByokProviders: ["openai"] });
     const stream = reasoningService.processTextStreamingCloud([{ role: "user", content: "hi" }], {
       systemPrompt: "s",

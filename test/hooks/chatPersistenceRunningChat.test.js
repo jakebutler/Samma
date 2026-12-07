@@ -137,7 +137,7 @@ async function mountPersistence(
   });
   const container = installHookDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-chat-persistence-test-",
+    cachePrefix: "samma-chat-persistence-test-",
     mockModules: SIGNED_OUT_AUTH_MOCK,
   });
   if (mockStreaming) await (await vite.ssrLoadModule("/i18n.ts")).default.changeLanguage("en");
@@ -1067,7 +1067,7 @@ async function mountAgentChat(t) {
   installBrowserGlobals(t, { window: { electronAPI: db.api } });
   const container = installHookDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-chat-persistence-test-",
+    cachePrefix: "samma-chat-persistence-test-",
     mockModules: {
       "/useChatStreaming": `
         export function useChatStreaming() {

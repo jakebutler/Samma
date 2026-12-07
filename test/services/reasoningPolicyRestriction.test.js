@@ -7,7 +7,7 @@ const enTranslations = require("../../src/locales/en/translation.json");
 test("reasoning policy asserts throw the localized error message", async (t) => {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-reasoning-policy-test-",
+    cachePrefix: "samma-reasoning-policy-test-",
   });
 
   const { assertAgentAllowedByPolicy, assertReasoningAllowedByPolicy } = await vite.ssrLoadModule(
@@ -45,7 +45,7 @@ test("reasoning policy asserts throw the localized error message", async (t) => 
 test("running work ends on a settled error, as in main, and only a loading verdict leaves it be", async (t) => {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-running-policy-check-test-",
+    cachePrefix: "samma-running-policy-check-test-",
   });
   const { runningPolicyCheck } = await vite.ssrLoadModule("/services/reasoningPolicy.ts");
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
@@ -70,7 +70,7 @@ test("running work ends on a settled error, as in main, and only a loading verdi
 test("the model factory preserves a permitted self-hosted route without granting local or BYOK", async (t) => {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-self-hosted-policy-test-",
+    cachePrefix: "samma-self-hosted-policy-test-",
   });
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
   const { getAIModel } = await vite.ssrLoadModule("/services/ai/providers.ts");

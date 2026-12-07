@@ -5,7 +5,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const main = fs.readFileSync(path.join(__dirname, "../../main.js"), "utf8");
-const start = main.indexOf("function registerOpenWhisprProtocol() {");
+const start = main.indexOf("function registerSammaProtocol() {");
 assert.notEqual(start, -1);
 const source = main.slice(start, main.indexOf("\n}\n", start) + 2);
 
@@ -13,12 +13,12 @@ function register(platform, alreadyDefault, appArgs = []) {
   const writes = [];
   const restored = [];
   const result = vm.runInNewContext(`(${source})()`, {
-    OAUTH_PROTOCOL: "openwhispr",
-    process: { platform, execPath: "/app/OpenWhispr" },
+    OAUTH_PROTOCOL: "samma",
+    process: { platform, execPath: "/app/Samma" },
     app: {
       isDefaultProtocolClient(protocol) {
         assert.equal(platform, "darwin");
-        assert.equal(protocol, "openwhispr");
+        assert.equal(protocol, "samma");
         return alreadyDefault;
       },
       setAsDefaultProtocolClient(...args) {
@@ -39,5 +39,5 @@ test("macOS startup does not repeat an existing protocol registration", () => {
 });
 
 test("macOS still registers the sign-in protocol when it is not the default", () => {
-  assert.deepEqual(register("darwin", false).writes, [["openwhispr"]]);
+  assert.deepEqual(register("darwin", false).writes, [["samma"]]);
 });

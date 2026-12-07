@@ -178,7 +178,7 @@ test("a cloud start sends the language with the token request and leaves the mod
   const s = scenario(t);
   await s.invoke(
     "dictation-realtime-start",
-    byok({ mode: "openwhispr", model: "gpt-4o-transcribe", language: "de" })
+    byok({ mode: "samma", model: "gpt-4o-transcribe", language: "de" })
   );
   assert.equal(calls.tokens.length, 1);
   assert.equal(calls.tokens[0].provider, "openai-realtime");
@@ -191,14 +191,14 @@ test("a cloud start sends the language with the token request and leaves the mod
 
 test("the cloud token request carries the base language code and leaves it unset for auto", async (t) => {
   const s = scenario(t);
-  await s.invoke("dictation-realtime-start", byok({ mode: "openwhispr", language: "zh-TW" }));
+  await s.invoke("dictation-realtime-start", byok({ mode: "samma", language: "zh-TW" }));
   await s.invoke("dictation-realtime-stop");
-  await s.invoke("dictation-realtime-start", byok({ mode: "openwhispr", language: "auto" }));
+  await s.invoke("dictation-realtime-start", byok({ mode: "samma", language: "auto" }));
   assert.equal(calls.tokens[0].options.language, "zh");
   assert.equal("language" in calls.tokens[1].options, true);
   assert.equal(calls.tokens[1].options.language, undefined);
   await s.invoke("dictation-realtime-stop");
-  await s.invoke("dictation-realtime-start", byok({ mode: "openwhispr", language: "brx" }));
+  await s.invoke("dictation-realtime-start", byok({ mode: "samma", language: "brx" }));
   assert.equal(calls.tokens[2].options.language, undefined);
 });
 
@@ -213,13 +213,13 @@ test("Cloud dictation ignores a saved personal model when minting and reusing it
   const s = scenario(t);
   await s.invoke(
     "dictation-realtime-warmup",
-    byok({ mode: "openwhispr", model: "saaras:v4", language: "brx" })
+    byok({ mode: "samma", model: "saaras:v4", language: "brx" })
   );
   assert.equal(calls.tokens[0].options.language, undefined);
   assert.equal("model" in calls.tokens[0].options, false);
   await s.invoke(
     "dictation-realtime-start",
-    byok({ mode: "openwhispr", model: "nova-3", language: "auto" })
+    byok({ mode: "samma", model: "nova-3", language: "auto" })
   );
   assert.equal(calls.connects.length, 1);
 });
@@ -288,7 +288,7 @@ test("a start redials when the warm connection was minted for another model", as
 
 test("a start redials when the warm connection belongs to another mode", async (t) => {
   const s = scenario(t);
-  await s.invoke("dictation-realtime-warmup", byok({ mode: "openwhispr" }));
+  await s.invoke("dictation-realtime-warmup", byok({ mode: "samma" }));
   await s.invoke("dictation-realtime-start", byok({ mode: "byok" }));
   assert.equal(calls.connects.length, 2);
   assert.equal(calls.connects[1].options.preconfigured, false);
@@ -306,7 +306,7 @@ test("after stop, the next start dials fresh", async (t) => {
 // These pin every other route to redialling, as it always has.
 for (const [label, options] of [
   ["openai-realtime (byok)", byok()],
-  ["openai-realtime (openwhispr)", byok({ mode: "openwhispr" })],
+  ["openai-realtime (samma)", byok({ mode: "samma" })],
   ["tinfoil-realtime (byok)", byok({ provider: "tinfoil-realtime" })],
 ]) {
   // Leaves a warmup waiting on its token, so the connection is still in flight.

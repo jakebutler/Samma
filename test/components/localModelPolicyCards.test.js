@@ -17,7 +17,7 @@ function findElement(node, predicate) {
 test("local model cards only select approved installed choices and keep Delete available", async (t) => {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-policy-model-cards-",
+    cachePrefix: "samma-policy-model-cards-",
     noExternal: ["react-i18next"],
     mockModules: {
       "react-i18next": `export function useTranslation() { return { t: (key) => key }; }`,
@@ -70,7 +70,7 @@ test("local model cards only select approved installed choices and keep Delete a
 test("a refused card says what its refusal says, and its Delete can be reached", async (t) => {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-policy-model-card-copy-",
+    cachePrefix: "samma-policy-model-card-copy-",
     noExternal: ["react-i18next"],
     mockModules: {
       "react-i18next": `export function useTranslation() { return { t: (key) => key }; }`,

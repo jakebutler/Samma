@@ -42,7 +42,7 @@ async function renderChatStreaming(
   installBrowserGlobals(t, { initialStorage: { isSubscribed: "true" }, window: { electronAPI } });
   const container = live ? installHookDom(t) : null;
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-chat-streaming-turns-test-",
+    cachePrefix: "samma-chat-streaming-turns-test-",
     mockModules: SIGNED_OUT_AUTH_MOCK,
   });
   const [{ default: viteI18next }, { initReactI18next }] = await Promise.all([
@@ -665,7 +665,7 @@ for (const cloud of [false, true]) {
       t,
       { allowConnectors: true, allowInteractions: true },
       {
-        settings: cloud ? { chatAgentMode: "openwhispr" } : BYOK,
+        settings: cloud ? { chatAgentMode: "samma" } : BYOK,
         statuses: SLACK_READY,
         electronAPI: {
           connectorPrepare: async () => ({
@@ -954,7 +954,7 @@ test("the cloud path marks a run that ran out of steps too", async (t) => {
   const harness = await renderChatStreaming(
     t,
     { allowInteractions: true },
-    { settings: { chatAgentMode: "openwhispr" } }
+    { settings: { chatAgentMode: "samma" } }
   );
   harness.setStream(() =>
     (async function* () {

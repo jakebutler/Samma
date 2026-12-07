@@ -69,7 +69,7 @@ test("loading the full folder makes an older note available to the editor's shar
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-folder-overflow-store-",
+    cachePrefix: "samma-folder-overflow-store-",
     mockModules: {
       "/services/SyncService.js": "export const syncService = { setNoteOpen() {} };",
     },

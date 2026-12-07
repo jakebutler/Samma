@@ -11,7 +11,6 @@ on:
       - "**.md"
       - "LICENSE"
       - ".github/ISSUE_TEMPLATE/**"
-      - "openwhispr-mobile/**"
   pull_request:
   workflow_dispatch:
 
@@ -241,8 +240,8 @@ jobs:
           # Forks and Dependabot get no GH_TOKEN; github.token can't read the private font release.
           BRAND_FONTS_REQUIRED: ${{ secrets.GH_TOKEN && '1' || '0' }}
           VITE_AUTH_URL: ${{ vars.VITE_AUTH_URL || 'https://auth.openwhispr.com' }}
-          VITE_OPENWHISPR_API_URL: ${{ vars.VITE_OPENWHISPR_API_URL }}
-          VITE_OPENWHISPR_OAUTH_CALLBACK_URL: ${{ vars.VITE_OPENWHISPR_OAUTH_CALLBACK_URL }}
+          VITE_SAMMA_API_URL: ${{ vars.VITE_SAMMA_API_URL }}
+          VITE_SAMMA_OAUTH_CALLBACK_URL: ${{ vars.VITE_SAMMA_OAUTH_CALLBACK_URL }}
           # Unsigned on pull_request, or on push when signing secrets are
           # missing (explicit fallback, see Setup macOS Code Signing above).
           CSC_IDENTITY_AUTO_DISCOVERY: ${{ (github.event_name != 'pull_request' && steps.signing.outputs.mode != 'unsigned') && 'true' || 'false' }}
@@ -253,7 +252,7 @@ jobs:
 
       - name: Verify packaged macOS native binaries
         run: |
-          APP_PATH=$(ls -d dist/mac*/Gransper.app | head -n1)
+          APP_PATH=$(ls -d dist/mac*/Samma.app | head -n1)
           for bin in macos-audio-tap macos-globe-listener macos-click-listener macos-fast-paste macos-mic-listener macos-calendar-listener macos-text-monitor macos-window-bounds macos-media-remote; do
             test -x "$APP_PATH/Contents/Resources/bin/$bin" || { echo "Missing in bundle: $bin"; exit 1; }
           done

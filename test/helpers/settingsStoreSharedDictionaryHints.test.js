@@ -19,7 +19,7 @@ async function loadStore(t, { initialStorage, cachePrefix, electronAPI = {} }) {
   const { storage } = installBrowserGlobals(t, {
     // The agent name already in the dictionary keeps initializeSettings from
     // writing it, which would start a cloud sync after the test ends.
-    initialStorage: { customDictionary: '["OpenWhispr"]', ...initialStorage },
+    initialStorage: { customDictionary: '["Samma"]', ...initialStorage },
     window: {
       addEventListener: (type, listener) => {
         if (type === "storage") listeners.push(listener);
@@ -52,7 +52,7 @@ async function initialize(loaded) {
 
 test("persisted hints for the active workspace apply at init", async (t) => {
   const { useSettingsStore } = await loadStore(t, {
-    cachePrefix: "openwhispr-shared-hints-match-",
+    cachePrefix: "samma-shared-hints-match-",
     initialStorage: { activeWorkspaceId: WS_A, sharedDictionaryHints: persisted(WS_A) },
   });
 
@@ -64,7 +64,7 @@ test("persisted hints for the active workspace apply at init", async (t) => {
 
 test("persisted hints for another workspace are empty at init", async (t) => {
   const { useSettingsStore } = await loadStore(t, {
-    cachePrefix: "openwhispr-shared-hints-mismatch-",
+    cachePrefix: "samma-shared-hints-mismatch-",
     initialStorage: { activeWorkspaceId: WS_B, sharedDictionaryHints: persisted(WS_A) },
   });
 
@@ -73,7 +73,7 @@ test("persisted hints for another workspace are empty at init", async (t) => {
 
 test("persisted hints with no active workspace are empty at init", async (t) => {
   const { useSettingsStore } = await loadStore(t, {
-    cachePrefix: "openwhispr-shared-hints-no-workspace-",
+    cachePrefix: "samma-shared-hints-no-workspace-",
     initialStorage: { sharedDictionaryHints: persisted(WS_A) },
   });
 
@@ -89,7 +89,7 @@ test("malformed persisted hints are empty at init", async (t) => {
     JSON.stringify({ workspaceId: WS_A, space: "Kube", workspace: [] }),
   ].entries()) {
     const { useSettingsStore } = await loadStore(t, {
-      cachePrefix: `openwhispr-shared-hints-malformed-${index}-`,
+      cachePrefix: `samma-shared-hints-malformed-${index}-`,
       initialStorage: { activeWorkspaceId: WS_A, sharedDictionaryHints: raw },
     });
     assert.deepEqual(useSettingsStore.getState().sharedDictionaryHints, EMPTY, raw);
@@ -99,7 +99,7 @@ test("malformed persisted hints are empty at init", async (t) => {
 test("the setter persists the workspace and sends main only the hints", async (t) => {
   const sent = [];
   const loaded = await loadStore(t, {
-    cachePrefix: "openwhispr-shared-hints-setter-",
+    cachePrefix: "samma-shared-hints-setter-",
     initialStorage: { activeWorkspaceId: WS_A },
     electronAPI: {
       setSharedDictionaryHints: async (hints) => {
@@ -124,7 +124,7 @@ test("the setter persists the workspace and sends main only the hints", async (t
 
 test("another window's hints apply only for the active workspace", async (t) => {
   const loaded = await loadStore(t, {
-    cachePrefix: "openwhispr-shared-hints-storage-",
+    cachePrefix: "samma-shared-hints-storage-",
     initialStorage: { activeWorkspaceId: WS_A },
   });
   await initialize(loaded);
@@ -139,7 +139,7 @@ test("another window's hints apply only for the active workspace", async (t) => 
 
 test("a workspace switch in another window empties the hints", async (t) => {
   const loaded = await loadStore(t, {
-    cachePrefix: "openwhispr-shared-hints-switch-",
+    cachePrefix: "samma-shared-hints-switch-",
     initialStorage: { activeWorkspaceId: WS_A, sharedDictionaryHints: persisted(WS_A) },
   });
   await initialize(loaded);
@@ -154,7 +154,7 @@ test("a workspace switch in another window empties the hints", async (t) => {
 test("a full localStorage still publishes the hints and drops the stale copy", async (t) => {
   const sent = [];
   const loaded = await loadStore(t, {
-    cachePrefix: "openwhispr-shared-hints-quota-",
+    cachePrefix: "samma-shared-hints-quota-",
     initialStorage: { activeWorkspaceId: WS_A, sharedDictionaryHints: persisted(WS_A, ["Old"]) },
     electronAPI: {
       setSharedDictionaryHints: async (hints) => {
@@ -182,7 +182,7 @@ test("a full localStorage still publishes the hints and drops the stale copy", a
 
 test("persisted hints keep the moved words a hide suppresses", async (t) => {
   const { useSettingsStore } = await loadStore(t, {
-    cachePrefix: "openwhispr-shared-hints-suppressed-",
+    cachePrefix: "samma-shared-hints-suppressed-",
     initialStorage: {
       activeWorkspaceId: WS_A,
       sharedDictionaryHints: JSON.stringify({
@@ -203,7 +203,7 @@ test("persisted hints keep the moved words a hide suppresses", async (t) => {
 
 test("another window dropping the stored hints empties them here", async (t) => {
   const loaded = await loadStore(t, {
-    cachePrefix: "openwhispr-shared-hints-removed-",
+    cachePrefix: "samma-shared-hints-removed-",
     initialStorage: { activeWorkspaceId: WS_A, sharedDictionaryHints: persisted(WS_A) },
   });
   await initialize(loaded);
@@ -218,7 +218,7 @@ test("another window dropping the stored hints empties them here", async (t) => 
 
 test("persisted hints from an older build drop words that aren't terms", async (t) => {
   const { useSettingsStore } = await loadStore(t, {
-    cachePrefix: "openwhispr-shared-hints-term-like-",
+    cachePrefix: "samma-shared-hints-term-like-",
     initialStorage: {
       activeWorkspaceId: WS_A,
       sharedDictionaryHints: persisted(
@@ -238,7 +238,7 @@ test("persisted hints from an older build drop words that aren't terms", async (
 test("the setter ignores hints for a workspace that isn't the active one", async (t) => {
   const sent = [];
   const loaded = await loadStore(t, {
-    cachePrefix: "openwhispr-shared-hints-stale-window-",
+    cachePrefix: "samma-shared-hints-stale-window-",
     initialStorage: { activeWorkspaceId: WS_B, sharedDictionaryHints: persisted(WS_B) },
     electronAPI: {
       setSharedDictionaryHints: async (hints) => {
@@ -264,7 +264,7 @@ test("the setter ignores hints for a workspace that isn't the active one", async
 test("main gets only the shared words that fit the transcription prompt", async (t) => {
   const sent = [];
   const loaded = await loadStore(t, {
-    cachePrefix: "openwhispr-shared-hints-prompt-cap-",
+    cachePrefix: "samma-shared-hints-prompt-cap-",
     initialStorage: { activeWorkspaceId: WS_A },
     electronAPI: {
       setSharedDictionaryHints: async (hints) => {
@@ -301,7 +301,7 @@ test("main gets only the shared words that fit the transcription prompt", async 
   // As another window's edit lands (setCustomDictionary would also start a sync).
   loaded.useSettingsStore.setState({
     customDictionary: [
-      "OpenWhispr",
+      "Samma",
       ...Array.from({ length: 30 }, (_, index) => `Personalword${index}`),
     ],
   });
@@ -313,7 +313,7 @@ test("main gets only the shared words that fit the transcription prompt", async 
 test("main's shared words leave room for the script bias and skip words too long for a keyterm", async (t) => {
   const sent = [];
   const loaded = await loadStore(t, {
-    cachePrefix: "openwhispr-shared-hints-script-bias-",
+    cachePrefix: "samma-shared-hints-script-bias-",
     initialStorage: { activeWorkspaceId: WS_A },
     electronAPI: {
       setSharedDictionaryHints: async (hints) => {

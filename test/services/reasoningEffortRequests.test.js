@@ -251,7 +251,7 @@ async function streamRequestBody(t, { provider, model, config, tools, keys = {},
       },
     },
   });
-  const vite = await createRendererServer(t, { cachePrefix: `openwhispr-effort-${provider}-` });
+  const vite = await createRendererServer(t, { cachePrefix: `samma-effort-${provider}-` });
   const reasoningService = (await vite.ssrLoadModule("/services/ReasoningService.ts")).default;
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
   usePolicyStore.setState({ status: "unmanaged", appVersion: "1.8.3", policy: null });
@@ -402,7 +402,7 @@ test("settings: each scope keeps its own effort", async (t) => {
     initialStorage: { _llmScopeKeysMigrated: "1", _dictationAgentSeeded: "1" },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-effort-settings-",
+    cachePrefix: "samma-effort-settings-",
     resolveAlias: { "@": path.resolve(__dirname, "../../src") },
   });
   await vite.ssrLoadModule("/models/ModelRegistry.ts");

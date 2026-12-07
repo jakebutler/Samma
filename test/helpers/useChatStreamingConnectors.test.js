@@ -48,7 +48,7 @@ test("a send that throws withdraws a pending approval", async (t) => {
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-chat-streaming-connectors-test-",
+    cachePrefix: "samma-chat-streaming-connectors-test-",
     mockModules: SIGNED_OUT_AUTH_MOCK,
   });
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");

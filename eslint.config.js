@@ -9,7 +9,7 @@ module.exports = [
       "src/dist/**",
       "*.min.js",
       "build/**",
-      "openwhispr-mobile/**", // mobile has its own ESLint configuration
+      "samma-mobile/**", // mobile has its own ESLint configuration
       "src/**", // src has its own config
       "model-registry/compat/**", // frozen copies of released catalog readers
     ],

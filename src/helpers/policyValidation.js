@@ -8,7 +8,7 @@ const { registryData: modelRegistryData } = require("../models/registryData.js")
 
 const POLICY_SCOPES = ["transcription", "llm"];
 const TRANSCRIPTION_MODES = new Set([
-  "openwhispr",
+  "samma",
   "providers",
   "local",
   "self-hosted",

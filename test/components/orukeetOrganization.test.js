@@ -20,7 +20,7 @@ async function renderer(t, windowProps = {}) {
     },
   });
   return createRendererServer(t, {
-    cachePrefix: "openwhispr-oruk-organization-",
+    cachePrefix: "samma-oruk-organization-",
     resolveAlias: { "@": path.resolve(__dirname, "../../src") },
     mockModules: {
       "react-i18next": `export function useTranslation() { return {t(key) {return key;}}; }`,
@@ -193,7 +193,7 @@ test("deleting Orukeet warns about notes and refreshes both open speech pickers"
   await React.act(async () => {
     installed.add(orukeet);
     settings().setMeetingParakeetModel(orukeet);
-    events.dispatchEvent(new Event("openwhispr-local-models-changed"));
+    events.dispatchEvent(new Event("samma-local-models-changed"));
   });
   await React.act(async () => card("dictation", orukeet).props.onDelete());
   await React.act(async () => {

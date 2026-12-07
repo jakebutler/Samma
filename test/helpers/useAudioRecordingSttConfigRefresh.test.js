@@ -78,7 +78,7 @@ test("a recording start refreshes a stale STT config in the background", async (
   });
   const container = installHookDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-stt-config-refresh-hook-",
+    cachePrefix: "samma-stt-config-refresh-hook-",
     mockModules: {
       "/helpers/audioManager": FAKE_AUDIO_MANAGER_SOURCE,
       "/utils/logger": "export default { debug() {}, info() {}, warn() {}, error() {} };",
@@ -203,7 +203,7 @@ test("an account change replaces the STT config and drops the old account's late
   });
   const container = installHookDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-stt-config-account-switch-",
+    cachePrefix: "samma-stt-config-account-switch-",
     mockModules: {
       "/helpers/audioManager": ACCOUNT_SWITCH_MANAGER_SOURCE,
       "/utils/logger": "export default { debug() {}, info() {}, warn() {}, error() {} };",
@@ -235,7 +235,7 @@ test("an account change replaces the STT config and drops the old account's late
   // still-fresh config so the next start waits for the enrolled account's route.
   storageEvents.dispatchEvent(
     Object.assign(new Event("storage"), {
-      key: "openwhispr:fourier-english:account-a",
+      key: "samma:fourier-english:account-a",
       newValue: "1",
     })
   );

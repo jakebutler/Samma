@@ -530,7 +530,7 @@ function createUpdater() {
   const previousAppImage = process.env.APPIMAGE;
   try {
     process.env.NODE_ENV = "development";
-    if (process.platform === "linux") process.env.APPIMAGE = "/tmp/OpenWhispr.AppImage";
+    if (process.platform === "linux") process.env.APPIMAGE = "/tmp/Samma.AppImage";
     const UpdateManager = require("../../src/updater");
     return new UpdateManager({ getPolicy: (options) => fakeThis.getUpdatePolicy(options) });
   } finally {
@@ -544,11 +544,11 @@ function createUpdater() {
 const TEST_API_URL = "https://api.openwhispr.test";
 
 function useTestApi(t) {
-  const previousApiUrl = process.env.OPENWHISPR_API_URL;
-  process.env.OPENWHISPR_API_URL = TEST_API_URL;
+  const previousApiUrl = process.env.SAMMA_API_URL;
+  process.env.SAMMA_API_URL = TEST_API_URL;
   t.after(() => {
-    if (previousApiUrl === undefined) delete process.env.OPENWHISPR_API_URL;
-    else process.env.OPENWHISPR_API_URL = previousApiUrl;
+    if (previousApiUrl === undefined) delete process.env.SAMMA_API_URL;
+    else process.env.SAMMA_API_URL = previousApiUrl;
   });
 }
 

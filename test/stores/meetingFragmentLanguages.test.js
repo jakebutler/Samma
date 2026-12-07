@@ -17,7 +17,7 @@ test("meeting transcription options carry the user's spoken languages", async (t
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-meeting-fragment-languages-test-",
+    cachePrefix: "samma-meeting-fragment-languages-test-",
   });
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
   useSettingsStore.setState({ preferredLanguage: "auto", spokenLanguages: ["en", "ru"] });

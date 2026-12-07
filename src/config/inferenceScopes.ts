@@ -18,7 +18,7 @@ export type ModelCapability = "tools" | "image";
 export interface InferenceScopeDefinition {
   storeKeys: InferenceScopeStoreKeys;
   fallbackScope?: string;
-  /** Server-side fallback chain OpenWhispr Cloud answers this scope on. */
+  /** Server-side fallback chain Samma Cloud answers this scope on. */
   cloudPurpose: CloudReasonPurpose;
   /**
    * Inert until the user picks its own model, inheriting the fallback scope
@@ -144,5 +144,5 @@ export type InferenceScope = keyof typeof INFERENCE_SCOPES;
  * keep an old cloud provider, so catalog repairs must leave them alone.
  */
 export function usesCloudModelCatalog(mode: unknown): boolean {
-  return mode === "providers" || mode === "openwhispr";
+  return mode === "providers" || mode === "samma";
 }

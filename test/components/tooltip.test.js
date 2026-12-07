@@ -31,7 +31,7 @@ async function renderTooltip(t) {
     height: 10,
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-tooltip-test-",
+    cachePrefix: "samma-tooltip-test-",
     mockModules: {},
   });
   const { Tooltip } = await vite.ssrLoadModule("/components/ui/tooltip.tsx");

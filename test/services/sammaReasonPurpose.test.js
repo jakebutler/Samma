@@ -4,20 +4,20 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-test("OpenWhispr reasoning labels only dictation-agent requests for server enforcement", async (t) => {
+test("Samma reasoning labels only dictation-agent requests for server enforcement", async (t) => {
   const originalWindow = globalThis.window;
   const requests = [];
   globalThis.window = {
     electronAPI: {
       cloudReason: async (_text, options) => {
         requests.push(options);
-        return { success: true, text: "result", model: "model", provider: "openwhispr" };
+        return { success: true, text: "result", model: "model", provider: "samma" };
       },
     },
   };
 
   const { createServer } = await import("vite");
-  const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-reason-purpose-test-"));
+  const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "samma-reason-purpose-test-"));
   const vite = await createServer({
     root: path.resolve(__dirname, "../../src"),
     cacheDir,
@@ -27,7 +27,7 @@ test("OpenWhispr reasoning labels only dictation-agent requests for server enfor
     optimizeDeps: { noDiscovery: true },
     plugins: [
       {
-        name: "openwhispr-reason-purpose-dependencies",
+        name: "samma-reason-purpose-dependencies",
         enforce: "pre",
         resolveId(source) {
           if (source.endsWith("/lib/auth")) return "\0reason-purpose-auth";
@@ -58,8 +58,8 @@ test("OpenWhispr reasoning labels only dictation-agent requests for server enfor
     else globalThis.window = originalWindow;
   });
 
-  const { openwhisprProvider } = await vite.ssrLoadModule(
-    "/services/ai/inferenceProviders/openwhispr.ts"
+  const { sammaProvider } = await vite.ssrLoadModule(
+    "/services/ai/inferenceProviders/samma.ts"
   );
   const context = {
     getCustomDictionary: () => [],
@@ -67,7 +67,7 @@ test("OpenWhispr reasoning labels only dictation-agent requests for server enfor
     getUiLanguage: () => "en",
   };
 
-  await openwhisprProvider.call({
+  await sammaProvider.call({
     text: "do this",
     model: "",
     agentName: "Whisper",
@@ -78,14 +78,14 @@ test("OpenWhispr reasoning labels only dictation-agent requests for server enfor
     },
     ctx: context,
   });
-  await openwhisprProvider.call({
+  await sammaProvider.call({
     text: "clean this",
     model: "",
     agentName: "Whisper",
     config: { inferenceScope: "dictationCleanup" },
     ctx: context,
   });
-  await openwhisprProvider.call({
+  await sammaProvider.call({
     text: "bonjour",
     model: "",
     agentName: "Whisper",
@@ -101,19 +101,19 @@ test("OpenWhispr reasoning labels only dictation-agent requests for server enfor
   assert.equal(requests[2].purpose, "translation");
 });
 
-test("OpenWhispr reasoning splits teammates' words into sharedDictionary", async (t) => {
+test("Samma reasoning splits teammates' words into sharedDictionary", async (t) => {
   const originalWindow = globalThis.window;
   const requests = [];
   globalThis.window = {
     electronAPI: {
       cloudReason: async (_text, options) => {
         requests.push(options);
-        return { success: true, text: "result", model: "model", provider: "openwhispr" };
+        return { success: true, text: "result", model: "model", provider: "samma" };
       },
     },
   };
   const { createServer } = await import("vite");
-  const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-reason-shared-test-"));
+  const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "samma-reason-shared-test-"));
   globalThis.__reasonSharedSettings = {
     customPrompts: { cleanup: "" },
     customDictionary: ["Piha"],
@@ -129,7 +129,7 @@ test("OpenWhispr reasoning splits teammates' words into sharedDictionary", async
     optimizeDeps: { noDiscovery: true },
     plugins: [
       {
-        name: "openwhispr-reason-shared-dependencies",
+        name: "samma-reason-shared-dependencies",
         enforce: "pre",
         resolveId(source) {
           if (source.endsWith("/lib/auth")) return "\0reason-shared-auth";
@@ -158,11 +158,11 @@ test("OpenWhispr reasoning splits teammates' words into sharedDictionary", async
     if (originalWindow === undefined) delete globalThis.window;
     else globalThis.window = originalWindow;
   });
-  const { openwhisprProvider } = await vite.ssrLoadModule(
-    "/services/ai/inferenceProviders/openwhispr.ts"
+  const { sammaProvider } = await vite.ssrLoadModule(
+    "/services/ai/inferenceProviders/samma.ts"
   );
   const call = (words) =>
-    openwhisprProvider.call({
+    sammaProvider.call({
       text: "clean this",
       model: "",
       agentName: "Whisper",

@@ -24,7 +24,7 @@ test("Prompt Studio preserves agent policy and default versus edited cleanup sem
   globalThis.__promptStudioReasoningCalls = calls;
 
   const { createServer } = await import("vite");
-  const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-prompt-studio-test-"));
+  const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "samma-prompt-studio-test-"));
   const vite = await createServer({
     root: path.resolve(__dirname, "../../src"),
     cacheDir,
@@ -165,12 +165,12 @@ test("Prompt Studio preserves agent policy and default versus edited cleanup sem
                 useCleanupModel: true,
                 cleanupModel: "",
                 useDictationAgent: true,
-                dictationAgentMode: "openwhispr",
-                dictationAgentProvider: "openwhispr",
+                dictationAgentMode: "samma",
+                dictationAgentProvider: "samma",
                 dictationAgentModel: "auto",
                 useDictationTranslation: true,
-                translationMode: "openwhispr",
-                translationProvider: "openwhispr",
+                translationMode: "samma",
+                translationProvider: "samma",
                 translationModel: "auto",
                 translationRemoteUrl: "",
                 translationCloudBaseUrl: "",
@@ -206,8 +206,8 @@ test("Prompt Studio preserves agent policy and default versus edited cleanup sem
                 return {
                   reachable: true,
                   model: "auto",
-                  displayProvider: "openwhispr",
-                  config: { provider: "openwhispr" },
+                  displayProvider: "samma",
+                  config: { provider: "samma" },
                 };
               }
             `;
@@ -218,8 +218,8 @@ test("Prompt Studio preserves agent policy and default versus edited cleanup sem
                 return {
                   reachable: true,
                   model: "auto",
-                  displayProvider: "openwhispr",
-                  config: { provider: "openwhispr" },
+                  displayProvider: "samma",
+                  config: { provider: "samma" },
                 };
               }
             `;

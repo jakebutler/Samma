@@ -5,7 +5,7 @@ const { createRendererServer, installBrowserGlobals } = require("../lib/renderer
 test("policy notices distinguish empty, unknown-only, and mixed approvals", async (t) => {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-policy-notice-",
+    cachePrefix: "samma-policy-notice-",
     noExternal: ["react-i18next"],
     mockModules: {
       "react-i18next": `export function useTranslation() { return { t: (key) => key }; }`,

@@ -1,4 +1,4 @@
-// Gransper is local-only: no hosted workspace can restrict this device.
+// Samma is local-only: no hosted workspace can restrict this device.
 // The policy gate's workspace source answers a permanent "unmanaged, unrestricted"
 // verdict so the effective-policy machinery (device policy, local-model gate) keeps
 // working unchanged without a cloud workspace service behind it.
@@ -20,7 +20,7 @@ function createWorkspacePolicyManager({ getValidatedAccountId } = {}) {
       accountId: isValidatedAccount(request)
         ? request.accountId
         : (getValidatedAccountId?.() ?? null),
-      // No hosted workspace ever stamped a generation in Gransper. Leave it
+      // No hosted workspace ever stamped a generation in Samma. Leave it
       // undefined rather than null: the gate treats any defined, mismatched
       // authGeneration as a stale credential's answer and discards the verdict.
       authGeneration: request.expectedAuthGeneration ?? request.authGeneration,
@@ -29,7 +29,7 @@ function createWorkspacePolicyManager({ getValidatedAccountId } = {}) {
       policyUpdatedAt: null,
       endpointSupported: true,
     }),
-    // No account was ever managed by a hosted workspace in Gransper.
+    // No account was ever managed by a hosted workspace in Samma.
     accountWasManaged: () => false,
   };
 }

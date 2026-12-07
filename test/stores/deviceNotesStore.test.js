@@ -67,7 +67,7 @@ async function fixture(
     getNote: async (id) => ownedNote(id),
   };
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-device-notes-store-",
+    cachePrefix: "samma-device-notes-store-",
     mockModules: {
       "/services/SyncService.js": "export const syncService = { setNoteOpen() {} };",
       "/services/WorkspacesService": "export const WorkspacesService = { list: async () => [] };",

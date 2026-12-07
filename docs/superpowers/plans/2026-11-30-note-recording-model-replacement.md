@@ -1,6 +1,6 @@
 # Recover Note Recording after a local model is deleted
 
-When the configured local speech model is missing, let the user choose how to transcribe before recording starts. Someone who already has a suitable model installed should be able to start recording in one click. [Issue #3490](https://github.com/OpenWhispr/openwhispr/issues/3490)
+When the configured local speech model is missing, let the user choose how to transcribe before recording starts. Someone who already has a suitable model installed should be able to start recording in one click. [Issue #3490](https://github.com/Samma/samma/issues/3490)
 
 ## Diagnosis
 
@@ -22,7 +22,7 @@ Two headless reproductions used the production renderer code with model storage 
 | --- | --- |
 | A suitable local model is installed | Recommend the current Dictation model when it is installed, runnable, permitted and suitable for the note language. Otherwise prefer a suitable installed model recommended by the registry. In the reported case, show **Record with Nemotron** and “Already installed and used for Dictation. This will be your Note Recording model.” Save the confirmed choice for notes and start the original recording request. |
 | Several local models are suitable | Keep one primary action. Let the user choose another installed model from a compact list with model names and language coverage. |
-| OpenWhispr Cloud is available | Offer **Use Cloud for this recording**, with “Audio from this recording will be sent to OpenWhispr for transcription.” Use a session-only choice. When no local model qualifies, give this explicitly named action more prominence alongside **Download a local model**. Offer cloud only when signed in, online and allowed by the existing account and workspace controls. |
+| Samma Cloud is available | Offer **Use Cloud for this recording**, with “Audio from this recording will be sent to Samma for transcription.” Use a session-only choice. When no local model qualifies, give this explicitly named action more prominence alongside **Download a local model**. Offer cloud only when signed in, online and allowed by the existing account and workspace controls. |
 | No ready option | Make **Download a local model** the primary action. Open Settings directly at Speech to Text → Note Recording → Local. After installation, the user can start when ready. If inventory could not be read, offer **Retry** and preserve the saved choice. |
 
 Cancel or Escape returns to the note with its contents intact. A foreground new-note start uses the same chooser. An unattended meeting detection can expose a **Choose transcription** action on its existing surface and wait for interaction. Dismissing a prompt, reconnecting to the network or finishing a download must never start capture on its own.

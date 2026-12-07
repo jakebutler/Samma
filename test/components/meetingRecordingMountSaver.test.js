@@ -89,7 +89,7 @@ async function setup(t, { language = "en" } = {}) {
   globalThis.document.visibilityState = "visible";
   globalThis.document.hasFocus = () => true;
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-meeting-mount-saver-test-",
+    cachePrefix: "samma-meeting-mount-saver-test-",
     mockModules: { "/ui/useToast": TOAST_MOCK },
   });
   const { default: Mount } = await vite.ssrLoadModule("/components/MeetingRecordingMount.tsx");
@@ -215,7 +215,7 @@ test("a policy refusal forwarded mid-meeting ends the recording", async (t) => {
 });
 
 const MANAGED_SCOPE = {
-  allowedModes: ["openwhispr", "providers", "local", "self-hosted", "enterprise"],
+  allowedModes: ["samma", "providers", "local", "self-hosted", "enterprise"],
   allowedByokProviders: [],
   allowedEnterpriseProviders: [],
 };
@@ -462,7 +462,7 @@ test("a model refused during a start ends it with main's reason", async (t) => {
 for (const [code, message] of [
   ["POLICY_MODEL_BLOCKED", "Choose a local model your organization has approved."],
   ["POLICY_LOCAL_MODE_BLOCKED", "Your organization has disabled local processing."],
-  ["POLICY_APP_VERSION_BLOCKED", "Update OpenWhispr to use your organization’s approved models."],
+  ["POLICY_APP_VERSION_BLOCKED", "Update Samma to use your organization’s approved models."],
 ]) {
   test(`${code} stops meeting capture and explains the local policy refusal`, async (t) => {
     const { start, store, streamError, toasts } = await setup(t);

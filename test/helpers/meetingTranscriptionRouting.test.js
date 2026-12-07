@@ -47,7 +47,7 @@ const baseOptions = {
   ],
   cortiEnvironment: "us",
   cortiTenant: "tenant",
-  keyterms: ["OpenWhispr"],
+  keyterms: ["Samma"],
 };
 
 test("providers mode routes Tinfoil through its realtime client", async () => {
@@ -131,12 +131,12 @@ test("managed mode ignores stale BYOK state", async () => {
   assert.deepEqual(
     resolveMeetingTranscriptionOptions({
       ...baseOptions,
-      transcriptionMode: "openwhispr",
+      transcriptionMode: "samma",
     }),
     {
       provider: "assemblyai-realtime",
       model: "universal-streaming",
-      mode: "openwhispr",
+      mode: "samma",
       language: "en",
     }
   );
@@ -148,13 +148,13 @@ test("managed mode keeps its established OpenAI default before the catalog loads
   assert.deepEqual(
     resolveMeetingTranscriptionOptions({
       ...baseOptions,
-      transcriptionMode: "openwhispr",
+      transcriptionMode: "samma",
       managedProviders: null,
     }),
     {
       provider: "openai-realtime",
       model: "gpt-4o-mini-transcribe",
-      mode: "openwhispr",
+      mode: "samma",
       language: "en",
     }
   );
@@ -176,7 +176,7 @@ test("Corti keeps the meeting-specific connection settings", async () => {
       language: "en",
       environment: "us",
       tenant: "tenant",
-      keyterms: ["OpenWhispr"],
+      keyterms: ["Samma"],
     }
   );
 });
@@ -263,7 +263,7 @@ test("gpt-live-transcribe is never offered for Note Recording", async () => {
     assert.equal(
       resolveMeetingTranscriptionOptions({
         ...baseOptions,
-        transcriptionMode: "openwhispr",
+        transcriptionMode: "samma",
         managedProviders,
         selectedModel: "gpt-live-transcribe",
       }).model,
@@ -287,7 +287,7 @@ test("BYOK ElevenLabs streams Scribe Realtime with the dictionary as keyterms", 
       model: "scribe_v3_live",
       mode: "byok",
       language: "en",
-      keyterms: ["OpenWhispr"],
+      keyterms: ["Samma"],
     }
   );
 });

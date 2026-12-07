@@ -36,7 +36,7 @@ async function setup(t) {
     delete globalThis.__audioPolicyBatch;
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-audio-policy-batch-",
+    cachePrefix: "samma-audio-policy-batch-",
     mockModules: {
       "/services/fileTranscription": `export async function transcribeFileWithSpeakers(...args) { globalThis.__audioPolicyBatch.calls.push(args); return globalThis.__audioPolicyBatch.transcribe(); }`,
       "/services/managedTranscription": `export const isManagedTranscriptionActive = () => !globalThis.__audioPolicyBatch.localRoute;`,
@@ -70,7 +70,7 @@ async function setup(t) {
 
 async function setupShared(t) {
   installBrowserGlobals(t);
-  return createRendererServer(t, { cachePrefix: "openwhispr-upload-refusal-codes-" });
+  return createRendererServer(t, { cachePrefix: "samma-upload-refusal-codes-" });
 }
 
 test("upload restrictions prevent a managed-provider batch from starting", async (t) => {
@@ -240,7 +240,7 @@ for (const [label, settings, approved, keeps] of [
   ["a list that still approves its model leaves it running", {}, ["base", "small"], true],
   [
     "a cloud upload with a stale refused model keeps running",
-    { uploadTranscriptionMode: "openwhispr", uploadUseLocalWhisper: false },
+    { uploadTranscriptionMode: "samma", uploadUseLocalWhisper: false },
     ["small"],
     true,
   ],
@@ -264,7 +264,7 @@ for (const [label, settings, approved, keeps] of [
         status: "managed",
         appVersion: "1.11.1",
         policy: managedPolicy({
-          transcription: { allowedModes: ["local", "openwhispr"], allowedLocalModels },
+          transcription: { allowedModes: ["local", "samma"], allowedLocalModels },
         }),
       });
     approve(["base"]);

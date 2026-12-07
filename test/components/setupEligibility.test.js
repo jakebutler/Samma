@@ -103,7 +103,7 @@ test("availability reports no setup when policy permits no onboarding mode", asy
 test("dictation-only policies ignore LLM availability when the agent is disabled", async () => {
   const policy = managedPolicy({
     transcription: {
-      allowedModes: ["openwhispr", "local", "providers", "self-hosted"],
+      allowedModes: ["samma", "local", "providers", "self-hosted"],
       allowedByokProviders: ["groq", "custom"],
     },
     llm: {
@@ -198,7 +198,7 @@ async function renderSetupChoice(t, policy, capability) {
   });
   const container = installHookDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-setup-choice-",
+    cachePrefix: "samma-setup-choice-",
     noExternal: ["react-i18next"],
     resolveAlias: { "@": path.resolve(__dirname, "../../src") },
     mockModules: {
@@ -293,8 +293,8 @@ test("a Local card the policy took away is explained beside the setups that rema
   const step = await renderSetupChoice(
     t,
     managedPolicy({
-      transcription: { allowedModes: ["local", "openwhispr"], allowedLocalModels: [] },
-      llm: { allowedModes: ["openwhispr"] },
+      transcription: { allowedModes: ["local", "samma"], allowedLocalModels: [] },
+      llm: { allowedModes: ["samma"] },
     }),
     Promise.resolve({ supported: true })
   );
@@ -307,8 +307,8 @@ test("a member with Local available gets no explanation", async (t) => {
   const step = await renderSetupChoice(
     t,
     managedPolicy({
-      transcription: { allowedModes: ["local", "openwhispr"], allowedLocalModels: ["base"] },
-      llm: { allowedModes: ["openwhispr"] },
+      transcription: { allowedModes: ["local", "samma"], allowedLocalModels: ["base"] },
+      llm: { allowedModes: ["samma"] },
     }),
     Promise.resolve({ supported: true })
   );

@@ -45,7 +45,7 @@ async function mountListener(t, { controlPanel, notice = { packs: ["CUDA whisper
   });
   const container = installHookDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-gpu-toast-listener-test-",
+    cachePrefix: "samma-gpu-toast-listener-test-",
     noExternal: ["react-i18next"],
     mockModules: {
       "react-i18next": `

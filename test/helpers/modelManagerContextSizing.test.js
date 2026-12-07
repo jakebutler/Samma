@@ -39,10 +39,10 @@ function loadModelManager() {
   };
   try {
     const modelManager = require("../../src/helpers/modelManagerBridge.js").default;
-    // Pin modelsDir to the temp home. getCacheRoot() prefers OPENWHISPR_CACHE_ROOT,
+    // Pin modelsDir to the temp home. getCacheRoot() prefers SAMMA_CACHE_ROOT,
     // XDG_CACHE_HOME (linux) and USERPROFILE (win32) over the stubbed home, and
     // migrates model folders when they differ, so it must not run here (#3244).
-    modelManager.getModelsDir = () => path.join(electronHome, ".cache", "openwhispr", "models");
+    modelManager.getModelsDir = () => path.join(electronHome, ".cache", "samma", "models");
     return modelManager;
   } finally {
     Module._load = originalLoad;
@@ -58,7 +58,7 @@ async function setup(
   t,
   { tokenCount = null, totalMemoryBytes = 48 * GIB, finishReason = "stop" } = {}
 ) {
-  const home = await fs.mkdtemp(path.join(os.tmpdir(), "openwhispr-ctx-sizing-"));
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), "samma-ctx-sizing-"));
   electronHome = home;
   t.after(() => fs.rm(home, { recursive: true, force: true }));
 

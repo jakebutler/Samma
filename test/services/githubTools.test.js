@@ -24,7 +24,7 @@ const GITHUB = {
   accountLabel: "@dana",
   workspaceLabel: "2",
   needsReconnect: false,
-  manageUrl: "https://github.com/apps/openwhispr-dev/installations/new",
+  manageUrl: "https://github.com/apps/samma-dev/installations/new",
 };
 
 // A fresh turn that caps cards like a real chat send.
@@ -280,7 +280,7 @@ test("a repository the App isn't on names the fix; without an App slug there's n
         connectorPrepare: async () => ({
           status: "failed",
           errorCode: "not_installed",
-          message: "Install the OpenWhispr GitHub App on acme/secret.",
+          message: "Install the Samma GitHub App on acme/secret.",
         }),
       },
     },
@@ -296,7 +296,7 @@ test("a repository the App isn't on names the fix; without an App slug there's n
 
   assert.equal(result.data.errorCode, "not_installed");
   assert.match(result.data.error, /acme\/secret/);
-  assert.match(result.data.guidance, /install the OpenWhispr GitHub App/);
+  assert.match(result.data.guidance, /install the Samma GitHub App/);
   assert.equal("installUrl" in result.data, false);
 });
 
@@ -333,9 +333,9 @@ test("a repository main may not have seen all of is a name to check, not an inst
   assert.equal("installUrl" in unlisted.data, false);
   assert.equal(
     unlisted.displayText,
-    "Couldn't confirm the OpenWhispr GitHub App is installed there."
+    "Couldn't confirm the Samma GitHub App is installed there."
   );
-  assert.match(missing.data.guidance, /install the OpenWhispr GitHub App/);
+  assert.match(missing.data.guidance, /install the Samma GitHub App/);
   assert.equal(missing.data.installUrl, GITHUB.manageUrl);
 });
 
@@ -945,7 +945,7 @@ test("a card whose login lapsed by Send asks to connect GitHub again", async (t)
 });
 
 test("each GitHub tool has a step icon, and an English name and working line after find_contact's", async (t) => {
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-github-tool-icons-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-github-tool-icons-" });
   const [{ githubToolModule }, { toolIcons }] = await Promise.all([
     loadTools(),
     vite.ssrLoadModule("/components/chat/toolIcons.ts"),
@@ -984,7 +984,7 @@ test("each GitHub tool has a step icon, and an English name and working line aft
 
 test("the connector rules forbid claiming an issue or comment that wasn't sent", async (t) => {
   installBrowserGlobals(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-github-prompt-rules-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-github-prompt-rules-" });
   const [{ getAgentSystemPrompt }, { githubToolModule }] = await Promise.all([
     vite.ssrLoadModule("/config/prompts.ts"),
     loadTools(),

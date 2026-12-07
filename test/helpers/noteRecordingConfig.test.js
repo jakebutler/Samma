@@ -11,8 +11,8 @@ const originalLoad = Module._load;
 // Registers the real handler closures against a mocked ipcMain (the
 // scaffolding from accountScopeIpc.test.js), so the test exercises the actual
 // setupHandlers registration pass. The local-only note-recording contract was
-// introduced when the fork removed OpenWhispr Cloud (PR #1): upstream fetched
-// the managed streaming-provider list from the cloud; Gransper answers with an
+// introduced when the fork removed Samma Cloud (PR #1): upstream fetched
+// the managed streaming-provider list from the cloud; Samma answers with an
 // empty provider list and the renderer falls through to local transcription.
 // Nothing else pins this registration — a future trim or an aborted setup
 // pass would leave the renderer invoking a channel no handler answers.

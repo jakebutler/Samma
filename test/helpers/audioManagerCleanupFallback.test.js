@@ -7,7 +7,7 @@ test("cleanup failure details ride the raw result instead of notifying before pa
   t.after(() => delete globalThis.__cleanupFallbackImmediateNotifications);
 
   const { createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-audio-cleanup-fallback-",
+    cachePrefix: "samma-audio-cleanup-fallback-",
     settingsKey: "__audioCleanupFallbackSettings",
     settings: {
       useCleanupModel: true,
@@ -62,7 +62,7 @@ test("cleanup failure details ride the raw result instead of notifying before pa
   };
   const failure = Object.assign(
     new Error(
-      "AWS Bedrock is temporarily unavailable due to high demand. This is an AWS service issue, not an OpenWhispr outage. Please try again in a few minutes."
+      "AWS Bedrock is temporarily unavailable due to high demand. This is an AWS service issue, not an Samma outage. Please try again in a few minutes."
     ),
     {
       messageKey: "reasoning.enterprise.errors.bedrock.serviceUnavailable",
@@ -105,7 +105,7 @@ test("cleanup failure details ride the raw result instead of notifying before pa
 // has to reach the same toast the plain cleanup route raises (#2091).
 test("a truncated cleanup inside the translation chain still reports the failure", async (t) => {
   const { createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-audio-translation-cleanup-",
+    cachePrefix: "samma-audio-translation-cleanup-",
     settingsKey: "__audioTranslationCleanupSettings",
     settings: {
       useCleanupModel: true,
@@ -185,7 +185,7 @@ test("a truncated cleanup inside the translation chain still reports the failure
 
 test("safePaste reports not pasted when the preload reports that no text was pasted", async (t) => {
   const { createManager, window } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-audio-cleanup-paste-outcome-",
+    cachePrefix: "samma-audio-cleanup-paste-outcome-",
     settingsKey: "__audioCleanupPasteOutcomeSettings",
   });
   const manager = createManager({
@@ -200,7 +200,7 @@ test("safePaste reports not pasted when the preload reports that no text was pas
 
 test("safePaste reports pasted only when the preload reports a completed paste", async (t) => {
   const { createManager, window } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-audio-cleanup-paste-success-",
+    cachePrefix: "samma-audio-cleanup-paste-success-",
     settingsKey: "__audioCleanupPasteSuccessSettings",
   });
   const manager = createManager({
@@ -217,7 +217,7 @@ test("safePaste reports pasted only when the preload reports a completed paste",
 // ordinary clipboard-only fallback by this reason, so it must survive safePaste.
 test("safePaste passes through why a paste was held back", async (t) => {
   const { createManager, window } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-audio-cleanup-paste-held-",
+    cachePrefix: "samma-audio-cleanup-paste-held-",
     settingsKey: "__audioCleanupPasteHeldSettings",
   });
   const manager = createManager({
@@ -237,7 +237,7 @@ test("safePaste passes through why a paste was held back", async (t) => {
 
 test("translation cleanup failures survive successful and skipped translation for post-paste warnings", async (t) => {
   const { createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-translation-cleanup-warning-",
+    cachePrefix: "samma-translation-cleanup-warning-",
     settingsKey: "__translationCleanupWarningSettings",
   });
   const rawText = "Full first sentence. Full final sentence.";
@@ -283,7 +283,7 @@ test("translation cleanup failures survive successful and skipped translation fo
 
 test("a classified provider cleanup failure keeps the fields its toast needs", async (t) => {
   const { createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-classified-cleanup-failure-",
+    cachePrefix: "samma-classified-cleanup-failure-",
     settingsKey: "__classifiedCleanupFailureSettings",
   });
   const failure = Object.assign(new Error("OpenAI rejected your API key."), {
@@ -331,7 +331,7 @@ test("dictation asks the local model for a bounded wait", async (t) => {
   t.after(() => delete globalThis.__cleanupFallbackReceived);
 
   const { createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-audio-cleanup-busy-wait-",
+    cachePrefix: "samma-audio-cleanup-busy-wait-",
     settingsKey: "__audioCleanupBusyWaitSettings",
     settings: { useCleanupModel: true, useDictationAgent: false, preferredLanguage: "en" },
     mockModules: {

@@ -37,7 +37,7 @@ async function stepRenderer(t, cachePrefix) {
 }
 
 test("a completed load_skill step reads Using skill · name with the skill icon", async (t) => {
-  const render = await stepRenderer(t, "openwhispr-chat-message-skill-step-test-");
+  const render = await stepRenderer(t, "samma-chat-message-skill-step-test-");
   const call = (status, result) => ({
     id: `c-${status}`,
     name: "load_skill",
@@ -54,7 +54,7 @@ test("a completed load_skill step reads Using skill · name with the skill icon"
 });
 
 test("a failed load_skill step reads Couldn't use skill · the name it asked for", async (t) => {
-  const render = await stepRenderer(t, "openwhispr-chat-message-skill-step-failed-test-");
+  const render = await stepRenderer(t, "samma-chat-message-skill-step-failed-test-");
   const failed = (args, result) => ({
     id: "c-failed",
     name: "load_skill",

@@ -4,9 +4,9 @@ const { createRendererServer, installBrowserGlobals } = require("../lib/renderer
 
 const managedPolicy = {
   version: 1,
-  transcription: { allowedModes: ["openwhispr", "local"], allowedByokProviders: ["openai"] },
+  transcription: { allowedModes: ["samma", "local"], allowedByokProviders: ["openai"] },
   llm: {
-    allowedModes: ["openwhispr"],
+    allowedModes: ["samma"],
     allowedByokProviders: [],
     allowedEnterpriseProviders: [],
   },
@@ -50,7 +50,7 @@ test("a failed app-version read is retried instead of denying the session", asyn
   });
 
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-policy-app-version-test-",
+    cachePrefix: "samma-policy-app-version-test-",
     mockModules: { "/utils/logger": "export default { error() {} };" },
   });
 

@@ -7,24 +7,24 @@ const {
 
 const load = () => import("../../src/helpers/transcriptionFallback.js");
 
-test("signed-in OpenWhispr Cloud falls back to cloud", async () => {
+test("signed-in Samma Cloud falls back to cloud", async () => {
   const { resolveStreamingFallbackTarget } = await load();
   assert.equal(
     resolveStreamingFallbackTarget({
       useLocalWhisper: false,
-      cloudTranscriptionMode: "openwhispr",
+      cloudTranscriptionMode: "samma",
       isSignedIn: true,
     }),
     "cloud"
   );
 });
 
-test("signed-out OpenWhispr Cloud skips rather than diverting to a leftover BYOK provider", async () => {
+test("signed-out Samma Cloud skips rather than diverting to a leftover BYOK provider", async () => {
   const { resolveStreamingFallbackTarget } = await load();
   assert.equal(
     resolveStreamingFallbackTarget({
       useLocalWhisper: false,
-      cloudTranscriptionMode: "openwhispr",
+      cloudTranscriptionMode: "samma",
       isSignedIn: false,
     }),
     "skip"
@@ -50,7 +50,7 @@ const orukeetStart = (result) =>
   import("../../src/helpers/transcriptionFallback.js").then(({ resolveStreamingStartFallback }) =>
     resolveStreamingStartFallback({
       providerName: "orukeet",
-      cloudTranscriptionMode: "openwhispr",
+      cloudTranscriptionMode: "samma",
       result,
     })
   );
@@ -142,7 +142,7 @@ test("self-hosted Orukeet and managed Deepgram keep their session failures", asy
   assert.equal(
     resolveStreamingStartFallback({
       providerName: "deepgram",
-      cloudTranscriptionMode: "openwhispr",
+      cloudTranscriptionMode: "samma",
       result,
     }),
     null

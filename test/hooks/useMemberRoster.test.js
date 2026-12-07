@@ -30,7 +30,7 @@ async function loadHook(t, load) {
   installBrowserGlobals(t);
   const container = installHookDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-member-roster-hook-",
+    cachePrefix: "samma-member-roster-hook-",
   });
   const { useMemberRoster } = await vite.ssrLoadModule("/hooks/useMemberRoster.ts");
   function Harness() {

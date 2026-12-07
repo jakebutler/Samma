@@ -40,8 +40,8 @@ export const authClient = createAuthClient({
     credentials: "omit",
     customFetchImpl: deviceAwareAuthFetch,
     headers: {
-      "x-openwhispr-source": "desktop",
-      ...(REGISTRATION_OS ? { "x-openwhispr-os": REGISTRATION_OS } : {}),
+      "x-samma-source": "desktop",
+      ...(REGISTRATION_OS ? { "x-samma-os": REGISTRATION_OS } : {}),
     },
     onRequest: prepareAuthRequest,
     onResponse: handleAuthRequestResponse,
@@ -97,7 +97,7 @@ subscribeAuthRequestContext(syncSessionVerdictRetry);
 
 export type SocialProvider = "google" | "microsoft" | "apple";
 
-const LAST_SIGN_IN_STORAGE_KEY = "openwhispr:lastSignInTime";
+const LAST_SIGN_IN_STORAGE_KEY = "samma:lastSignInTime";
 const GRACE_PERIOD_MS = 60_000;
 const GRACE_RETRY_COUNT = 6;
 const INITIAL_GRACE_RETRY_DELAY_MS = 500;
@@ -243,7 +243,7 @@ async function buildDesktopOAuthCallbackUrl(): Promise<string> {
     window.electronAPI?.beginDesktopOAuthSignIn?.(),
   ]);
   const callbackUrl = new URL(DESKTOP_OAUTH_CALLBACK_URL);
-  callbackUrl.searchParams.set("protocol", protocol || "openwhispr");
+  callbackUrl.searchParams.set("protocol", protocol || "samma");
   if (attempt?.state) callbackUrl.searchParams.set("desktop_state", attempt.state);
   return callbackUrl.toString();
 }

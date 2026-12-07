@@ -16,7 +16,7 @@ const WHISPER_GPU_FAILURE_REASON_KEYS = Object.freeze({
 });
 
 // Most specific first; the capture group is the reason. Formats are from the
-// pinned OpenWhispr/whisper.cpp tag.
+// pinned Samma/whisper.cpp tag.
 const CAUSE_PATTERNS = [
   // src/whisper.cpp (whisper_init_with_params_no_state) catches the backend's
   // C++ exception around model load, e.g. ggml-vulkan's createDevice throwing

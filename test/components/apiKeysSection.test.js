@@ -69,7 +69,7 @@ async function renderSection(t, { keyCount = 0 } = {}) {
   t.after(() => delete globalThis.__apiKeysList);
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-api-keys-section-test-",
+    cachePrefix: "samma-api-keys-section-test-",
     noExternal: ["react-i18next"],
     mockModules: MOCKS,
   });

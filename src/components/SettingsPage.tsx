@@ -505,9 +505,9 @@ function TranscriptionSection({
   } = usePolicyModeOptions<InferenceModeOption>(
     [
       {
-        id: "openwhispr",
-        label: t("settingsPage.transcription.modes.openwhispr"),
-        description: t("settingsPage.transcription.modes.openwhisprDesc"),
+        id: "samma",
+        label: t("settingsPage.transcription.modes.samma"),
+        description: t("settingsPage.transcription.modes.sammaDesc"),
         icon: <Cloud className="w-4 h-4" />,
         disabled: !isSignedIn,
         signInRequired: !isSignedIn,
@@ -540,7 +540,7 @@ function TranscriptionSection({
   );
   const handleTranscriptionModeSelect = (mode: InferenceMode) => {
     if (!isModeAllowed(mode)) return;
-    if (mode === "openwhispr" && !isSignedIn) {
+    if (mode === "samma" && !isSignedIn) {
       requestSignIn();
       return;
     }
@@ -548,10 +548,10 @@ function TranscriptionSection({
     setTranscriptionMode(mode);
     setUseLocalWhisper(mode === "local");
     updateTranscriptionSettings({ useLocalWhisper: mode === "local" });
-    setCloudTranscriptionMode(mode === "openwhispr" ? "openwhispr" : "byok");
+    setCloudTranscriptionMode(mode === "samma" ? "samma" : "byok");
 
     const toastKey = {
-      openwhispr: "switchedCloud",
+      samma: "switchedCloud",
       providers: "switchedProviders",
       local: "switchedLocal",
       "self-hosted": "switchedSelfHosted",
@@ -643,7 +643,7 @@ function TranscriptionSection({
         onSelect={handleTranscriptionModeSelect}
       />
 
-      {effectiveTranscriptionMode === "openwhispr" && accountId && (
+      {effectiveTranscriptionMode === "samma" && accountId && (
         <FourierPilotOption key={accountId} account={accountId} />
       )}
       {effectiveTranscriptionMode === "providers" && renderTranscriptionPicker("cloud")}
@@ -680,7 +680,7 @@ interface AiModelsSectionProps {
 }
 
 const CLEANUP_MODE_TOAST_KEY: Record<InferenceMode, string> = {
-  openwhispr: "switchedCloud",
+  samma: "switchedCloud",
   providers: "switchedProviders",
   local: "switchedLocal",
   "self-hosted": "switchedSelfHosted",
@@ -1157,8 +1157,8 @@ export default function SettingsPage({
   const [retiredLocalModels, setRetiredLocalModels] = useState<Array<{ name: string }>>([]);
   const [cachePathHint, setCachePathHint] = useState(
     typeof navigator !== "undefined" && /Windows/i.test(navigator.userAgent)
-      ? "%USERPROFILE%\\.cache\\openwhispr"
-      : "~/.cache/openwhispr"
+      ? "%USERPROFILE%\\.cache\\samma"
+      : "~/.cache/samma"
   );
   useEffect(() => {
     window.electronAPI
@@ -1625,7 +1625,7 @@ export default function SettingsPage({
             // Every local model is gone, so no local selection can still resolve.
             clearMissingLocalModelSelections(() => false);
             discardPendingLocalSetup();
-            window.dispatchEvent(new Event("openwhispr-models-cleared"));
+            window.dispatchEvent(new Event("samma-models-cleared"));
             showAlertDialog({
               title: t("settingsPage.developer.removeModels.successTitle"),
               description: t("settingsPage.developer.removeModels.successDescription"),
@@ -2469,7 +2469,7 @@ export default function SettingsPage({
                           }),
                           desc: t("settingsPage.general.waylandPaste.guide.group.step2Desc", {
                             defaultValue:
-                              "Group changes only take effect after a new login session. Log out of your desktop and log back in, then reopen OpenWhispr.",
+                              "Group changes only take effect after a new login session. Log out of your desktop and log back in, then reopen Samma.",
                           }),
                         },
                       ],

@@ -318,7 +318,7 @@ class ParakeetWsServer {
     try {
       assertLocalModelOperation(this);
       if (useHotwords) {
-        hotwordsDir = fs.mkdtempSync(path.join(getSafeTempDir(), "openwhispr-hotwords-"));
+        hotwordsDir = fs.mkdtempSync(path.join(getSafeTempDir(), "samma-hotwords-"));
         const hotwordsFile = path.join(hotwordsDir, "hotwords.txt");
         const content = hotwords.words.map((word) => `${word}\n`).join("");
         if (process.platform === "win32") {

@@ -1,6 +1,6 @@
 # Chinese script in dictation cleanup
 
-**Goal.** Let accepted dictation cleanup choose Simplified or Traditional characters in context. Retain the existing OpenCC fallback for raw transcripts. [Issue #3105](https://github.com/OpenWhispr/openwhispr/issues/3105)
+**Goal.** Let accepted dictation cleanup choose Simplified or Traditional characters in context. Retain the existing OpenCC fallback for raw transcripts. [Issue #3105](https://github.com/Samma/samma/issues/3105)
 
 ## Reproduction and cause
 
@@ -10,7 +10,7 @@ The OpenAI transcription path calls `processTranscription` in `src/helpers/audio
 
 In `src/utils/chineseScript.js`, Auto-detect with Simplified selects OpenCC's `twp → cn` converter only when the text contains a Chinese-specific signal. With the locked `opencc-js@1.4.1`, the `这` in the reproduction activates conversion for the whole sentence. Isolated `为什么`, `沒有問題`, and `謝謝` all bypass it. Meanwhile the cleanup request carries `auto` without the script preference. The existing Auto instruction asks for one consistent language, and the explicit Chinese language instructions ask for the entire output in Chinese. Neither expresses a script preference for only the Chinese portions of mixed speech.
 
-The proposed fix gives the model the original wording and keeps the script of its accepted reply. This also preserves regional wording such as `軟件` when the model returns it. A smaller model may still miss the requested script, so a reply that still has characters of the other script (detected with OpenCC's character-only tables) is converted like raw text. [PR #3045](https://github.com/OpenWhispr/openwhispr/pull/3045) separately improves the deterministic fallback.
+The proposed fix gives the model the original wording and keeps the script of its accepted reply. This also preserves regional wording such as `軟件` when the model returns it. A smaller model may still miss the requested script, so a reply that still has characters of the other script (detected with OpenCC's character-only tables) is converted like raw text. [PR #3045](https://github.com/Samma/samma/pull/3045) separately improves the deterministic fallback.
 
 ## Implementation
 
@@ -18,7 +18,7 @@ The proposed fix gives the model the original wording and keeps the script of it
 
 - [ ] In `src/config/prompts/index.ts` and `src/utils/chineseScript.js`, resolve the cleanup instruction from the effective source language and normalized script preference captured for the request. For Auto + Simplified or Traditional, replace the stock single-language instruction with “Use [Simplified/Traditional] characters for Chinese passages. Preserve the speaker's wording and regional vocabulary. Keep every passage in its original language, including English and Japanese.” Use this instruction even for ambiguous short text. Use the existing language context for Keep as transcribed and explicit languages. Preserve the Whisper language hint and prompt.
 - [ ] Thread that context through the desktop cleanup builder, local/BYOK/self-hosted reasoning, Prompt Studio's cleanup test, and History retry. Use the translation source for the cleanup leg of a translation recording. Apply it once with both built-in and custom cleanup templates. Preserve dictionary, tone, output validation, and existing agent and translation prompts.
-- [ ] For managed cleanup, add an optional script target to the Electron request types, `cloud-reason` IPC payload, OpenWhispr inference provider, direct batch/streaming requests, and combined Orukeet session options. In companion `openwhispr-api`, extend `lib/schemas.ts`, `lib/prompts.ts`, `api/reason.ts`, and `routes/stt/orukeet/pipeline-session.ts`. Both endpoints build their own prompts, and the pipeline schema rejects unknown fields. Release server support first. Test that old clients retain their current behavior and that default-prompt validation still runs.
+- [ ] For managed cleanup, add an optional script target to the Electron request types, `cloud-reason` IPC payload, Samma inference provider, direct batch/streaming requests, and combined Orukeet session options. In companion `samma-api`, extend `lib/schemas.ts`, `lib/prompts.ts`, `api/reason.ts`, and `routes/stt/orukeet/pipeline-session.ts`. Both endpoints build their own prompts, and the pipeline schema rejects unknown fields. Release server support first. Test that old clients retain their current behavior and that default-prompt validation still runs.
 
 ### 2. Finalize according to what produced the text
 

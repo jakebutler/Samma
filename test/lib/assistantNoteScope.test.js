@@ -7,7 +7,7 @@ const { createRendererServer, installBrowserGlobals } = require("./rendererTestH
 
 async function loadResolver(t, electronAPI) {
   installBrowserGlobals(t, { window: { electronAPI } });
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-assistant-scope-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-assistant-scope-" });
   const mod = await vite.ssrLoadModule("/lib/assistantNoteScope.ts");
   return mod;
 }

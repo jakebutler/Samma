@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Gives the dev-run Electron bundle the Gransper identity so macOS permission
-// prompts, the Dock, and the Activity Monitor show Gransper instead of
+// Gives the dev-run Electron bundle the Samma identity so macOS permission
+// prompts, the Dock, and the Activity Monitor show Samma instead of
 // "Electron" / com.github.Electron. Idempotent: safe to run on every predev.
 //
 // What it does to node_modules/electron/dist:
-//   1. renames Electron.app -> Gransper.app
+//   1. renames Electron.app -> Samma.app
 //   2. rewrites CFBundleName/CFBundleDisplayName/CFBundleIdentifier via plutil
-//   3. replaces Resources/electron.icns with the Gransper icon
+//   3. replaces Resources/electron.icns with the Samma icon
 //   4. updates electron's path.txt, which hardcodes the app path
 //   5. ad-hoc re-signs the bundle (macOS only; an edited Info.plist breaks
 //      the original signature, and macOS refuses to launch an unsigned mod)
@@ -20,11 +20,11 @@ const { execFileSync } = require("child_process");
 
 const DIST = path.join(__dirname, "..", "node_modules", "electron", "dist");
 const ELECTRON_APP = path.join(DIST, "Electron.app");
-const GRANSPER_APP = path.join(DIST, "Gransper.app");
+const SAMMA_APP = path.join(DIST, "Samma.app");
 const ICON = path.join(__dirname, "..", "src", "assets", "icon.icns");
 const PATH_TXT = path.join(DIST, "..", "path.txt");
 
-const BUNDLE_ID = "com.corvolabs.gransper";
+const BUNDLE_ID = "com.corvolabs.samma";
 
 if (process.platform !== "darwin") {
   console.log("dev-bundle-identity: not macOS, skipping (dev identity only matters on the Mac)");
@@ -36,8 +36,8 @@ if (!fs.existsSync(DIST)) {
   process.exit(0);
 }
 
-const appPath = fs.existsSync(GRANSPER_APP)
-  ? GRANSPER_APP
+const appPath = fs.existsSync(SAMMA_APP)
+  ? SAMMA_APP
   : fs.existsSync(ELECTRON_APP)
     ? ELECTRON_APP
     : null;
@@ -48,40 +48,40 @@ if (!appPath) {
 
 // 1. Rename the bundle.
 if (appPath === ELECTRON_APP) {
-  fs.renameSync(ELECTRON_APP, GRANSPER_APP);
-  console.log("dev-bundle-identity: renamed Electron.app -> Gransper.app");
+  fs.renameSync(ELECTRON_APP, SAMMA_APP);
+  console.log("dev-bundle-identity: renamed Electron.app -> Samma.app");
 }
 
 // 2. Rewrite the identity keys. plutil is macOS-native and handles Electron's
 //    binary Info.plist without a plist dependency.
-const plistPath = path.join(GRANSPER_APP, "Contents", "Info.plist");
+const plistPath = path.join(SAMMA_APP, "Contents", "Info.plist");
 for (const [key, value] of [
-  ["CFBundleName", "Gransper"],
-  ["CFBundleDisplayName", "Gransper"],
+  ["CFBundleName", "Samma"],
+  ["CFBundleDisplayName", "Samma"],
   ["CFBundleIdentifier", BUNDLE_ID],
 ]) {
   execFileSync("/usr/bin/plutil", ["-replace", key, "-string", value, plistPath]);
 }
-console.log(`dev-bundle-identity: Info.plist -> Gransper / ${BUNDLE_ID}`);
+console.log(`dev-bundle-identity: Info.plist -> Samma / ${BUNDLE_ID}`);
 
 // 3. Swap the app icon.
 if (fs.existsSync(ICON)) {
-  fs.copyFileSync(ICON, path.join(GRANSPER_APP, "Contents", "Resources", "electron.icns"));
-  console.log("dev-bundle-identity: icon -> Gransper");
+  fs.copyFileSync(ICON, path.join(SAMMA_APP, "Contents", "Resources", "electron.icns"));
+  console.log("dev-bundle-identity: icon -> Samma");
 }
 
 // 4. Fix electron's dist-path pointer, which still names Electron.app.
 if (fs.existsSync(PATH_TXT)) {
   const rel = fs.readFileSync(PATH_TXT, "utf8").trim();
   if (rel.includes("Electron.app")) {
-    fs.writeFileSync(PATH_TXT, rel.replace(/Electron\.app/g, "Gransper.app"));
-    console.log("dev-bundle-identity: path.txt -> Gransper.app");
+    fs.writeFileSync(PATH_TXT, rel.replace(/Electron\.app/g, "Samma.app"));
+    console.log("dev-bundle-identity: path.txt -> Samma.app");
   }
 }
 
 // 5. Ad-hoc re-sign so the edited plist is valid.
 try {
-  execFileSync("/usr/bin/codesign", ["--force", "--deep", "--sign", "-", GRANSPER_APP], {
+  execFileSync("/usr/bin/codesign", ["--force", "--deep", "--sign", "-", SAMMA_APP], {
     stdio: "inherit",
   });
   console.log("dev-bundle-identity: re-signed (ad-hoc)");

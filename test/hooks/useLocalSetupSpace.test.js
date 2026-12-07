@@ -32,7 +32,7 @@ async function setup(t, { fail = false } = {}) {
     },
   });
   const container = installHookDom(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-local-setup-space-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-local-setup-space-" });
   const { useLocalSetupSpace } = await vite.ssrLoadModule(
     "/components/onboarding/useLocalSetupSpace.ts"
   );

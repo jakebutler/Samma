@@ -356,7 +356,7 @@ function textRow(
 }
 
 const TEXT_MODES_OFF_DEVICE: InferenceMode[] = [
-  "openwhispr",
+  "samma",
   "providers",
   "self-hosted",
   "enterprise",

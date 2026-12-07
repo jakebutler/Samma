@@ -9,9 +9,9 @@ import { ApiAccessNotice } from "./ApiAccessNotice";
 import { IntegrationsPane } from "./IntegrationsPane";
 
 const CLI_DOCS_URL = "https://docs.openwhispr.com/cli/install";
-const INSTALL_CMD = "npm install -g @openwhispr/cli";
-const LOCAL_EXAMPLE = "openwhispr --local notes list";
-const CLOUD_LOGIN_CMD = "openwhispr auth login";
+const INSTALL_CMD = "npm install -g @samma/cli";
+const LOCAL_EXAMPLE = "samma --local notes list";
+const CLOUD_LOGIN_CMD = "samma auth login";
 
 interface CliPaneProps {
   title: string;

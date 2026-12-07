@@ -30,7 +30,7 @@ async function mount(t, element) {
 // group, so they share its context.
 async function loadControls(t) {
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-choice-controls-",
+    cachePrefix: "samma-choice-controls-",
     mockModules: {
       "/choice-controls-harness": `
         export { RadioGroup } from "/components/ui/radio-group.tsx";
@@ -171,7 +171,7 @@ test("a checkbox reports the opposite of its state and says which it is", async 
 });
 
 test("each interaction tool has its own step icon, and the submit arrow is drawn", async (t) => {
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-tool-icons-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-tool-icons-" });
   const { toolIcons } = await vite.ssrLoadModule("/components/chat/toolIcons.ts");
   const icons = await vite.ssrLoadModule("/components/icons/index.ts");
   assert.equal(toolIcons.ask_user, icons.HelpCircle);

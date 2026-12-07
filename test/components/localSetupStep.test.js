@@ -171,7 +171,7 @@ async function mount(
   });
   const container = installHostDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-local-setup-step-test-",
+    cachePrefix: "samma-local-setup-step-test-",
     noExternal: ["react-i18next"],
     mockModules: {
       "react-i18next": `
@@ -941,7 +941,7 @@ test("the placeholder holds the card's frame and can say the policy didn't load"
 test("header helpers name the computer and join the languages", async (t) => {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-local-setup-helpers-test-",
+    cachePrefix: "samma-local-setup-helpers-test-",
   });
   const step = await vite.ssrLoadModule("/components/onboarding/localSetupLabels.ts");
   const t1 = (key) => key;

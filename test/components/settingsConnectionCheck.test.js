@@ -12,7 +12,7 @@ const source = (relativePath) =>
 async function load(t) {
   installBrowserGlobals(t);
   return createRendererServer(t, {
-    cachePrefix: "openwhispr-settings-check-plumbing-",
+    cachePrefix: "samma-settings-check-plumbing-",
     noExternal: ["react-i18next"],
     mockModules: {
       "react-i18next": `

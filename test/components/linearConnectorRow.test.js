@@ -71,7 +71,7 @@ async function renderLinearRow(
   });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-linear-connector-row-test-",
+    cachePrefix: "samma-linear-connector-row-test-",
     mockModules: {
       "/ui/button": `
         import React from "react";
@@ -192,7 +192,7 @@ test("with connectors turned off and no Linear login, the row is hidden", async 
 });
 
 test("each Linear tool has its own tool-step icon", async (t) => {
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-linear-tool-icons-test-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-linear-tool-icons-test-" });
   const [{ toolIcons }, icons] = await Promise.all([
     vite.ssrLoadModule("/components/chat/toolIcons.ts"),
     vite.ssrLoadModule("/components/icons/index.ts"),

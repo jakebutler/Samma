@@ -5,7 +5,7 @@ const { createRendererServer, installBrowserGlobals } = require("../lib/renderer
 test("meetingRecordingStore still loads under the renderer harness after the reducer extraction", async (t) => {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-meeting-store-import-test-",
+    cachePrefix: "samma-meeting-store-import-test-",
   });
 
   const store = await vite.ssrLoadModule("/stores/meetingRecordingStore.ts");
@@ -33,7 +33,7 @@ test("personal meeting options preserve manual enterprise preference while requi
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-meeting-manual-enterprise-",
+    cachePrefix: "samma-meeting-manual-enterprise-",
   });
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
   const { useWorkspaceStore } = await vite.ssrLoadModule("/stores/workspaceStore.ts");

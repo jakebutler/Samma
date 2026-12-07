@@ -5,7 +5,7 @@ const { createRendererServer, installBrowserGlobals } = require("../lib/renderer
 async function load(t) {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-local-server-fetch-test-",
+    cachePrefix: "samma-local-server-fetch-test-",
   });
   return vite.ssrLoadModule("/services/ai/localServerFetch.ts");
 }
@@ -130,7 +130,7 @@ test("a turn already cancelled never asks main for the server", async (t) => {
 test("that error reaches the chat through the AI SDK with its translation key", async (t) => {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-local-server-fetch-sdk-test-",
+    cachePrefix: "samma-local-server-fetch-sdk-test-",
   });
   const { localServerFetch } = await vite.ssrLoadModule("/services/ai/localServerFetch.ts");
   const { getAIModel } = await vite.ssrLoadModule("/services/ai/providers.ts");

@@ -11,7 +11,7 @@ const managed = (allowedModes, allowedEnterpriseProviders) => ({
   },
 });
 
-test("web search is off when Anthropic is allowed and OpenWhispr's hosted processing isn't", () => {
+test("web search is off when Anthropic is allowed and Samma's hosted processing isn't", () => {
   assert.equal(isWebSearchAllowed(managed(["enterprise"], ["anthropic"])), false);
   assert.equal(isWebSearchAllowed(managed(["enterprise", "local"], ["anthropic"])), false);
   assert.equal(
@@ -24,6 +24,6 @@ test("web search stays on for workspaces without that restriction", () => {
   assert.equal(isWebSearchAllowed(managed(["enterprise"], ["bedrock"])), true);
   assert.equal(isWebSearchAllowed(managed(["local"], [])), true);
   assert.equal(isWebSearchAllowed(managed(["local"], ["anthropic"])), true);
-  assert.equal(isWebSearchAllowed(managed(["openwhispr", "enterprise"], ["anthropic"])), true);
+  assert.equal(isWebSearchAllowed(managed(["samma", "enterprise"], ["anthropic"])), true);
   assert.equal(isWebSearchAllowed({ status: "unmanaged", policy: null, appVersion: null }), true);
 });

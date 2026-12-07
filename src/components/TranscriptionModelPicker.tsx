@@ -393,7 +393,7 @@ const PROVIDER_CREDENTIALS: Record<
     fields: [{ key: "geminiApiKey", input: "secret" }],
   },
   corti: {
-    consoleUrl: "https://www.corti.ai/?utm_source=referral&utm_content=&utm_campaign=openwhispr",
+    consoleUrl: "https://www.corti.ai/?utm_source=referral&utm_content=&utm_campaign=samma",
     fields: [
       { key: "cortiClientId", input: "text", labelKey: "transcription.corti.clientId" },
       { key: "cortiClientSecret", input: "secret", labelKey: "transcription.corti.clientSecret" },
@@ -415,7 +415,7 @@ const PROVIDER_CREDENTIALS: Record<
     ],
   },
   tinfoil: {
-    consoleUrl: "https://tinfoil.sh/inference?utm_source=referral&utm_campaign=openwhispr",
+    consoleUrl: "https://tinfoil.sh/inference?utm_source=referral&utm_campaign=samma",
     fields: [{ key: "tinfoilApiKey", input: "secret" }],
   },
   deepgram: {
@@ -935,8 +935,8 @@ export default function TranscriptionModelPicker({
     committedCloudProvider !== displayedCloudProvider
       ? committedCloudProvider === "custom"
         ? t("transcription.customProvider")
-        : committedCloudProvider === "openwhispr"
-          ? t("settingsPage.transcription.modes.openwhispr")
+        : committedCloudProvider === "samma"
+          ? t("settingsPage.transcription.modes.samma")
           : (providerName(committedCloudProvider) ?? committedCloudProvider)
       : undefined;
 
@@ -1037,10 +1037,10 @@ export default function TranscriptionModelPicker({
       if (!change || change.modelType === "whisper") void loadLocalModels();
       if (!change || change.modelType === "parakeet") void loadParakeetModels();
     };
-    window.addEventListener("openwhispr-models-cleared", refresh);
+    window.addEventListener("samma-models-cleared", refresh);
     window.addEventListener(LOCAL_MODELS_CHANGED_EVENT, refresh);
     return () => {
-      window.removeEventListener("openwhispr-models-cleared", refresh);
+      window.removeEventListener("samma-models-cleared", refresh);
       window.removeEventListener(LOCAL_MODELS_CHANGED_EVENT, refresh);
     };
   }, [loadLocalModels, loadParakeetModels]);

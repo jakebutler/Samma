@@ -67,7 +67,7 @@ test("OpenAI reasoning model: the step after a tool call works without stored it
   installBrowserGlobals(t, {
     window: { electronAPI: { getOpenAIKey: async () => "test-key" } },
   });
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-openai-zdr-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-openai-zdr-" });
   const reasoningService = (await vite.ssrLoadModule("/services/ReasoningService.ts")).default;
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
   usePolicyStore.setState({ status: "unmanaged", appVersion: "1.8.3", policy: null });

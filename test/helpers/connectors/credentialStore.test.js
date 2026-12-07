@@ -17,7 +17,7 @@ const fakeCrypto = {
 const silentLogger = { info() {}, warn() {}, error() {} };
 
 function tempDir() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-credentials-"));
+  return fs.mkdtempSync(path.join(os.tmpdir(), "samma-credentials-"));
 }
 
 test("a credential round-trips and is never stored in plaintext", async () => {

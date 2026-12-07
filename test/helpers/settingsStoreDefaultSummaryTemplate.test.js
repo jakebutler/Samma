@@ -6,14 +6,14 @@ const { GENERATE_NOTES_KEY } = require("../../src/helpers/builtinActions.js");
 test("default summary preference persists, reloads and follows other windows without losing failed writes", async (t) => {
   const listeners = new Map();
   const { storage } = installBrowserGlobals(t, {
-    initialStorage: { customDictionary: '["OpenWhispr"]' },
+    initialStorage: { customDictionary: '["Samma"]' },
     window: {
       addEventListener: (name, listener) => listeners.set(name, listener),
       electronAPI: { getOpenAIKey: async () => "", setDictionary: async () => {} },
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-default-summary-setting-",
+    cachePrefix: "samma-default-summary-setting-",
   });
   const reload = async () => {
     vite.moduleGraph.invalidateAll();

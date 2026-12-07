@@ -54,7 +54,7 @@ test(
     const start = source.indexOf("let typedBrowsers");
     const end = source.indexOf("// End of typingChunks.", start);
     assert.ok(start >= 0 && end > start);
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-paste-typing-"));
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "samma-paste-typing-"));
     t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
     const harness = path.join(directory, "main.swift");
     const binary = path.join(directory, "paste-typing-test");

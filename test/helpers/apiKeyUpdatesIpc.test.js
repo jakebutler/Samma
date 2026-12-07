@@ -767,11 +767,11 @@ test("an invalid trusted device policy blocks remote work", async () => {
 
 // Managed starts mint from the account, which needs an API URL.
 function withManagedApi(t) {
-  const previous = process.env.OPENWHISPR_API_URL;
-  process.env.OPENWHISPR_API_URL = "https://api.openwhispr.test";
+  const previous = process.env.SAMMA_API_URL;
+  process.env.SAMMA_API_URL = "https://api.openwhispr.test";
   t.after(() => {
-    if (previous === undefined) delete process.env.OPENWHISPR_API_URL;
-    else process.env.OPENWHISPR_API_URL = previous;
+    if (previous === undefined) delete process.env.SAMMA_API_URL;
+    else process.env.SAMMA_API_URL = previous;
   });
 }
 
@@ -875,11 +875,11 @@ for (const [provider, property, saveChannel] of STREAMING.filter(([name]) => nam
   test(`${provider}: a key save leaves a managed warm socket in place`, async (t) => {
     withManagedApi(t);
     target[property] = null;
-    assert.deepEqual(await invoke(`${provider}-streaming-warmup`, { mode: "openwhispr" }), {
+    assert.deepEqual(await invoke(`${provider}-streaming-warmup`, { mode: "samma" }), {
       success: true,
     });
     invoke(saveChannel, "B");
-    const result = await invoke(`${provider}-streaming-start`, { mode: "openwhispr" });
+    const result = await invoke(`${provider}-streaming-start`, { mode: "samma" });
     assert.equal(result.success, true);
     assert.equal(rodeWarm(provider, property, result), true);
   });
@@ -908,12 +908,12 @@ test("managed AssemblyAI and Deepgram dictation identify their purpose for start
   ]) {
     target[property] = null;
     assert.equal(
-      (await invoke(`${provider}-streaming-warmup`, { mode: "openwhispr" })).success,
+      (await invoke(`${provider}-streaming-warmup`, { mode: "samma" })).success,
       true
     );
     target[property] = null;
     assert.equal(
-      (await invoke(`${provider}-streaming-start`, { mode: "openwhispr" })).success,
+      (await invoke(`${provider}-streaming-start`, { mode: "samma" })).success,
       true
     );
   }
@@ -1101,13 +1101,13 @@ test("gemini: a warm socket never crosses between managed and BYOK", async (t) =
   withManagedApi(t);
   target.geminiStreaming = null;
   invoke("save-gemini-key", "A");
-  await invoke("gemini-streaming-warmup", { mode: "openwhispr" });
+  await invoke("gemini-streaming-warmup", { mode: "samma" });
   let result = await invoke("gemini-streaming-start", { mode: "byok" });
   assert.equal(result.usedWarmConnection, false);
   assert.equal(target.geminiStreaming.token, "A");
   await invoke("gemini-streaming-stop");
   await invoke("gemini-streaming-warmup", { mode: "byok" });
-  result = await invoke("gemini-streaming-start", { mode: "openwhispr" });
+  result = await invoke("gemini-streaming-start", { mode: "samma" });
   assert.equal(result.usedWarmConnection, false);
   assert.equal(target.geminiStreaming.token, "token-Bearer account");
 });
@@ -1197,7 +1197,7 @@ test("Sarvam mic-only warmup preserves the existing socket's policy owner", asyn
 for (const [provider, saveChannel, mode] of [
   ["openai-realtime", "save-openai-key", "byok"],
   ["tinfoil-realtime", "save-tinfoil-key", "byok"],
-  ["tinfoil-realtime", "save-tinfoil-key", "openwhispr"],
+  ["tinfoil-realtime", "save-tinfoil-key", "samma"],
   ["orukeet", "save-custom-transcription-key", "byok"],
 ]) {
   const options = { mode, provider, baseUrl: "https://example.com/v1" };
@@ -1242,7 +1242,7 @@ for (const [provider, saveChannel, mode] of [
 test("openai-realtime: a key save leaves a managed warm connection in place", async (t) => {
   withManagedApi(t);
   t.after(() => invoke("dictation-realtime-stop"));
-  const options = { mode: "openwhispr", provider: "openai-realtime" };
+  const options = { mode: "samma", provider: "openai-realtime" };
   target._dictationStreaming = null;
   assert.deepEqual(await invoke("dictation-realtime-warmup", options), { success: true });
   const warmed = target._dictationStreaming;
@@ -1267,9 +1267,9 @@ const MEETING = [
   ["corti-realtime", "save-corti-client-secret", "byok", (key) => `token-${key}`],
   ["tinfoil-realtime", "save-tinfoil-key", "byok", (key) => key],
   ["elevenlabs-realtime", "save-elevenlabs-key", "byok", (key) => key],
-  ["corti-realtime", "save-corti-client-secret", "openwhispr", (key) => `token-${key}`],
-  ["tinfoil-realtime", "save-tinfoil-key", "openwhispr", (key) => key],
-  ["elevenlabs-realtime", "save-elevenlabs-key", "openwhispr", (key) => key],
+  ["corti-realtime", "save-corti-client-secret", "samma", (key) => `token-${key}`],
+  ["tinfoil-realtime", "save-tinfoil-key", "samma", (key) => key],
+  ["elevenlabs-realtime", "save-elevenlabs-key", "samma", (key) => key],
 ];
 const meetingStreams = () => [target._meetingMicStreaming, target._meetingSystemStreaming];
 const assertMeetingStreams = ([mic, system]) => {
@@ -1619,7 +1619,7 @@ test("a policy refusal during a start's token mint keeps its own reason", async 
   };
   const started = handlers.get("meeting-transcription-start")(
     { sender: progressSender().sender },
-    { provider: "openai-realtime", mode: "openwhispr", sessionId: "mint-refused" }
+    { provider: "openai-realtime", mode: "samma", sessionId: "mint-refused" }
   );
   await waitFor(() => minted > 0);
   const policy = defaultDevicePolicy();
@@ -1652,7 +1652,7 @@ test("the device turning local-only during a start's token request refuses the s
   };
   const started = handlers.get("meeting-transcription-start")(
     { sender: progressSender().sender },
-    { provider: "openai-realtime", mode: "openwhispr", sessionId: "mint-local-only" }
+    { provider: "openai-realtime", mode: "samma", sessionId: "mint-local-only" }
   );
   await waitFor(() => minted > 0);
   setDeviceValues({ RequireSignIn: false });
@@ -1768,7 +1768,7 @@ for (const [provider, saveChannel] of MEETING.filter(
   test(`${provider}: a key save leaves a managed prepared meeting in place`, async (t) => {
     withManagedApi(t);
     resetMeeting(t);
-    const options = { provider, mode: "openwhispr" };
+    const options = { provider, mode: "samma" };
     assert.deepEqual(await invoke("meeting-transcription-prepare", options), { success: true });
     const prepared = meetingStreams();
     invoke(saveChannel, "B");

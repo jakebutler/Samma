@@ -7,7 +7,7 @@ const { loadAudioManager } = require("./harness/audioManager");
 
 async function loadManagerClass(t, mockModules) {
   const { AudioManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-streaming-finalization-test-",
+    cachePrefix: "samma-streaming-finalization-test-",
     settingsKey: "__streamingFinalizationSettings",
     settings: {
       useLocalWhisper: false,
@@ -227,7 +227,7 @@ test("a stream counts toward Cloud usage by the credentials it started on", asyn
   await t.test("a Cloud stream switched to own keys mid-recording is still counted", async (t) => {
     const { usageCalls, events } = await streamAcrossModeSwitch(t, AudioManager, {
       providerName: "gemini",
-      startMode: "openwhispr",
+      startMode: "samma",
       stopMode: "byok",
     });
     assert.equal(usageCalls.length, 1);
@@ -242,7 +242,7 @@ test("a stream counts toward Cloud usage by the credentials it started on", asyn
     const { completion, usageCalls, events } = await streamAcrossModeSwitch(t, AudioManager, {
       providerName: "gemini",
       startMode: "byok",
-      stopMode: "openwhispr",
+      stopMode: "samma",
     });
     assert.equal(completion.text, "Words from this stream.");
     // The opted-in insights sync pushes the local row under these.
@@ -255,8 +255,8 @@ test("a stream counts toward Cloud usage by the credentials it started on", asyn
   await t.test("tinfoil in Cloud mode streams on the user's key and is not counted", async (t) => {
     const { usageCalls, events } = await streamAcrossModeSwitch(t, AudioManager, {
       providerName: "tinfoil-realtime",
-      startMode: "openwhispr",
-      stopMode: "openwhispr",
+      startMode: "samma",
+      stopMode: "samma",
     });
     assert.deepEqual(usageCalls, []);
     assert.deepEqual(events, []);
@@ -716,7 +716,7 @@ test("a stream without a final falls back to batch for every provider, tagged on
   const AudioManager = await loadManagerClass(t);
   globalThis.__streamingFinalizationSettings = {
     ...globalThis.__streamingFinalizationSettings,
-    cloudTranscriptionMode: "openwhispr",
+    cloudTranscriptionMode: "samma",
     isSignedIn: true,
   };
   const uploads = [];
@@ -725,7 +725,7 @@ test("a stream without a final falls back to batch for every provider, tagged on
     manager.recordingStartTime = Date.now() - 5000;
     manager.mergeRecordedSegments = async () => new Blob([new Uint8Array(100)]);
     manager.getStreamingProviderName = () => providerName;
-    manager.processWithOpenWhisprCloud = async (_blob, metadata) => {
+    manager.processWithSammaCloud = async (_blob, metadata) => {
       uploads.push([providerName, metadata.streamingFallbackReason]);
       return { text: "" };
     };
@@ -743,7 +743,7 @@ test("a no-final stream whose Cloud upload finds no speech keeps the recording q
   const AudioManager = await loadManagerClass(t);
   globalThis.__streamingFinalizationSettings = {
     ...globalThis.__streamingFinalizationSettings,
-    cloudTranscriptionMode: "openwhispr",
+    cloudTranscriptionMode: "samma",
     isSignedIn: true,
   };
   const { manager } = createFinalizingManager(AudioManager);
@@ -755,7 +755,7 @@ test("a no-final stream whose Cloud upload finds no speech keeps the recording q
   manager.saveFailedTranscription = (message, code) => saved.push({ message, code });
   manager.onError = (error) => errors.push(error);
   manager.onTranscriptionComplete = (result) => completions.push(result);
-  manager.processWithOpenWhisprCloud = async () => {
+  manager.processWithSammaCloud = async () => {
     throw Object.assign(new Error("No speech detected in audio"), { code: "NO_SPEECH_DETECTED" });
   };
 
@@ -770,7 +770,7 @@ test("a no-final stream whose upload transcribed but failed its selection edit k
   const AudioManager = await loadManagerClass(t);
   globalThis.__streamingFinalizationSettings = {
     ...globalThis.__streamingFinalizationSettings,
-    cloudTranscriptionMode: "openwhispr",
+    cloudTranscriptionMode: "samma",
     isSignedIn: true,
   };
   const { manager } = createFinalizingManager(AudioManager);
@@ -780,7 +780,7 @@ test("a no-final stream whose upload transcribed but failed its selection edit k
   const errors = [];
   manager.saveFailedTranscription = (...args) => saved.push(args);
   manager.onError = (error) => errors.push(error);
-  manager.processWithOpenWhisprCloud = async () => {
+  manager.processWithSammaCloud = async () => {
     const error = Object.assign(new Error("Selection edit failed"), {
       selectionEditFatal: true,
       code: "SELECTION_EDIT_CAPTURE_FAILED",
@@ -958,7 +958,7 @@ test("missing Orukeet capture flush never commits a partial recording", async (t
 function useManagedOrukeetSettings() {
   globalThis.__streamingFinalizationSettings = {
     ...globalThis.__streamingFinalizationSettings,
-    cloudTranscriptionMode: "openwhispr",
+    cloudTranscriptionMode: "samma",
     isSignedIn: true,
   };
 }
@@ -1057,7 +1057,7 @@ function createStartingManager(AudioManager, { providerName, provider }) {
     _markCaptureStreamReleased() {},
     onStateChange() {},
     startRecording: async () => assert.fail("the microphone must not be reopened"),
-    processWithOpenWhisprCloud: async (blob, metadata) => {
+    processWithSammaCloud: async (blob, metadata) => {
       uploads.push({ audio: await blob.text(), reason: metadata.streamingFallbackReason });
       return { text: "" };
     },
@@ -1570,7 +1570,7 @@ test("a deferred stop reports its failure after the start has resolved", async (
   });
   const { manager } = createStartingManager(AudioManager, { providerName: "orukeet", provider });
   const events = [];
-  manager.processWithOpenWhisprCloud = async () => {
+  manager.processWithSammaCloud = async () => {
     throw Object.assign(new Error("Upload failed"), { code: "NETWORK_ERROR" });
   };
   manager.onError = () => events.push("error");
@@ -1696,8 +1696,8 @@ test("a capacity-refused managed commit closes and uploads the whole short captu
     providerName: "orukeet",
     provider,
   });
-  const upload = manager.processWithOpenWhisprCloud;
-  manager.processWithOpenWhisprCloud = async (...args) => {
+  const upload = manager.processWithSammaCloud;
+  manager.processWithSammaCloud = async (...args) => {
     assert.equal(adapter.intentionalClose, true);
     assert.equal(adapter.retryTimer, undefined);
     assert.match(adapter.failure.message, /capacity/);
@@ -1784,7 +1784,7 @@ test("a failed-over upload error is reported and kept for retry, not shown as si
   });
   const saved = [];
   manager.saveFailedTranscription = async (message, code) => saved.push([message, code]);
-  manager.processWithOpenWhisprCloud = async () => {
+  manager.processWithSammaCloud = async () => {
     const error = new Error("You're offline.");
     error.code = "OFFLINE";
     throw error;
@@ -1816,7 +1816,7 @@ test("cancelling a failed-over upload does not keep it as a failed transcription
     uploadStarted = resolve;
   });
   globalThis.window.electronAPI.cancelCloudTranscription = () => cancelUpload();
-  manager.processWithOpenWhisprCloud = () =>
+  manager.processWithSammaCloud = () =>
     new Promise((_resolve, reject) => {
       cancelUpload = () =>
         reject(Object.assign(new Error("Cancelled"), { code: "TRANSCRIPTION_CANCELLED" }));
@@ -1843,7 +1843,7 @@ test("a failed-over upload that echoes the dictionary reads as silence and keeps
   });
   const saved = [];
   manager.saveFailedTranscription = async (message, code) => saved.push([message, code]);
-  manager.processWithOpenWhisprCloud = async () => {
+  manager.processWithSammaCloud = async () => {
     throw Object.assign(new Error("No audio detected"), { code: "DICTIONARY_ECHO" });
   };
 
@@ -1911,9 +1911,9 @@ test("a failed-over upload that reaches the word limit carries it to the upgrade
     provider: refusedStartProvider(),
   });
   globalThis.window.dispatchEvent = () => true;
-  manager.processWithOpenWhisprCloud = async () => ({
+  manager.processWithSammaCloud = async () => ({
     text: "Last words of the day.",
-    source: "openwhispr",
+    source: "samma",
     limitReached: true,
     wordsUsed: 2000,
     wordsRemaining: 0,
@@ -1957,7 +1957,7 @@ test("a failed-over selection edit that fails is reported as a selection edit fa
     provider: refusedStartProvider(),
   });
   manager.saveFailedTranscription = async () => {};
-  manager.processWithOpenWhisprCloud = async () => {
+  manager.processWithSammaCloud = async () => {
     throw Object.assign(new Error("Selection edit could not safely read the selection: gone"), {
       code: "SELECTION_EDIT_CAPTURE_FAILED",
       messageKey: "hooks.audioRecording.selectionEditing.unavailable",
@@ -2048,13 +2048,13 @@ async function stopManagedDictation(
 ) {
   globalThis.__streamingFinalizationSettings = {
     ...globalThis.__streamingFinalizationSettings,
-    cloudTranscriptionMode: "openwhispr",
+    cloudTranscriptionMode: "samma",
     isSignedIn: true,
     ...settings,
   };
   const { manager } = createFinalizingManager(AudioManager);
   manager._streamingMeteredByCloud =
-    globalThis.__streamingFinalizationSettings.cloudTranscriptionMode === "openwhispr";
+    globalThis.__streamingFinalizationSettings.cloudTranscriptionMode === "samma";
   manager.recordingStartTime = Date.now() - 8000;
   manager.mergeRecordedSegments = async () => new Blob([new Uint8Array(100)]);
   manager.getStreamingProvider = () => orukeetProvider(final);
@@ -2063,7 +2063,7 @@ async function stopManagedDictation(
   Object.assign(manager, overrides);
   const uploads = [];
   if (upload) {
-    manager.processWithOpenWhisprCloud = async (_blob, metadata) => {
+    manager.processWithSammaCloud = async (_blob, metadata) => {
       uploads.push(metadata);
       return upload(manager);
     };
@@ -2192,7 +2192,7 @@ test("language re-transcription skips streaming cleanup", async (t) => {
   };
   const { reasonCalls, usage, published } = await stopManagedDictation(AudioManager, {
     final: JA_FINAL,
-    settings: { useCleanupModel: true, cleanupCloudMode: "openwhispr", customPrompts: {} },
+    settings: { useCleanupModel: true, cleanupCloudMode: "samma", customPrompts: {} },
     overrides: {
       isDictionaryEcho: () => false,
       getWhisperPrompt: () => null,
@@ -2347,19 +2347,19 @@ test("a re-transcription that reaches the word limit opens the upgrade prompt", 
     upload: async () => ({
       text: "明日の会議",
       rawText: "明日の会議",
-      source: "openwhispr",
+      source: "samma",
       limitReached: true,
       wordsUsed: 2000,
       wordsRemaining: 0,
     }),
   });
-  assert.equal(published[0].source, "openwhispr");
+  assert.equal(published[0].source, "samma");
   assert.equal(published[0].limitReached, true);
   assert.equal(published[0].wordsUsed, 2000);
   assert.equal(published[0].wordsRemaining, 0);
 });
 
-test("only a signed-in OpenWhispr Cloud recording is re-transcribed", async (t) => {
+test("only a signed-in Samma Cloud recording is re-transcribed", async (t) => {
   const AudioManager = await loadManagerClass(t);
   for (const settings of [{ cloudTranscriptionMode: "byok" }, { isSignedIn: false }]) {
     const { uploads, published } = await stopManagedDictation(AudioManager, {
@@ -2392,7 +2392,7 @@ test("kept Orukeet text carries the estimate into streaming cleanup and translat
     `,
     "/dictationTranslationInference": `
       export const resolveDictationTranslationInference = () => ({
-        reachable: true, model: "translation-model", config: { provider: "openwhispr" }
+        reachable: true, model: "translation-model", config: { provider: "samma" }
       });
     `,
   });
@@ -2402,7 +2402,7 @@ test("kept Orukeet text carries the estimate into streaming cleanup and translat
       upload: async () => assert.fail("must not re-transcribe"),
       settings: {
         useCleanupModel: true,
-        cleanupCloudMode: "openwhispr",
+        cleanupCloudMode: "samma",
         customPrompts: {},
         translationSourceLanguage: "en",
         translationTargetLanguage: "es",
@@ -2464,7 +2464,7 @@ test("a language re-transcription whose selection edit fails keeps Cloud's trans
         selectionEditFatal: true,
         code: "SELECTION_EDIT_REASONING_FAILED",
       });
-      // What processWithOpenWhisprCloud attaches before rethrowing.
+      // What processWithSammaCloud attaches before rethrowing.
       Object.defineProperty(error, "transcript", { value: "明日の会議" });
       Object.defineProperty(error, "transcriptClientId", { value: "cloud-client-id" });
       throw error;
@@ -2655,7 +2655,7 @@ test("combined cleanup is reused once, while changed options or failed cleanup u
       },
       settings: {
         useCleanupModel: true,
-        cleanupCloudMode: "openwhispr",
+        cleanupCloudMode: "samma",
         customPrompts: {},
         chineseScriptPreference: "simplified",
       },
@@ -2708,7 +2708,7 @@ test("combined cleanup that never finished pastes the raw text with a cleanup no
       cleanup: { status: "fallback" },
     },
     upload: async () => assert.fail("The finished ASR text must not be transcribed again"),
-    settings: { useCleanupModel: true, cleanupCloudMode: "openwhispr", customPrompts: {} },
+    settings: { useCleanupModel: true, cleanupCloudMode: "samma", customPrompts: {} },
   });
   assert.equal(reasonCalls.length, 0);
   assert.equal(uploads.length, 0);
@@ -2749,13 +2749,13 @@ test("ordinary Orukeet streams meter processed text and BYOK streams meter nothi
     export const isCloudTranslationMode = () => false;
   `,
   });
-  for (const cloudTranscriptionMode of ["openwhispr", "byok"]) {
+  for (const cloudTranscriptionMode of ["samma", "byok"]) {
     const result = await stopManagedDictation(AudioManager, {
       final: { success: true, text: "um please send invoice 128" },
       settings: {
         cloudTranscriptionMode,
         useCleanupModel: true,
-        cleanupCloudMode: "openwhispr",
+        cleanupCloudMode: "samma",
         customPrompts: { cleanup: "Keep text." },
       },
     });
@@ -2812,16 +2812,16 @@ test("combined options are captured and passed through recording start", async (
 
 // Cleanup routes on the store's whole cloud predicate, so the mock mirrors
 // selectIsCloudCleanupMode: onboarding's local choice leaves cleanupCloudMode at
-// its "openwhispr" default, and that field alone must never send text to Cloud.
+// its "samma" default, and that field alone must never send text to Cloud.
 const CLEANUP_ROUTING_STORE = `
   export const getSettings = () => globalThis.__streamingFinalizationSettings;
   export const isCloudCleanupMode = () => {
     const s = getSettings();
-    return !!s.isSignedIn && s.cleanupMode === "openwhispr" && s.cleanupCloudMode === "openwhispr";
+    return !!s.isSignedIn && s.cleanupMode === "samma" && s.cleanupCloudMode === "samma";
   };
   export const selectResolvedLLMConfig = (s) => ({
     model: s.cleanupModel,
-    provider: s.cleanupMode === "openwhispr" ? "openwhispr" : "qwen",
+    provider: s.cleanupMode === "samma" ? "samma" : "qwen",
     mode: s.cleanupMode,
   });
   export const getEffectiveCleanupModel = () =>
@@ -2838,7 +2838,7 @@ const CLEANUP_ROUTING_CASES = [
   {
     label: "local, cloud field left at default",
     cleanupMode: "local",
-    cleanupCloudMode: "openwhispr",
+    cleanupCloudMode: "samma",
     expected: "model",
   },
   {
@@ -2850,14 +2850,14 @@ const CLEANUP_ROUTING_CASES = [
   {
     label: "local, model not downloaded",
     cleanupMode: "local",
-    cleanupCloudMode: "openwhispr",
+    cleanupCloudMode: "samma",
     cleanupModel: "",
     expected: "raw",
   },
   {
     label: "self-hosted, cloud field left at default",
     cleanupMode: "self-hosted",
-    cleanupCloudMode: "openwhispr",
+    cleanupCloudMode: "samma",
     expected: "model",
   },
   {
@@ -2869,19 +2869,19 @@ const CLEANUP_ROUTING_CASES = [
   {
     label: "providers, cloud field left at default",
     cleanupMode: "providers",
-    cleanupCloudMode: "openwhispr",
+    cleanupCloudMode: "samma",
     expected: "model",
   },
   {
-    label: "OpenWhispr Cloud",
-    cleanupMode: "openwhispr",
-    cleanupCloudMode: "openwhispr",
+    label: "Samma Cloud",
+    cleanupMode: "samma",
+    cleanupCloudMode: "samma",
     expected: "cloud",
   },
   {
-    label: "OpenWhispr Cloud, signed out",
-    cleanupMode: "openwhispr",
-    cleanupCloudMode: "openwhispr",
+    label: "Samma Cloud, signed out",
+    cleanupMode: "samma",
+    cleanupCloudMode: "samma",
     cleanupModel: "",
     isSignedIn: false,
     expected: "raw",
@@ -2962,7 +2962,7 @@ function countingReasoningModel(localCalls) {
   };
 }
 
-test("streaming cleanup goes to Cloud only when the cleanup scope is OpenWhispr Cloud", async (t) => {
+test("streaming cleanup goes to Cloud only when the cleanup scope is Samma Cloud", async (t) => {
   const AudioManager = await loadManagerClass(t, {
     "/stores/settingsStore": CLEANUP_ROUTING_STORE,
   });
@@ -2998,7 +2998,7 @@ test("streaming cleanup goes to Cloud only when the cleanup scope is OpenWhispr 
   }
 });
 
-test("streaming translation cleans up in Cloud only when the cleanup scope is OpenWhispr Cloud", async (t) => {
+test("streaming translation cleans up in Cloud only when the cleanup scope is Samma Cloud", async (t) => {
   const AudioManager = await loadManagerClass(t, CLEANUP_TRANSLATION_MODULES);
   for (const routing of CLEANUP_ROUTING_CASES) {
     await t.test(routing.label, async () => {
@@ -3027,7 +3027,7 @@ test("streaming translation cleans up in Cloud only when the cleanup scope is Op
   }
 });
 
-test("batch Cloud cleanup goes to Cloud only when the cleanup scope is OpenWhispr Cloud", async (t) => {
+test("batch Cloud cleanup goes to Cloud only when the cleanup scope is Samma Cloud", async (t) => {
   const AudioManager = await loadManagerClass(t, {
     "/stores/settingsStore": CLEANUP_ROUTING_STORE,
   });
@@ -3061,7 +3061,7 @@ test("batch Cloud cleanup goes to Cloud only when the cleanup scope is OpenWhisp
   }
 });
 
-test("batch Cloud translation cleans up in Cloud only when the cleanup scope is OpenWhispr Cloud", async (t) => {
+test("batch Cloud translation cleans up in Cloud only when the cleanup scope is Samma Cloud", async (t) => {
   const AudioManager = await loadManagerClass(t, CLEANUP_TRANSLATION_MODULES);
   useOnlineNavigator(t);
   for (const routing of SIGNED_IN_CLEANUP_ROUTING_CASES) {

@@ -49,7 +49,7 @@ async function setup(t) {
   });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-embedded-chat-main-turn-test-",
+    cachePrefix: "samma-embedded-chat-main-turn-test-",
     mockModules: MOCKS,
   });
   const store = await vite.ssrLoadModule("/stores/chatTurnStore.ts");

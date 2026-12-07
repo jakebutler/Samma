@@ -34,12 +34,12 @@ function useMissingLocalModel(check: boolean, model: string): boolean {
     };
     void refresh();
     window.addEventListener(LOCAL_MODELS_CHANGED_EVENT, refresh);
-    window.addEventListener("openwhispr-models-cleared", refresh);
+    window.addEventListener("samma-models-cleared", refresh);
     window.addEventListener("focus", refresh);
     return () => {
       version++;
       window.removeEventListener(LOCAL_MODELS_CHANGED_EVENT, refresh);
-      window.removeEventListener("openwhispr-models-cleared", refresh);
+      window.removeEventListener("samma-models-cleared", refresh);
       window.removeEventListener("focus", refresh);
     };
   }, [check, model]);

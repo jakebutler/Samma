@@ -68,7 +68,7 @@ test("a message sent into a new chat leaves the open conversation behind", async
   });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-embedded-chat-new-chat-test-",
+    cachePrefix: "samma-embedded-chat-new-chat-test-",
     mockModules: MOCKS,
   });
   const { useEmbeddedChat } = await vite.ssrLoadModule("/hooks/useEmbeddedChat.ts");
@@ -117,7 +117,7 @@ test("a question that could not start a new chat goes back to the caller as a dr
   });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-embedded-chat-unsent-test-",
+    cachePrefix: "samma-embedded-chat-unsent-test-",
     mockModules: MOCKS,
   });
   const { useEmbeddedChat } = await vite.ssrLoadModule("/hooks/useEmbeddedChat.ts");

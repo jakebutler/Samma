@@ -59,7 +59,7 @@ async function renderConversationList(t, api = {}) {
   });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-conversation-list-source-note-test-",
+    cachePrefix: "samma-conversation-list-source-note-test-",
   });
   const { default: ConversationList } = await vite.ssrLoadModule(
     "/components/chat/ConversationList.tsx"

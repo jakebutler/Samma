@@ -25,7 +25,7 @@ const never = () => new Promise(() => {});
 
 async function setup(t, run) {
   const { window, AudioManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-mic-constraints-test-",
+    cachePrefix: "samma-mic-constraints-test-",
     settingsKey: "__micConstraintsSettings",
     settings: { microphoneSelectionMode: "system" },
   });

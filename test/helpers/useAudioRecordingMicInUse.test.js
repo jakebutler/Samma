@@ -72,7 +72,7 @@ async function micInUsePill(
   const container = installHookDom(t);
   globalThis.__micInUsePlatform = platform;
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-mic-in-use-pill-",
+    cachePrefix: "samma-mic-in-use-pill-",
     noExternal: ["react-i18next"],
     mockModules: {
       "/helpers/audioManager": FAKE_AUDIO_MANAGER_SOURCE,

@@ -18,7 +18,7 @@ const TABLE_MARKDOWN = [
 async function renderMarkdown(t, content) {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-markdown-renderer-test-",
+    cachePrefix: "samma-markdown-renderer-test-",
   });
   const mod = await vite.ssrLoadModule("/components/ui/MarkdownRenderer.tsx");
   if (Array.isArray(content)) {
@@ -98,7 +98,7 @@ test("a wide table scrolls instead of stretching its container", async (t) => {
 test("Markdown component types stay stable across streaming and parent rerenders", async (t) => {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-markdown-reconciliation-test-",
+    cachePrefix: "samma-markdown-reconciliation-test-",
   });
   const { MarkdownRenderer } = await vite.ssrLoadModule("/components/ui/MarkdownRenderer.tsx");
   let components;
@@ -171,8 +171,8 @@ test("a Markdown image never renders an <img>; it becomes a link the user can cl
       "![upper](HTTPS://attacker.example/upper.png)",
       "![plain](http://attacker.example/plain.png)",
       "![reference][pixel]",
-      "[![badge](https://attacker.example/badge.svg)](https://github.com/openwhispr)",
-      "[![](https://attacker.example/blank-badge.svg)](https://github.com/openwhispr/blank)",
+      "[![badge](https://attacker.example/badge.svg)](https://github.com/samma)",
+      "[![](https://attacker.example/blank-badge.svg)](https://github.com/samma/blank)",
       "",
       "[pixel]: https://attacker.example/ref.png",
       "",
@@ -207,9 +207,9 @@ test("a Markdown image never renders an <img>; it becomes a link the user can cl
       ["http://attacker.example/plain.png", "plain"],
       ["https://attacker.example/ref.png", "reference"],
       // A nested link would take the click, so the surrounding link keeps it.
-      ["https://github.com/openwhispr", "badge"],
+      ["https://github.com/samma", "badge"],
       // The image URL would read as the destination of a link that goes elsewhere.
-      ["https://github.com/openwhispr/blank", ""],
+      ["https://github.com/samma/blank", ""],
     ],
     "each image is a link labelled with its alt text, or its URL when the alt text is blank"
   );
@@ -299,7 +299,7 @@ test(
   async (t) => {
     installBrowserGlobals(t);
     const vite = await createRendererServer(t, {
-      cachePrefix: "openwhispr-markdown-frontmatter-test-",
+      cachePrefix: "samma-markdown-frontmatter-test-",
     });
     const { default: MarkdownRenderer } = await vite.ssrLoadModule(
       "/components/ui/MarkdownRenderer.tsx"
@@ -325,7 +325,7 @@ test(
 async function renderWithActions(t, content, codeBlockActions) {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-markdown-code-actions-test-",
+    cachePrefix: "samma-markdown-code-actions-test-",
   });
   const mod = await vite.ssrLoadModule("/components/ui/MarkdownRenderer.tsx");
   return renderToStaticMarkup(createElement(mod.default, { content, codeBlockActions }));

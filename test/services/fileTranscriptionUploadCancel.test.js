@@ -8,7 +8,7 @@ const { createRendererServer, installBrowserGlobals } = require("../lib/renderer
 test("a bring-your-own-key upload hands its cancel id to the main process", async (t) => {
   const { window } = installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-file-upload-cancel-test-",
+    cachePrefix: "samma-file-upload-cancel-test-",
     mockModules: { "/lib/auth": "export const withSessionRefresh = (fn) => fn();" },
   });
   const { transcribeFileWithSpeakers } = await vite.ssrLoadModule(
@@ -28,7 +28,7 @@ test("a bring-your-own-key upload hands its cancel id to the main process", asyn
       whisperModel: "base",
       parakeetModel: "parakeet-tdt-0.6b-v3",
       cohereModel: "",
-      isOpenWhisprCloud: false,
+      isSammaCloud: false,
       getApiKey: () => "ork-openrouter",
       cloudTranscriptionProvider: "openrouter",
       cloudTranscriptionBaseUrl: "",
@@ -54,7 +54,7 @@ test("an abandoned voice take skips cloud dispatch on a session refresh retry", 
     return { success: false, code: "AUTH_EXPIRED" };
   };
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-file-cloud-cancel-test-",
+    cachePrefix: "samma-file-cloud-cancel-test-",
     mockModules: {
       "/lib/auth": "export const withSessionRefresh = (fn) => fn().catch(() => fn());",
       "./managedTranscription": "export const getManagedTranscriptionResolution = () => null;",
@@ -62,7 +62,7 @@ test("an abandoned voice take skips cloud dispatch on a session refresh retry", 
   });
   const { transcribeFile } = await vite.ssrLoadModule("/services/fileTranscription.ts");
   await assert.rejects(
-    transcribeFile("/tmp/take.webm", { isOpenWhisprCloud: true }, false, {
+    transcribeFile("/tmp/take.webm", { isSammaCloud: true }, false, {
       requestId: "voice-take",
       signal: cancellation.signal,
     }),

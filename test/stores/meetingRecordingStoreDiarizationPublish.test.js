@@ -92,7 +92,7 @@ async function loadModules(t, api) {
     window: { electronAPI: api, setTimeout: (fn, ms) => setTimeout(fn, ms) },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-meeting-diarization-publish-test-",
+    cachePrefix: "samma-meeting-diarization-publish-test-",
   });
   const store = await vite.ssrLoadModule("/stores/meetingRecordingStore.ts");
   const { parseTranscriptSegments, parseSeedSegments } = await vite.ssrLoadModule(

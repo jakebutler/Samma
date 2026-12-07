@@ -1,6 +1,6 @@
-# Contributing to OpenWhispr
+# Contributing to Samma
 
-Thanks for your interest in contributing. OpenWhispr is an open-source,
+Thanks for your interest in contributing. Samma is an open-source,
 privacy-first voice-to-text app, and improvements from the community —
 bug reports, fixes, docs, features — are very welcome.
 
@@ -12,7 +12,7 @@ along the way.
 ## Filing issues
 
 - Bugs and feature requests:
-  [github.com/OpenWhispr/openwhispr/issues](https://github.com/OpenWhispr/openwhispr/issues)
+  [github.com/Samma/samma/issues](https://github.com/Samma/samma/issues)
 - Please use the existing issue templates (`bug_report`, `feature_request`)
   so we have the info needed to reproduce.
 - For transcription or audio problems, attaching debug logs is a huge
@@ -24,7 +24,7 @@ along the way.
 
 **Please do not open public issues for security vulnerabilities.**
 Follow the process in [`SECURITY.md`](../SECURITY.md): use
-[GitHub's private vulnerability reporting](https://github.com/OpenWhispr/openwhispr/security/advisories/new)
+[GitHub's private vulnerability reporting](https://github.com/Samma/samma/security/advisories/new)
 or email `security@openwhispr.com`.
 
 ## Contributing code
@@ -36,7 +36,7 @@ The short version:
 1. Fork the repo and create a feature branch off `main`.
 2. Make your change, keeping the diff focused.
 3. Run `npm run lint` and `npm run format` before opening a PR.
-4. Open a pull request against `OpenWhispr/openwhispr` `main` and fill
+4. Open a pull request against `Samma/samma` `main` and fill
    in the description so reviewers can see the "why".
 
 ### Local setup
@@ -55,9 +55,9 @@ in [`README.md`](../README.md) and
 [`LOCAL_WHISPER_SETUP.md`](../LOCAL_WHISPER_SETUP.md).
 
 The Expo mobile application is maintained separately in
-[`openwhispr-mobile`](../openwhispr-mobile/) with its own dependencies, lockfile, and
+[`samma-mobile`](../samma-mobile/) with its own dependencies, lockfile, and
 development commands. Follow its
-[`CONTRIBUTING.md`](../openwhispr-mobile/CONTRIBUTING.md) when changing mobile code.
+[`CONTRIBUTING.md`](../samma-mobile/CONTRIBUTING.md) when changing mobile code.
 
 The list of models the desktop app offers lives in [`model-registry`](../model-registry/).
 To add, retire or correct a model, follow its
@@ -70,7 +70,7 @@ PR checks follow the files changed:
 
 | Changed files                                                                          | Application checks |
 | -------------------------------------------------------------------------------------- | ------------------ |
-| `openwhispr-mobile/**` or the mobile CI workflow                                       | Mobile only        |
+| `samma-mobile/**` or the mobile CI workflow                                       | Mobile only        |
 | Desktop files at the repository root, including its dependencies and workflows         | Desktop only       |
 | Files from both applications                                                           | Both               |
 | `model-registry/**`                                                                    | Registry, Desktop  |
@@ -103,4 +103,4 @@ adding these workflow files does not configure them automatically.
 ## Thanks
 
 Thanks for taking the time to contribute — every issue, fix, and
-improvement helps make OpenWhispr better.
+improvement helps make Samma better.

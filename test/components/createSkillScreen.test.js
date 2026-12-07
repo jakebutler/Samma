@@ -144,7 +144,7 @@ test("a filled form creates the skill, clears the draft and toasts", async (t) =
   assert.deepEqual(toasts, [
     { title: 'skills.toasts.created{"name":"Weekly status report"}', variant: "success" },
   ]);
-  // Skills stay local in Gransper: creating one pushes no cloud backup.
+  // Skills stay local in Samma: creating one pushes no cloud backup.
   assert.deepEqual(pushes, []);
 });
 

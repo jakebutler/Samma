@@ -662,7 +662,7 @@ export function runBackgroundAction(
         // Other routes ignore the flag.
         refuseClippedByWindow: rewritesSummary || hasTranscript(options.material),
         // Rewriting an existing summary replaces all of it, so a clipped
-        // rewrite would lose content: providers refuse it (OpenWhispr Cloud
+        // rewrite would lose content: providers refuse it (Samma Cloud
         // refuses a truncated reply for every request).
         ...(rewritesSummary && { requireCompleteOutput: true }),
         requestId: runId,

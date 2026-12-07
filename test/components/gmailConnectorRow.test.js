@@ -70,7 +70,7 @@ async function renderGmailRow(
   });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-gmail-connector-row-test-",
+    cachePrefix: "samma-gmail-connector-row-test-",
     mockModules: {
       "/ui/button": `
         import React from "react";

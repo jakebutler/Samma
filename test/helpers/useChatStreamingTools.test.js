@@ -14,7 +14,7 @@ const {
 
 // Drives the real useChatStreaming hook (one synchronous render, then its
 // sendToAI closure; see useChatStreamingCancellation.test.js) on the
-// OpenWhispr Cloud path, with the stream itself stubbed so the test can see
+// Samma Cloud path, with the stream itself stubbed so the test can see
 // which tools (and messages) a send offers the model.
 async function renderChatStreaming(
   t,
@@ -26,7 +26,7 @@ async function renderChatStreaming(
     window: { electronAPI },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-chat-streaming-tools-test-",
+    cachePrefix: "samma-chat-streaming-tools-test-",
     mockModules: { ...SIGNED_OUT_AUTH_MOCK, ...mockModules },
   });
   const [{ default: viteI18next }, { initReactI18next }] = await Promise.all([
@@ -47,7 +47,7 @@ async function renderChatStreaming(
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
   usePolicyStore.setState({ status: "unmanaged", appVersion: "1.10.0", policy: null });
-  useSettingsStore.setState({ chatAgentMode: "openwhispr", isSignedIn: true, ...settings });
+  useSettingsStore.setState({ chatAgentMode: "samma", isSignedIn: true, ...settings });
 
   const { useChatStreaming } = await vite.ssrLoadModule("/components/chat/useChatStreaming.ts");
   // The app's i18n module (loaded with the tools) follows the machine's locale.
@@ -257,8 +257,8 @@ const BYOK_SETTINGS = {
 };
 const MANAGED_POLICY = {
   version: 1,
-  transcription: { allowedModes: ["openwhispr"], allowedByokProviders: [] },
-  llm: { allowedModes: ["openwhispr"], allowedByokProviders: [], allowedEnterpriseProviders: [] },
+  transcription: { allowedModes: ["samma"], allowedByokProviders: [] },
+  llm: { allowedModes: ["samma"], allowedByokProviders: [], allowedEnterpriseProviders: [] },
   features: { agentEnabled: true, webSearchEnabled: true, connectorsEnabled: true },
   sharing: { externalLinkSharing: "disabled" },
   dataRetention: {
@@ -285,7 +285,7 @@ test("a surface that doesn't opt in (container chat) never offers them", async (
   await captured.sendToAI("Reply to Maria", []);
   assert.ok(offeredTools[0].length > 0);
   assert.equal(offersConnectors(offeredTools[0]), false);
-  assert.ok(offeredTools[0].includes("search_openwhispr_help"));
+  assert.ok(offeredTools[0].includes("search_samma_help"));
 });
 
 test("a signed-out chat never offers them", async (t) => {
@@ -1123,7 +1123,7 @@ test("signed out, the model is told to point the user at signing in", async (t) 
   const prompt = systemPromptOf(sentMessages[0]);
   assert.match(
     prompt,
-    /- Web search: needs the user to sign in to OpenWhispr in Settings → Profile\./
+    /- Web search: needs the user to sign in to Samma in Settings → Profile\./
   );
   assert.match(
     prompt,
@@ -1139,7 +1139,7 @@ test("on a free plan, the model still writes the email and says sending it needs
   const prompt = systemPromptOf(sentMessages[0]);
   assert.match(
     prompt,
-    /still write it in full in your reply, then end with one short sentence on what sending it needs, as its line below says, never on connecting it[^\n]*\n- Integrations \(Email, Slack, Linear, GitHub, Salesforce\): needs a paid OpenWhispr plan in Settings → Plan & Billing\./
+    /still write it in full in your reply, then end with one short sentence on what sending it needs, as its line below says, never on connecting it[^\n]*\n- Integrations \(Email, Slack, Linear, GitHub, Salesforce\): needs a paid Samma plan in Settings → Plan & Billing\./
   );
   assert.doesNotMatch(prompt, /Connect Slack and I can post this/);
   assert.doesNotMatch(prompt, /- Web search: (needs|turned|not)/);
@@ -1190,7 +1190,7 @@ test("a surface without connectors (container chat) never names them", async (t)
   const { captured, sentMessages } = await renderChatStreaming(t, {}, { subscribed: false });
   await captured.sendToAI("Summarize this folder", []);
   const prompt = systemPromptOf(sentMessages[0]);
-  assert.doesNotMatch(prompt, /Integrations \(Email|Slack:|paid OpenWhispr plan/);
+  assert.doesNotMatch(prompt, /Integrations \(Email|Slack:|paid Samma plan/);
   assert.match(
     prompt,
     /- Calendar: not connected; the user can connect it in Integrations → Calendars\./
@@ -1295,8 +1295,8 @@ test("official help is offered to the model on Cloud Free without automatic look
     subscribed: false,
     electronAPI: { productHelp: async (...args) => calls.push(args) },
   });
-  await captured.sendToAI("How do I change an OpenWhispr shortcut?", []);
-  for (const name of ["search_openwhispr_help", "read_openwhispr_help", "get_openwhispr_context"])
+  await captured.sendToAI("How do I change an Samma shortcut?", []);
+  for (const name of ["search_samma_help", "read_samma_help", "get_samma_context"])
     assert.ok(offeredTools[0].includes(name), name);
   assert.equal(calls.length, 0, "only an explicit model tool call fetches documentation");
 });
@@ -1348,14 +1348,14 @@ for (const [surface, hookOptions] of [
       ],
     };
     for (const prompt of [
-      "Hey OpenWhispr, what is the weather today?",
-      "What did I say about OpenWhispr in my notes?",
+      "Hey Samma, what is the weather today?",
+      "What did I say about Samma in my notes?",
       "What is activation energy in chemistry?",
       "How do I record a meeting in Zoom?",
       "Would you like to connect over coffee?",
-      "Wie ändere ich die Tastenkombination in OpenWhispr?",
+      "Wie ändere ich die Tastenkombination in Samma?",
       "Und wie ändere ich das?",
-      "How do I use OpenWhispr Hold mode and then write an email to my boss?",
+      "How do I use Samma Hold mode and then write an email to my boss?",
       "What about it now?",
     ]) {
       await captured.sendToAI(
@@ -1384,7 +1384,7 @@ test("product questions retain note, scoped search, selected text and screenshot
   const { captured, sentMessages } = await renderChatStreaming(
     t,
     {
-      noteContext: "The note says OpenWhispr should be discussed next Tuesday.",
+      noteContext: "The note says Samma should be discussed next Tuesday.",
       searchScope: { spaceId: 12, folderId: 34 },
     },
     {
@@ -1405,16 +1405,16 @@ test("product questions retain note, scoped search, selected text and screenshot
       },
     }
   );
-  const prompt = "What does this say about OpenWhispr?";
+  const prompt = "What does this say about Samma?";
   await captured.sendToAI(prompt, [{ id: "question", role: "user", content: prompt }], {
-    selectedContext: { text: "Selected OpenWhispr passage", sourceMessageId: "earlier" },
+    selectedContext: { text: "Selected Samma passage", sourceMessageId: "earlier" },
     attachment: { image: "data:image/png;base64,c3ludGhldGlj", mediaType: "image/png" },
   });
   assert.deepEqual(searchCalls, [[prompt, 5, 12, 34, [12]]]);
   assert.doesNotMatch(systemPromptOf(sentMessages[0]), /next Tuesday|Follow up with Alex/);
   const content = sentMessages[0].at(-1).content;
   assert.ok(Array.isArray(content), "image-capable provider receives multimodal request");
-  assert.match(content[0].text, /Selected OpenWhispr passage/);
+  assert.match(content[0].text, /Selected Samma passage/);
   assert.match(content[0].text, /next Tuesday[^]*Follow up with Alex/);
   assert.match(content[0].text, /Current local date and time: /);
   assert.equal(content[1].type, "image");
@@ -1429,8 +1429,8 @@ test("onboarding excludes product-help tools", async (t) => {
   });
   await captured.sendToAI("Can we connect over coffee?", []);
   assert.ok(offeredTools[0].length > 0);
-  assert.ok(!offeredTools[0].includes("search_openwhispr_help"));
-  assert.ok(!offeredTools[0].includes("get_openwhispr_context"));
+  assert.ok(!offeredTools[0].includes("search_samma_help"));
+  assert.ok(!offeredTools[0].includes("get_samma_context"));
 });
 
 for (const provider of ["Cloud", "BYOK"]) {
@@ -1465,7 +1465,7 @@ for (const provider of ["Cloud", "BYOK"]) {
       }
     );
     async function* stream(execute) {
-      for (const name of ["search_openwhispr_help", "get_openwhispr_context"]) {
+      for (const name of ["search_samma_help", "get_samma_context"]) {
         const id = `call-${name}`;
         yield { type: "tool_calls", calls: [{ id, name, arguments: '{"topic":"hotkeys"}' }] };
         const result = await execute(name, id);
@@ -1497,7 +1497,7 @@ for (const provider of ["Cloud", "BYOK"]) {
           })
       );
     }
-    await captured.sendToAI("What is my OpenWhispr shortcut?", []);
+    await captured.sendToAI("What is my Samma shortcut?", []);
     assert.match(JSON.stringify(modelOutputs), /ARTICLE_BODY_SENTINEL/);
     assert.match(JSON.stringify(modelOutputs), /Control\+Alt\+Q/);
     const saved = getMessages().find((message) => message.role === "assistant").toolCalls;
@@ -1754,7 +1754,7 @@ test("automatic library context includes saved summaries and prioritizes private
   assert.match(body, /Starter \$9; Pro \$19/);
   assert.match(body, /Introductory notes/);
   assert.match(sentMessages[0][0].content, /before considering public sources/);
-  assert.match(sentMessages[0][0].content, /Explicit questions about OpenWhispr/);
+  assert.match(sentMessages[0][0].content, /Explicit questions about Samma/);
 });
 
 test("a chat that can ask the user offers the Slack picker when a name matches several people", async (t) => {
@@ -2185,42 +2185,42 @@ test("a voice model without question tools explicitly identifies a complete care
     },
     {
       name: "explicit clarification",
-      response: "__OPENWHISPR_CARET_QUESTION__\nWhat time should I propose?",
+      response: "__SAMMA_CARET_QUESTION__\nWhat time should I propose?",
       content: "What time should I propose?",
       finishReason: "stop",
       onlyRead: false,
     },
     {
       name: "ready answer",
-      response: "__OPENWHISPR_CARET_ANSWER__\nMonday works.",
+      response: "__SAMMA_CARET_ANSWER__\nMonday works.",
       content: "Monday works.",
       finishReason: "stop",
       onlyRead: true,
     },
     {
       name: "ready reply containing a question",
-      response: "__OPENWHISPR_CARET_ANSWER__\nWould Monday work for you?",
+      response: "__SAMMA_CARET_ANSWER__\nWould Monday work for you?",
       content: "Would Monday work for you?",
       finishReason: "stop",
       onlyRead: true,
     },
     {
       name: "unknown disposition",
-      response: "__OPENWHISPR_CARET_OTHER__\nI need more details.",
-      content: "__OPENWHISPR_CARET_OTHER__\nI need more details.",
+      response: "__SAMMA_CARET_OTHER__\nI need more details.",
+      content: "__SAMMA_CARET_OTHER__\nI need more details.",
       finishReason: "stop",
       onlyRead: false,
     },
     {
       name: "conflicting dispositions",
-      response: "__OPENWHISPR_CARET_ANSWER__\n__OPENWHISPR_CARET_QUESTION__\nWhich Monday?",
+      response: "__SAMMA_CARET_ANSWER__\n__SAMMA_CARET_QUESTION__\nWhich Monday?",
       content: "Which Monday?",
       finishReason: "stop",
       onlyRead: false,
     },
     {
       name: "duplicate answer disposition",
-      response: "__OPENWHISPR_CARET_ANSWER__\n__OPENWHISPR_CARET_ANSWER__\nMonday works.",
+      response: "__SAMMA_CARET_ANSWER__\n__SAMMA_CARET_ANSWER__\nMonday works.",
       content: "Monday works.",
       finishReason: "stop",
       onlyRead: false,
@@ -2228,14 +2228,14 @@ test("a voice model without question tools explicitly identifies a complete care
     {
       name: "revised disposition after reply text",
       response:
-        "__OPENWHISPR_CARET_ANSWER__\nMonday works.\n__OPENWHISPR_CARET_QUESTION__\nWhich Monday?",
+        "__SAMMA_CARET_ANSWER__\nMonday works.\n__SAMMA_CARET_QUESTION__\nWhich Monday?",
       content: "Monday works.\n\nWhich Monday?",
       finishReason: "stop",
       onlyRead: false,
     },
     ...["length", "error", undefined].map((finishReason) => ({
       name: `incomplete answer (${finishReason ?? "missing done"})`,
-      response: "__OPENWHISPR_CARET_ANSWER__\nMonday works.",
+      response: "__SAMMA_CARET_ANSWER__\nMonday works.",
       content: "Monday works.",
       finishReason,
       onlyRead: false,
@@ -2262,7 +2262,7 @@ test("a voice model without question tools explicitly identifies a complete care
     assert.equal(configs.at(-1).tools, undefined, "the bundled 2B model has no ask_user");
     assert.equal(completed.length, 1, scenario.name);
     assert.equal(completed[0].onlyRead, scenario.onlyRead, scenario.name);
-    assert.match(configs.at(-1).config.systemPrompt, /__OPENWHISPR_CARET_ANSWER__/);
+    assert.match(configs.at(-1).config.systemPrompt, /__SAMMA_CARET_ANSWER__/);
     assert.equal(completed[0].content, scenario.content, scenario.name);
     assert.equal(getMessages().at(-1).content, scenario.content, scenario.name);
     assert.equal(saved.at(-1), scenario.content, scenario.name);
@@ -2270,7 +2270,7 @@ test("a voice model without question tools explicitly identifies a complete care
 
   scenario = { response: "Ordinary chat reply.", finishReason: "stop" };
   await captured.sendToAI("Hello", []);
-  assert.doesNotMatch(configs.at(-1).config.systemPrompt, /__OPENWHISPR_CARET_/);
+  assert.doesNotMatch(configs.at(-1).config.systemPrompt, /__SAMMA_CARET_/);
   assert.equal(getMessages().at(-1).content, "Ordinary chat reply.");
 });
 
@@ -2291,7 +2291,7 @@ test("split caret disposition prefixes never appear in streamed or saved content
   const shown = [];
   reasoningService.processTextStreamingAI.mock.mockImplementation(() =>
     (async function* () {
-      for (const text of ["__OPEN", "WHISPR_CARET_", "ANSWER__", "\nMonday ", "works."]) {
+      for (const text of ["__SAM", "MA_CARET_", "ANSWER__", "\nMonday ", "works."]) {
         yield { type: "content", text };
         t.mock.timers.tick(32);
         shown.push(getMessages().at(-1).content);
@@ -2313,9 +2313,9 @@ test("split caret disposition prefixes never appear in streamed or saved content
   reasoningService.processTextStreamingAI.mock.mockImplementation(() =>
     (async function* () {
       for (const text of [
-        "__OPENWHISPR_CARET_ANSWER__\nMonday works.\n",
-        "__OPEN",
-        "WHISPR_CARET_QUESTION__",
+        "__SAMMA_CARET_ANSWER__\nMonday works.\n",
+        "__SAM",
+        "MA_CARET_QUESTION__",
         "\nWhich Monday?",
       ]) {
         yield { type: "content", text };
@@ -2338,7 +2338,7 @@ test("split caret disposition prefixes never appear in streamed or saved content
 
   reasoningService.processTextStreamingAI.mock.mockImplementation(() =>
     (async function* () {
-      yield { type: "content", text: "__OPENWHISPR_CARET_AN" };
+      yield { type: "content", text: "__SAMMA_CARET_AN" };
       t.mock.timers.tick(32);
       captured.cancelStream();
     })()
@@ -2364,7 +2364,7 @@ test("real local SSE completion controls whether a caret answer can be pasted", 
   let finishReason;
   t.mock.method(globalThis, "fetch", async () => {
     const chunks = [
-      { choices: [{ delta: { content: "__OPENWHISPR_CARET_ANSWER__\nMonday works." } }] },
+      { choices: [{ delta: { content: "__SAMMA_CARET_ANSWER__\nMonday works." } }] },
     ];
     if (finishReason) chunks.push({ choices: [{ delta: {}, finish_reason: finishReason }] });
     return new Response(

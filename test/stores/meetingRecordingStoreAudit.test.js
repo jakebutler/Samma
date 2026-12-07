@@ -60,7 +60,7 @@ async function load(t, api) {
       removeEventListener: () => {},
     },
   });
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-meeting-audit-test-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-meeting-audit-test-" });
   const store = await vite.ssrLoadModule("/stores/meetingRecordingStore.ts");
   const { startRecordingForNote } = await vite.ssrLoadModule("/hooks/useCreateNote.ts");
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");

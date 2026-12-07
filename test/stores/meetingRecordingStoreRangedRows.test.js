@@ -72,7 +72,7 @@ async function startMeeting(t, startResult = {}) {
     window: { electronAPI: api, setTimeout: (fn, ms) => setTimeout(fn, ms) },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-meeting-ranged-rows-test-",
+    cachePrefix: "samma-meeting-ranged-rows-test-",
   });
   store = await vite.ssrLoadModule("/stores/meetingRecordingStore.ts");
   assert.equal(await store.startRecording(START_ARGS), true);

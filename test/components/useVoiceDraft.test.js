@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const React = require("react");
 const path = require("node:path");
-const sourceRoot = process.env.OPENWHISPR_TEST_SOURCE || path.resolve(__dirname, "../..");
+const sourceRoot = process.env.SAMMA_TEST_SOURCE || path.resolve(__dirname, "../..");
 const {
   SIGNED_OUT_AUTH_MOCK,
   createRendererServer,
@@ -83,7 +83,7 @@ async function mountVoiceDraft(
   t.after(() => delete globalThis.MediaRecorder);
 
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-voice-draft-test-",
+    cachePrefix: "samma-voice-draft-test-",
     mockModules: {
       ...SIGNED_OUT_AUTH_MOCK,
       "/hooks/useSettings": `import { useSettingsStore } from "/stores/settingsStore.ts";
@@ -205,7 +205,7 @@ test("voice drafts discard pending acquisition and local or BYOK transcription a
 const SIGNED_IN_CLOUD = {
   isSignedIn: true,
   useLocalWhisper: false,
-  cloudTranscriptionMode: "openwhispr",
+  cloudTranscriptionMode: "samma",
   microphoneSelectionMode: "specific",
   selectedMicDeviceId: "usb-mic",
   selectedMicDeviceLabel: "USB Mic",
@@ -223,7 +223,7 @@ async function recordTake(harness) {
   return started;
 }
 
-test("a signed-in Cloud user's take goes to OpenWhispr Cloud even where no session resolves", async (t) => {
+test("a signed-in Cloud user's take goes to Samma Cloud even where no session resolves", async (t) => {
   const harness = await mountVoiceDraft(t, {
     settings: SIGNED_IN_CLOUD,
     getUserMedia: (_constraints, stream) => stream,
@@ -231,7 +231,7 @@ test("a signed-in Cloud user's take goes to OpenWhispr Cloud even where no sessi
 
   assert.equal(await recordTake(harness), true);
   assert.equal(harness.transcribed.length, 1);
-  assert.equal(harness.transcribed[0].isOpenWhisprCloud, true);
+  assert.equal(harness.transcribed[0].isSammaCloud, true);
   assert.deepEqual(harness.transcripts, ["hello there"]);
 });
 

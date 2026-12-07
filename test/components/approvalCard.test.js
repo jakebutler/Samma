@@ -8,7 +8,7 @@ const { createRendererServer, installBrowserGlobals } = require("../lib/renderer
 async function renderCard(t, entry) {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-approval-card-test-",
+    cachePrefix: "samma-approval-card-test-",
     mockModules: {
       "/ui/button": `
         import React from "react";
@@ -215,7 +215,7 @@ test("an email preview without fields falls back to the plain card", async (t) =
 async function renderCardWithDestinations(t, entry) {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-approval-card-destination-test-",
+    cachePrefix: "samma-approval-card-destination-test-",
     noExternal: ["react-i18next"],
     mockModules: {
       "/ui/button": `

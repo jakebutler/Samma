@@ -19,7 +19,7 @@ dirsToClean.forEach((dir) => {
 console.log("🗄️ Cleaning development database...");
 try {
   // Electron's appData folder; development builds keep their userData in
-  // OpenWhispr-development inside it (configureChannelUserDataPath in main.js)
+  // Samma-development inside it (configureChannelUserDataPath in main.js)
   const appDataPath =
     process.platform === "darwin"
       ? path.join(os.homedir(), "Library", "Application Support")
@@ -27,7 +27,7 @@ try {
         ? process.env.APPDATA || os.homedir()
         : process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config");
 
-  const devDbPath = path.join(appDataPath, "OpenWhispr-development", "transcriptions-dev.db");
+  const devDbPath = path.join(appDataPath, "Samma-development", "transcriptions-dev.db");
   // The database runs in WAL mode, so its -wal and -shm files go with it
   const devDbFiles = [devDbPath, `${devDbPath}-wal`, `${devDbPath}-shm`].filter((file) =>
     fs.existsSync(file)

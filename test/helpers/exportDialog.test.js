@@ -126,7 +126,7 @@ for (const [description, options, speaker] of [
   ["no label", undefined, "You"],
 ]) {
   test(`transcript export with ${description} names the recorder ${speaker}`, async (t) => {
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-transcript-export-"));
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "samma-transcript-export-"));
     t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
     const filePath = path.join(directory, "transcript.txt");
     note.transcript = JSON.stringify([
@@ -157,7 +157,7 @@ for (const [format, name] of [
 }
 
 async function exportNoteToFile(t, content, format = "txt") {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-note-export-"));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "samma-note-export-"));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   const filePath = path.join(directory, `note.${format}`);
   note.content = content;

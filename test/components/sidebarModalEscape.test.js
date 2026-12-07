@@ -49,7 +49,7 @@ test.after(async () => {
 
 async function loadModules(t) {
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-sidebar-modal-escape-",
+    cachePrefix: "samma-sidebar-modal-escape-",
     noExternal: ["react-i18next"],
     mockModules: {
       "react-i18next": "export const useTranslation = () => ({ t: (key) => key });",

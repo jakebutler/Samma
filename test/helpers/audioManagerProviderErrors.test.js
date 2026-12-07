@@ -7,7 +7,7 @@ const { loadAudioManager } = require("./harness/audioManager");
 // providers, and the { error } fields main serialises for proxied ones.
 async function loadManager(t, settings, window = {}, overrides = {}) {
   const loaded = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-provider-errors-test-",
+    cachePrefix: "samma-provider-errors-test-",
     settingsKey: "__providerErrorsSettings",
     settings: { useLocalWhisper: false, allowLocalFallback: false, ...settings },
   });

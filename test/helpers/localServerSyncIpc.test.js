@@ -124,13 +124,13 @@ function sync({ loaded, signedIn = false, policySettled = true, ...scopes }) {
     {
       useLocalWhisper: false,
       useCleanupModel: true,
-      cleanupMode: "openwhispr",
+      cleanupMode: "samma",
       useDictationAgent: true,
-      dictationAgentMode: "openwhispr",
-      noteFormattingMode: "openwhispr",
-      chatAgentMode: "openwhispr",
+      dictationAgentMode: "samma",
+      noteFormattingMode: "samma",
+      chatAgentMode: "samma",
       useDictationTranslation: false,
-      translationMode: "openwhispr",
+      translationMode: "samma",
       policySettled,
       ...scopes,
     }

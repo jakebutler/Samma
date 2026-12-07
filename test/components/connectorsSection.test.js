@@ -128,7 +128,7 @@ async function renderSection(t, plan, electronAPI = {}) {
   setPlan(t, plan);
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-connectors-section-test-",
+    cachePrefix: "samma-connectors-section-test-",
     noExternal: ["react-i18next"],
     mockModules: MOCKS,
   });
@@ -447,7 +447,7 @@ test("every CONNECTOR_ROWS entry renders after the email row, in list order", as
   setPlan(t, { usageState: usage(true) });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-connectors-section-row-order-test-",
+    cachePrefix: "samma-connectors-section-row-order-test-",
     noExternal: ["react-i18next"],
     mockModules: MOCKS,
   });

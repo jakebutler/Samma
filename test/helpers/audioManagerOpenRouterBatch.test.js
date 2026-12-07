@@ -6,7 +6,7 @@ const { loadAudioManager } = require("./harness/audioManager");
 // send the user's OpenAI key to openrouter.ai; pin both the host and the key.
 test("OpenRouter dictation posts to OpenRouter with the OpenRouter key", async (t) => {
   const { createManager, window } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-openrouter-batch-test-",
+    cachePrefix: "samma-openrouter-batch-test-",
     settingsKey: "__openRouterBatchSettings",
     settings: {
       useLocalWhisper: false,
@@ -82,7 +82,7 @@ test("an OpenRouter 402 shows a translated out-of-credits card, not its JSON", a
     },
   };
   const { createManager, setSettings, vite } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-openrouter-credits-test-",
+    cachePrefix: "samma-openrouter-credits-test-",
     settingsKey: "__openRouterCreditsSettings",
   });
   const { transcriptionFailureOutcome } = await vite.ssrLoadModule(
@@ -145,7 +145,7 @@ test("an OpenRouter 402 shows a translated out-of-credits card, not its JSON", a
 // said "OpenAI rejected your API key" would send the user to the wrong key.
 test("an OpenRouter dictation failure names OpenRouter, not OpenAI", async (t) => {
   const { createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-openrouter-error-name-test-",
+    cachePrefix: "samma-openrouter-error-name-test-",
     settingsKey: "__openRouterErrorNameSettings",
     settings: {
       useLocalWhisper: false,
@@ -191,7 +191,7 @@ test("an OpenRouter dictation failure names OpenRouter, not OpenAI", async (t) =
 // ElevenLabs Scribe answers silence with "[pause]", which would otherwise be pasted.
 test("Scribe v2's [pause] for silence is treated as nothing said", async (t) => {
   const { createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-openrouter-scribe-pause-test-",
+    cachePrefix: "samma-openrouter-scribe-pause-test-",
     settingsKey: "__openRouterScribePauseSettings",
     settings: {
       useLocalWhisper: false,

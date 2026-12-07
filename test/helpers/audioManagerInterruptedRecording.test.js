@@ -12,7 +12,7 @@ const keptAudio = { dataRetentionEnabled: true, audioRetentionDays: 30 };
 
 async function load(t, settings = keptAudio) {
   const loaded = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-interrupted-recording-test-",
+    cachePrefix: "samma-interrupted-recording-test-",
     settingsKey: "__interruptedRecordingSettings",
     settings,
     mockModules: {
@@ -74,7 +74,7 @@ test("an interrupted recording comes back as a failed row with its audio, then l
     return { success: true };
   };
 
-  await createManager().recoverInterruptedRecordings("OpenWhispr closed early.");
+  await createManager().recoverInterruptedRecordings("Samma closed early.");
 
   assert.deepEqual(saved, [
     {
@@ -82,7 +82,7 @@ test("an interrupted recording comes back as a failed row with its audio, then l
       rawText: null,
       options: {
         status: "failed",
-        errorMessage: "OpenWhispr closed early.",
+        errorMessage: "Samma closed early.",
         errorCode: "CRASH_RECOVERY",
         routeKind: "translation",
         analyticsOccurredAt: "2026-09-05T08:00:00.000Z",
@@ -90,7 +90,7 @@ test("an interrupted recording comes back as a failed row with its audio, then l
     },
     { id: 7, bytes: 4096, metadata: { durationMs: 840000, provider: null, model: null } },
   ]);
-  // Gransper has no cloud retry: the failed row stands, its audio is kept
+  // Samma has no cloud retry: the failed row stands, its audio is kept
   // for the user, and the spool closes out.
   assert.equal(recording.discarded, true);
 });

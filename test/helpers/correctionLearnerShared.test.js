@@ -17,7 +17,7 @@ const { createRendererServer, installBrowserGlobals } = require("../lib/renderer
 const handlersModulePath = require.resolve("../../src/helpers/ipcHandlers");
 const originalLoad = Module._load;
 const handlers = new Map();
-const userData = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-dictionary-hints-"));
+const userData = fs.mkdtempSync(path.join(os.tmpdir(), "samma-dictionary-hints-"));
 let tokenState = { token: null, generation: 0 };
 
 const electronStub = {
@@ -210,7 +210,7 @@ function setupOrukeet(t, accountId = "first-account") {
 
 const WORKSPACE = "workspace-a";
 
-const ACCOUNT_SCOPE_USER_KEY = "openwhispr:accountScopeUserId";
+const ACCOUNT_SCOPE_USER_KEY = "samma:accountScopeUserId";
 
 async function loadDictionaryStore(t, initialStorage = {}, electronAPI = {}) {
   const sent = [];
@@ -230,7 +230,7 @@ async function loadDictionaryStore(t, initialStorage = {}, electronAPI = {}) {
       },
     },
   });
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-orukeet-hints-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-orukeet-hints-" });
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
   const { selectSharedHintWords } = await vite.ssrLoadModule("/utils/sharedDictionaryHints.ts");
   const { reconcileAccountScope } = await vite.ssrLoadModule("/lib/authAccountScope.ts");

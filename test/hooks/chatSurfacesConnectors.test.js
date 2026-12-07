@@ -46,7 +46,7 @@ async function renderSurface(t, hookPath, exportName, hookOptions) {
   });
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-chat-surfaces-connectors-test-",
+    cachePrefix: "samma-chat-surfaces-connectors-test-",
     mockModules: MOCKS,
   });
   const useHook = (await vite.ssrLoadModule(hookPath))[exportName];

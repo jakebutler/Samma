@@ -36,7 +36,7 @@ for (const model of ["saaras:v4", "saaras:v3"]) {
       model,
       language: "or",
       sarvamMode: model === "saaras:v3" ? "translate" : undefined,
-      keyterms: ["OpenWhispr"],
+      keyterms: ["Samma"],
     });
     const socket = stream.ws;
     assert.equal(socket.url.origin, "wss://api.sarvam.ai");
@@ -52,7 +52,7 @@ for (const model of ["saaras:v4", "saaras:v3"]) {
     );
     assert.equal(
       socket.url.searchParams.get("keyterms"),
-      model === "saaras:v4" ? '["OpenWhispr"]' : null
+      model === "saaras:v4" ? '["Samma"]' : null
     );
     assert.equal(socket.headers["Api-Subscription-Key"], "saved");
     socket.receive({ event: "session.begin" });

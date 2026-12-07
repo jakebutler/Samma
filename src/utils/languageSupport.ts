@@ -70,7 +70,7 @@ export function getHostedTranscriptionLanguageHint(
   return language;
 }
 
-// OpenWhispr Cloud's default chain is OpenAI's gpt-transcribe, so the languages
+// Samma Cloud's default chain is OpenAI's gpt-transcribe, so the languages
 // only Sarvam transcribes are left out and the model detects the language itself.
 export function getCloudTranscriptionLanguageHint(
   language: string | null | undefined

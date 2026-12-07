@@ -48,9 +48,9 @@ export function UploadTranscriptionPanel() {
   } = usePolicyModeOptions<InferenceModeOption>(
     [
       {
-        id: "openwhispr",
-        label: t("settingsPage.transcription.modes.openwhispr"),
-        description: t("settingsPage.transcription.modes.openwhisprDesc"),
+        id: "samma",
+        label: t("settingsPage.transcription.modes.samma"),
+        description: t("settingsPage.transcription.modes.sammaDesc"),
         icon: <Cloud className="w-4 h-4" />,
         disabled: !isSignedIn,
         signInRequired: !isSignedIn,
@@ -82,14 +82,14 @@ export function UploadTranscriptionPanel() {
   );
   const handleTranscriptionModeSelect = (mode: InferenceMode) => {
     if (!isModeAllowed(mode)) return;
-    if (mode === "openwhispr" && !isSignedIn) {
+    if (mode === "samma" && !isSignedIn) {
       requestSignIn();
       return;
     }
     if (mode === effectiveTranscriptionMode) return;
     setUploadTranscriptionMode(mode);
     setUploadUseLocalWhisper(mode === "local");
-    setUploadCloudTranscriptionMode(mode === "openwhispr" ? "openwhispr" : "byok");
+    setUploadCloudTranscriptionMode(mode === "samma" ? "samma" : "byok");
   };
 
   const handleLocalTranscriptionModelSelect = useCallback(

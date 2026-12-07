@@ -310,7 +310,7 @@ function DictionaryPage({
 
   // Where dictation posts when it uses a bring-your-own-key batch provider,
   // resolved the way dictation resolves it (audioManager.resolveBatchRoute).
-  // OpenWhispr Cloud and managed workspaces get the dictionary their own way,
+  // Samma Cloud and managed workspaces get the dictionary their own way,
   // local Whisper as a prompt and measured sherpa models as hotwords.
   const policyState = usePolicySnapshot();
   const enterpriseTranscriptionSetupMode = useSettingsStore(
@@ -320,7 +320,7 @@ function DictionaryPage({
     useManagedScopeResolution("transcription", enterpriseTranscriptionSetupMode).kind === "manual";
   const dictationEndpoint = useSettingsStore((settings) => {
     const s = selectPolicyEffectiveSettings(settings, policyState);
-    if (s.useLocalWhisper || s.cloudTranscriptionMode === "openwhispr") return null;
+    if (s.useLocalWhisper || s.cloudTranscriptionMode === "samma") return null;
     const route = resolveTranscriptionRoute({ settings: s });
     return route.transport === "http-batch" ? route.endpoint : null;
   });

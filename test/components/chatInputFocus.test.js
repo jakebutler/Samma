@@ -26,7 +26,7 @@ async function mountChatInput(t, installDom = installHostDom) {
   installBrowserGlobals(t);
   const container = installDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-note-chat-focus-test-",
+    cachePrefix: "samma-note-chat-focus-test-",
     mockModules: {
       "/ui/useToast": `export const useToast = () => ({ toast: () => {} });`,
       "/useVoiceDraft": `export const useVoiceDraft = () => ({ status: "idle", streamingOnlyProvider: false });`,

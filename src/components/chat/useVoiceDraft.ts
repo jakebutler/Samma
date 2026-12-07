@@ -106,7 +106,7 @@ export function useVoiceDraft({
     whisperModel,
     parakeetModel,
     cohereModel,
-    isOpenWhisprCloud: isSignedIn && cloudTranscriptionMode === "openwhispr" && !useLocalWhisper,
+    isSammaCloud: isSignedIn && cloudTranscriptionMode === "samma" && !useLocalWhisper,
     getApiKey: () => getTranscriptionApiKey(cloudTranscriptionProvider as string, settings),
     cloudTranscriptionProvider: cloudTranscriptionProvider as string,
     cloudTranscriptionBaseUrl: cloudTranscriptionBaseUrl || "",
@@ -125,7 +125,7 @@ export function useVoiceDraft({
   // take record straight into that failure.
   const config = buildConfig();
   const route =
-    config.isOpenWhisprCloud || config.useLocalWhisper
+    config.isSammaCloud || config.useLocalWhisper
       ? null
       : resolveFileTranscriptionRoute(config);
   const assemblyAiDictationModel =
@@ -201,7 +201,7 @@ export function useVoiceDraft({
       signal.onabort = () => void window.electronAPI.cancelUploadTranscription?.(requestId);
       const config = buildConfigRef.current();
       const fourierAccount =
-        config.isOpenWhisprCloud && config.language === "en"
+        config.isSammaCloud && config.language === "en"
           ? savedAudioFourierAccount(getSettings(), usePolicyStore.getState().accountId)
           : undefined;
       const result = await transcribeFile(tempPath, config, false, {

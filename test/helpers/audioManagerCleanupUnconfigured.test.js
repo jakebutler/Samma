@@ -10,7 +10,7 @@ async function loadRealAudioManager(t) {
   Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
   t.after(() => delete navigator.onLine);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-audio-cleanup-unconfigured-",
+    cachePrefix: "samma-audio-cleanup-unconfigured-",
     mockModules: {
       "/utils/logger":
         "export default { debug() {}, info() {}, warn() {}, error() {}, logReasoning() {} };",
@@ -81,7 +81,7 @@ test("cleanup on with no model warns once it is shown, and again after a fix bre
   setSettings({ useCleanupModel: false });
   assert.equal(await dictate(manager, "cleanup off"), undefined);
 
-  setSettings({ useCleanupModel: true, cleanupMode: "openwhispr", cleanupCloudMode: "openwhispr" });
+  setSettings({ useCleanupModel: true, cleanupMode: "samma", cleanupCloudMode: "samma" });
   assert.equal((await dictate(manager, "signed out")).messageKey, SIGNED_OUT);
 });
 
@@ -91,8 +91,8 @@ test("cleanup with nothing to run on warns even when the assistant is reachable"
   setSettings({
     isSignedIn: true,
     useDictationAgent: true,
-    dictationAgentMode: "openwhispr",
-    dictationAgentCloudMode: "openwhispr",
+    dictationAgentMode: "samma",
+    dictationAgentCloudMode: "samma",
   });
   manager.isReasoningAvailable = async () => false;
   assert.equal((await dictate(manager, "local words")).messageKey, UNCONFIGURED);
@@ -118,11 +118,11 @@ test("a BYOK cleanup model with no API key reports the missing key", async (t) =
 test("the Cloud batch and streaming paths warn when they skip an unreachable cleanup", async (t) => {
   const { window, manager, setSettings } = await loadRealAudioManager(t);
   // Signed in for Cloud transcription, with cleanup set to providers and no model.
-  setSettings({ isSignedIn: true, cleanupCloudMode: "openwhispr" });
+  setSettings({ isSignedIn: true, cleanupCloudMode: "samma" });
   window.electronAPI.cloudTranscribe = async () => ({ success: true, text: "cloud words" });
   window.electronAPI.cloudStreamingUsage = async () => ({ success: true });
 
-  const batch = await manager.processWithOpenWhisprCloud(new Blob(["synthetic audio"]));
+  const batch = await manager.processWithSammaCloud(new Blob(["synthetic audio"]));
   assert.equal(batch.text, "cloud words");
   assert.equal(manager._takePendingResultExtras().cleanupFailure?.messageKey, UNCONFIGURED);
 
@@ -138,7 +138,7 @@ test("the Cloud batch and streaming paths warn when they skip an unreachable cle
       awaitsFinalTranscript: true,
       stop: async () => ({ success: true }),
     }),
-    getStreamingProviderName: () => "openwhispr",
+    getStreamingProviderName: () => "samma",
     shouldUseStreaming: () => false,
     onTranscriptionComplete: (value) => {
       streamed = value;

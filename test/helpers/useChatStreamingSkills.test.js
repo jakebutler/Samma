@@ -75,7 +75,7 @@ async function renderChat(
   });
   const container = live ? installHookDom(t) : null;
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-chat-streaming-skills-test-",
+    cachePrefix: "samma-chat-streaming-skills-test-",
     mockModules: SIGNED_OUT_AUTH_MOCK,
   });
   const [{ default: viteI18next }, { initReactI18next }] = await Promise.all([
@@ -96,7 +96,7 @@ async function renderChat(
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
   usePolicyStore.setState({ status: "unmanaged", appVersion: "1.10.0", policy: null });
-  useSettingsStore.setState({ chatAgentMode: "openwhispr", isSignedIn: true, ...settings });
+  useSettingsStore.setState({ chatAgentMode: "samma", isSignedIn: true, ...settings });
 
   const { useChatPersistence } = await vite.ssrLoadModule("/components/chat/useChatPersistence.ts");
   const { useChatStreaming } = await vite.ssrLoadModule("/components/chat/useChatStreaming.ts");

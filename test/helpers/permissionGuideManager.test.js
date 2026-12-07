@@ -91,8 +91,8 @@ function fixture({
         platform,
         getSystemVersion: () => systemVersion,
         env: {},
-        execPath: "/Applications/OpenWhispr.app/Contents/MacOS/OpenWhispr",
-        resourcesPath: "/Applications/OpenWhispr.app/Contents/Resources",
+        execPath: "/Applications/Samma.app/Contents/MacOS/Samma",
+        resourcesPath: "/Applications/Samma.app/Contents/Resources",
       },
       // The vm context has no globals of its own; the guide schedules its polls.
       setTimeout: (callback) => {
@@ -106,7 +106,7 @@ function fixture({
             BrowserWindow: Window,
             app: {
               isPackaged: packaged,
-              getPath: () => "/Applications/OpenWhispr.app/Contents/MacOS/OpenWhispr",
+              getPath: () => "/Applications/Samma.app/Contents/MacOS/Samma",
             },
             nativeImage: {
               createFromPath: () => {
@@ -457,7 +457,7 @@ test("actions reject stale steps and drag only the packaged application", async 
     ...state,
     path: "/private/secret",
   });
-  assert.equal(helper.dragged.file, "/Applications/OpenWhispr.app");
+  assert.equal(helper.dragged.file, "/Applications/Samma.app");
   assert.ok(helper.shown);
 });
 

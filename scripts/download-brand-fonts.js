@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fetches the licensed Yowza font files from the private OpenWhispr/brand-assets
+// Fetches the licensed Yowza font files from the private Samma/brand-assets
 // release into src/assets/fonts/yowza/, where src/brandFonts.ts picks them up
 // at build time. The mobile app passes `--output-dir` to fetch into its own
 // assets instead. Blaze Type's EULA forbids redistributing the files, so they
@@ -12,7 +12,7 @@ const path = require("path");
 const { execSync } = require("child_process");
 const { parseArgs } = require("./lib/download-utils");
 
-const REPO = "OpenWhispr/brand-assets";
+const REPO = "Samma/brand-assets";
 const TAG = "yowza-v1";
 const FILES = [
   "yowza-std-regular.otf",
@@ -52,7 +52,7 @@ function apiHeaders(token) {
   return {
     Accept: "application/vnd.github+json",
     Authorization: `Bearer ${token}`,
-    "User-Agent": "OpenWhispr-Downloader",
+    "User-Agent": "Samma-Downloader",
   };
 }
 

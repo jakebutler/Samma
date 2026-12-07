@@ -8,7 +8,7 @@ const WORKSPACES_ROOT = "Workspaces";
 const PRIVATE_SECTION = "Private";
 const TEAMSPACES_SECTION = "Teamspaces";
 const OTHER_SPACES = "Other spaces";
-// Gransper's managed layout (build spec): meeting notes live under meetings/,
+// Samma's managed layout (build spec): meeting notes live under meetings/,
 // wherever they would otherwise fall. A meeting note moved into a folder keeps
 // that folder — the user organizes their own files.
 const MEETINGS_ROOT = "meetings";
@@ -192,7 +192,7 @@ function buildNotePlacements({ spaces, folders, workspaceNames }) {
     if (note.folder_id != null && folderLocations.has(note.folder_id)) {
       return folderLocations.get(note.folder_id);
     }
-    // Gransper's managed layout: a meeting note with no folder lives under
+    // Samma's managed layout: a meeting note with no folder lives under
     // meetings/, wherever its space would have put it.
     if (note.note_type === "meeting") {
       return { segments: [MEETINGS_ROOT], space: "meetings" };

@@ -46,13 +46,13 @@ test("an enrolled user can enable and disable the Fourier switch; another accoun
   await render("pilot");
   assert.equal(toggle().getAttribute("aria-checked"), "false");
   await React.act(async () => toggle().click());
-  assert.equal(window.localStorage.getItem("openwhispr:fourier-english:pilot"), "1");
+  assert.equal(window.localStorage.getItem("samma:fourier-english:pilot"), "1");
   await render("other");
   assert.equal(toggle(), null);
   await render("pilot");
   assert.equal(toggle().getAttribute("aria-checked"), "true");
   await React.act(async () => toggle().click());
-  assert.equal(window.localStorage.getItem("openwhispr:fourier-english:pilot"), null);
+  assert.equal(window.localStorage.getItem("samma:fourier-english:pilot"), null);
 });
 
 test("revoking enrollment hides an enabled Fourier switch while Settings stays open", async (t) => {
@@ -67,7 +67,7 @@ test("revoking enrollment hides an enabled Fourier switch while Settings stays o
   config = { success: true };
   await React.act(async () => t.mock.timers.tick(30_000));
   assert.equal(toggle(), null);
-  assert.equal(window.localStorage.getItem("openwhispr:fourier-english:pilot"), "1");
+  assert.equal(window.localStorage.getItem("samma:fourier-english:pilot"), "1");
 
   await React.act(async () => t.mock.timers.tick(30_000));
   assert.equal(getSttConfig.mock.callCount(), 2);

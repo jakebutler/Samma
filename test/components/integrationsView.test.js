@@ -172,7 +172,7 @@ async function renderView(
   });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-integrations-view-test-",
+    cachePrefix: "samma-integrations-view-test-",
     noExternal: ["react-i18next"],
     mockModules: MOCKS,
   });
@@ -210,7 +210,7 @@ async function renderView(
 
 test("sectionMeta shows counts on a paid plan and plan badges on a free one", async (t) => {
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-integrations-sections-test-",
+    cachePrefix: "samma-integrations-sections-test-",
   });
   const { sectionMeta } = await vite.ssrLoadModule(
     "/components/integrations/integrationsSections.ts"
@@ -265,7 +265,7 @@ test("sectionMeta shows counts on a paid plan and plan badges on a free one", as
 
 test("Skills has no nav tag on any plan", async (t) => {
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-integrations-skills-meta-test-",
+    cachePrefix: "samma-integrations-skills-meta-test-",
   });
   const { sectionMeta } = await vite.ssrLoadModule(
     "/components/integrations/integrationsSections.ts"
@@ -331,7 +331,7 @@ test("the nav lists every section and switches the pane it shows", async (t) => 
   assert.equal(navButton(container, "cli").getAttribute("aria-current"), "page");
   assert.equal(navButton(container, "connectors").getAttribute("aria-current"), null);
   assert.doesNotMatch(shownText(container), /CONNECTORS SECTION/);
-  assert.match(shownText(container), /npm install -g @openwhispr\/cli/);
+  assert.match(shownText(container), /npm install -g @samma\/cli/);
 });
 
 test("a section keeps its state while another one is open", async (t) => {
@@ -469,7 +469,7 @@ test("a free plan still sees MCP's setup steps, with Create API key disabled", a
   const { container } = await renderView(t, { isPaid: false, section: "mcp" });
 
   assert.match(container.textContent, /integrations\.mcp\.proRequired/);
-  assert.match(container.textContent, /https:\/\/mcp\.openwhispr\.com\/mcp/);
+  assert.match(container.textContent, /https:\/\/mcp\.samma\.com\/mcp/);
   assert.notEqual(
     buttonWithText(container, "apiKeysSection.createButton").getAttribute("disabled"),
     null
@@ -498,7 +498,7 @@ test("revoking API access closes the open dialog and keeps only revoking in both
   assert.doesNotMatch(container.textContent, /apiKeysSection\.create|integrations\.api\.useWith/);
   await React.act(async () => click(navButton(container, "mcp")));
   assert.match(shownText(container), /integrations\.apiAccessDisabled/);
-  assert.doesNotMatch(container.textContent, /mcp\.openwhispr\.com|integrations\.mcp\.oauthTitle/);
+  assert.doesNotMatch(container.textContent, /mcp\.samma\.com|integrations\.mcp\.oauthTitle/);
 
   await setApiAccess(true);
   assert.match(shownText(container), /integrations\.mcp\.oauthTitle/);
@@ -595,13 +595,13 @@ test("a list the policy refused stays hidden until it allows actions, then loads
 
 test("with access off the CLI's cloud mode says why, and local mode is unchanged", async (t) => {
   const { container, setApiAccess } = await renderView(t, { section: "cli" });
-  assert.match(shownText(container), /openwhispr auth login/);
+  assert.match(shownText(container), /samma auth login/);
 
   await setApiAccess(false);
   assert.match(shownText(container), /integrations\.cli\.cloud\.label/);
   assert.match(shownText(container), /integrations\.apiAccessDisabled/);
-  assert.doesNotMatch(shownText(container), /openwhispr auth login|cli\.cloud\.description/);
-  assert.match(shownText(container), /openwhispr --local notes list/);
+  assert.doesNotMatch(shownText(container), /samma auth login|cli\.cloud\.description/);
+  assert.match(shownText(container), /samma --local notes list/);
 });
 
 test("a managed restriction takes precedence over both free-plan upsells", async (t) => {

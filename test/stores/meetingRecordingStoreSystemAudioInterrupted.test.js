@@ -70,7 +70,7 @@ async function loadStore(t, api) {
     window: { electronAPI: api, setTimeout: (fn, ms) => setTimeout(fn, ms) },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-meeting-system-audio-interrupted-test-",
+    cachePrefix: "samma-meeting-system-audio-interrupted-test-",
   });
   return vite.ssrLoadModule("/stores/meetingRecordingStore.ts");
 }

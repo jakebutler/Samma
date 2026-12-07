@@ -9,7 +9,7 @@ test("the config handler preserves policy and upgrade response metadata", async 
     getApiUrl: () => "https://api.openwhispr.test",
     getAuthHeader: async () => ({ Authorization: "Bearer token-a" }),
     proxyFetch: async (_url, options) => {
-      assert.equal(options.headers["x-openwhispr-policy-version"], "1");
+      assert.equal(options.headers["x-samma-policy-version"], "1");
       return new Response(
         JSON.stringify({
           error: "Update required",
@@ -19,7 +19,7 @@ test("the config handler preserves policy and upgrade response metadata", async 
         { status: 426 }
       );
     },
-    withPolicyHeaders: (headers) => ({ ...headers, "x-openwhispr-policy-version": "1" }),
+    withPolicyHeaders: (headers) => ({ ...headers, "x-samma-policy-version": "1" }),
     logger: { error() {} },
     configPath: "stt-config",
   });
@@ -67,10 +67,10 @@ test("the note-recording-config handler applies policy headers to its route", as
     getAuthHeader: async () => ({ Authorization: "Bearer token-a" }),
     proxyFetch: async (url, options) => {
       requestedUrl = url;
-      assert.equal(options.headers["x-openwhispr-policy-version"], "1");
+      assert.equal(options.headers["x-samma-policy-version"], "1");
       return new Response(JSON.stringify({ providers: [] }), { status: 200 });
     },
-    withPolicyHeaders: (headers) => ({ ...headers, "x-openwhispr-policy-version": "1" }),
+    withPolicyHeaders: (headers) => ({ ...headers, "x-samma-policy-version": "1" }),
     logger: { error() {} },
     configPath: "note-recording-config",
   });
@@ -118,7 +118,7 @@ test("every config refetch bypasses the HTTP cache and declares the client capab
   }
 
   assert.deepEqual(
-    requests.map(({ url, cache, headers }) => [url, cache, headers["x-openwhispr-capabilities"]]),
+    requests.map(({ url, cache, headers }) => [url, cache, headers["x-samma-capabilities"]]),
     [
       [
         "https://api.openwhispr.test/api/stt-config",

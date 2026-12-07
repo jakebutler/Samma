@@ -5,7 +5,7 @@ const { loadAudioManager } = require("./harness/audioManager");
 async function loadManager(t, { provider, model, ...settings }, mockModules = {}) {
   const { createManager } = await loadAudioManager(t, {
     mockModules,
-    cachePrefix: "openwhispr-no-speech-segments-test-",
+    cachePrefix: "samma-no-speech-segments-test-",
     settingsKey: "__noSpeechSegmentsSettings",
     settings: {
       useLocalWhisper: false,

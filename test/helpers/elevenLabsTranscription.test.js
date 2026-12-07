@@ -75,11 +75,11 @@ test("dictionary words go out as repeated keyterms parts after sanitising", asyn
   const { fetchImpl, calls } = makeFetch(200, { text: "ok" });
 
   const result = await transcribeWithElevenLabs(
-    { audioBuffer: AUDIO, keyterms: ["OpenWhispr", " Kubernetes  cluster ", "{tag}"], apiKey: "k" },
+    { audioBuffer: AUDIO, keyterms: ["Samma", " Kubernetes  cluster ", "{tag}"], apiKey: "k" },
     fetchImpl
   );
 
-  assert.deepEqual(result.acceptedKeyterms, ["OpenWhispr", "Kubernetes cluster"]);
+  assert.deepEqual(result.acceptedKeyterms, ["Samma", "Kubernetes cluster"]);
   assert.deepEqual(calls[0].init.body.getAll("keyterms"), result.acceptedKeyterms);
 });
 
@@ -115,9 +115,9 @@ test("keyterms can contain exactly 50 Unicode characters", () => {
 });
 
 test("keyterms holding a control character ElevenLabs refuses are dropped", () => {
-  const terms = Array.from({ length: 0x20 }, (_, code) => `Open${String.fromCharCode(code)}Whispr`);
+  const terms = Array.from({ length: 0x20 }, (_, code) => `Open${String.fromCharCode(code)}Samma`);
   // U+0009 to U+000D are whitespace, and to ElevenLabs so are U+001C to U+001F.
-  assert.deepEqual(sanitizeElevenLabsKeyterms(terms), ["Open Whispr"]);
+  assert.deepEqual(sanitizeElevenLabsKeyterms(terms), ["Open Samma"]);
   // U+0085 too, though \s matches none of the five: ElevenLabs refused six letters joined
   // by one as holding five spaces, and a term of nothing else as empty.
   for (const space of "\u001c\u001d\u001e\u001f\u0085") {
@@ -125,9 +125,9 @@ test("keyterms holding a control character ElevenLabs refuses are dropped", () =
       sanitizeElevenLabsKeyterms([
         [..."abcdef"].join(space),
         space,
-        `${space}Open${space}Whispr${space}`,
+        `${space}Open${space}Samma${space}`,
       ]),
-      ["Open Whispr"]
+      ["Open Samma"]
     );
   }
 });
@@ -209,7 +209,7 @@ test("a 422 validation error is a bad request", async () => {
   });
   await assert.rejects(
     transcribeWithElevenLabs(
-      { audioBuffer: AUDIO, keyterms: ["OpenWhispr"], apiKey: "k" },
+      { audioBuffer: AUDIO, keyterms: ["Samma"], apiKey: "k" },
       fetchImpl
     ),
     (error) => error.code === "PROVIDER_BAD_REQUEST"
@@ -239,7 +239,7 @@ test("a recording too short for ElevenLabs represents silence as well", async (t
   t.mock.method(debugLogger, "debug", (message, meta) => logged.push({ message, meta }));
   const { fetchImpl, calls } = makeFetch(400, ELEVENLABS_AUDIO_TOO_SHORT);
   const result = await transcribeWithElevenLabs(
-    { audioBuffer: AUDIO, keyterms: ["OpenWhispr"], apiKey: "k" },
+    { audioBuffer: AUDIO, keyterms: ["Samma"], apiKey: "k" },
     fetchImpl
   );
   // The whole request was refused, so its keyterm was not accepted.
@@ -320,7 +320,7 @@ test("a refusal that isn't about keyterms is not retried", async () => {
   const other = makeFetch(400, ELEVENLABS_BAD_AUDIO);
   await assert.rejects(
     transcribeWithElevenLabs(
-      { audioBuffer: AUDIO, keyterms: ["OpenWhispr"], apiKey: "k" },
+      { audioBuffer: AUDIO, keyterms: ["Samma"], apiKey: "k" },
       other.fetchImpl
     ),
     (error) => error.code === "PROVIDER_BAD_REQUEST"
@@ -343,7 +343,7 @@ test("unrelated errors mentioning keywords do not upload the recording twice", a
     let uploads = 0;
     await assert.rejects(
       transcribeWithElevenLabs(
-        { audioBuffer: AUDIO, keyterms: ["OpenWhispr"], apiKey: "k" },
+        { audioBuffer: AUDIO, keyterms: ["Samma"], apiKey: "k" },
         async () => {
           uploads++;
           return new Response(body, { status });
@@ -360,7 +360,7 @@ test("cancelling during a keyterm rejection prevents the second audio upload", a
   let uploads = 0;
   await assert.rejects(
     transcribeWithElevenLabs(
-      { audioBuffer: AUDIO, keyterms: ["OpenWhispr"], apiKey: "k", signal: controller.signal },
+      { audioBuffer: AUDIO, keyterms: ["Samma"], apiKey: "k", signal: controller.signal },
       async () => {
         uploads++;
         controller.abort();
@@ -382,7 +382,7 @@ test("the ElevenLabs canary fails when the successful request omitted its keyter
       ? Response.json(ELEVENLABS_KEYTERM_REFUSALS[0], { status: 400 })
       : Response.json({ text: "" });
   });
-  assert.deepEqual(hintLists, [["OpenWhispr"], []]);
+  assert.deepEqual(hintLists, [["Samma"], []]);
   assert.equal(rejected.ok, false);
   assert.match(rejected.detail, /keyterm/i);
 
@@ -434,7 +434,7 @@ test("the request that goes again without keyterms still asks for speaker labels
   };
 
   await transcribeWithElevenLabs(
-    { audioBuffer: AUDIO, keyterms: ["OpenWhispr"], diarize: true, apiKey: "k" },
+    { audioBuffer: AUDIO, keyterms: ["Samma"], diarize: true, apiKey: "k" },
     fetchImpl
   );
 

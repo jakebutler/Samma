@@ -25,7 +25,7 @@ function classifyPaths(paths) {
     } else if (registryWorkflows.test(path)) {
       registry = true;
     } else if (
-      path.startsWith("openwhispr-mobile/") ||
+      path.startsWith("samma-mobile/") ||
       path === ".github/workflows/mobile-ci.yml"
     ) {
       mobile = true;

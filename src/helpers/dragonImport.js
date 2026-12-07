@@ -14,7 +14,7 @@ import { dictionaryWordKey } from "../utils/dictionaryWordKey.js";
  *        and have no public schema, so they are ignored.
  */
 
-// The API's limits (openwhispr-api lib/schemas.ts, lib/dictionary-service.ts):
+// The API's limits (samma-api lib/schemas.ts, lib/dictionary-service.ts):
 // a longer word fails its whole sync batch, and words past the cap never sync.
 export const DICTIONARY_WORD_MAX_LENGTH = 100;
 export const DICTIONARY_MAX_WORDS = 5000;

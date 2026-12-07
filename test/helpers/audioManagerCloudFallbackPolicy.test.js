@@ -57,7 +57,7 @@ const rejectFetch = (message) => () => {
 
 test("hosted Whisper dictation sends only a supported effective source language", async (t) => {
   const { setSettings, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-hosted-whisper-language-",
+    cachePrefix: "samma-hosted-whisper-language-",
     settingsKey: "__hostedWhisperLanguageSettings",
   });
   setSettings({ cloudTranscriptionProvider: "groq", preferredLanguage: "hi" });
@@ -97,7 +97,7 @@ function buildManagedPolicy(allowedTranscriptionModes) {
 
 test("cloud->local fallback under org policy", async (t) => {
   const { window, vite, setSettings, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-cloud-fallback-test-",
+    cachePrefix: "samma-cloud-fallback-test-",
     settingsKey: "__cloudFallbackSettings",
   });
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
@@ -192,7 +192,7 @@ test("cloud->local fallback under org policy", async (t) => {
 
 test("managed custom transcription never falls through to OpenAI", async (t) => {
   const { vite, setSettings, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-managed-custom-endpoint-test-",
+    cachePrefix: "samma-managed-custom-endpoint-test-",
     settingsKey: "__managedCustomSettings",
   });
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
@@ -238,7 +238,7 @@ test("managed custom transcription never falls through to OpenAI", async (t) => 
 
 test("unmanaged custom transcription fails closed instead of defaulting to OpenAI", async (t) => {
   const { vite, setSettings, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-custom-endpoint-guard-test-",
+    cachePrefix: "samma-custom-endpoint-guard-test-",
     settingsKey: "__customGuardSettings",
   });
   const { API_ENDPOINTS } = await vite.ssrLoadModule("/config/constants.ts");
@@ -328,7 +328,7 @@ test("unmanaged custom transcription fails closed instead of defaulting to OpenA
 
 test("self-hosted mode is never hijacked by a leftover proxied provider", async (t) => {
   const { window, setSettings, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-selfhosted-hijack-test-",
+    cachePrefix: "samma-selfhosted-hijack-test-",
     settingsKey: "__hijackSettings",
   });
 
@@ -375,7 +375,7 @@ test("self-hosted mode is never hijacked by a leftover proxied provider", async 
 // and copies their base URL across.
 test("self-hosted Azure endpoints keep their deployment URL", async (t) => {
   const { setSettings, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-selfhosted-azure-test-",
+    cachePrefix: "samma-selfhosted-azure-test-",
     settingsKey: "__selfHostedAzureSettings",
   });
   const fetched = captureFetch(t, okJson({ text: "azure text" }));
@@ -421,7 +421,7 @@ test("self-hosted Azure endpoints keep their deployment URL", async (t) => {
 
 test("corti without a preload bridge throws instead of falling through to OpenAI", async (t) => {
   const { window, setSettings, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-corti-preload-test-",
+    cachePrefix: "samma-corti-preload-test-",
     settingsKey: "__cortiPreloadSettings",
   });
   delete window.electronAPI.proxyCortiTranscription;
@@ -447,7 +447,7 @@ test("corti without a preload bridge throws instead of falling through to OpenAI
 
 test("proxied providers dispatch through the registry", async (t) => {
   const { window, setSettings, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-proxy-registry-test-",
+    cachePrefix: "samma-proxy-registry-test-",
     settingsKey: "__proxyRegistrySettings",
   });
   const fetched = captureFetch(
@@ -568,7 +568,7 @@ test("proxied providers dispatch through the registry", async (t) => {
 
 test("proxied providers only run the dictionary-echo check when they sent bias", async (t) => {
   const { window, setSettings, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-proxy-echo-gate-test-",
+    cachePrefix: "samma-proxy-echo-gate-test-",
     settingsKey: "__proxyEchoGateSettings",
   });
   captureFetch(t, rejectFetch("proxied providers must not fetch from the renderer"));
@@ -633,7 +633,7 @@ test("proxied providers only run the dictionary-echo check when they sent bias",
 
 test("config-error code survives a failed local fallback", async (t) => {
   const { window, setSettings, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-fallback-wrap-test-",
+    cachePrefix: "samma-fallback-wrap-test-",
     settingsKey: "__fallbackWrapSettings",
   });
   window.electronAPI.transcribeLocalWhisper = async () => {
@@ -665,7 +665,7 @@ test("config-error code survives a failed local fallback", async (t) => {
 
 test("local policy refusals preserve their code and never trigger a cloud fallback", async (t) => {
   const { window, setSettings, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-local-policy-fallback-test-",
+    cachePrefix: "samma-local-policy-fallback-test-",
     settingsKey: "__localPolicyFallbackSettings",
   });
   setSettings({
@@ -700,7 +700,7 @@ test("local policy refusals preserve their code and never trigger a cloud fallba
 
 test("an ordinary local failure uses the approved BYOK route despite the saved local mode", async (t) => {
   const { window, vite, setSettings, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-local-byok-fallback-test-",
+    cachePrefix: "samma-local-byok-fallback-test-",
     settingsKey: "__localByokFallbackSettings",
   });
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
@@ -731,7 +731,7 @@ test("an ordinary local failure uses the approved BYOK route despite the saved l
 
 test("final dictation refuses a policy-cleared Parakeet selection before inference or fallback", async (t) => {
   const { vite, setSettings, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-final-blocked-parakeet-test-",
+    cachePrefix: "samma-final-blocked-parakeet-test-",
     settingsKey: "__blockedParakeetSettings",
   });
   let nativeCalls = 0;
@@ -798,7 +798,7 @@ test("final dictation refuses a policy-cleared Parakeet selection before inferen
 
 test("guests and unmanaged users keep the engine defaults and ordinary errors for a blank or unknown model", async (t) => {
   const { vite, setSettings, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-final-unmanaged-default-test-",
+    cachePrefix: "samma-final-unmanaged-default-test-",
     settingsKey: "__unmanagedDefaultSettings",
   });
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
@@ -851,7 +851,7 @@ test("guests and unmanaged users keep the engine defaults and ordinary errors fo
 test("final dictation leaves a policy still loading to main, and an unresolved one refuses in its own words", async (t) => {
   const en = require("../../src/locales/en/translation.json");
   const { vite, setSettings, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-final-policy-loading-test-",
+    cachePrefix: "samma-final-policy-loading-test-",
     settingsKey: "__policyLoadingSettings",
   });
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
@@ -892,7 +892,7 @@ test("final dictation leaves a policy still loading to main, and an unresolved o
 
 test("managed enterprise dictation outranks a blocked saved personal local selection", async (t) => {
   const { window, setSettings, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-managed-before-local-guard-test-",
+    cachePrefix: "samma-managed-before-local-guard-test-",
     settingsKey: "__managedBeforeLocalSettings",
     mockModules: {
       "/services/managedTranscription.ts": `
@@ -969,7 +969,7 @@ test("managed enterprise dictation outranks a blocked saved personal local selec
 
 test("a policy refusal from cloud setup is terminal even when local fallback is approved", async (t) => {
   const { window, setSettings, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-cloud-terminal-policy-test-",
+    cachePrefix: "samma-cloud-terminal-policy-test-",
     settingsKey: "__cloudTerminalPolicySettings",
   });
   setSettings({
@@ -996,7 +996,7 @@ test("a policy refusal from cloud setup is terminal even when local fallback is 
 
 test("a local preview refusal never stops a dictation going to the enterprise route", async (t) => {
   const { window, setSettings, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-managed-preview-refusal-test-",
+    cachePrefix: "samma-managed-preview-refusal-test-",
     settingsKey: "__managedPreviewRefusalSettings",
     mockModules: {
       "/services/managedTranscription.ts": `

@@ -1,7 +1,7 @@
 import { getDictionaryHintWords } from "../utils/snippets";
 
 export const FOURIER_MODEL = "oruk-fourier-2b";
-export const FOURIER_PREFERENCE_PREFIX = "openwhispr:fourier-english:";
+export const FOURIER_PREFERENCE_PREFIX = "samma:fourier-english:";
 
 export function fourierPreferenceKey(config) {
   if (
@@ -24,7 +24,7 @@ export function savedAudioFourierAccount(settings, accountId) {
   if (
     !accountId ||
     settings.useLocalWhisper ||
-    settings.cloudTranscriptionMode !== "openwhispr" ||
+    settings.cloudTranscriptionMode !== "samma" ||
     globalThis.localStorage?.getItem(FOURIER_PREFERENCE_PREFIX + accountId) !== "1" ||
     hasDictionaryHints(settings)
   )
@@ -41,7 +41,7 @@ function hasDictionaryHints(settings) {
 export function selectedFourierBatch(config, settings, language) {
   if (
     settings?.useLocalWhisper ||
-    settings?.cloudTranscriptionMode !== "openwhispr" ||
+    settings?.cloudTranscriptionMode !== "samma" ||
     language?.toLowerCase().split(/[-_]/)[0] !== "en" ||
     hasDictionaryHints(settings)
   )

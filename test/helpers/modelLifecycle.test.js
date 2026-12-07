@@ -172,7 +172,7 @@ test("only a scope that sends its model hears about a move", async (t) => {
     initialStorage: {
       _llmScopeKeysMigrated: "1",
       _providerSettingsMigrated: "1",
-      chatAgentMode: "openwhispr",
+      chatAgentMode: "samma",
       chatAgentProvider: "groq",
       chatAgentModel: "openai/gpt-oss-120b",
     },

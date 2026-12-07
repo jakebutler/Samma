@@ -13,7 +13,7 @@ const { createRendererServer, installBrowserGlobals } = require("../lib/renderer
 async function loadTranslatedCard(t) {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-approval-card-errors-test-",
+    cachePrefix: "samma-approval-card-errors-test-",
     mockModules: {
       "/ui/button": `
         import React from "react";

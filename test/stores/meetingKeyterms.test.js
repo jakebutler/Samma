@@ -51,7 +51,7 @@ async function prepareWithDictionary(t, { customDictionary, sharedSnapshot }) {
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-meeting-keyterms-test-",
+    cachePrefix: "samma-meeting-keyterms-test-",
   });
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
   const { selectSharedHintWords } = await vite.ssrLoadModule("/utils/sharedDictionaryHints.ts");
@@ -69,10 +69,10 @@ async function prepareWithDictionary(t, { customDictionary, sharedSnapshot }) {
 
 test("meeting keyterms include shared words, exclude hidden", async (t) => {
   const options = await prepareWithDictionary(t, {
-    customDictionary: ["Piha", "OpenWhispr"],
+    customDictionary: ["Piha", "Samma"],
     sharedSnapshot: snapshot(
       [
-        entry("s1", SPACE_A, "Openwhispr"),
+        entry("s1", SPACE_A, "Opensamma"),
         entry("s2", SPACE_A, "Qdrant"),
         entry("s3", SPACE_A, "Hidden"),
         entry("w1", null, "ARR"),
@@ -81,7 +81,7 @@ test("meeting keyterms include shared words, exclude hidden", async (t) => {
     ),
   });
 
-  assert.deepEqual(options.keyterms, ["Piha", "OpenWhispr", "Qdrant", "ARR"]);
+  assert.deepEqual(options.keyterms, ["Piha", "Samma", "Qdrant", "ARR"]);
 });
 
 test("meeting keyterms keep every personal word and fill shared ones to 100 in all", async (t) => {

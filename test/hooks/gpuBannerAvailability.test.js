@@ -30,7 +30,7 @@ test("closing settings refreshes a stale transcription GPU offer", async (t) => 
   });
   const container = installHookDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-gpu-banner-availability-test-",
+    cachePrefix: "samma-gpu-banner-availability-test-",
   });
   const { useGpuBannerAvailability } = await vite.ssrLoadModule(
     "/hooks/useGpuBannerAvailability.ts"
@@ -40,9 +40,9 @@ test("closing settings refreshes a stale transcription GPU offer", async (t) => 
     useLocalWhisper: true,
     localTranscriptionProvider: "whisper",
     useCleanupModel: false,
-    cleanupMode: "openwhispr",
+    cleanupMode: "samma",
     useDictationAgent: false,
-    dictationAgentMode: "openwhispr",
+    dictationAgentMode: "samma",
   };
   let props = {
     settings,
@@ -109,7 +109,7 @@ test("a bundled whisper-server already on the GPU takes back the offer once it s
   });
   const container = installHookDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-gpu-banner-availability-test-",
+    cachePrefix: "samma-gpu-banner-availability-test-",
   });
   const { useGpuBannerAvailability } = await vite.ssrLoadModule(
     "/hooks/useGpuBannerAvailability.ts"
@@ -120,9 +120,9 @@ test("a bundled whisper-server already on the GPU takes back the offer once it s
       useLocalWhisper: true,
       localTranscriptionProvider: "whisper",
       useCleanupModel: false,
-      cleanupMode: "openwhispr",
+      cleanupMode: "samma",
       useDictationAgent: false,
-      dictationAgentMode: "openwhispr",
+      dictationAgentMode: "samma",
     },
     agentAllowedByPolicy: true,
     dismissed: false,

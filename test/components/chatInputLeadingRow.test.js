@@ -7,7 +7,7 @@ const { createRendererServer, installBrowserGlobals } = require("../lib/renderer
 async function loadChatInput(t) {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-chat-input-leading-row-test-",
+    cachePrefix: "samma-chat-input-leading-row-test-",
     mockModules: {
       "/ui/useToast": `export const useToast = () => ({ toast: () => {} });`,
       "/useVoiceDraft": `export const useVoiceDraft = () => ({ status: "idle" });`,

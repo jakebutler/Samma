@@ -66,7 +66,7 @@ async function loadStore(t, api) {
     window: { electronAPI: api, setTimeout: (fn, ms) => setTimeout(fn, ms) },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-meeting-resume-speaker-ids-test-",
+    cachePrefix: "samma-meeting-resume-speaker-ids-test-",
   });
   return vite.ssrLoadModule("/stores/meetingRecordingStore.ts");
 }

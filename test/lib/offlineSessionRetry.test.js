@@ -36,14 +36,14 @@ function installWindow(tokenState) {
 const sessionRequest = (generation) => ({
   url: SESSION_URL,
   headers: new Headers({ Authorization: "Bearer token-a" }),
-  openWhisprAuthGeneration: generation,
+  sammaAuthGeneration: generation,
 });
 
 async function createValidatedSession(t) {
   t.mock.timers.enable({ apis: ["setInterval"] });
   const browser = installWindow({ token: "token-a", generation: 4 });
   t.after(browser.restore);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-offline-retry-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-offline-retry-" });
   const authContext = await vite.ssrLoadModule("/lib/authRequestContext.ts");
   const { authClient } = await vite.ssrLoadModule("/lib/auth.ts");
   const session = authClient.$store.atoms.session;
@@ -61,7 +61,7 @@ test("an offline account asks for the session again until the server answers", a
   t.mock.timers.enable({ apis: ["setInterval"] });
   const browser = installWindow({ token: "token-a", generation: 3 });
   t.after(browser.restore);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-offline-retry-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-offline-retry-" });
   const authContext = await vite.ssrLoadModule("/lib/authRequestContext.ts");
   const { authClient } = await vite.ssrLoadModule("/lib/auth.ts");
   authContext.resetAuthRequestContextForTests();
@@ -106,7 +106,7 @@ test("a session whose refetch failed asks again until it validates", async (t) =
   t.mock.timers.enable({ apis: ["setInterval"] });
   const browser = installWindow({ token: "token-a", generation: 4 });
   t.after(browser.restore);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-offline-retry-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-offline-retry-" });
   const authContext = await vite.ssrLoadModule("/lib/authRequestContext.ts");
   const { authClient } = await vite.ssrLoadModule("/lib/auth.ts");
   authContext.resetAuthRequestContextForTests();
@@ -238,7 +238,7 @@ test("an HTML block page on launch presents the bound account offline", async (t
   t.mock.timers.enable({ apis: ["setInterval"] });
   const browser = installWindow({ token: "token-a", generation: 3 });
   t.after(browser.restore);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-offline-retry-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-offline-retry-" });
   const authContext = await vite.ssrLoadModule("/lib/authRequestContext.ts");
   const { authClient } = await vite.ssrLoadModule("/lib/auth.ts");
   authContext.resetAuthRequestContextForTests();
@@ -368,7 +368,7 @@ test("a cancelled server-error binding read cannot clear a newer successful sess
 
 test("an interrupted 401 body preserves the rejection and clears the saved account", async (t) => {
   const { browser, authContext, session } = await createValidatedSession(t);
-  const profileKey = "openwhispr:accountProfile";
+  const profileKey = "samma:accountProfile";
   const stored = new Map([[profileKey, JSON.stringify({ id: "user-a", validatedAt: Date.now() })]]);
   globalThis.window.localStorage = {
     getItem: (key) => stored.get(key) ?? null,

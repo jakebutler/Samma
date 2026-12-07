@@ -22,7 +22,7 @@ function harness(words, sharedWords = []) {
 
 test("adds new words and removes existing ones case-insensitively in one call", async () => {
   const { createUpdateDictionaryTool } = await load();
-  const { actions, calls } = harness(["OpenWhispr", "Parakeat"]);
+  const { actions, calls } = harness(["Samma", "Parakeat"]);
   const tool = createUpdateDictionaryTool(actions);
 
   const result = await tool.execute({ add: [" Parakeet ", "Orukeet"], remove: ["parakeat"] });
@@ -180,19 +180,19 @@ test("a shared word reaching only the keyterm path still counts as present", asy
 
 test("words already present are reported instead of re-added", async () => {
   const { createUpdateDictionaryTool } = await load();
-  const { actions, calls } = harness(["OpenWhispr"]);
+  const { actions, calls } = harness(["Samma"]);
   const tool = createUpdateDictionaryTool(actions);
 
-  const result = await tool.execute({ add: ["openwhispr"] });
+  const result = await tool.execute({ add: ["samma"] });
 
   assert.equal(calls.length, 0);
   assert.equal(result.success, false);
-  assert.equal(result.displayText, 'Already in the dictionary: "openwhispr"');
+  assert.equal(result.displayText, 'Already in the dictionary: "samma"');
 });
 
 test("removing a word that is not there fails without writing", async () => {
   const { createUpdateDictionaryTool } = await load();
-  const { actions, calls } = harness(["OpenWhispr"]);
+  const { actions, calls } = harness(["Samma"]);
   const tool = createUpdateDictionaryTool(actions);
 
   const result = await tool.execute({ remove: ["Whisper"] });
@@ -215,7 +215,7 @@ test("the tool is a write tool", async () => {
 test("removing a shared word hides it and never deletes", async () => {
   const { createUpdateDictionaryTool } = await load();
   const { actions, calls, hideCalls } = harness(
-    ["OpenWhispr"],
+    ["Samma"],
     [
       { id: "entry-1", word: "Kubernetes" },
       { id: "entry-2", word: "kubernetes" },

@@ -62,7 +62,7 @@ async function setup(t, { teamCount = 11, respond, beforeIpc, validated = true }
       request: {
         url: "https://auth.test/get-session",
         headers: { Authorization: `Bearer ${state.token}` },
-        openWhisprAuthGeneration: generation,
+        sammaAuthGeneration: generation,
       },
     });
     assert.equal(auth.commitValidatedAuthContext(generation, userId), true);

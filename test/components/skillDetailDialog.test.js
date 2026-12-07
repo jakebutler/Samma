@@ -245,7 +245,7 @@ test("opening on its confirm focuses Cancel", async (t) => {
   assert.equal(container.ownerDocument.activeElement === cancel, true);
 });
 
-test("scripts say OpenWhispr never runs them and binary files have no Copy button", async (t) => {
+test("scripts say Samma never runs them and binary files have no Copy button", async (t) => {
   const { container, calls } = await openDetail(t);
   const row = (path) =>
     findElement(
@@ -406,7 +406,7 @@ test("a reread that fails stops showing the earlier read", async (t) => {
 
 test("the reveal label follows the platform", async (t) => {
   installBrowserGlobals(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-platform-label-test-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-platform-label-test-" });
   const { showInFolderLabelKey } = await vite.ssrLoadModule("/utils/platform.ts");
 
   assert.deepEqual(

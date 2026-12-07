@@ -33,7 +33,7 @@ async function loadRows(t, electronAPI = {}) {
   });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-connector-rows-test-",
+    cachePrefix: "samma-connector-rows-test-",
     mockModules: {
       "/ui/button": `
         import React from "react";

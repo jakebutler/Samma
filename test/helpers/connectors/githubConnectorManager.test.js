@@ -14,8 +14,8 @@ const REPOSITORIES = "GET /user/installations/7/repositories";
 const CREATE = "POST /repos/acme/api/issues";
 const TOKEN = "POST /login/oauth/access_token";
 const ALLOWED = { policyState: "allowed", accountId: "acct-1" };
-const INSTALL_URL = "https://github.com/apps/openwhispr-dev/installations/new";
-const ENV = { GITHUB_APP_CLIENT_ID: "Iv1.test-client", GITHUB_APP_SLUG: "openwhispr-dev" };
+const INSTALL_URL = "https://github.com/apps/samma-dev/installations/new";
+const ENV = { GITHUB_APP_CLIENT_ID: "Iv1.test-client", GITHUB_APP_SLUG: "samma-dev" };
 const silentLogger = { info() {}, warn() {}, error() {} };
 const INSTALLED = {
   [INSTALLATIONS]: [json({ total_count: 1, installations: [{ id: 7 }] })],
@@ -231,7 +231,7 @@ test("a title edited to two lines is refused before anything reaches GitHub", as
   assert.equal(hits(github, CREATE).length, 0);
 });
 
-test("a card never sends after an OpenWhispr account switch or a GitHub reconnect", async () => {
+test("a card never sends after an Samma account switch or a GitHub reconnect", async () => {
   const switched = await setup({ script: { [CREATE]: [CREATED] } });
   const first = await switched.manager.prepare("github", "create_issue", ISSUE, ALLOWED);
   switched.credentials.switchAccount("acct-2");

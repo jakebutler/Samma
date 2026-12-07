@@ -109,9 +109,9 @@ export function MeetingTranscriptionPanel() {
   } = usePolicyModeOptions<InferenceModeOption>(
     [
       {
-        id: "openwhispr",
-        label: t("settingsPage.transcription.modes.openwhispr"),
-        description: t("settingsPage.transcription.modes.openwhisprDesc"),
+        id: "samma",
+        label: t("settingsPage.transcription.modes.samma"),
+        description: t("settingsPage.transcription.modes.sammaDesc"),
         icon: <Cloud className="w-4 h-4" />,
         disabled: !isSignedIn,
         signInRequired: !isSignedIn,
@@ -146,14 +146,14 @@ export function MeetingTranscriptionPanel() {
   const handleTranscriptionModeSelect = (mode: InferenceMode) => {
     if (!isModeAllowed(mode)) return;
     if (mode === "self-hosted") return;
-    if (mode === "openwhispr" && !isSignedIn) {
+    if (mode === "samma" && !isSignedIn) {
       requestSignIn();
       return;
     }
     if (mode === effectiveTranscriptionMode) return;
     setMeetingTranscriptionMode(mode);
     setMeetingUseLocalWhisper(mode === "local");
-    setMeetingCloudTranscriptionMode(mode === "openwhispr" ? "openwhispr" : "byok");
+    setMeetingCloudTranscriptionMode(mode === "samma" ? "samma" : "byok");
   };
 
   const renderTranscriptionPicker = (mode: "cloud" | "local") => (
@@ -185,7 +185,7 @@ export function MeetingTranscriptionPanel() {
         onSelect={handleTranscriptionModeSelect}
       />
 
-      {effectiveTranscriptionMode === "openwhispr" && !isSignedIn && (
+      {effectiveTranscriptionMode === "samma" && !isSignedIn && (
         <p className="text-sm text-muted-foreground">
           {t("settingsPage.transcription.meetingCloudSignedOut")}{" "}
           <Button variant="link" className="h-auto p-0" onClick={requestSignIn}>

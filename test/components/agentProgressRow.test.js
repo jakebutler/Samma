@@ -11,7 +11,7 @@ const { installInteractiveDom } = require("../lib/interactiveDom");
 // The row rendered with the English strings.
 async function renderRow(t, message) {
   installBrowserGlobals(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-agent-progress-row-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-agent-progress-row-" });
   const [{ default: i18next }, { initReactI18next }] = await Promise.all([
     vite.ssrLoadModule("i18next"),
     vite.ssrLoadModule("react-i18next"),
@@ -103,7 +103,7 @@ async function mountRow(t) {
   });
   installBrowserGlobals(t);
   const container = installInteractiveDom(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-agent-progress-row-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-agent-progress-row-" });
   const approvals = await vite.ssrLoadModule("/stores/connectorApprovalStore.ts");
   const interactions = await vite.ssrLoadModule("/stores/agentInteractionStore.ts");
   const { AgentProgressRow } = await vite.ssrLoadModule("/components/agent/AgentProgressRow.tsx");

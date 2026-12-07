@@ -2023,7 +2023,7 @@
       "descriptionKey": "models.descriptions.diarization.embedding_en"
     }
   },
-  "openwhisprCloudModels": {
+  "sammaCloudModels": {
     "tiers": [
       {
         "id": "fast",

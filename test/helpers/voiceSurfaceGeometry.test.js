@@ -67,7 +67,7 @@ test("the main and renderer geometry adapters agree with the native voice surfac
 
 test("renderer presentation consumes the shared live-transcript geometry", async (t) => {
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-voice-surface-geometry-test-",
+    cachePrefix: "samma-voice-surface-geometry-test-",
     mockModules: {
       "/voiceSurfaceGeometry.mjs": OVERRIDDEN_VOICE_SURFACE_GEOMETRY,
     },
@@ -112,7 +112,7 @@ async function reportedDictationErrorHeights(t, card) {
   });
 
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-dictation-error-geometry-test-",
+    cachePrefix: "samma-dictation-error-geometry-test-",
     noExternal: true,
     mockModules: {
       "react/jsx-dev-runtime": `

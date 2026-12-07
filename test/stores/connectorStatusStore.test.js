@@ -13,7 +13,7 @@ const SLACK = {
 async function loadStore(t, electronAPI) {
   installBrowserGlobals(t, { window: { electronAPI } });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-connector-status-store-test-",
+    cachePrefix: "samma-connector-status-store-test-",
   });
   return vite.ssrLoadModule("/stores/connectorStatusStore.ts");
 }

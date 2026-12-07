@@ -107,7 +107,7 @@ test("a cloud recovery is scoped to one recording and cancelling the next reques
     request: {
       url: "/get-session",
       headers: new Headers({ Authorization: "Bearer fixture" }),
-      openWhisprAuthGeneration: 1,
+      sammaAuthGeneration: 1,
     },
   });
   assert.equal(auth.commitValidatedAuthContext(1, "member"), true);
@@ -117,7 +117,7 @@ test("a cloud recovery is scoped to one recording and cancelling the next reques
   recovery.answerMeetingModelRecovery(request.sessionId, { kind: "cloud" });
   await first;
   assert.equal(starts.length, 1);
-  assert.equal(starts[0].mode, "openwhispr");
+  assert.equal(starts[0].mode, "samma");
   assert.equal(useSettingsStore.getState().meetingTranscriptionMode, "local");
   const second = store.startRecording(startArgs);
   const next = await nextRequest(recovery);
@@ -508,7 +508,7 @@ test("an explicit Record uses manual consent after automatic recording is disabl
   );
 });
 
-for (const mode of ["local", "openwhispr"]) {
+for (const mode of ["local", "samma"]) {
   test(`an explicit Record uses the newly configured ${mode} route after a background request`, async (t) => {
     const { vite, store, starts, useSettingsStore } = await setup(t);
     const recovery = await vite.ssrLoadModule("/stores/meetingModelRecovery.ts");
@@ -649,7 +649,7 @@ test("a manual takeover refuses a newly configured route while workspace policy 
   api.meetingRecordingRefused = t.mock.fn();
   const detected = store.startRecording({ ...startArgs, startSource: "calendar-join" });
   await nextRequest(recovery);
-  useSettingsStore.setState({ meetingTranscriptionMode: "openwhispr" });
+  useSettingsStore.setState({ meetingTranscriptionMode: "samma" });
   usePolicyStore.setState({
     status: "loading",
     policy: null,

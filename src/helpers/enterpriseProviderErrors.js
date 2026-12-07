@@ -257,7 +257,7 @@ function mapManagedIdentityError(error, provider) {
   if (!code) return null;
   if (["AUTH_CONTEXT_CHANGED", "AUTH_CONTEXT_UNVALIDATED", "AUTH_EXPIRED"].includes(code)) {
     return {
-      message: "Your OpenWhispr session changed or expired.",
+      message: "Your Samma session changed or expired.",
       action: "Sign in again, then retry.",
       retryable: true,
     };
@@ -373,7 +373,7 @@ function mapBedrockError(error, config = {}) {
   if (kind === "unavailable") {
     return withDetails({
       message:
-        "AWS Bedrock is temporarily unavailable due to high demand. This is an AWS service issue, not an OpenWhispr outage. Please try again in a few minutes.",
+        "AWS Bedrock is temporarily unavailable due to high demand. This is an AWS service issue, not an Samma outage. Please try again in a few minutes.",
       messageKey: "reasoning.enterprise.errors.bedrock.serviceUnavailable",
       retryable: true,
     });
@@ -535,7 +535,7 @@ function mapEnterpriseError(provider, error, config = {}) {
       status === 426
     ) {
       return {
-        message: "Update OpenWhispr to use your organization's approved models.",
+        message: "Update Samma to use your organization's approved models.",
         messageKey: "models.policy.versionBlocked",
         code: code || "UPDATE_REQUIRED",
       };

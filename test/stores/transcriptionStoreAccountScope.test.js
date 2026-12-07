@@ -30,7 +30,7 @@ test("account changes clear cached history and older loads cannot restore it", a
   });
   const container = installHookDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-transcription-account-scope-test-",
+    cachePrefix: "samma-transcription-account-scope-test-",
   });
   const store = await vite.ssrLoadModule("/stores/transcriptionStore.ts");
   let visibleHistory;
@@ -110,7 +110,7 @@ for (const [label, initial, broadcast] of [
     });
     const container = installHookDom(t);
     const vite = await createRendererServer(t, {
-      cachePrefix: "openwhispr-transcription-account-scope-gap-test-",
+      cachePrefix: "samma-transcription-account-scope-gap-test-",
     });
     const store = await vite.ssrLoadModule("/stores/transcriptionStore.ts");
     let visibleHistory;

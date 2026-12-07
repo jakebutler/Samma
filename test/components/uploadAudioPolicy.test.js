@@ -78,7 +78,7 @@ for (const phase of ["title", "save"]) {
       setNoteId: noop,
       setDownloadedTempPath: noop,
       selectedFolderId: "",
-      isOpenWhisprCloud: false,
+      isSammaCloud: false,
       managedActive: false,
       uploadInPieces: false,
       isLargeFile: false,
@@ -160,7 +160,7 @@ test("switching workspaces mid-upload skips AI title generation and uses fallbac
     setNoteId: noop,
     setDownloadedTempPath: noop,
     selectedFolderId: "",
-    isOpenWhisprCloud: false,
+    isSammaCloud: false,
     managedActive: false,
     uploadInPieces: false,
     isLargeFile: false,
@@ -227,7 +227,7 @@ test("main policy refusals appear in the upload errors", async (t) => {
       setProgress: noop,
       setChunkProgress: noop,
       setDiarizationWarning: noop,
-      isOpenWhisprCloud: false,
+      isSammaCloud: false,
       managedActive: false,
       uploadInPieces: false,
       progressRef: { current: null },
@@ -293,7 +293,7 @@ test("an upload refused for its local model shows the reason instead of nothing"
   };
   for (const [policy, expected] of [
     [managed(["local"], ["base"]), "models.policy.modelBlocked"],
-    [managed(["openwhispr"], null), "models.policy.modeBlocked"],
+    [managed(["samma"], null), "models.policy.modeBlocked"],
     [{ status: "loading", policy: null }, "common.managedByOrg"],
   ]) {
     const errors = [];
@@ -323,7 +323,7 @@ test("the upload label never names a model the policy won't run", () => {
   const label = (uploadChoiceRefusal, overrides = {}) =>
     vm.runInNewContext(activeModelLabel, {
       managed: { kind: "none" },
-      isOpenWhisprCloud: false,
+      isSammaCloud: false,
       useLocalWhisper: true,
       localTranscriptionProvider: "whisper",
       whisperModel: "",

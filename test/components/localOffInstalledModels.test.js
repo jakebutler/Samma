@@ -91,7 +91,7 @@ async function renderList(t, { policy, scope = "transcription", unreadable = fal
   };
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-local-off-installed-",
+    cachePrefix: "samma-local-off-installed-",
     resolveAlias: { "@": path.resolve(__dirname, "../../src") },
   });
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
@@ -130,7 +130,7 @@ async function renderList(t, { policy, scope = "transcription", unreadable = fal
     async clearAllModels() {
       cleared = true;
       await React.act(async () => {
-        happyWindow.dispatchEvent(new happyWindow.Event("openwhispr-models-cleared"));
+        happyWindow.dispatchEvent(new happyWindow.Event("samma-models-cleared"));
       });
       await settle();
     },
@@ -151,7 +151,7 @@ async function renderList(t, { policy, scope = "transcription", unreadable = fal
 }
 
 test("with Local off, a member can still see and delete each installed speech model", async (t) => {
-  const list = await renderList(t, { policy: managed(["openwhispr"]) });
+  const list = await renderList(t, { policy: managed(["samma"]) });
 
   assert.match(list.html(), /Installed local models/);
   assert.match(list.html(), /Base/);
@@ -166,7 +166,7 @@ test("with Local off, a member can still see and delete each installed speech mo
 });
 
 test("with Local off, confirmed unreadable speech files can still be removed", async (t) => {
-  const list = await renderList(t, { policy: managed(["openwhispr"]), unreadable: true });
+  const list = await renderList(t, { policy: managed(["samma"]), unreadable: true });
   assert.match(list.html(), /Base/);
   assert.doesNotMatch(list.html(), /Small/);
   await list.deleteFirst();
@@ -175,14 +175,14 @@ test("with Local off, confirmed unreadable speech files can still be removed", a
 });
 
 test("with Local off, each installed AI text model is listed for its own scope", async (t) => {
-  const list = await renderList(t, { policy: managed(["openwhispr"]), scope: "llm" });
+  const list = await renderList(t, { policy: managed(["samma"]), scope: "llm" });
 
   assert.match(list.html(), /Qwen/);
   assert.doesNotMatch(list.html(), /Big Qwen/);
 });
 
 for (const [label, policy] of [
-  ["Local allowed", managed(["local", "openwhispr"])],
+  ["Local allowed", managed(["local", "samma"])],
   ["a guest", { status: "idle", managed: false, policy: null, appVersion: null }],
   ["an unmanaged member", { status: "unmanaged", managed: false, policy: null, appVersion: null }],
 ]) {
@@ -199,12 +199,12 @@ test("below the version floor the section gives that reason, not Local off", asy
   const list = await renderList(t, { policy });
 
   assert.match(list.html(), /Base/);
-  assert.match(list.html(), /Update OpenWhispr/);
+  assert.match(list.html(), /Update Samma/);
   assert.doesNotMatch(list.html(), /disabled local processing/);
 });
 
 test("removing all models from Settings empties the section", async (t) => {
-  const list = await renderList(t, { policy: managed(["openwhispr"]) });
+  const list = await renderList(t, { policy: managed(["samma"]) });
   assert.equal(list.deleteButtons().length, 2);
 
   await list.clearAllModels();
@@ -214,7 +214,7 @@ test("removing all models from Settings empties the section", async (t) => {
 });
 
 test("a family with nothing installed adds no empty row", async (t) => {
-  const list = await renderList(t, { policy: managed(["openwhispr"]) });
+  const list = await renderList(t, { policy: managed(["samma"]) });
 
   assert.doesNotMatch(list.html(), /No models available/);
   await list.deleteFirst();

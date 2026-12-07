@@ -87,7 +87,7 @@ async function setup(t) {
   });
   const container = installHostDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-notes-structure-intro-hand-off-",
+    cachePrefix: "samma-notes-structure-intro-hand-off-",
     mockModules: MOCKS,
   });
   const { useModalGateStore, useModalGate } = await vite.ssrLoadModule("/stores/modalGateStore.ts");
@@ -169,7 +169,7 @@ test("an invitation accepted in the side panel holds the gate until its intro ca
 test("the structure intro shows Private inside the workspace", async (t) => {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-notes-structure-intro-dialog-",
+    cachePrefix: "samma-notes-structure-intro-dialog-",
     noExternal: ["react-i18next"],
     mockModules: {
       "react-i18next": "export const useTranslation = () => ({ t: (key) => key });",

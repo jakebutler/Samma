@@ -192,7 +192,7 @@ function completedActionKeys(messages: ReadonlyArray<Message>): string[] {
 
 // Main adds the note's identified speakers and its calendar event's
 // organizer (calendars often leave them out of the attendees), then drops
-// the user (their OpenWhispr address included) and rooms with find_contact's
+// the user (their Samma address included) and rooms with find_contact's
 // rules; a failed lookup just leaves the block out.
 async function buildNoteAttendeesContext(
   meeting: NoteAttendeesRequest | undefined
@@ -652,7 +652,7 @@ export function createChatTurnEngine(
         attachScreenContext && isScreenContextAllowed(usePolicyStore.getState())
           ? (options?.attachment ?? null)
           : null;
-      const llmMode = llmConfig.mode || "openwhispr";
+      const llmMode = llmConfig.mode || "samma";
       const policyState = usePolicyStore.getState();
       if (!isAgentAllowed(policyState)) {
         answerWithLine(t("common.policyAgentRestricted"));
@@ -664,8 +664,8 @@ export function createChatTurnEngine(
         return;
       }
       const policyProvider =
-        llmMode === "openwhispr"
-          ? "openwhispr"
+        llmMode === "samma"
+          ? "samma"
           : llmMode === "local"
             ? "local"
             : llmConfig.provider;
@@ -695,7 +695,7 @@ export function createChatTurnEngine(
       }
 
       setAgentState("thinking");
-      const isCloudAgent = llmMode === "openwhispr" && settings.isSignedIn;
+      const isCloudAgent = llmMode === "samma" && settings.isSignedIn;
       const isLanAgent = llmMode === "self-hosted" && !!llmConfig.remoteUrl;
       const isCustomAgent = llmMode === "providers" && llmConfig.provider === "custom";
       const isLocalProvider =

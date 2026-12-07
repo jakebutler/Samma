@@ -6,17 +6,17 @@ const load = () => import("../../src/helpers/localServerPolicy.js");
 // Every scope off local: the baseline each test switches one scope away from.
 const NOTHING_LOCAL = {
   useCleanupModel: true,
-  cleanupMode: "openwhispr",
+  cleanupMode: "samma",
   cleanupModel: "",
   useDictationAgent: true,
-  dictationAgentMode: "openwhispr",
+  dictationAgentMode: "samma",
   dictationAgentModel: "",
-  noteFormattingMode: "openwhispr",
+  noteFormattingMode: "samma",
   noteFormattingModel: "",
-  chatAgentMode: "openwhispr",
+  chatAgentMode: "samma",
   chatAgentModel: "",
   useDictationTranslation: false,
-  translationMode: "openwhispr",
+  translationMode: "samma",
   translationModel: "",
 };
 
@@ -89,7 +89,7 @@ test("the shared server survives one scope leaving while the other stays local",
 test("the server has no consumer once no scope runs locally", async () => {
   const { resolveLocalServerNeeds } = await load();
 
-  for (const mode of ["openwhispr", "providers", "self-hosted", "enterprise"]) {
+  for (const mode of ["samma", "providers", "self-hosted", "enterprise"]) {
     const needs = resolveLocalServerNeeds({
       ...NOTHING_LOCAL,
       useDictationTranslation: true,
@@ -214,7 +214,7 @@ test("launch pre-warms the Voice Assistant model when only it runs locally", asy
 
   assert.equal(
     resolvePrewarmModel({
-      cleanupProvider: "openwhispr",
+      cleanupProvider: "samma",
       cleanupModel: "",
       dictationAgentProvider: "local",
       dictationAgentModel: "gemma-4-e4b-it-q4_k_m",
@@ -231,7 +231,7 @@ test("launch pre-warms nothing when no scope has a local model", async () => {
     resolvePrewarmModel({
       cleanupProvider: "local",
       cleanupModel: "",
-      dictationAgentProvider: "openwhispr",
+      dictationAgentProvider: "samma",
       dictationAgentModel: "",
     }),
     ""

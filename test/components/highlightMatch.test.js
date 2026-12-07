@@ -6,7 +6,7 @@ const { createRendererServer, installBrowserGlobals } = require("../lib/renderer
 
 async function loadHighlight(t) {
   installBrowserGlobals(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-highlight-match-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-highlight-match-" });
   const { HighlightMatch } = await vite.ssrLoadModule("/components/ui/HighlightMatch.tsx");
   return (text, query) => renderToStaticMarkup(createElement(HighlightMatch, { text, query }));
 }

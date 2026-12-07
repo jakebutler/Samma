@@ -144,7 +144,7 @@ test("ElevenLabs onboarding keeps the streaming provider an existing meeting inh
 test("ElevenLabs onboarding preserves a Cloud recording model inherited from dictation", async (t) => {
   const step = await mountByokStep(t, {
     settings: {
-      cloudTranscriptionProvider: "openwhispr",
+      cloudTranscriptionProvider: "samma",
       cloudTranscriptionModel: "gpt-4o-transcribe",
       meetingFollowsTranscription: "false",
     },
@@ -179,7 +179,7 @@ test("the surcharge notice follows the ElevenLabs dictation choice before Procee
   assert.equal(step.showsText(notice), false);
 
   await saveElevenLabs(step);
-  assert.equal(step.state().meetingTranscriptionMode, "openwhispr");
+  assert.equal(step.state().meetingTranscriptionMode, "samma");
   assert.equal(step.state().meetingCloudTranscriptionProvider, "openai");
 });
 

@@ -8,7 +8,7 @@ const { installInteractiveDom, findElement } = require("../lib/interactiveDom");
 async function loadProfileSection(t) {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-profile-section-",
+    cachePrefix: "samma-profile-section-",
     mockModules: {
       "/lib/auth": `
         export const changePassword = async () => ({});
@@ -45,7 +45,7 @@ test("an open password dialog becomes read-only and refuses submission", async (
   globalThis.__profileSubmissions = submissions;
   t.after(() => delete globalThis.__profileSubmissions);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-profile-section-",
+    cachePrefix: "samma-profile-section-",
     mockModules: {
       "/lib/auth": `
         export const changePassword = async (data) => {

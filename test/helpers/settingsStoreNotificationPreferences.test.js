@@ -7,7 +7,7 @@ async function startSettings(
   { initialStorage = {}, syncNotificationPreferences = async () => {}, storageListeners = [] }
 ) {
   const { storage } = installBrowserGlobals(t, {
-    initialStorage: { customDictionary: '["OpenWhispr"]', ...initialStorage },
+    initialStorage: { customDictionary: '["Samma"]', ...initialStorage },
     window: {
       addEventListener(type, listener) {
         if (type === "storage") storageListeners.push(listener);
@@ -20,7 +20,7 @@ async function startSettings(
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-notification-preferences-test-",
+    cachePrefix: "samma-notification-preferences-test-",
   });
   const { initializeSettings, useSettingsStore } = await vite.ssrLoadModule(
     "/stores/settingsStore.ts"

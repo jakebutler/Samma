@@ -58,9 +58,9 @@ test("chat mic takes carry dictation purpose through local, cloud and BYOK file 
     openaiApiKey: "sk-test",
   };
   globalThis.__voiceDraftPurposeSettings = settings;
-  window.localStorage.setItem("openwhispr:fourier-english:account-a", "1");
+  window.localStorage.setItem("samma:fourier-english:account-a", "1");
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-voice-draft-purpose-",
+    cachePrefix: "samma-voice-draft-purpose-",
     mockModules: {
       "/hooks/useAuth": "export const useAuth = () => ({ isSignedIn: true });",
       "/hooks/useSettings":
@@ -101,7 +101,7 @@ test("chat mic takes carry dictation purpose through local, cloud and BYOK file 
       settings.assemblyaiApiKey = "fixture";
     }
     settings.useLocalWhisper = lane === "local";
-    settings.cloudTranscriptionMode = lane === "cloud" ? "openwhispr" : "byok";
+    settings.cloudTranscriptionMode = lane === "cloud" ? "samma" : "byok";
     await React.act(async () => root.render(React.createElement(Harness)));
     await React.act(async () => voice.start());
     finished = deferred();
@@ -123,7 +123,7 @@ test("chat mic takes carry dictation purpose through local, cloud and BYOK file 
       "/tmp/upload.webm",
       {
         ...settings,
-        isOpenWhisprCloud: lane === "cloud",
+        isSammaCloud: lane === "cloud",
         getApiKey: () => "sk-test",
         language: "en",
       },

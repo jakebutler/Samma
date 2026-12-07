@@ -11,7 +11,7 @@ before(async () => {
   installBrowserGlobals({ after: (fn) => cleanups.push(fn) }, { window: { electronAPI: {} } });
   vite = await createRendererServer(
     { after: (fn) => cleanups.push(fn) },
-    { cachePrefix: "openwhispr-agent-interaction-store-test-" }
+    { cachePrefix: "samma-agent-interaction-store-test-" }
   );
 });
 after(async () => {
@@ -647,10 +647,10 @@ test("Done never asks for a key the chat's model doesn't use", async () => {
     useSettingsStore.setState({
       isSignedIn: true,
       useDictationAgent: true,
-      dictationAgentMode: "openwhispr",
+      dictationAgentMode: "samma",
       dictationAgentProvider: "openai",
       openaiApiKey: "",
-      chatAgentMode: "openwhispr",
+      chatAgentMode: "samma",
       chatAgentProvider: "openai",
     });
     assert.deepEqual(await done("call-60", "dictationAgent"), { status: "done" });

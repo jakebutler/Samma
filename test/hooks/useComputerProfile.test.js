@@ -38,7 +38,7 @@ async function setup(t) {
     },
   });
   const container = installHookDom(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-computer-profile-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-computer-profile-" });
   const { useComputerProfile } = await vite.ssrLoadModule("/hooks/useComputerProfile.ts");
   let value;
   function Harness() {

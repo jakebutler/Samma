@@ -9,7 +9,7 @@ const { loadAudioManager } = require("./harness/audioManager");
 
 async function loadManager(t) {
   const harness = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-batch-route-guard-test-",
+    cachePrefix: "samma-batch-route-guard-test-",
     settingsKey: "__batchRouteGuardSettings",
   });
   const { usePolicyStore } = await harness.vite.ssrLoadModule("/stores/policyStore.ts");

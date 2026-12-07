@@ -39,7 +39,7 @@ RUN npm run compile:linuxkeys \
 
 # Mobile app (Expo / React Native). Its iOS native code can't be built on Linux, so only the TypeScript side
 # is installed and tested here; the Swift sources are in the checkout for review.
-RUN cd openwhispr-mobile \
+RUN cd samma-mobile \
     && npm ci --ignore-scripts --no-audit --no-fund \
     && node_modules/.bin/patch-package --error-on-fail \
     && npm rebuild better-sqlite3
@@ -49,7 +49,7 @@ RUN cd openwhispr-mobile \
 RUN timeout 900 npm test > /tmp/desktop-tests.log 2>&1 \
       || echo "WARNING: desktop tests failed or timed out (see /tmp/desktop-tests.log)"; \
     tail -n 15 /tmp/desktop-tests.log
-RUN cd openwhispr-mobile \
+RUN cd samma-mobile \
     && (timeout 900 node_modules/.bin/jest --ci --runInBand > /tmp/mobile-tests.log 2>&1 \
       || echo "WARNING: mobile tests failed or timed out (see /tmp/mobile-tests.log)"); \
     tail -n 15 /tmp/mobile-tests.log

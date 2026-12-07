@@ -32,7 +32,7 @@ test("startup drops a cached list main refuses to seed", async (t) => {
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-settings-account-lists-test-",
+    cachePrefix: "samma-settings-account-lists-test-",
   });
   const { initializeSettings, useSettingsStore } = await vite.ssrLoadModule(
     "/stores/settingsStore.ts"
@@ -94,7 +94,7 @@ test("a window whose first seed loses the race takes the list the other window s
   });
   const loadWindow = async (name) => {
     const vite = await createRendererServer(t, {
-      cachePrefix: `openwhispr-settings-seed-race-${name}-`,
+      cachePrefix: `samma-settings-seed-race-${name}-`,
     });
     return {
       vite,
@@ -118,7 +118,7 @@ test("a window whose first seed loses the race takes the list the other window s
   assert.deepEqual(seeds, ["seeded", "refused"]);
   assert.deepEqual(stored, ["Kubernetes"]);
   // Startup then adds the agent name optimistically; its write never settles here.
-  const withoutAgentName = (words) => words.filter((word) => word !== "OpenWhispr");
+  const withoutAgentName = (words) => words.filter((word) => word !== "Samma");
   for (const window of [controlPanel, dictation]) {
     assert.deepEqual(
       withoutAgentName(window.store.useSettingsStore.getState().customDictionary),
@@ -165,7 +165,7 @@ test("a window started between a token rotation and the re-scope saves its lists
   const saves = [];
   let onDatabaseScope;
   const { store } = await loadSettingsWindow(t, {
-    cachePrefix: "openwhispr-settings-scope-gap-",
+    cachePrefix: "samma-settings-scope-gap-",
     electronAPI: {
       getActiveAccountScope: async () => null,
       getDatabaseAccountScope: async () => ({
@@ -203,7 +203,7 @@ test("a refused save's read that outlives another account change is not adopted"
   let onDatabaseScope;
   let release;
   const { store } = await loadSettingsWindow(t, {
-    cachePrefix: "openwhispr-settings-late-adopt-",
+    cachePrefix: "samma-settings-late-adopt-",
     electronAPI: {
       getDatabaseAccountScope: async () => ({
         accountId: "account-b",
@@ -242,7 +242,7 @@ test("a whole-list save main refuses as another account's takes what SQLite hold
     snippets: [{ trigger: "addr", replacement: "B's address" }],
   };
   const { store, storage } = await loadSettingsWindow(t, {
-    cachePrefix: "openwhispr-settings-refused-save-",
+    cachePrefix: "samma-settings-refused-save-",
     electronAPI: {
       getDatabaseAccountScope: async () => ({
         accountId: "account-b",
@@ -272,7 +272,7 @@ test("dictionary deltas carry the database account through token rotation and si
   const owners = [];
   let onDatabaseScope;
   const { store } = await loadSettingsWindow(t, {
-    cachePrefix: "openwhispr-settings-delta-owner-",
+    cachePrefix: "samma-settings-delta-owner-",
     electronAPI: {
       getActiveAccountScope: async () => null,
       getDatabaseAccountScope: async () => ({
@@ -283,7 +283,7 @@ test("dictionary deltas carry the database account through token rotation and si
         onDatabaseScope = callback;
         return () => {};
       },
-      getDictionary: async () => ["OpenWhispr"],
+      getDictionary: async () => ["Samma"],
       getSnippets: async () => [],
       applyDictionaryChanges: (_changes, owner) => {
         owners.push(owner);
@@ -307,7 +307,7 @@ for (const pending of ["write", "read"]) {
     let finishWrite;
     let finishRead;
     const { store, storage, vite } = await loadSettingsWindow(t, {
-      cachePrefix: `openwhispr-settings-delta-late-${pending}-`,
+      cachePrefix: `samma-settings-delta-late-${pending}-`,
       mockModules: {
         "/services/SyncService.js": `
           export const syncs = [];
@@ -326,7 +326,7 @@ for (const pending of ["write", "read"]) {
           onDatabaseScope = callback;
           return () => {};
         },
-        getDictionary: async () => ["OpenWhispr", "A's word"],
+        getDictionary: async () => ["Samma", "A's word"],
         getSnippets: async () => [],
         applyDictionaryChanges: () => new Promise((resolve) => (finishWrite = resolve)),
       },
@@ -348,7 +348,7 @@ for (const pending of ["write", "read"]) {
       finishWrite({ success: true, added: 1, removed: 0 });
       await settle();
     }
-    finishRead?.(["OpenWhispr", "A's word", "A's new word"]);
+    finishRead?.(["Samma", "A's word", "A's new word"]);
     await settle();
     await settle();
 
@@ -360,7 +360,7 @@ for (const pending of ["write", "read"]) {
 
 test("a refused dictionary delta restores the stored list without starting a sync", async (t) => {
   const { store, storage, vite } = await loadSettingsWindow(t, {
-    cachePrefix: "openwhispr-settings-delta-refused-",
+    cachePrefix: "samma-settings-delta-refused-",
     mockModules: {
       "/services/SyncService.js": `
         export const syncs = [];
@@ -375,7 +375,7 @@ test("a refused dictionary delta restores the stored list without starting a syn
         accountId: "account-a",
         visibleAccountId: "account-a",
       }),
-      getDictionary: async () => ["OpenWhispr", "A's word"],
+      getDictionary: async () => ["Samma", "A's word"],
       getSnippets: async () => [],
       applyDictionaryChanges: async () => ({
         success: false,

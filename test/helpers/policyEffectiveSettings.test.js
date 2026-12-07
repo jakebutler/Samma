@@ -29,12 +29,12 @@ test("enterprise-only transcription policy resolves meeting mode and provider be
       _providerSettingsMigrated: "1",
       uploadTranscriptionMigrated: "true",
       meetingFollowsTranscription: "false",
-      meetingTranscriptionMode: "openwhispr",
+      meetingTranscriptionMode: "samma",
       meetingCloudTranscriptionProvider: "openai",
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-enterprise-meeting-policy-",
+    cachePrefix: "samma-enterprise-meeting-policy-",
   });
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
   const { getSettings, useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
@@ -59,7 +59,7 @@ test("enterprise-only transcription policy resolves meeting mode and provider be
       isTranscriptionContextAllowed(usePolicyStore.getState(), getSettings(), "meeting"),
       true
     );
-    assert.equal(useSettingsStore.getState().meetingTranscriptionMode, "openwhispr");
+    assert.equal(useSettingsStore.getState().meetingTranscriptionMode, "samma");
   }
 });
 
@@ -78,7 +78,7 @@ test("runtime settings use managed fallbacks without overwriting raw preferences
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-policy-effective-settings-test-",
+    cachePrefix: "samma-policy-effective-settings-test-",
   });
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
   const { isLlmSelectionAllowed, isTranscriptionContextAllowed } =
@@ -156,7 +156,7 @@ test("managed transcription fallback binds known providers to their canonical en
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-policy-effective-endpoint-test-",
+    cachePrefix: "samma-policy-effective-endpoint-test-",
   });
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
   const { getSettings, useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
@@ -208,7 +208,7 @@ test("automatic Custom fallbacks never inherit another provider's endpoint", asy
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-policy-effective-custom-endpoint-test-",
+    cachePrefix: "samma-policy-effective-custom-endpoint-test-",
   });
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
   const { getSettings, useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
@@ -256,7 +256,7 @@ test("Note Recording never inherits an unsupported self-hosted policy fallback",
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-policy-effective-meeting-self-hosted-test-",
+    cachePrefix: "samma-policy-effective-meeting-self-hosted-test-",
   });
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
   const { getSettings } = await vite.ssrLoadModule("/stores/settingsStore.ts");
@@ -287,7 +287,7 @@ test("a managed screen-context denial forces the effective setting off without t
     initialStorage: { voiceAgentScreenContext: "true" },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-policy-screen-context-test-",
+    cachePrefix: "samma-policy-screen-context-test-",
   });
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
   const { getSettings, useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
@@ -330,7 +330,7 @@ test("an enterprise-only transcription policy resolves for dictation and upload"
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-policy-effective-transcription-enterprise-test-",
+    cachePrefix: "samma-policy-effective-transcription-enterprise-test-",
   });
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
   const { getSettings, useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
@@ -376,7 +376,7 @@ test("a local scope with no model stays unset under a policy that allows local",
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-policy-effective-local-unset-test-",
+    cachePrefix: "samma-policy-effective-local-unset-test-",
   });
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
   const { getSettings } = await vite.ssrLoadModule("/stores/settingsStore.ts");
@@ -386,7 +386,7 @@ test("a local scope with no model stays unset under a policy that allows local",
     managed: true,
     policy: {
       ...managedPolicy,
-      llm: { ...managedPolicy.llm, allowedModes: ["openwhispr", "local"] },
+      llm: { ...managedPolicy.llm, allowedModes: ["samma", "local"] },
     },
     appVersion: "1.8.1",
   });

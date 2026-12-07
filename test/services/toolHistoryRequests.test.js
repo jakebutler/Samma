@@ -40,7 +40,7 @@ async function requestBody(t, provider, model) {
       },
     },
   });
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-tool-history-requests-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-tool-history-requests-" });
   const reasoningService = (await vite.ssrLoadModule("/services/ReasoningService.ts")).default;
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
   const { ToolRegistry } = await vite.ssrLoadModule("/services/tools/ToolRegistry.ts");

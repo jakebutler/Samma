@@ -70,27 +70,27 @@ async function setUp(t, cachePrefix) {
 const audioBlob = () => new Blob([new ArrayBuffer(8)], { type: "audio/webm" });
 
 test("whisper prompt includes shared words after personal", async (t) => {
-  const { setSettings, createManager } = await setUp(t, "openwhispr-dictionary-prompt-tiers-");
+  const { setSettings, createManager } = await setUp(t, "samma-dictionary-prompt-tiers-");
   setSettings(dictionarySettings({ personal: ["Piha"], workspace: ["ARR"] }));
 
   assert.equal(createManager().getCustomDictionaryPrompt(), "ARR, Piha");
 });
 
 test("a word in Personal and a shared list is sent once, in the personal spelling", async (t) => {
-  const { setSettings, createManager } = await setUp(t, "openwhispr-dictionary-prompt-dedupe-");
+  const { setSettings, createManager } = await setUp(t, "samma-dictionary-prompt-dedupe-");
   setSettings(
     dictionarySettings({
-      personal: ["OpenWhispr"],
-      space: ["Openwhispr", "Qdrant"],
-      workspace: ["OPENWHISPR", "ARR"],
+      personal: ["Samma"],
+      space: ["Opensamma", "Qdrant"],
+      workspace: ["SAMMA", "ARR"],
     })
   );
 
-  assert.equal(createManager().getCustomDictionaryPrompt(), "ARR, Qdrant, OpenWhispr");
+  assert.equal(createManager().getCustomDictionaryPrompt(), "ARR, Qdrant, Samma");
 });
 
 test("the OpenAI transcription request carries the formatted prompt", async (t) => {
-  const { setSettings, openAIManager } = await setUp(t, "openwhispr-dictionary-prompt-openai-");
+  const { setSettings, openAIManager } = await setUp(t, "samma-dictionary-prompt-openai-");
 
   await t.test("whisper-1 ends the prompt with the personal words", async (st) => {
     setSettings(
@@ -235,7 +235,7 @@ test("the OpenAI transcription request carries the formatted prompt", async (t) 
 test("paths with no provider limit still send a long personal list whole", async (t) => {
   const { window, setSettings, createManager } = await setUp(
     t,
-    "openwhispr-dictionary-prompt-uncapped-"
+    "samma-dictionary-prompt-uncapped-"
   );
   const personal = teamWords("SpecializedTerm", 100);
   const personalPrompt = personal.join(", ");
@@ -306,7 +306,7 @@ test("paths with no provider limit still send a long personal list whole", async
 });
 
 test("dictation keyterms keep every personal word and fill shared ones to 100", async (t) => {
-  const { setSettings, createManager } = await setUp(t, "openwhispr-dictionary-keyterms-");
+  const { setSettings, createManager } = await setUp(t, "samma-dictionary-keyterms-");
   setSettings(dictionarySettings({ personal: ["Piha"], workspace: teamWords("Team", 500) }));
 
   const keyterms = createManager().getKeyterms();
@@ -318,7 +318,7 @@ test("dictation keyterms keep every personal word and fill shared ones to 100", 
 });
 
 test("Mistral's contextBias keeps personal words when a team list is long", async (t) => {
-  const { window, setSettings, createManager } = await setUp(t, "openwhispr-dictionary-mistral-");
+  const { window, setSettings, createManager } = await setUp(t, "samma-dictionary-mistral-");
   const payloads = [];
   window.electronAPI.proxyMistralTranscription = async (payload) => {
     payloads.push(payload);
@@ -354,7 +354,7 @@ test("Mistral's contextBias keeps personal words when a team list is long", asyn
 });
 
 test("echoes are caught with shared words in the prompt", async (t) => {
-  const { setSettings, createManager } = await setUp(t, "openwhispr-dictionary-echo-shared-");
+  const { setSettings, createManager } = await setUp(t, "samma-dictionary-echo-shared-");
   setSettings(
     dictionarySettings({ personal: ["Piha", "Biscuit"], workspace: teamWords("Team", 300) })
   );
@@ -374,7 +374,7 @@ test("echoes are caught with shared words in the prompt", async (t) => {
 test("local whisper discards an echo of the personal words with shared words present", async (t) => {
   const { window, setSettings, createManager } = await setUp(
     t,
-    "openwhispr-dictionary-local-echo-shared-"
+    "samma-dictionary-local-echo-shared-"
   );
   setSettings(
     dictionarySettings({

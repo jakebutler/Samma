@@ -88,7 +88,7 @@ function release(t) {
     from: registry,
     tip: () => PUBLISHED,
     fetchFile: async (url) => {
-      const prefix = `https://raw.githubusercontent.com/OpenWhispr/openwhispr/${PUBLISHED}/v2/`;
+      const prefix = `https://raw.githubusercontent.com/Samma/samma/${PUBLISHED}/v2/`;
       assert.ok(url.startsWith(prefix), url);
       const file = url.slice(prefix.length);
       requested.push(file);

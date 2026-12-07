@@ -10,7 +10,7 @@
 // needs no further wiring — reports hook the note lifecycle, not detection.
 
 import { consumePremiumRegeneration } from "./meetingPremiumRegeneration";
-import { MEETING_TYPE_TEMPLATE_KEYS } from "../helpers/builtinActions";
+import { MEETING_TYPE_TEMPLATE_KEYS, normalizeTemplateId } from "../helpers/builtinActions";
 import { resolveMeetingType } from "../helpers/meetingTypeClassifier";
 import {
   parseTranscriptSegments,
@@ -47,8 +47,9 @@ let bound = false;
 // their translation key. A report enhancement is one of the four typed
 // templates — the only kind this trigger may replace.
 function isReportEnhancement(templateId: string | null | undefined): boolean {
+  const normalized = templateId ? normalizeTemplateId(templateId) : templateId;
   return Boolean(
-    templateId && Object.values(MEETING_TYPE_TEMPLATE_KEYS).includes(templateId as never)
+    normalized && Object.values(MEETING_TYPE_TEMPLATE_KEYS).includes(normalized as never)
   );
 }
 

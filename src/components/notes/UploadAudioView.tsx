@@ -369,12 +369,12 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
   );
   const managed = useManagedScopeResolution("transcription", enterpriseTranscriptionSetupMode);
 
-  const isOpenWhisprCloud =
-    isSignedIn && cloudTranscriptionMode === "openwhispr" && !useLocalWhisper;
+  const isSammaCloud =
+    isSignedIn && cloudTranscriptionMode === "samma" && !useLocalWhisper;
 
   // Mode detection
   const isSelfHosted = transcriptionMode === "self-hosted" && !useLocalWhisper;
-  const isByok = !useLocalWhisper && !isOpenWhisprCloud;
+  const isByok = !useLocalWhisper && !isSammaCloud;
   // OpenRouter uploads (its tab, or a Custom endpoint on its host) go out in
   // 4-minute pieces and Sarvam's in 30-second ones, so no whole-file cap applies
   // and progress is per piece.
@@ -420,7 +420,7 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
         requiresAccount = true;
       }
     } else {
-      // Cloud (OpenWhispr) — user is always signed in here
+      // Cloud (Samma) — user is always signed in here
       fileTooLarge = file.sizeBytes > CLOUD_PRO_MAX_FILE_SIZE;
       requiresUpgrade = !isProUser && file.sizeBytes > CLOUD_FREE_MAX_FILE_SIZE;
       isLargeFile = file.sizeBytes > CLOUD_FREE_MAX_FILE_SIZE;
@@ -490,7 +490,7 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
   useEffect(() => {
     let cancelled = false;
     const checkProviderReady = async (): Promise<void> => {
-      if (isOpenWhisprCloud) {
+      if (isSammaCloud) {
         setProviderReady(true);
         return;
       }
@@ -557,7 +557,7 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
       cancelled = true;
     };
   }, [
-    isOpenWhisprCloud,
+    isSammaCloud,
     isSelfHosted,
     remoteTranscriptionUrl,
     useLocalWhisper,
@@ -584,7 +584,7 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
   ]);
 
   const getActiveModelLabel = (): string => {
-    if (isOpenWhisprCloud) return t("notes.upload.openwhisprCloud");
+    if (isSammaCloud) return t("notes.upload.sammaCloud");
     if (useLocalWhisper) {
       if (uploadChoiceRefusal) return t("models.policy.chooseModel");
       if (localTranscriptionProvider === "nvidia")
@@ -616,7 +616,7 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
     whisperModel,
     parakeetModel,
     cohereModel,
-    isOpenWhisprCloud,
+    isSammaCloud,
     getApiKey: () => getTranscriptionApiKey(cloudTranscriptionProvider, apiKeys),
     cloudTranscriptionProvider: cloudTranscriptionProvider as string,
     cloudTranscriptionBaseUrl: cloudTranscriptionBaseUrl || "",
@@ -813,7 +813,7 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
     // Managed, OpenRouter and Sarvam uploads go out in pieces, and a single piece
     // reports nothing until it is done, so the simulated bar covers it.
     const uploadsPieces = uploadInPieces;
-    const useChunkProgress = uploadsPieces || (isOpenWhisprCloud && isLargeFile);
+    const useChunkProgress = uploadsPieces || (isSammaCloud && isLargeFile);
 
     if (useChunkProgress) {
       progressCleanupRef.current =
@@ -1113,13 +1113,13 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
   };
 
   const switchToCloud = () => {
-    setUploadTranscriptionMode("openwhispr");
-    setUploadCloudTranscriptionMode("openwhispr");
+    setUploadTranscriptionMode("samma");
+    setUploadCloudTranscriptionMode("samma");
     setUploadUseLocalWhisper(false);
   };
 
   const getTranscribingLabel = (): string => {
-    if (isOpenWhisprCloud) return t("notes.upload.transcribingCloud");
+    if (isSammaCloud) return t("notes.upload.transcribingCloud");
     if (useLocalWhisper) return t("notes.upload.transcribingLocal");
     if (isSelfHosted) {
       return t("notes.upload.transcribingProvider", {
@@ -1329,7 +1329,7 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
             requiresUpgrade={!!requiresUpgrade}
             fileTooLarge={fileTooLarge}
             isLargeFile={isLargeFile}
-            isOpenWhisprCloud={isOpenWhisprCloud}
+            isSammaCloud={isSammaCloud}
             byokTooLarge={byokTooLarge}
             byokMaxFileSizeMb={byokMaxFileSizeMb}
             requiresAccount={requiresAccount}
@@ -1460,7 +1460,7 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
                     </p>
                   )}
 
-                  {diarizationEnabled && isOpenWhisprCloud && (
+                  {diarizationEnabled && isSammaCloud && (
                     <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                       {t("notes.upload.diarizationRunsLocally")}
                     </p>
@@ -1679,7 +1679,7 @@ interface SelectedViewProps {
   requiresUpgrade: boolean;
   fileTooLarge: boolean;
   isLargeFile: boolean;
-  isOpenWhisprCloud: boolean;
+  isSammaCloud: boolean;
   byokTooLarge: boolean;
   byokMaxFileSizeMb: number;
   requiresAccount: boolean;
@@ -1700,7 +1700,7 @@ function SelectedView({
   requiresUpgrade,
   fileTooLarge,
   isLargeFile,
-  isOpenWhisprCloud,
+  isSammaCloud,
   byokTooLarge,
   byokMaxFileSizeMb,
   requiresAccount,
@@ -1784,7 +1784,7 @@ function SelectedView({
       )}
 
       {/* Cloud large file info (Pro user, will be chunked) */}
-      {isLargeFile && !requiresUpgrade && !fileTooLarge && isOpenWhisprCloud && (
+      {isLargeFile && !requiresUpgrade && !fileTooLarge && isSammaCloud && (
         <p className="text-center text-[13px] text-muted-foreground">
           {t("notes.upload.largeFileNote")}
         </p>

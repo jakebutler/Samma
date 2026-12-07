@@ -1,11 +1,11 @@
 ---
-name: openwhispr-api
-description: Use this skill when building integrations with the OpenWhispr REST API, calling OpenWhispr endpoints, managing notes/folders/transcriptions programmatically, accessing team-space content with workspace keys, or connecting to the OpenWhispr MCP server. Covers authentication, all V1 endpoints, spaces, pagination, rate limits, error handling, and the remote MCP server.
+name: samma-api
+description: Use this skill when building integrations with the Samma REST API, calling Samma endpoints, managing notes/folders/transcriptions programmatically, accessing team-space content with workspace keys, or connecting to the Samma MCP server. Covers authentication, all V1 endpoints, spaces, pagination, rate limits, error handling, and the remote MCP server.
 ---
 
-# OpenWhispr API v1
+# Samma API v1
 
-Use this reference when making requests to the OpenWhispr REST API. All endpoints are under the V1 path and require API key authentication.
+Use this reference when making requests to the Samma REST API. All endpoints are under the V1 path and require API key authentication.
 
 ## Authentication
 
@@ -246,7 +246,7 @@ Pass the API key via `Authorization: Bearer` header. All V1 endpoints are availa
 ### Claude Code
 
 ```bash
-claude mcp add openwhispr --transport http https://mcp.openwhispr.com/mcp \
+claude mcp add samma --transport http https://mcp.openwhispr.com/mcp \
   --header "Authorization: Bearer owk_live_YOUR_KEY"
 ```
 
@@ -255,7 +255,7 @@ claude mcp add openwhispr --transport http https://mcp.openwhispr.com/mcp \
 ```json
 {
   "mcpServers": {
-    "openwhispr": {
+    "samma": {
       "url": "https://mcp.openwhispr.com/mcp",
       "headers": { "Authorization": "Bearer owk_live_YOUR_KEY" }
     }

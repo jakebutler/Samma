@@ -158,13 +158,13 @@ for (const stage of ["before headers", "response body"]) {
         const entered = deferred(),
           finish = deferred(),
           policyReady = deferred();
-        const apiUrl = process.env.OPENWHISPR_API_URL;
-        process.env.OPENWHISPR_API_URL = "https://api.openwhispr.test";
+        const apiUrl = process.env.SAMMA_API_URL;
+        process.env.SAMMA_API_URL = "https://api.openwhispr.test";
         t.after(() => {
           finish.resolve();
           policyReady.resolve();
-          if (apiUrl === undefined) delete process.env.OPENWHISPR_API_URL;
-          else process.env.OPENWHISPR_API_URL = apiUrl;
+          if (apiUrl === undefined) delete process.env.SAMMA_API_URL;
+          else process.env.SAMMA_API_URL = apiUrl;
         });
         t.mock.method(electronStub.net, "fetch", async (url, init) => {
           if (url.endsWith("/api/workspace-policy")) {
@@ -253,11 +253,11 @@ for (const [path, status, isPublic] of [
   test(`chat receipt exception keeps the fence for ${status} ${path}, public=${isPublic}`, async (t) => {
     const db = setup(t);
     if (!db) return;
-    const apiUrl = process.env.OPENWHISPR_API_URL;
-    process.env.OPENWHISPR_API_URL = "https://api.openwhispr.test";
+    const apiUrl = process.env.SAMMA_API_URL;
+    process.env.SAMMA_API_URL = "https://api.openwhispr.test";
     t.after(() => {
-      if (apiUrl === undefined) delete process.env.OPENWHISPR_API_URL;
-      else process.env.OPENWHISPR_API_URL = apiUrl;
+      if (apiUrl === undefined) delete process.env.SAMMA_API_URL;
+      else process.env.SAMMA_API_URL = apiUrl;
     });
     t.mock.method(electronStub.net, "fetch", async (url) => {
       if (url.endsWith("/api/workspace-policy"))
@@ -290,15 +290,15 @@ for (const stage of ["admission", "active request"]) {
     const policy = require("../../src/helpers/managedDevicePolicy").defaultDevicePolicy();
     const { normalizeDeviceValues } = require("../../src/helpers/managedDevicePolicy");
     policy.dataRetention.cloudBackupAllowed = stage !== "admission";
-    const apiUrl = process.env.OPENWHISPR_API_URL;
+    const apiUrl = process.env.SAMMA_API_URL;
     const retire = target._retireDisallowedProductWork;
     const readDevice = target.managedDevicePolicy.getSnapshot;
-    process.env.OPENWHISPR_API_URL = "https://api.openwhispr.test";
+    process.env.SAMMA_API_URL = "https://api.openwhispr.test";
     target._retireDisallowedProductWork =
       require(handlersModulePath).prototype._retireDisallowedProductWork.bind(target);
     t.after(() => {
-      if (apiUrl === undefined) delete process.env.OPENWHISPR_API_URL;
-      else process.env.OPENWHISPR_API_URL = apiUrl;
+      if (apiUrl === undefined) delete process.env.SAMMA_API_URL;
+      else process.env.SAMMA_API_URL = apiUrl;
       if (retire === undefined) delete target._retireDisallowedProductWork;
       else target._retireDisallowedProductWork = retire;
       target.managedDevicePolicy.getSnapshot = readDevice;
@@ -2011,11 +2011,11 @@ function collectPolicyGuardedFacts(t) {
   events.request = backgroundProductRequest;
   const uploads = [];
   let workspacePolicy = null;
-  const apiUrl = process.env.OPENWHISPR_API_URL;
-  process.env.OPENWHISPR_API_URL = "https://api.openwhispr.test";
+  const apiUrl = process.env.SAMMA_API_URL;
+  process.env.SAMMA_API_URL = "https://api.openwhispr.test";
   t.after(() => {
-    if (apiUrl === undefined) delete process.env.OPENWHISPR_API_URL;
-    else process.env.OPENWHISPR_API_URL = apiUrl;
+    if (apiUrl === undefined) delete process.env.SAMMA_API_URL;
+    else process.env.SAMMA_API_URL = apiUrl;
   });
   // Publish authoritative verdicts without the policy endpoint's refresh cooldown.
   t.mock.method(target, "refreshEffectivePolicy", async () => {

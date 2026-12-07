@@ -1,4 +1,4 @@
-// The repositories the OpenWhispr GitHub App is installed on that the user
+// The repositories the Samma GitHub App is installed on that the user
 // can reach (spec §5.1). Search, create and comment work in these only.
 const { resolveTarget } = require("./targetResolution");
 
@@ -55,7 +55,7 @@ function whenAborted(signal) {
 }
 
 function createGithubInstallations({ api, now = Date.now, ttlMs = 60 * 1000 }) {
-  // One list per OpenWhispr account, for the login that read it (its slot
+  // One list per Samma account, for the login that read it (its slot
   // generation changes on every reconnect): a list is never served to
   // another login, and a reconnect's list replaces the old login's.
   const cache = new Map();
@@ -158,8 +158,8 @@ function createGithubInstallations({ api, now = Date.now, ttlMs = 60 * 1000 }) {
   }
 
   // `owner/name` exactly (case-insensitive), or a bare name: the repos named
-  // exactly that, else the ones it nearly names ("open whispr" for
-  // open-whispr). One repo is used; several are a question for the user,
+  // exactly that, else the ones it nearly names ("open samma" for
+  // samma). One repo is used; several are a question for the user,
   // never a guess. `forNewIssue` asks only among repos that can take an
   // issue, and uses the one that can.
   async function resolveRepo(binding, token, input, { forNewIssue = false } = {}) {

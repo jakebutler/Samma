@@ -2,13 +2,13 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createRendererServer, installBrowserGlobals } = require("../lib/rendererTestHarness");
 
-const MODES = ["self-hosted", "local", "enterprise", "providers", "openwhispr"];
-const CLOUD_MODES = new Set(["providers", "openwhispr"]);
+const MODES = ["self-hosted", "local", "enterprise", "providers", "samma"];
+const CLOUD_MODES = new Set(["providers", "samma"]);
 
 test("cloud model reconciliation respects each scope's active mode", async (t) => {
   const { storage, window } = installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-self-hosted-model-persistence-test-",
+    cachePrefix: "samma-self-hosted-model-persistence-test-",
   });
   const { INFERENCE_SCOPES } = await vite.ssrLoadModule("/config/inferenceScopes.ts");
   // The optional vision override only supports cloud modes.
@@ -96,7 +96,7 @@ test("a Self-Hosted Chat model survives the app's startup with the default provi
     window: { electronAPI: { getOpenAIKey: async () => "", setDictionary: async () => {} } },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-self-hosted-model-startup-test-",
+    cachePrefix: "samma-self-hosted-model-startup-test-",
   });
 
   for (const [mode, expected] of [
@@ -106,7 +106,7 @@ test("a Self-Hosted Chat model survives the app's startup with the default provi
     storage.clear();
     storage.setItem("_llmScopeKeysMigrated", "1");
     // Already holds the agent name, so startup starts no cloud dictionary sync.
-    storage.setItem("customDictionary", '["OpenWhispr"]');
+    storage.setItem("customDictionary", '["Samma"]');
     storage.setItem("chatAgentMode", mode);
     storage.setItem("chatAgentModel", "my-hosted-model");
     vite.moduleGraph.invalidateAll();
@@ -130,7 +130,7 @@ test("a Self-Hosted Chat model survives the app's startup with the default provi
 test("switching modes clears a model the new mode's provider doesn't serve", async (t) => {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-mode-switch-patch-test-",
+    cachePrefix: "samma-mode-switch-patch-test-",
   });
   const { modeSwitchPatch } = await vite.ssrLoadModule("/utils/llmModeSwitch.ts");
   const selfHostedUnderGroq = { provider: "groq", model: "my-hosted-model" };
@@ -148,9 +148,9 @@ test("switching modes clears a model the new mode's provider doesn't serve", asy
     mode: "providers",
     cloudMode: "byok",
   });
-  assert.deepEqual(modeSwitchPatch(selfHostedUnderGroq, "openwhispr"), {
-    mode: "openwhispr",
-    cloudMode: "openwhispr",
+  assert.deepEqual(modeSwitchPatch(selfHostedUnderGroq, "samma"), {
+    mode: "samma",
+    cloudMode: "samma",
   });
   assert.deepEqual(modeSwitchPatch(selfHostedUnderGroq, "local"), {
     mode: "local",

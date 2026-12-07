@@ -1,6 +1,6 @@
 # Local Whisper Setup
 
-OpenWhispr supports local speech-to-text processing using whisper.cpp. This keeps your audio completely private—nothing leaves your device.
+Samma supports local speech-to-text processing using whisper.cpp. This keeps your audio completely private—nothing leaves your device.
 
 ## Quick Start
 
@@ -32,14 +32,14 @@ Local Whisper can run on your GPU for much faster transcription:
 - **AMD / Intel (Windows/Linux)**: Vulkan acceleration for Radeon, Arc, and integrated GPUs
 - **NVIDIA alternative**: Vulkan is also supported and is used automatically when its runtime is installed and CUDA fails
 
-GPU runtimes are downloaded on demand with SHA-256-verified checksums. If one fails, OpenWhispr uses the next available backend and finally CPU, so dictation keeps working.
+GPU runtimes are downloaded on demand with SHA-256-verified checksums. If one fails, Samma uses the next available backend and finally CPU, so dictation keeps working.
 
 ## How It Works
 
-OpenWhispr uses whisper.cpp, a high-performance C++ implementation of OpenAI's Whisper model:
+Samma uses whisper.cpp, a high-performance C++ implementation of OpenAI's Whisper model:
 
 1. whisper.cpp binary is bundled with the app (or uses system installation as fallback)
-2. GGML models are downloaded on first use to `~/.cache/openwhispr/whisper-models/`
+2. GGML models are downloaded on first use to `~/.cache/samma/whisper-models/`
 3. Audio is processed locally using FFmpeg (bundled with the app)
 
 ## Requirements
@@ -50,7 +50,7 @@ OpenWhispr uses whisper.cpp, a high-performance C++ implementation of OpenAI's W
 
 ## Running From Source
 
-If you're running OpenWhispr locally from a git checkout (not a packaged app), download the whisper.cpp binary for your current platform:
+If you're running Samma locally from a git checkout (not a packaged app), download the whisper.cpp binary for your current platform:
 
 ```bash
 npm run download:whisper-cpp
@@ -66,7 +66,7 @@ npm run download:whisper-cpp:all
 
 | Data   | macOS                                 | Windows                                           | Linux                                 |
 | ------ | ------------------------------------- | ------------------------------------------------- | ------------------------------------- |
-| Models | `~/.cache/openwhispr/whisper-models/` | `%USERPROFILE%\.cache\openwhispr\whisper-models\` | `~/.cache/openwhispr/whisper-models/` |
+| Models | `~/.cache/samma/whisper-models/` | `%USERPROFILE%\.cache\samma\whisper-models\` | `~/.cache/samma/whisper-models/` |
 
 ## Troubleshooting
 
@@ -96,9 +96,9 @@ npm run download:whisper-cpp:all
 | ----------------- | ------------------------------------- | ----------------------- | ----------------------------------------- |
 | Local             | No                                    | Only for model download | Free                                      |
 | BYOK cloud        | Yes, to the provider you configured  | Yes                     | Your provider's API pricing               |
-| OpenWhispr Cloud  | Yes, to OpenWhispr                    | Yes                     | Free weekly allowance, then subscription  |
+| Samma Cloud  | Yes, to Samma                    | Yes                     | Free weekly allowance, then subscription  |
 
-Local mode never needs an OpenWhispr account or a paid plan. OpenWhispr Cloud includes a free weekly allowance; paid plans raise or remove the Cloud limits. BYOK cloud mode uses your own provider key and is billed by that provider.
+Local mode never needs an Samma account or a paid plan. Samma Cloud includes a free weekly allowance; paid plans raise or remove the Cloud limits. BYOK cloud mode uses your own provider key and is billed by that provider.
 
 ## Optional local model residency
 

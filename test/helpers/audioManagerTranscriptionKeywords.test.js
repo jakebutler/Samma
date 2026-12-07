@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadAudioManager } = require("./harness/audioManager");
 
-const DICTIONARY_TERMS = ["OpenWhispr", "Gizmo Labs"];
+const DICTIONARY_TERMS = ["Samma", "Gizmo Labs"];
 const DICTIONARY = DICTIONARY_TERMS.join(", ");
 const OPENAI_ENDPOINT = "https://api.openai.com/v1/audio/transcriptions";
 
@@ -31,7 +31,7 @@ function captureRequests(t) {
 
 test("the custom dictionary rides gpt-transcribe's keywords[] channel, legacy models' prompt", async (t) => {
   const { setSettings, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-transcription-keywords-test-",
+    cachePrefix: "samma-transcription-keywords-test-",
     settingsKey: "__transcriptionKeywordsSettings",
   });
   const audioBlob = new Blob([new ArrayBuffer(8)], { type: "audio/webm" });
@@ -63,7 +63,7 @@ test("the custom dictionary rides gpt-transcribe's keywords[] channel, legacy mo
     const result = await manager("gpt-transcribe").processWithOpenAIAPI(audioBlob, {});
     assert.equal(result.success, true);
     assert.deepEqual(requests, [
-      { prompt: null, keywords: ["OpenWhispr", "Gizmo Labs"], stream: "true" },
+      { prompt: null, keywords: ["Samma", "Gizmo Labs"], stream: "true" },
     ]);
   });
 
@@ -75,9 +75,9 @@ test("the custom dictionary rides gpt-transcribe's keywords[] channel, legacy mo
         getEffectiveSttLanguage: () => "zh-TW",
       }).processWithOpenAIAPI(audioBlob, {});
       assert.equal(requests.length, 1);
-      assert.deepEqual(requests[0].keywords, ["OpenWhispr", "Gizmo Labs"]);
+      assert.deepEqual(requests[0].keywords, ["Samma", "Gizmo Labs"]);
       assert.match(requests[0].prompt, /繁體中文/);
-      assert.doesNotMatch(requests[0].prompt, /OpenWhispr/, "dictionary must not be sent twice");
+      assert.doesNotMatch(requests[0].prompt, /Samma/, "dictionary must not be sent twice");
     }
   );
 

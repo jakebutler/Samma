@@ -4,9 +4,9 @@ const { verifyEnvelope, MAX_ENVELOPE_BYTES } = require("../models/registryEnvelo
 const { validateManifest, acceptCatalog } = require("../models/registrySchema.cjs");
 
 // Published from model-registry/ in this repository. Apps released before the registry
-// moved here read OpenWhispr/model-registry's `published` branch, which mirrors this one.
+// moved here read Samma/model-registry's `published` branch, which mirrors this one.
 const REGISTRY_URL =
-  "https://raw.githubusercontent.com/OpenWhispr/openwhispr/model-registry-published/v2/manifest.json";
+  "https://raw.githubusercontent.com/Samma/samma/model-registry-published/v2/manifest.json";
 // A stolen signing key could otherwise publish the largest possible version once and
 // lock every app out of all later corrections.
 const MAX_VERSION_STEP = 10000;
@@ -62,7 +62,7 @@ function createRegistryLoader({
     require("./downloadUtils")
       .getAssetDownloadSession()
       .fetch(...args),
-  isEnabled = () => process.env.OPENWHISPR_MODEL_REGISTRY_MODE !== "bundled",
+  isEnabled = () => process.env.SAMMA_MODEL_REGISTRY_MODE !== "bundled",
   onError = () => {},
   startupDelayMs = 5000,
   intervalMs = 15 * 60 * 1000,

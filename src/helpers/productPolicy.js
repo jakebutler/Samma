@@ -37,7 +37,7 @@ function realtimeSelection(options = {}, provider = options.provider ?? "openai-
     return { mode: "enterprise", provider: options.managedContext?.provider };
   const byok = options.mode === "byok" || SAVED_KEY_PROVIDERS.has(provider);
   return {
-    mode: byok ? "providers" : "openwhispr",
+    mode: byok ? "providers" : "samma",
     provider: provider === "orukeet" ? "custom" : provider.replace(/-realtime$/, ""),
   };
 }
@@ -151,7 +151,7 @@ function productOperationAllowed(snapshot, appVersion, channel, args = []) {
       : rules.isLlmSelectionAllowed(state, { mode, provider });
   if (channel === "batch-transcription") return transcription(args[0]);
   if (["cloud-transcribe", "transcribe-audio-file-cloud"].includes(channel))
-    return transcription({ mode: "openwhispr", provider: "" });
+    return transcription({ mode: "samma", provider: "" });
   if (
     [
       "transcribe-local-whisper",
@@ -172,8 +172,8 @@ function productOperationAllowed(snapshot, appVersion, channel, args = []) {
   );
   if (proxy) return transcription({ mode: "providers", provider: proxy[1] });
   if (channel === "cloud-agent-stream-start")
-    return rules.isAgentAllowed(state) && llm("openwhispr");
-  if (channel === "cloud-reason") return llm("openwhispr");
+    return rules.isAgentAllowed(state) && llm("samma");
+  if (channel === "cloud-reason") return llm("samma");
   if (channel === "process-local-reasoning") return llm("local");
   if (channel === "process-anthropic-reasoning") return llm("providers", "anthropic");
   if (channel === "process-enterprise-reasoning") {

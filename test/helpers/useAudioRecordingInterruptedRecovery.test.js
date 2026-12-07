@@ -49,7 +49,7 @@ test("the mount effect recovers interrupted recordings with the translated messa
   const container = installHookDom(t);
 
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-audio-recording-interrupted-recovery-",
+    cachePrefix: "samma-audio-recording-interrupted-recovery-",
     mockModules: {
       "/helpers/audioManager": FAKE_AUDIO_MANAGER_SOURCE,
     },
@@ -68,6 +68,6 @@ test("the mount effect recovers interrupted recordings with the translated messa
   });
 
   assert.deepEqual(recoveries, [
-    "Recovered after OpenWhispr closed before this dictation finished.",
+    "Recovered after Samma closed before this dictation finished.",
   ]);
 });

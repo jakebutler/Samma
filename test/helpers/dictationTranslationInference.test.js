@@ -91,21 +91,21 @@ test("self-hosted mode without an endpoint never falls through to cloud inferenc
   assert.equal(result.config.lanUrl, undefined);
 });
 
-test("available managed mode resolves OpenWhispr without requiring a model", async () => {
+test("available managed mode resolves Samma without requiring a model", async () => {
   const { resolveDictationTranslationInference } = await load();
 
   const result = resolveDictationTranslationInference(
     {
       ...baseSettings,
-      translationMode: "openwhispr",
+      translationMode: "samma",
       translationModel: "",
     },
     { isCloudTranslation: true }
   );
 
   assert.equal(result.reachable, true);
-  assert.equal(result.displayProvider, "openwhispr");
-  assert.equal(result.config.provider, "openwhispr");
+  assert.equal(result.displayProvider, "samma");
+  assert.equal(result.config.provider, "samma");
 });
 
 test("managed mode never falls through to a stale provider when signed out", async () => {
@@ -113,12 +113,12 @@ test("managed mode never falls through to a stale provider when signed out", asy
 
   const result = resolveDictationTranslationInference({
     ...baseSettings,
-    translationMode: "openwhispr",
+    translationMode: "samma",
     translationProvider: "openai",
   });
 
   assert.equal(result.reachable, false);
-  assert.equal(result.displayProvider, "openwhispr");
+  assert.equal(result.displayProvider, "samma");
   assert.equal(result.config.provider, undefined);
 });
 
