@@ -361,7 +361,7 @@ test("the note chat's lookup also drops the user's Samma and Gmail addresses, or
   // The organizer is the user's Samma address: left out like the rest.
   assert.deepEqual(
     await lookup(
-      request({ participants, calendarEventId: "evt-1", selfEmail: "me@openwhispr.test" })
+      request({ participants, calendarEventId: "evt-1", selfEmail: "me@samma.test" })
     ),
     [{ name: "Dana", email: "dana@example.com" }]
   );

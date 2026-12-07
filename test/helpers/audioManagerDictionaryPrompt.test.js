@@ -81,7 +81,7 @@ test("a word in Personal and a shared list is sent once, in the personal spellin
   setSettings(
     dictionarySettings({
       personal: ["Samma"],
-      space: ["Opensamma", "Qdrant"],
+      space: ["samma", "Qdrant"],
       workspace: ["SAMMA", "ARR"],
     })
   );

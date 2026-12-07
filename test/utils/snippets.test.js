@@ -224,10 +224,10 @@ test("findSnippetTriggerRanges reports where each trigger occurs", () => {
   const snippets = [{ trigger: "samma review", replacement: "Review the PR" }];
 
   assert.deepEqual(findSnippetTriggerRanges("samma review this PR", snippets), [
-    { start: 0, end: 17 },
+    { start: 0, end: 12 },
   ]);
   assert.deepEqual(findSnippetTriggerRanges("please samma review it", snippets), [
-    { start: 7, end: 24 },
+    { start: 7, end: 19 },
   ]);
   assert.deepEqual(findSnippetTriggerRanges("nothing to expand here", snippets), []);
   assert.deepEqual(findSnippetTriggerRanges("samma review", null), []);

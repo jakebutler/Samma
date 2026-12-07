@@ -469,7 +469,7 @@ test("a free plan still sees MCP's setup steps, with Create API key disabled", a
   const { container } = await renderView(t, { isPaid: false, section: "mcp" });
 
   assert.match(container.textContent, /integrations\.mcp\.proRequired/);
-  assert.match(container.textContent, /https:\/\/mcp\.samma\.com\/mcp/);
+  assert.match(container.textContent, /https:\/\/mcp\.openwhispr\.com\/mcp/);
   assert.notEqual(
     buttonWithText(container, "apiKeysSection.createButton").getAttribute("disabled"),
     null
@@ -498,7 +498,7 @@ test("revoking API access closes the open dialog and keeps only revoking in both
   assert.doesNotMatch(container.textContent, /apiKeysSection\.create|integrations\.api\.useWith/);
   await React.act(async () => click(navButton(container, "mcp")));
   assert.match(shownText(container), /integrations\.apiAccessDisabled/);
-  assert.doesNotMatch(container.textContent, /mcp\.samma\.com|integrations\.mcp\.oauthTitle/);
+  assert.doesNotMatch(container.textContent, /mcp\.openwhispr\.com|integrations\.mcp\.oauthTitle/);
 
   await setApiAccess(true);
   assert.match(shownText(container), /integrations\.mcp\.oauthTitle/);

@@ -305,7 +305,7 @@ test("evidence of a deployment is the policy key or file, not the reader's succe
     await hasPolicyEvidence({ platform: "linux", fileSystem: existing(["/etc/samma"]) }),
     false
   );
-  const plist = "/Library/Managed Preferences/com.gizmolabs.openwhispr.plist";
+  const plist = "/Library/Managed Preferences/com.gizmolabs.samma.plist";
   assert.equal(
     await hasPolicyEvidence({ platform: "darwin", fileSystem: existing([plist]) }),
     true

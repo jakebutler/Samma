@@ -39,6 +39,7 @@ function runStartup({ lockAvailable, hidden }) {
     tls: { getCACertificates: () => [] },
     dotenv: { config: () => ({}) },
     "./src/helpers/hotkeyRepeatGate": { createHotkeyRepeatGate() {} },
+    "./src/helpers/userDataMigration": { migrateLegacyUserData: () => undefined },
   };
   const context = {
     require: (name) => {
