@@ -8706,9 +8706,13 @@ class IPCHandlers {
     // Tutorial hotkeys (build spec Pillar 2; the ⌥⌘S manual-capture default is
     // the spec's suggestion). The toggle chord must reach the renderer when a
     // session is not yet active — starting needs the renderer's mic capture —
-    // but stopping and capturing happen entirely here in main, so those press
-    // actions run directly. Settings-surface integration for remapping comes
-    // with the tutorial settings UI; these are the spec's working defaults.
+    // and it must reach the renderer when one IS active too: only the
+    // renderer's store advances the pill's status machine and only it holds
+    // the session's settings (model, language, whisper model), so a stop
+    // owned by main would stick the pill in "recording" and generate without
+    // the user's settings. The toggle always broadcasts; capture runs in main.
+    // Settings-surface integration for remapping comes with the tutorial
+    // settings UI; these are the spec's working defaults.
     setImmediate(() => {
       const hotkeyManager = this.windowManager?.hotkeyManager;
       if (!hotkeyManager) {
@@ -8723,11 +8727,6 @@ class IPCHandlers {
         void this._captureTutorialShot("manual");
       });
       hotkeyManager.registerSlot("tutorial", "Alt+Command+T", () => {
-        if (this._tutorialSession) {
-          const stopped = this._stopTutorialSession();
-          if (stopped.success) void this._generateTutorial({ record: stopped.record });
-          return;
-        }
         broadcastToWindows("tutorial-toggle-requested", {});
       });
     });

@@ -12,9 +12,9 @@ import type { TutorialSessionRecord } from "../types/electron";
 // Tutorial sessions (build spec Pillar 2). The renderer's job is narrow: run
 // the pre-session screen-recording gate, capture the narration mic as 16 kHz
 // PCM16 chunks and forward them to main (main owns the WAV, the session
-// clock, the click tap, and generation). Stopping and generating happen
-// entirely in main — including from the tutorial hotkey — so this store only
-// ever starts sessions and mirrors the status for the control panel.
+// clock, the click tap, and generation), and own stop+generate — from the
+// pill and from the tutorial hotkey alike, so the status machine and the
+// generation settings always live in one place.
 
 type TutorialStatus = "idle" | "starting" | "recording" | "stopping" | "generating";
 
@@ -234,11 +234,18 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
     set({ status: "idle", sessionId: null, startedAt: null });
   },
 
-  // The tutorial hotkey reaches the renderer only for starting (the mic lives
-  // here); stop and capture run in main directly.
+  // The tutorial hotkey always reaches the renderer (both start and stop run
+  // through the pill's own paths): the mic lives here, the pill's status
+  // machine only advances from this store's actions, and only this store
+  // holds the session's generation settings — a stop owned by main would
+  // stick the pill in "recording" and generate without the user's settings.
   handleToggleRequested: async () => {
     if (get().status === "idle") {
       await get().start();
+      return;
+    }
+    if (get().status === "recording") {
+      await get().stopAndGenerate();
     }
   },
 
