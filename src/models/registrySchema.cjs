@@ -60,7 +60,7 @@ function isModelUrl(value) {
       return /^\/[^/]+\/[^/]+\/resolve\/[^/]+\/.+/.test(url.pathname);
     return (
       url.hostname === "github.com" &&
-      /^\/(k2-fsa|ggml-org|Samma)\/[^/]+\/releases\/download\/[^/]+\/.+/.test(url.pathname)
+      /^\/(k2-fsa|ggml-org|OpenWhispr)\/[^/]+\/releases\/download\/[^/]+\/.+/.test(url.pathname)
     );
   } catch {
     return false;
@@ -213,7 +213,7 @@ function buildSchemas(strict) {
     ),
     // Preserved legacy sections have no runtime consumer. They cannot be edited remotely.
     diarizationModels: z.record(z.string(), z.json()),
-    sammaCloudModels: z.json(),
+    openwhisprCloudModels: z.json(),
   });
   return { models, providers, maps, catalog };
 }
@@ -227,7 +227,7 @@ const PROVIDER_SECTIONS = [
   "localProviders",
 ];
 const MAP_SECTIONS = ["whisperModels", "parakeetModels"];
-const LEGACY_SECTIONS = ["diarizationModels", "sammaCloudModels"];
+const LEGACY_SECTIONS = ["diarizationModels", "openwhisprCloudModels"];
 // Fields that change the shape of a provider request. Editing one on a published model
 // is allowed but needs a maintainer's explicit acknowledgement (capability-change label).
 const CAPABILITY_FIELDS = [
