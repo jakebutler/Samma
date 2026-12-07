@@ -30,7 +30,7 @@ test("a card shows only on the message whose tool call requested it", async (t) 
   installBrowserGlobals(t);
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-chat-message-approvals-test-",
+    cachePrefix: "samma-chat-message-approvals-test-",
     mockModules: {
       "/ui/button": `
         import React from "react";
@@ -88,7 +88,7 @@ test("a skill card renders in place of its tool step", async (t) => {
   installBrowserGlobals(t);
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-chat-message-skill-card-test-",
+    cachePrefix: "samma-chat-message-skill-card-test-",
   });
   const store = await vite.ssrLoadModule("/stores/skillApprovalStore.ts");
   const { ChatMessage } = await vite.ssrLoadModule("/components/chat/ChatMessage.tsx");
@@ -146,7 +146,7 @@ test("a reopened chat shows a skill card from its saved outcome, and no empty di
   installBrowserGlobals(t);
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-chat-message-skill-record-test-",
+    cachePrefix: "samma-chat-message-skill-record-test-",
   });
   const store = await vite.ssrLoadModule("/stores/skillApprovalStore.ts");
   const { ChatMessage } = await vite.ssrLoadModule("/components/chat/ChatMessage.tsx");
@@ -216,7 +216,7 @@ test("the skill creator's opening stays above the thread once the user answers",
     globalThis.ResizeObserver = originalResizeObserver;
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-chat-messages-leading-test-",
+    cachePrefix: "samma-chat-messages-leading-test-",
   });
   const { ChatMessages } = await vite.ssrLoadModule("/components/chat/ChatMessages.tsx");
   root = createRoot(container);

@@ -2,7 +2,7 @@
 // present it (Better Auth keeps the user only in memory). Read only for the
 // account main's token-bound binding names, and cleared with the rest of the
 // account's renderer caches.
-const OFFLINE_ACCOUNT_PROFILE_KEY = "openwhispr:accountProfile";
+const OFFLINE_ACCOUNT_PROFILE_KEY = "samma:accountProfile";
 const OFFLINE_ACCOUNT_PROFILE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 export interface OfflineAccountProfile {

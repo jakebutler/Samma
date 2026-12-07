@@ -11,7 +11,7 @@ const settings = {
   cloudTranscriptionMode: "byok",
   cloudTranscriptionProvider: "assemblyai",
   cloudTranscriptionModel: "dictation",
-  cleanupMode: "openwhispr",
+  cleanupMode: "samma",
   isSignedIn: true,
 };
 const props = { enabled: true, onEnabledChange() {}, onModeChange() {} };
@@ -41,7 +41,7 @@ test("batch dictation keeps the user's cleanup toggle and saved advanced provide
   assert.equal(editor(panel), undefined);
   await React.act(() => advanced(panel).props.onClick());
   assert.equal(editor(panel).props.selectedLabel, copy + ".saved");
-  assert.equal(panel.state().cleanupMode, "openwhispr");
+  assert.equal(panel.state().cleanupMode, "samma");
   await React.act(() =>
     panel
       .find((node) => node.props?.ariaLabel === "settingsPage.aiModels.enableTextCleanup")[0]
@@ -64,7 +64,7 @@ test("a saved AssemblyAI preference under local, cloud, realtime or managed poli
   const panel = await mount(t);
   for (const change of [
     { transcriptionMode: "local", useLocalWhisper: true },
-    { transcriptionMode: "openwhispr", cloudTranscriptionMode: "openwhispr" },
+    { transcriptionMode: "samma", cloudTranscriptionMode: "samma" },
     { cloudTranscriptionModel: "universal-3-6-pro" },
     { cloudTranscriptionProvider: "openai", cloudTranscriptionModel: "whisper-1" },
   ]) {
@@ -142,12 +142,12 @@ test("a completed download or deletion updates the notice for the same selected 
   assert.ok(missingNotice(panel));
   downloaded = true;
   await React.act(() => {
-    events.dispatchEvent(new Event("openwhispr-local-models-changed"));
+    events.dispatchEvent(new Event("samma-local-models-changed"));
   });
   assert.equal(missingNotice(panel), undefined);
   downloaded = false;
   await React.act(() => {
-    events.dispatchEvent(new Event("openwhispr-models-cleared"));
+    events.dispatchEvent(new Event("samma-models-cleared"));
   });
   assert.ok(missingNotice(panel));
   assert.equal(panel.state().cleanupModel, "model");

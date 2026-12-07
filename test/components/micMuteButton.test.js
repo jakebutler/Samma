@@ -13,7 +13,7 @@ async function renderMuteButton(t, micMuted, micCaptureStatus = "active") {
     delete globalThis.__micCaptureStatus;
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-mic-mute-button-test-",
+    cachePrefix: "samma-mic-mute-button-test-",
     mockModules: {
       "/stores/meetingRecordingStore": `
         const state = {

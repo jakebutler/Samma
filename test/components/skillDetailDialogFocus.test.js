@@ -75,7 +75,7 @@ async function mountDialog(t) {
 
   const { "/ui/dialog": _standIn, ...mocks } = SKILLS_MOCKS;
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-skill-dialog-focus-",
+    cachePrefix: "samma-skill-dialog-focus-",
     noExternal: ["react-i18next"],
     mockModules: mocks,
   });

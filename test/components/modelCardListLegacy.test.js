@@ -27,7 +27,7 @@ function findElement(node, predicate) {
 async function loadModelCardList(t) {
   installBrowserGlobals(t);
   const container = installHookDom(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-model-card-legacy-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-model-card-legacy-" });
   const module = await vite.ssrLoadModule("/components/ui/ModelCardList.tsx");
   // Runs the component with its hooks and returns the element tree it rendered;
   // the handlers in that tree stay callable after the unmount.

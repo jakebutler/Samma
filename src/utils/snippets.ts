@@ -89,7 +89,7 @@ function resolveReplacement(match: string, replacements: Map<string, string>): s
  * Character ranges of every trigger occurrence, matched against `text` exactly
  * as given so the offsets index that same string. Wake-word detection uses
  * these to ignore an agent name that only appears because it opens a trigger
- * the user chose, such as "openwhispr review" (see `agentDetection`).
+ * the user chose, such as "samma review" (see `agentDetection`).
  */
 export function findSnippetTriggerRanges(
   text: string,
@@ -435,7 +435,7 @@ export interface CloudDictionaryFields {
 }
 
 /**
- * The dictionary fields of an OpenWhispr Cloud LLM request: the user's own
+ * The dictionary fields of an Samma Cloud LLM request: the user's own
  * words (and snippet triggers) in `customDictionary`, as always, and teammates'
  * words in `sharedDictionary`, which the API quotes as data. The field is left
  * out when there are none, so a personal-only body is what it always was.

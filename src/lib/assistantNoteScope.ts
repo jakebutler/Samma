@@ -1,6 +1,6 @@
 /**
  * The spaces whose notes one assistant turn may read: search, its context and every note tool.
- * Workspaces are gone in the Gransper hard fork, so the scope is main's Private alone — the
+ * Workspaces are gone in the Samma hard fork, so the scope is main's Private alone — the
  * same fallback the multi-workspace version used when nothing said which workspace was active.
  */
 export interface AssistantNoteScope {

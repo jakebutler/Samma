@@ -23,7 +23,7 @@ async function mountCard(t, entry, electronAPI = {}) {
     connectorCancelConnect: async (target) => calls.cancelConnect.push(target),
     ...electronAPI,
   };
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-approval-states-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-approval-states-" });
   const store = await vite.ssrLoadModule("/stores/connectorApprovalStore.ts");
   const { ApprovalCard } = await vite.ssrLoadModule("/components/chat/ApprovalCard.tsx");
   store.useConnectorApprovalStore.setState({ entries: { [entry.key]: entry } });
@@ -57,7 +57,7 @@ const SLACK = {
     verbKey: "slackPost",
     destinationLabel: "#design",
     accountLabel: "pratham",
-    workspaceLabel: "OpenWhispr",
+    workspaceLabel: "Samma",
     body: "Quick heads-up: the homepage draft is ready.",
   },
   draft: { body: "Quick heads-up: the homepage draft is ready." },

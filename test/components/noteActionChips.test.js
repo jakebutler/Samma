@@ -40,7 +40,7 @@ const SHORTEN = action({
 
 async function load(t, path, initialStorage) {
   installBrowserGlobals(t, { initialStorage });
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-note-action-chips-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-note-action-chips-" });
   return (await vite.ssrLoadModule(path)).default;
 }
 
@@ -124,7 +124,7 @@ test("hovering a chip shows what its action does above the row", async (t) => {
   installBrowserGlobals(t);
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-note-action-chips-hover-",
+    cachePrefix: "samma-note-action-chips-hover-",
     // Radix needs real layout; the menu isn't under test here.
     mockModules: {
       "/ui/dropdown-menu": `
@@ -267,7 +267,7 @@ test("the action menu lists every action, then Manage Actions", async (t) => {
 test("the action menu shows each action's name and description, without a destination tag", async (t) => {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-note-action-menu-items-",
+    cachePrefix: "samma-note-action-menu-items-",
     mockModules: {
       "/ui/dropdown-menu": `
         import React from "react";
@@ -331,7 +331,7 @@ test("picking from the picker makes its main button run that action at once", as
   installBrowserGlobals(t);
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-note-action-picker-",
+    cachePrefix: "samma-note-action-picker-",
     // Radix needs real layout; render the menu's items in place.
     mockModules: {
       "/ui/dropdown-menu": `
@@ -421,7 +421,7 @@ test("the docked chat shows the note's chips between its messages and its compos
 
 test("an action icon this build doesn't know shows a /", async (t) => {
   installBrowserGlobals(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-action-icons-test-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-action-icons-test-" });
   const { getActionIcon } = await vite.ssrLoadModule("/components/notes/actionIcons.ts");
   const icons = await vite.ssrLoadModule("/components/icons/index.ts");
 

@@ -19,7 +19,7 @@ async function mountIcon(t) {
   });
   installBrowserGlobals(t);
   const container = installInteractiveDom(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-skill-icon-test-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-skill-icon-test-" });
   const { SkillIcon } = await vite.ssrLoadModule("/components/skills/SkillIcon.tsx");
   root = createRoot(container);
   return {

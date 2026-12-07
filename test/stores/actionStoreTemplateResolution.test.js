@@ -4,7 +4,7 @@ const { createRendererServer, installBrowserGlobals } = require("../lib/renderer
 
 test("retired template IDs fall back to AI Summary while edited templates retain their identity", async (t) => {
   installBrowserGlobals(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-template-resolution-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-template-resolution-" });
   const { resolveTemplate } = await vite.ssrLoadModule("/stores/actionStore.ts");
   const { BUILTIN_ACTIONS, GENERATE_NOTES_KEY, LEGACY_DETAILED_NOTES } =
     await import("../../src/helpers/builtinActions.js");
@@ -39,7 +39,7 @@ test("retired template IDs fall back to AI Summary while edited templates retain
 
 test("default selection accepts only templates and preserves note-specific regeneration", async (t) => {
   installBrowserGlobals(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-default-template-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-default-template-" });
   const { resolveDefaultTemplate, resolveTemplate } =
     await vite.ssrLoadModule("/stores/actionStore.ts");
   const { GENERATE_NOTES_KEY, LEGACY_DETAILED_NOTES } =

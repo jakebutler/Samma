@@ -10,8 +10,8 @@ const snapshot = (transcription = null, llm = null) => ({
   status: "managed",
   appVersion: "1.11.1",
   policy: managedPolicy({
-    transcription: { allowedModes: ["local", "openwhispr"], allowedLocalModels: transcription },
-    llm: { allowedModes: ["local", "openwhispr"], allowedLocalModels: llm },
+    transcription: { allowedModes: ["local", "samma"], allowedLocalModels: transcription },
+    llm: { allowedModes: ["local", "samma"], allowedLocalModels: llm },
   }),
 });
 
@@ -58,7 +58,7 @@ test("local model decisions combine scope catalog, status, mode, version and nul
     state.policy.minAppVersion = "1.11.2";
     assert.equal(allowed(state, scope, id), false);
     state.policy.minAppVersion = null;
-    state.policy[scope].allowedModes = ["openwhispr"];
+    state.policy[scope].allowedModes = ["samma"];
     assert.equal(allowed(state, scope, id), false);
   }
   assert.deepEqual(allowedLocalModelIds(snapshot(["future-id"]), "transcription"), []);
@@ -78,7 +78,7 @@ test("required downloads are pruned by approvals and local mode; local selection
   const state = snapshot(["base"], [llmId]);
   state.policy.requiredLocalModels = ["base", "small", "future-id"];
   assert.deepEqual(requiredLocalModelIds(state), ["base"]);
-  state.policy.transcription.allowedModes = ["openwhispr"];
+  state.policy.transcription.allowedModes = ["samma"];
   assert.deepEqual(requiredLocalModelIds(state), []);
   for (const decide of [isLlmSelectionAllowed, isTranscriptionSelectionAllowed]) {
     assert.equal(decide(snapshot(), { mode: "local", provider: "local" }), false);

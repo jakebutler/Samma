@@ -84,10 +84,10 @@ async function fixture(t, fetchImpl) {
       (async (url, options) => {
         assert.equal(url, "https://api.openwhispr.test/api/stt/orukeet/session");
         assert.equal(options.headers.Authorization, "Bearer account-a");
-        assert.equal(options.headers["x-openwhispr-policy-version"], "1");
+        assert.equal(options.headers["x-samma-policy-version"], "1");
         // The server mints only for builds that declare they can run Orukeet.
         assert.equal(
-          options.headers["x-openwhispr-capabilities"],
+          options.headers["x-samma-capabilities"],
           "orukeet,orukeet-pipeline-v2,orukeet-language-routing,enterprise-audio-v1,private-workspace-placement,managed-anthropic"
         );
         assert.equal(options.useSessionCookies, false);

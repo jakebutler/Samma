@@ -65,7 +65,7 @@ async function createTrayHarness(t, { api = {}, storage = {}, beforeMount } = {}
   for (const [key, value] of Object.entries(storage)) localStorage.setItem(key, value);
   const container = installHookDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-download-tray-test-",
+    cachePrefix: "samma-download-tray-test-",
     noExternal: ["react-i18next"],
     mockModules: {
       "react-i18next": `
@@ -315,7 +315,7 @@ test("a row with one scope still waiting keeps its download", async (t) => {
   const { requested } = await relaunchWithPending(
     t,
     { assistant: { provider: "qwen", modelId: LLM, resumable: true } },
-    { storage: { chatAgentMode: "openwhispr" } }
+    { storage: { chatAgentMode: "samma" } }
   );
   assert.deepEqual(requested, [LLM], "the Voice Assistant scope still waits");
 });
@@ -430,7 +430,7 @@ const managedPolicy = (llmModes) => ({
   appVersion: "1.11.1",
   policy: {
     version: 1,
-    transcription: { allowedModes: ["local", "openwhispr"], allowedByokProviders: [] },
+    transcription: { allowedModes: ["local", "samma"], allowedByokProviders: [] },
     llm: { allowedModes: llmModes, allowedByokProviders: [], allowedEnterpriseProviders: [] },
     features: { agentEnabled: true, webSearchEnabled: true, connectorsEnabled: true },
     sharing: { externalLinkSharing: "disabled" },
@@ -473,7 +473,7 @@ test("a queued row waits for the policy, then downloads once it's allowed", asyn
   assert.deepEqual(requested, []);
   assert.ok(pending.readPendingLocalModels().assistant, "kept until the policy says");
 
-  await resolvePolicy(managedPolicy(["local", "openwhispr"]));
+  await resolvePolicy(managedPolicy(["local", "samma"]));
   assert.deepEqual(requested, [LLM]);
 });
 
@@ -484,7 +484,7 @@ test("a model that landed while the policy loaded turns on once it's approved", 
   assert.equal(store.useSettingsStore.getState().useDictationAgent, false);
   assert.ok(pending.readPendingLocalModels().assistant);
 
-  await resolvePolicy(managedPolicy(["local", "openwhispr"]));
+  await resolvePolicy(managedPolicy(["local", "samma"]));
   const state = store.useSettingsStore.getState();
   assert.equal(state.useDictationAgent, true);
   assert.equal(store.selectResolvedLLMConfig(state, "chatIntelligence").model, LLM);
@@ -495,7 +495,7 @@ test("a model that landed while the policy loaded turns on once it's approved", 
 test("a policy that settles against the row drops it without downloading", async (t) => {
   const { requested, pending, store, resolvePolicy } = await relaunchBeforePolicy(t);
 
-  await resolvePolicy(managedPolicy(["openwhispr"]));
+  await resolvePolicy(managedPolicy(["samma"]));
   assert.deepEqual(requested, []);
   assert.equal(pending.hasPendingLocalModels(), false);
   assert.equal(store.useSettingsStore.getState().useDictationAgent, false);

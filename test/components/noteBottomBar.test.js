@@ -8,7 +8,7 @@ const { createRendererServer, installBrowserGlobals } = require("../lib/renderer
 async function renderBottomBar(t, props) {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-note-bottom-bar-test-",
+    cachePrefix: "samma-note-bottom-bar-test-",
     mockModules: {
       "/ui/useToast": `export const useToast = () => ({ toast: () => {} });`,
       "/useVoiceDraft": `
@@ -126,7 +126,7 @@ async function installHappyDom(t) {
 test("a click outside or an Esc closes the open chat, unless it dismisses a menu over the page", async (t) => {
   const { document, PointerEvent, MouseEvent, KeyboardEvent } = await installHappyDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-note-bottom-bar-outside-test-",
+    cachePrefix: "samma-note-bottom-bar-outside-test-",
     mockModules: {
       "/ui/useToast": `export const useToast = () => ({ toast: () => {} });`,
       "/useVoiceDraft": `

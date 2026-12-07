@@ -259,7 +259,7 @@ function registerHandlers() {
 }
 
 test.beforeEach(() => {
-  basePath = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-note-files-ipc-"));
+  basePath = fs.mkdtempSync(path.join(os.tmpdir(), "samma-note-files-ipc-"));
   target.databaseManager = makeDatabase();
   target._noteFilesSync = undefined;
   tokenState.token = "test-token";
@@ -1278,7 +1278,7 @@ test(
 );
 
 function caseInsensitive() {
-  const probe = fs.mkdtempSync(path.join(os.tmpdir(), "OpenWhisprCaseProbe-"));
+  const probe = fs.mkdtempSync(path.join(os.tmpdir(), "SammaCaseProbe-"));
   try {
     return fs.existsSync(probe.toLowerCase()) && fs.existsSync(probe.toUpperCase());
   } finally {

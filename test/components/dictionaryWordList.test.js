@@ -49,7 +49,7 @@ async function renderList(t, props) {
   installBrowserGlobals(t, { window: { setTimeout, clearTimeout } });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-dictionary-word-list-test-",
+    cachePrefix: "samma-dictionary-word-list-test-",
     noExternal: ["react-i18next"],
     mockModules: MOCKS,
   });

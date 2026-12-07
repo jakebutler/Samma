@@ -9,10 +9,10 @@ test("live transcription preview remains available for local transcription", asy
   assert.equal(supportsLiveTranscriptionPreview("local"), true);
 });
 
-test("managed OpenWhispr Cloud does not advertise live transcription preview", async () => {
+test("managed Samma Cloud does not advertise live transcription preview", async () => {
   const { supportsLiveTranscriptionPreview } = await load();
 
-  assert.equal(supportsLiveTranscriptionPreview("openwhispr", true), false);
+  assert.equal(supportsLiveTranscriptionPreview("samma", true), false);
 });
 
 test("BYOK preview availability follows the selected model's streaming capability", async () => {
@@ -42,7 +42,7 @@ test("streaming preview runs for BYOK only, even if a stale setting remains enab
   const { shouldShowByokStreamingPreview } = await load();
 
   assert.equal(shouldShowByokStreamingPreview(true, "byok"), true);
-  assert.equal(shouldShowByokStreamingPreview(true, "openwhispr"), false);
+  assert.equal(shouldShowByokStreamingPreview(true, "samma"), false);
   assert.equal(shouldShowByokStreamingPreview(false, "byok"), false);
 });
 

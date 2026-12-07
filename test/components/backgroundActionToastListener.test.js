@@ -35,7 +35,7 @@ async function mountListener(
   globalThis.__toasts = [];
   globalThis.__dismissed = [];
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-action-toast-listener-test-",
+    cachePrefix: "samma-action-toast-listener-test-",
     mockModules: {
       "/ui/useToast": `
         export const useToast = () => ({

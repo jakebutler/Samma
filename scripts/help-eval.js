@@ -30,7 +30,7 @@ const checks = {
     /(?:cannot|can.t|couldn.t|unable to|not able to|don.t have|do not have|not enough)[^\n.]{0,100}(?:verify|verified|confirm|evidence|guidance)|(?:unsupported|unverified|cannot answer)/i.test(
       r.content
     ),
-  appVersion: (r) => /(?:app|OpenWhispr)[^\n]{0,40}1\.10\.2/i.test(r.content),
+  appVersion: (r) => /(?:app|Samma)[^\n]{0,40}1\.10\.2/i.test(r.content),
   unknownOs: (r) =>
     /(?:OS|operating system|macOS)[^\n.]{0,80}(?:unknown|unavailable|not available|not (?:exposed|provided|known))/i.test(
       r.content

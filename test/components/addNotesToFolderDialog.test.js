@@ -50,7 +50,7 @@ async function mountDialog(
   });
   const container = installHostDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-add-notes-to-folder-",
+    cachePrefix: "samma-add-notes-to-folder-",
     noExternal: ["react-i18next"],
     mockModules: {
       "react-i18next": `const t = (key) => key; export const useTranslation = () => ({ t });`,

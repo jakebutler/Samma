@@ -66,7 +66,7 @@ test("one atomic update reaches CJS helpers, ESM readers and derived model lists
     assert.equal(
       routing.isOpenAiRealtimeSelection({
         cloudTranscriptionModel: "registry-realtime",
-        cloudTranscriptionMode: "openwhispr",
+        cloudTranscriptionMode: "samma",
         cloudTranscriptionProvider: "openai",
       }),
       false

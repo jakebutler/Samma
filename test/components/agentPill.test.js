@@ -12,7 +12,7 @@ const {
 
 async function renderPill(t, props) {
   installBrowserGlobals(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-agent-pill-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-agent-pill-" });
   const { AgentPill } = await vite.ssrLoadModule("/components/agent/AgentPill.tsx");
   return renderToStaticMarkup(
     React.createElement(AgentPill, {
@@ -82,7 +82,7 @@ test("assistant and dictation render the same live waveform from quiet speech th
     return frameId;
   };
   globalThis.cancelAnimationFrame = (id) => frames.delete(id);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-agent-waveform-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-agent-waveform-" });
   const { AgentPill } = await vite.ssrLoadModule("/components/agent/AgentPill.tsx");
   const { VoicePill } = await vite.ssrLoadModule("/components/dictation/VoicePill.tsx");
   let level = 0;

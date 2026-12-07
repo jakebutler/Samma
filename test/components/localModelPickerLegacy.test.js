@@ -50,7 +50,7 @@ async function renderPicker(t, { selectedProvider, selectedModel = "", downloade
   });
   const container = installHookDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-local-picker-legacy-",
+    cachePrefix: "samma-local-picker-legacy-",
     resolveAlias: { "@": path.resolve(__dirname, "../../src") },
   });
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");

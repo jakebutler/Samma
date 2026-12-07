@@ -39,7 +39,7 @@ async function startWithResult(t, startResult) {
   globalThis.__signInToasts = [];
   globalThis.__signInRequests = 0;
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-meeting-sign-in-toast-",
+    cachePrefix: "samma-meeting-sign-in-toast-",
     mockModules: {
       "/ui/useToast": `export const useToast = () => ({ toast: (props) => { globalThis.__signInToasts.push(props); return "1"; }, dismiss: () => {} });`,
       "/utils/requestSignIn": `export const requestSignIn = () => { globalThis.__signInRequests += 1; };`,

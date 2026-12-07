@@ -13,7 +13,7 @@ import { registryData as modelRegistryData, subscribeRegistry } from "../models/
 import bundledRegistryData from "../models/modelRegistryData.json" with { type: "json" };
 
 export const ORUKEET_MODEL = "orukeet-v0.1.0";
-// The languages OpenWhispr Cloud's Orukeet serves, which this build pins. Read from the
+// The languages Samma Cloud's Orukeet serves, which this build pins. Read from the
 // bundle, not the live catalog: a publication retiring the local download must not change
 // the cloud route.
 const ORUKEET_LANGUAGES = new Set(
@@ -139,7 +139,7 @@ const MANAGED_REALTIME_MODELS = new Set(["gpt-4o-mini-transcribe", "gpt-4o-trans
 export const REALTIME_MODELS = new Set();
 export function isOpenAiRealtimeSelection(settings) {
   // Cloud onboarding keeps the previous model, but the server chooses its streaming provider.
-  if (settings.cloudTranscriptionProvider === "openwhispr") return false;
+  if (settings.cloudTranscriptionProvider === "samma") return false;
   return settings.cloudTranscriptionMode === "byok"
     ? (settings.cloudTranscriptionProvider || "openai") === "openai" &&
         REALTIME_MODELS.has(settings.cloudTranscriptionModel)
@@ -181,7 +181,7 @@ export function defaultStreamingProviderName(context) {
 // streaming provider does.
 export function resolveManagedOrukeetRoute({ settings, sttConfig, language }) {
   if (
-    settings.cloudTranscriptionMode !== "openwhispr" ||
+    settings.cloudTranscriptionMode !== "samma" ||
     sttConfig?.dictation?.mode !== "streaming" ||
     sttConfig?.streamingProvider !== "orukeet"
   ) {
@@ -237,11 +237,11 @@ export function resolveStreamingProviderName({ settings, context, sttConfig, lan
 
 // Tinfoil and Corti stream on the user's own credentials in either mode (see
 // realtimeTokenProviders.js), so only the other providers' managed sessions
-// draw on the OpenWhispr Cloud word allowance.
+// draw on the Samma Cloud word allowance.
 const OWN_CREDENTIAL_STREAMING_PROVIDERS = new Set(["tinfoil-realtime", "corti"]);
 
 export function isCloudMeteredStream({ provider, mode }) {
-  return mode === "openwhispr" && !OWN_CREDENTIAL_STREAMING_PROVIDERS.has(provider);
+  return mode === "samma" && !OWN_CREDENTIAL_STREAMING_PROVIDERS.has(provider);
 }
 
 export function buildStreamingSessionOptions({
@@ -259,7 +259,7 @@ export function buildStreamingSessionOptions({
       language && language !== "auto" ? getProviderLanguageHint(providerName, language) : undefined,
     keyterms,
     model: settings.cloudTranscriptionModel,
-    mode: settings.cloudTranscriptionMode === "byok" ? "byok" : "openwhispr",
+    mode: settings.cloudTranscriptionMode === "byok" ? "byok" : "samma",
     environment: settings.cortiEnvironment,
     tenant: settings.cortiTenant,
   };

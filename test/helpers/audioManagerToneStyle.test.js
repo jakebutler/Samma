@@ -13,7 +13,7 @@ test("dictation cleanup carries the tone for the app it was captured in", async 
   Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
   t.after(() => delete navigator.onLine);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-audio-tone-style-",
+    cachePrefix: "samma-audio-tone-style-",
     mockModules: {
       "/utils/logger":
         "export default { debug() {}, info() {}, warn() {}, error() {}, logReasoning() {} };",
@@ -28,8 +28,8 @@ test("dictation cleanup carries the tone for the app it was captured in", async 
   useSettingsStore.setState({
     isSignedIn: true,
     useCleanupModel: true,
-    cleanupMode: "openwhispr",
-    cleanupCloudMode: "openwhispr",
+    cleanupMode: "samma",
+    cleanupCloudMode: "samma",
     useDictationAgent: false,
     customPrompts: { cleanup: "" },
     preferredLanguage: "en",
@@ -62,7 +62,7 @@ test("dictation cleanup carries the tone for the app it was captured in", async 
     capturedCategory = "personal";
     const manager = createManager();
     manager.beginToneStyleCapture();
-    await manager.processWithOpenWhisprCloud(new Blob(["synthetic audio"]));
+    await manager.processWithSammaCloud(new Blob(["synthetic audio"]));
     assert.equal(lastRequest().tone, "very_casual");
     assert.equal(lastRequest().appCategory, "personal");
   });
@@ -81,7 +81,7 @@ test("dictation cleanup carries the tone for the app it was captured in", async 
         awaitsFinalTranscript: true,
         stop: async () => ({ success: true }),
       }),
-      getStreamingProviderName: () => "openwhispr",
+      getStreamingProviderName: () => "samma",
       shouldUseStreaming: () => false,
       onTranscriptionComplete: () => {},
     });
@@ -95,20 +95,20 @@ test("dictation cleanup carries the tone for the app it was captured in", async 
     capturedCategory = null;
     const manager = createManager();
     manager.beginToneStyleCapture();
-    await manager.processWithOpenWhisprCloud(new Blob(["synthetic audio"]));
+    await manager.processWithSammaCloud(new Blob(["synthetic audio"]));
     assert.equal(lastRequest().tone, "formal");
     assert.equal(lastRequest().appCategory, "other");
   });
 
   await t.test("no tone without a capture, or once Tone & Style is off", async () => {
     capturedCategory = "email";
-    await createManager().processWithOpenWhisprCloud(new Blob(["synthetic audio"]));
+    await createManager().processWithSammaCloud(new Blob(["synthetic audio"]));
     assert.equal("tone" in lastRequest(), false);
 
     const manager = createManager();
     manager.beginToneStyleCapture();
     useSettingsStore.setState({ toneStyleEnabled: false });
-    await manager.processWithOpenWhisprCloud(new Blob(["synthetic audio"]));
+    await manager.processWithSammaCloud(new Blob(["synthetic audio"]));
     useSettingsStore.setState({ toneStyleEnabled: true });
     assert.equal("tone" in lastRequest(), false);
   });
@@ -136,7 +136,7 @@ test("dictation cleanup carries the tone for the app it was captured in", async 
       });
       const manager = createManager();
       const previousRequests = reasonRequests.length;
-      const pending = manager.processWithOpenWhisprCloud(
+      const pending = manager.processWithSammaCloud(
         new Blob(["synthetic audio"]),
         {},
         () => cancelled

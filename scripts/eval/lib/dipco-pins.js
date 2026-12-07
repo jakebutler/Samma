@@ -10,7 +10,7 @@
 //
 // Subset choice: the three smallest eval sessions that have an U01 array
 // device, taking ONLY the far-field 7-mic array channel 1 (U01.CH1) — a
-// single far-field microphone, matching Gransper's system-audio tap regime.
+// single far-field microphone, matching Samma's system-audio tap regime.
 // Close-talk headset channels (P*) are NOT used. DiPCo reference transcripts
 // are known to be imperfect (word-level gold derived from the released
 // session JSONs); WERs on this suite are indicative, not authoritative.

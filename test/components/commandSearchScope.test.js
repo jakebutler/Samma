@@ -55,7 +55,7 @@ async function openSearch(t, { spaces, notes, workspaceState = otherActive, mode
   // The result list looks up the highlighted row to scroll it into view.
   Object.getPrototypeOf(container).querySelector = () => null;
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-command-search-scope-",
+    cachePrefix: "samma-command-search-scope-",
     noExternal: ["react-i18next", "@radix-ui/react-dialog"],
     mockModules: {
       "react-i18next": `const t = (key) => key; export const useTranslation = () => ({ t });`,

@@ -2,7 +2,7 @@ import { clearOfflineAccountProfile, writeOfflineAccountProfile } from "./offlin
 import { isControlPanelWindow } from "../utils/windowContext";
 import type { ActiveAccountScope } from "../types/electron";
 
-const AUTH_REQUEST_GENERATION = "openWhisprAuthGeneration";
+const AUTH_REQUEST_GENERATION = "sammaAuthGeneration";
 
 export interface AuthTokenState {
   token: string | null;

@@ -46,7 +46,7 @@ function sessionRequest(generation, token) {
   return {
     url: "https://auth.openwhispr.test/api/auth/get-session",
     headers: new Headers(token ? { Authorization: `Bearer ${token}` } : {}),
-    openWhisprAuthGeneration: generation,
+    sammaAuthGeneration: generation,
   };
 }
 
@@ -387,7 +387,7 @@ test("a proxy's 403 or 404 says nothing about the credential", async (t) => {
 test("a 401 drops the saved profile, so no later launch presents it offline", async (t) => {
   const auth = await import("../../src/lib/authRequestContext.ts");
   auth.resetAuthRequestContextForTests();
-  const values = new Map([["openwhispr:accountProfile", "{}"]]);
+  const values = new Map([["samma:accountProfile", "{}"]]);
   const state = {
     current: { token: "token-a", generation: 12 },
     binding: { accountId: "user-a", token: "token-a" },
@@ -405,7 +405,7 @@ test("a 401 drops the saved profile, so no later launch presents it offline", as
     response: new Response("", { status: 401 }),
   });
 
-  assert.equal(values.has("openwhispr:accountProfile"), false);
+  assert.equal(values.has("samma:accountProfile"), false);
 });
 
 test("a session that resolved to no user stays a verdict through a later outage", async (t) => {
@@ -527,10 +527,10 @@ test("each answer for a validated session refreshes the saved profile", async (t
 
   // Not yet validated: reconciliation saves the first profile.
   await answerSession(auth, 17, user);
-  assert.equal(values.has("openwhispr:accountProfile"), false);
+  assert.equal(values.has("samma:accountProfile"), false);
   assert.equal(typeof auth.getSessionAnsweredAt(), "number");
 
   auth.commitValidatedAuthContext(17, "user-a");
   await answerSession(auth, 17, user);
-  assert.equal(JSON.parse(values.get("openwhispr:accountProfile")).id, "user-a");
+  assert.equal(JSON.parse(values.get("samma:accountProfile")).id, "user-a");
 });

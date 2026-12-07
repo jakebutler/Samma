@@ -25,7 +25,7 @@ const KEYTERM_PROVIDERS = ["xai", "gemini", "elevenlabs"];
 
 async function setUp(t) {
   const loaded = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-proxy-dictionary-echo-",
+    cachePrefix: "samma-proxy-dictionary-echo-",
     settingsKey: "__proxyDictionaryEchoSettings",
   });
   const transcribe = async (
@@ -119,9 +119,9 @@ test("Scribe dictation filters echoes only against hints accepted with the trans
   const phrase = "take one tablet by mouth daily";
   const shared = { space: [], workspace: [] };
   const dictation = await transcribe("elevenlabs", phrase, shared, {
-    customDictionary: ["OpenWhispr", phrase],
+    customDictionary: ["Samma", phrase],
   });
-  assert.deepEqual(dictation.submittedKeyterms, [["OpenWhispr"]]);
+  assert.deepEqual(dictation.submittedKeyterms, [["Samma"]]);
   assert.equal(dictation.result.rawText, phrase);
 
   const stripped = await transcribe("elevenlabs", `${SPEECH} Piha, Biscuit.`, shared, {
@@ -133,7 +133,7 @@ test("Scribe dictation filters echoes only against hints accepted with the trans
     "elevenlabs",
     "Los Angeles County.",
     { space: ["Los  Angeles County", "Qdrant", "Biscuit", "Zentrum", "Dublin"], workspace: [] },
-    { customDictionary: ["OpenWhispr"] }
+    { customDictionary: ["Samma"] }
   );
   assert.equal(normalized.result.rawText, "Los Angeles County.");
 
@@ -204,7 +204,7 @@ test("Scribe's no-speech IPC result bypasses local fallback", async (t) => {
 
 test("cancelling while Scribe audio is read never starts the IPC upload", async (t) => {
   const { createManager, window } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-scribe-cancel-",
+    cachePrefix: "samma-scribe-cancel-",
     settingsKey: "__scribeCancelSettings",
     settings: { transcriptionMode: "providers", cloudTranscriptionProvider: "elevenlabs" },
   });

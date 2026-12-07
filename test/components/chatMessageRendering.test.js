@@ -15,7 +15,7 @@ async function mountChatMessages(t) {
   const container = installInteractiveDom(t);
   globalThis.__markdownRenders = 0;
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-chat-message-rendering-test-",
+    cachePrefix: "samma-chat-message-rendering-test-",
     mockModules: {
       "/hooks/useStickToBottom": `
         export const useStickToBottom = () => ({ scrollRef: { current: null } });

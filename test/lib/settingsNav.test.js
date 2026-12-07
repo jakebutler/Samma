@@ -5,7 +5,7 @@ const load = () => import("../../src/lib/settingsNav.ts");
 
 const ids = (nav, group) => nav.filter((entry) => !group || entry.group === group).map((e) => e.id);
 
-// Gransper is local-only: the nav no longer carries account, workspace, or
+// Samma is local-only: the nav no longer carries account, workspace, or
 // billing entries, and the input flags no longer change what is built.
 test("the local-only nav lists the app's own settings, in order", async () => {
   const { buildSettingsNav } = await load();

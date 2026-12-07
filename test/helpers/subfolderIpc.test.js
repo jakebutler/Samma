@@ -87,7 +87,7 @@ function anything() {
 const current = { db: null };
 let target = null;
 // Handler setup opens its own databases under userData before any test sets one.
-const setupUserData = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-subfolder-ipc-"));
+const setupUserData = fs.mkdtempSync(path.join(os.tmpdir(), "samma-subfolder-ipc-"));
 
 test.before(() => {
   setUserDataDir(setupUserData);
@@ -128,7 +128,7 @@ async function setup(t) {
   if (!db) return null;
   db.setActiveAccountId("test-account");
   current.db = db;
-  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-subfolder-mirror-"));
+  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "samma-subfolder-mirror-"));
   target._noteFilesSync = undefined;
   t.after(async () => {
     await settle();

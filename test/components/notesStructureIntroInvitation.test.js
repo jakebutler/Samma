@@ -95,7 +95,7 @@ async function setup(t) {
   globalThis.document.hasFocus = () => true;
 
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-structure-intro-invitation-test-",
+    cachePrefix: "samma-structure-intro-invitation-test-",
     mockModules: MOCKS,
   });
   const { default: PersonalNotesView } = await vite.ssrLoadModule(

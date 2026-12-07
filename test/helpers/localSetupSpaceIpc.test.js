@@ -34,7 +34,7 @@ const downloadUtils = require(path.join(helpers, "downloadUtils"));
 function freshRoot(t) {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), "local-setup-space-"));
   t.after(() => fs.rmSync(base, { recursive: true, force: true }));
-  return path.join(base, ".cache", "openwhispr");
+  return path.join(base, ".cache", "samma");
 }
 
 test("the handler returns the four exported factors", async (t) => {

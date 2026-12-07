@@ -288,7 +288,7 @@ const getMeetingTranscriptionOptions = (
 
   return {
     ...resolveMeetingTranscriptionOptions({
-      transcriptionMode: cloudForThisRecording ? "openwhispr" : resolved.transcriptionMode,
+      transcriptionMode: cloudForThisRecording ? "samma" : resolved.transcriptionMode,
       language,
       localProvider: resolved.localTranscriptionProvider,
       whisperModel: resolved.whisperModel,
@@ -802,7 +802,7 @@ async function resolveReadyMeetingStart(
   if (cloud ? !canUseMeetingRecoveryCloud() : !isMeetingAllowedByPolicy(usePolicyStore.getState()))
     return null;
   const confirmed = getMeetingTranscriptionOptions(cloud, args.meetingPremiumProvider);
-  if (cloud ? confirmed.mode !== "openwhispr" : confirmed.provider !== "local") return null;
+  if (cloud ? confirmed.mode !== "samma" : confirmed.provider !== "local") return null;
   return {
     options: confirmed,
     args: choice.note

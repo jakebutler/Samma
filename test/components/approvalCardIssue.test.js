@@ -99,7 +99,7 @@ async function mountCard(
   });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-approval-card-issue-test-",
+    cachePrefix: "samma-approval-card-issue-test-",
     mockModules: {
       "/i18n": `export default { t: (key) => key };`,
       "/ui/button": `

@@ -15,7 +15,7 @@ function timingSafeEqualString(a, b) {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
-function validateCallbackDeepLink(deepLinkUrl, protocol = "openwhispr") {
+function validateCallbackDeepLink(deepLinkUrl, protocol = "samma") {
   try {
     const parsed = new URL(deepLinkUrl);
     if (parsed.protocol !== `${protocol}:`) {

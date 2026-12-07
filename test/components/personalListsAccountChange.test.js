@@ -102,7 +102,7 @@ async function renderSnippets(t) {
   });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-personal-lists-account-change-",
+    cachePrefix: "samma-personal-lists-account-change-",
     noExternal: ["react-i18next"],
     mockModules: MOCKS,
   });

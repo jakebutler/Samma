@@ -10,7 +10,7 @@
 
 **Tech stack:** TypeScript, Zod 3, Vercel handlers, existing PostgreSQL policy storage, Node test runner with tsx.
 
-**Spec:** [Approved local models](../specs/2026-11-02-local-model-allow-list-design.md). All paths below are relative to `OpenWhispr/openwhispr-api` unless stated otherwise. Verified base: `11121f11a82388f990543347eb7b6223ecdeb8e2`.
+**Spec:** [Approved local models](../specs/2026-11-02-local-model-allow-list-design.md). All paths below are relative to `Samma/samma-api` unless stated otherwise. Verified base: `11121f11a82388f990543347eb7b6223ecdeb8e2`.
 
 ## Global constraints
 

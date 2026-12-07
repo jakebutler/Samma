@@ -4,7 +4,7 @@ import ElevenLabsStreaming from "../../src/helpers/elevenLabsStreaming.js";
 // alive, so cleanup() is what lets the canary process exit.
 export async function probeElevenLabsRealtime(key, streaming = new ElevenLabsStreaming()) {
   try {
-    await streaming.connect({ apiKey: key, keyterms: ["OpenWhispr"] });
+    await streaming.connect({ apiKey: key, keyterms: ["Samma"] });
     return { ok: true };
   } finally {
     streaming.cleanup();

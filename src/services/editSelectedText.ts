@@ -47,7 +47,7 @@ export async function editSelectedText(
     isProviderImageWired: providerSupportsImages,
   });
   const provider = resolveModeProvider({
-    isCloud: settings.isSignedIn && target.mode === "openwhispr",
+    isCloud: settings.isSignedIn && target.mode === "samma",
     mode: target.mode,
     provider: target.provider,
   });
@@ -58,7 +58,7 @@ export async function editSelectedText(
       : undefined;
   // Cloud's vision chain can omit a nonce, and /reason does not expose its
   // finish reason. JSON rejects interrupted strings without server finish metadata.
-  const usesJsonResponse = local || (provider === "openwhispr" && Boolean(screenContext));
+  const usesJsonResponse = local || (provider === "samma" && Boolean(screenContext));
   const marker = usesJsonResponse ? "" : createSelectionCompletionMarker();
   const dictionary = getDictionaryHintWords(settings);
   const toneSentence = settings.toneStyleEnabled

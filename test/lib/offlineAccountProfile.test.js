@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { installBrowserGlobals } = require("./rendererTestHarness");
 
-const KEY = "openwhispr:accountProfile";
+const KEY = "samma:accountProfile";
 const DAY = 24 * 60 * 60 * 1000;
 const USER = {
   id: "user-a",

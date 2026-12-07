@@ -6,7 +6,7 @@ const { createRendererServer, installBrowserGlobals } = require("../lib/renderer
 test("Sarvam batch recovery cleans an English translation without changing its Hindi input hint", async (t) => {
   const { window } = installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-sarvam-recovery-cleanup-",
+    cachePrefix: "samma-sarvam-recovery-cleanup-",
   });
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
   const { getLanguageInstruction } = await vite.ssrLoadModule("/utils/languageSupport.ts");
@@ -49,8 +49,8 @@ test("Sarvam batch recovery cleans an English translation without changing its H
 
   useSettingsStore.setState({
     isSignedIn: true,
-    cleanupMode: "openwhispr",
-    cleanupCloudMode: "openwhispr",
+    cleanupMode: "samma",
+    cleanupCloudMode: "samma",
     useDictationTranslation: true,
     translationSourceLanguage: "hi",
     translationTargetLanguage: "hi",
@@ -121,7 +121,7 @@ test("Sarvam batch recovery cleans an English translation without changing its H
 
 test("hotkey cleanup follows the spoken language and English STT preserves names in their original script", async (t) => {
   installBrowserGlobals(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-hotkey-language-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-hotkey-language-" });
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
   const { getLanguageInstruction } = await vite.ssrLoadModule("/utils/languageSupport.ts");
   const reasoning = (await vite.ssrLoadModule("/services/ReasoningService.ts")).default;
@@ -168,7 +168,7 @@ test("hotkey cleanup follows the spoken language and English STT preserves names
 // That cut-off carries the code note formatting retries with more room (#2008).
 test("a self-hosted reply that only thought until the cap carries the cut-off code", async (t) => {
   installBrowserGlobals(t, { window: { electronAPI: {} } });
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-lan-reasoning-test-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-lan-reasoning-test-" });
   const reasoningService = (await vite.ssrLoadModule("/services/ReasoningService.ts")).default;
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
   usePolicyStore.setState({ status: "unmanaged", appVersion: "1.10.0", policy: null });
@@ -200,7 +200,7 @@ test("a self-hosted reply that only thought until the cap carries the cut-off co
 
 test("a cancelled run aborts its self-hosted request and is not retried", async (t) => {
   installBrowserGlobals(t, { window: { electronAPI: {} } });
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-lan-reasoning-test-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-lan-reasoning-test-" });
   const reasoningService = (await vite.ssrLoadModule("/services/ReasoningService.ts")).default;
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
   const { cancelRequest, trackRequest } = await vite.ssrLoadModule(

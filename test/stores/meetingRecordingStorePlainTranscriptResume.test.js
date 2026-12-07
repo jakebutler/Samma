@@ -70,7 +70,7 @@ async function load(t, api) {
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-meeting-plain-transcript-resume-test-",
+    cachePrefix: "samma-meeting-plain-transcript-resume-test-",
   });
   const store = await vite.ssrLoadModule("/stores/meetingRecordingStore.ts");
   const { startRecordingForNote } = await vite.ssrLoadModule("/hooks/useCreateNote.ts");

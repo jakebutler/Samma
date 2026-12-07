@@ -175,7 +175,7 @@ function resolveLlmDispatchMode(
   config: Pick<ReasoningConfig, "lanUrl">
 ): InferenceMode {
   if (config.lanUrl || provider === "lan") return "self-hosted";
-  if (provider === "openwhispr") return "openwhispr";
+  if (provider === "samma") return "samma";
   if (provider === "local") return "local";
   if (isEnterpriseProvider(provider)) return "enterprise";
   return "providers";
@@ -636,8 +636,8 @@ class ReasoningService extends BaseReasoningService {
     const isImplicitCleanup =
       config.provider === undefined && config.baseUrl === undefined && config.lanUrl === undefined;
     const implicitProvider =
-      settings.cleanupMode === "openwhispr"
-        ? "openwhispr"
+      settings.cleanupMode === "samma"
+        ? "samma"
         : settings.cleanupMode === "self-hosted"
           ? "lan"
           : settings.cleanupProvider || undefined;
@@ -670,7 +670,7 @@ class ReasoningService extends BaseReasoningService {
     };
     assertAllowed();
 
-    if (!trimmedModel && providerId !== "openwhispr" && providerId !== "lan") {
+    if (!trimmedModel && providerId !== "samma" && providerId !== "lan") {
       throw new Error("No reasoning model selected");
     }
 
@@ -693,7 +693,7 @@ class ReasoningService extends BaseReasoningService {
     const assertStillAllowed = runningPolicyCheck(assertAllowed);
     const unsubscribe = onPolicyRestriction(assertStillAllowed, () => cancelRequest(requestId));
     try {
-      let cleanupApplied = providerId !== "openwhispr";
+      let cleanupApplied = providerId !== "samma";
       const result = await handler.call({
         text,
         // A saved selection the catalog has retired must not reach the provider.
@@ -1710,7 +1710,7 @@ class ReasoningService extends BaseReasoningService {
     },
     signal?: AbortSignal
   ): AsyncGenerator<AgentStreamChunk, void, unknown> {
-    assertAgentSessionAllowedByPolicy("openwhispr", "openwhispr");
+    assertAgentSessionAllowedByPolicy("samma", "samma");
     const { controller, release } = this.createStreamOperation(signal);
     const operationWasCancelled = (): boolean => controller.signal.aborted;
     try {
@@ -1879,7 +1879,7 @@ class ReasoningService extends BaseReasoningService {
       } catch (error) {
         // The answer is extra: when it fails, the turn ends at the cap.
         logger.logReasoning("AGENT_STEP_LIMIT_ANSWER_FAILED", {
-          provider: "openwhispr",
+          provider: "samma",
           error: (error as Error)?.message,
         });
         yield { type: "done", finishReason: "tool-calls" };

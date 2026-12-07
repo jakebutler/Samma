@@ -140,8 +140,8 @@ test("reset removes only the WHISPER_GPU_FAILED line; hand-added .env lines surv
     fs.writeFileSync(
       envPath,
       [
-        "# OpenWhispr Environment Variables",
-        "OPENWHISPR_LOG_LEVEL=debug", // a line the targeted removal must keep
+        "# Samma Environment Variables",
+        "SAMMA_LOG_LEVEL=debug", // a line the targeted removal must keep
         "WHISPER_GPU_FAILED=cuda",
         "WHISPER_CUDA_ENABLED=true",
         "",
@@ -158,8 +158,8 @@ test("reset removes only the WHISPER_GPU_FAILED line; hand-added .env lines surv
     assert.equal(
       fs.readFileSync(envPath, "utf8"),
       [
-        "# OpenWhispr Environment Variables",
-        "OPENWHISPR_LOG_LEVEL=debug",
+        "# Samma Environment Variables",
+        "SAMMA_LOG_LEVEL=debug",
         "WHISPER_CUDA_ENABLED=true",
         "",
       ].join("\n"),
@@ -178,8 +178,8 @@ test("an upgrade removes the reason lines from .env too; hand-added lines surviv
     fs.writeFileSync(
       envPath,
       [
-        "# OpenWhispr Environment Variables",
-        "OPENWHISPR_LOG_LEVEL=debug",
+        "# Samma Environment Variables",
+        "SAMMA_LOG_LEVEL=debug",
         "WHISPER_GPU_FAILED=vulkan",
         `WHISPER_GPU_FAILED_REASON_VULKAN=${DEVICE_LOST}`,
         "WHISPER_VULKAN_ENABLED=true",
@@ -196,8 +196,8 @@ test("an upgrade removes the reason lines from .env too; hand-added lines surviv
     assert.equal(
       fs.readFileSync(envPath, "utf8"),
       [
-        "# OpenWhispr Environment Variables",
-        "OPENWHISPR_LOG_LEVEL=debug",
+        "# Samma Environment Variables",
+        "SAMMA_LOG_LEVEL=debug",
         "WHISPER_VULKAN_ENABLED=true",
         "",
       ].join("\n")

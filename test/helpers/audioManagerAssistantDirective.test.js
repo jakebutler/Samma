@@ -39,7 +39,7 @@ function managerWithCapture(createManager, capture) {
 
 test("a standalone command banks a panel directive and returns the transcript", async (t) => {
   const { createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-assistant-standalone-",
+    cachePrefix: "samma-assistant-standalone-",
     settingsKey: "__assistantStandaloneSettings",
   });
   const { manager, modelCalls } = managerWithCapture(createManager, null);
@@ -58,7 +58,7 @@ test("a standalone command banks a panel directive and returns the transcript", 
 
 test("a wake-word command is banked without the address", async (t) => {
   const { createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-assistant-wakeword-",
+    cachePrefix: "samma-assistant-wakeword-",
     settingsKey: "__assistantWakewordSettings",
   });
   const { manager } = managerWithCapture(createManager, null);
@@ -72,7 +72,7 @@ test("a wake-word command is banked without the address", async (t) => {
 
 test("a policy-restricted org never gets a panel command banked", async (t) => {
   const { createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-assistant-policy-",
+    cachePrefix: "samma-assistant-policy-",
     settingsKey: "__assistantPolicySettings",
   });
   const { manager } = managerWithCapture(createManager, null);
@@ -92,7 +92,7 @@ test("a policy-restricted org never gets a panel command banked", async (t) => {
 
 test("the directive carries the raw screenshot past the attach gate", async (t) => {
   const { createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-assistant-screenshot-",
+    cachePrefix: "samma-assistant-screenshot-",
     settingsKey: "__assistantScreenshotSettings",
   });
   const { manager } = managerWithCapture(createManager, null);
@@ -108,7 +108,7 @@ test("the directive carries the raw screenshot past the attach gate", async (t) 
 
 test("an attached screenshot still reaches the panel through the raw carry", async (t) => {
   const { createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-assistant-attached-",
+    cachePrefix: "samma-assistant-attached-",
     settingsKey: "__assistantAttachedSettings",
   });
   const { manager } = managerWithCapture(createManager, null);
@@ -128,7 +128,7 @@ test("an attached screenshot still reaches the panel through the raw carry", asy
 
 test("a selection without a reachable dictation agent goes to the assistant as selected context", async (t) => {
   const { createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-assistant-sel-unreachable-",
+    cachePrefix: "samma-assistant-sel-unreachable-",
     settingsKey: "__assistantSelUnreachableSettings",
   });
   const capture = { status: "selected", text: "the selected paragraph", sessionId: "s1" };
@@ -151,7 +151,7 @@ test("a selection without a reachable dictation agent goes to the assistant as s
 
 test("a too-large selection with no dictation editor goes to the panel as a plain command", async (t) => {
   const { createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-assistant-toolarge-",
+    cachePrefix: "samma-assistant-toolarge-",
     settingsKey: "__assistantTooLargeSettings",
   });
   const { manager } = managerWithCapture(createManager, {
@@ -167,7 +167,7 @@ test("a too-large selection with no dictation editor goes to the panel as a plai
 
 test("an ambiguous capture with no dictation editor goes to the panel as a plain command", async (t) => {
   const { createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-assistant-ambiguous-",
+    cachePrefix: "samma-assistant-ambiguous-",
     settingsKey: "__assistantAmbiguousSettings",
   });
   const { manager } = managerWithCapture(createManager, { status: "target_changed" });
@@ -182,7 +182,7 @@ test("an ambiguous capture with no dictation editor goes to the panel as a plain
 // edit, not a failed edit: the command still runs in the panel.
 test("a capture whose focus moved during the modifier wait runs as a panel command", async (t) => {
   const { createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-assistant-focus-moved-",
+    cachePrefix: "samma-assistant-focus-moved-",
     settingsKey: "__assistantFocusMovedSettings",
   });
   const { manager, modelCalls } = managerWithCapture(createManager, {
@@ -201,7 +201,7 @@ test("a capture whose focus moved during the modifier wait runs as a panel comma
 
 test("a selection with the dictation agent reachable keeps the in-place edit path", async (t) => {
   const { createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-assistant-sel-reachable-",
+    cachePrefix: "samma-assistant-sel-reachable-",
     settingsKey: "__assistantSelReachableSettings",
   });
   const capture = { status: "selected", text: "the selected paragraph", sessionId: "s1" };
@@ -231,7 +231,7 @@ test("a selection with the dictation agent reachable keeps the in-place edit pat
 // never arm the replacement that would paste the answer over the selection.
 test("a question about a selection goes to the assistant instead of replacing it", async (t) => {
   const { createManager } = await loadAudioManagerHarness(t, {
-    cachePrefix: "openwhispr-assistant-sel-question-",
+    cachePrefix: "samma-assistant-sel-question-",
     settingsKey: "__assistantSelQuestionSettings",
     // The local edit prompt reads these.
     settings: { customPrompts: {}, snippets: [] },
@@ -254,7 +254,7 @@ test("a question about a selection goes to the assistant instead of replacing it
       consumeSelectionCapture: async () => capture,
       processWithReasoningModel: async (...args) => {
         modelCalls.push(args);
-        const marker = args[3].systemPrompt?.match(/__OPENWHISPR_SELECTION_COMPLETE_[0-9a-f-]+/);
+        const marker = args[3].systemPrompt?.match(/__SAMMA_SELECTION_COMPLETE_[0-9a-f-]+/);
         return reply(marker?.[0] ?? "");
       },
     });
@@ -279,7 +279,7 @@ test("a question about a selection goes to the assistant instead of replacing it
 
 test("a question verdict arriving after cancellation banks nothing", async (t) => {
   const { createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-assistant-sel-question-cancel-",
+    cachePrefix: "samma-assistant-sel-question-cancel-",
     settingsKey: "__assistantSelQuestionCancelSettings",
   });
   const { SELECTION_QUESTION_MARKER } = await import("../../src/helpers/selectionEditing.js");
@@ -314,7 +314,7 @@ const TONE_SETTINGS = {
 
 test("a command answered in the agent window never waits on the app's style", async (t) => {
   const { createManager } = await loadAudioManagerHarness(t, {
-    cachePrefix: "openwhispr-assistant-panel-tone-",
+    cachePrefix: "samma-assistant-panel-tone-",
     settingsKey: "__assistantPanelToneSettings",
     settings: TONE_SETTINGS,
     mockModules: {
@@ -335,7 +335,7 @@ test("a command answered in the agent window never waits on the app's style", as
 
 test("a selection edit asks for the selection's app style only on a rewrite", async (t) => {
   const { createManager } = await loadAudioManagerHarness(t, {
-    cachePrefix: "openwhispr-assistant-sel-tone-",
+    cachePrefix: "samma-assistant-sel-tone-",
     settingsKey: "__assistantSelToneSettings",
     settings: TONE_SETTINGS,
     mockModules: {

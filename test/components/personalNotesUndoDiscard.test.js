@@ -99,7 +99,7 @@ async function mountView(t, updateNote) {
   });
   const container = installHostDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-personal-notes-undo-discard-",
+    cachePrefix: "samma-personal-notes-undo-discard-",
     mockModules: MOCKS,
   });
   const { default: PersonalNotesView } = await vite.ssrLoadModule(

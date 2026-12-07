@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const userData = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-cancel-approval-"));
+const userData = fs.mkdtempSync(path.join(os.tmpdir(), "samma-cancel-approval-"));
 test.after(() => fs.rmSync(userData, { recursive: true, force: true }));
 
 require.cache[require.resolve("electron")] = {

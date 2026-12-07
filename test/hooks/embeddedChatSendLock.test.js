@@ -41,7 +41,7 @@ test("a note chat reads busy until a cancelled send lets go of the send lock", a
   installBrowserGlobals(t);
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-embedded-chat-send-lock-test-",
+    cachePrefix: "samma-embedded-chat-send-lock-test-",
     mockModules: MOCKS,
   });
   const { useEmbeddedChat } = await vite.ssrLoadModule("/hooks/useEmbeddedChat.ts");

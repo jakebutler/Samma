@@ -14,7 +14,7 @@ async function renderDropZone(t, props) {
   installBrowserGlobals(t);
   const container = installInteractiveDom(t);
   const { createRoot } = require("react-dom/client");
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-drop-zone-test-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-drop-zone-test-" });
   const { DropZone } = await vite.ssrLoadModule("/components/ui/DropZone.tsx");
   root = createRoot(container);
   await React.act(async () => root.render(React.createElement(DropZone, props)));

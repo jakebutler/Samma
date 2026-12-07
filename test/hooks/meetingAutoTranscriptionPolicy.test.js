@@ -11,9 +11,9 @@ const {
 
 const managedPolicy = (overrides) => ({
   version: 1,
-  transcription: { allowedModes: ["openwhispr", "local"], allowedByokProviders: ["openai"] },
+  transcription: { allowedModes: ["samma", "local"], allowedByokProviders: ["openai"] },
   llm: {
-    allowedModes: ["openwhispr", "providers"],
+    allowedModes: ["samma", "providers"],
     allowedByokProviders: ["openai"],
     allowedEnterpriseProviders: [],
   },

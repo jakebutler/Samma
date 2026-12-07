@@ -1,5 +1,5 @@
 // Tone & Style: the tone dictation cleanup writes in, picked per kind of app.
-// Category and tone values are the ones openwhispr-api's /api/reason accepts
+// Category and tone values are the ones samma-api's /api/reason accepts
 // (`appCategory`, `tone`); main's toneAppCategories.js returns the same categories.
 
 export const TONE_APP_CATEGORIES = ["personal", "work", "email", "other"] as const;

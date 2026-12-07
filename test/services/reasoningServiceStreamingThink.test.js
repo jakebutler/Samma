@@ -76,7 +76,7 @@ async function collectAgentText(stream) {
 test("local streams reject buffered old-policy and old-identity deltas on both transports", async (t) => {
   const { reasoningService, vite } = await loadReasoningService(
     t,
-    "openwhispr-buffered-policy-stream-test-",
+    "samma-buffered-policy-stream-test-",
     {
       window: { electronAPI: { llamaServerStart: async () => ({ success: true, port: 11434 }) } },
     }
@@ -138,7 +138,7 @@ test("a same-account token rotation never ends a running stream, whatever its tr
   let broadcastPolicy;
   const { reasoningService, vite } = await loadReasoningService(
     t,
-    "openwhispr-rotation-stream-test-",
+    "samma-rotation-stream-test-",
     {
       window: {
         electronAPI: {
@@ -223,7 +223,7 @@ test("a same-account token rotation never ends a running stream, whatever its tr
 test("a stream ends only on a settled denial or a lost account, and then closes its request", async (t) => {
   const { reasoningService, vite } = await loadReasoningService(
     t,
-    "openwhispr-stream-unresolved-test-",
+    "samma-stream-unresolved-test-",
     {
       window: {
         electronAPI: {
@@ -296,7 +296,7 @@ test("a stream ends only on a settled denial or a lost account, and then closes 
 test("local streaming transport shutdown retains a newly learned policy refusal", async (t) => {
   const { reasoningService, vite } = await loadReasoningService(
     t,
-    "openwhispr-policy-stream-error-test-",
+    "samma-policy-stream-error-test-",
     {
       window: { electronAPI: { llamaServerStart: async () => ({ success: true, port: 11434 }) } },
     }
@@ -352,7 +352,7 @@ test("an identity switch during local stream setup prevents either transport fro
   let startedSetup;
   const { reasoningService, vite } = await loadReasoningService(
     t,
-    "openwhispr-policy-stream-setup-test-",
+    "samma-policy-stream-setup-test-",
     {
       window: {
         electronAPI: {
@@ -443,7 +443,7 @@ const waitForMicrotasks = () => new Promise((resolve) => setImmediate(resolve));
 test("raw self-hosted streaming filters split tags and flushes visible trailing text", async (t) => {
   const { reasoningService } = await loadReasoningService(
     t,
-    "openwhispr-raw-streaming-think-test-"
+    "samma-raw-streaming-think-test-"
   );
   const originalFetch = globalThis.fetch;
   t.after(() => {
@@ -468,7 +468,7 @@ test("raw self-hosted streaming filters split tags and flushes visible trailing 
 test("raw self-hosted streaming flushes visible trailing text at body EOF", async (t) => {
   const { reasoningService } = await loadReasoningService(
     t,
-    "openwhispr-raw-streaming-think-eof-test-"
+    "samma-raw-streaming-think-eof-test-"
   );
   const originalFetch = globalThis.fetch;
   t.after(() => {
@@ -493,7 +493,7 @@ test("raw self-hosted streaming flushes visible trailing text at body EOF", asyn
 test("tool-enabled self-hosted streaming filters nested tags", async (t) => {
   const { reasoningService, vite } = await loadReasoningService(
     t,
-    "openwhispr-tool-streaming-think-test-"
+    "samma-tool-streaming-think-test-"
   );
   const { ToolRegistry } = await vite.ssrLoadModule("/services/tools/ToolRegistry.ts");
   const registry = new ToolRegistry();
@@ -530,7 +530,7 @@ test("tool-enabled self-hosted streaming filters nested tags", async (t) => {
 test("tool-loop filtering resets after an unterminated reasoning block", async (t) => {
   const { reasoningService, vite } = await loadReasoningService(
     t,
-    "openwhispr-tool-step-streaming-think-test-"
+    "samma-tool-step-streaming-think-test-"
   );
   const { ToolRegistry } = await vite.ssrLoadModule("/services/tools/ToolRegistry.ts");
   const registry = new ToolRegistry();
@@ -578,7 +578,7 @@ test("tool-enabled streaming does not flush buffered text after abort", async (t
   const streamOwner = new AbortController();
   const { reasoningService } = await loadReasoningService(
     t,
-    "openwhispr-abort-streaming-think-test-"
+    "samma-abort-streaming-think-test-"
   );
   const originalFetch = globalThis.fetch;
   t.after(() => {
@@ -630,7 +630,7 @@ test("each request of a local SDK turn asks main which port serves its model", a
   const ports = [11434, 11435];
   const { reasoningService } = await loadReasoningService(
     t,
-    "openwhispr-local-server-fetch-test-",
+    "samma-local-server-fetch-test-",
     {
       window: {
         electronAPI: { llamaServerStart: async () => ({ success: true, port: ports.shift() }) },
@@ -667,7 +667,7 @@ test("cancelling during local model setup stops before streaming begins", async 
   });
   const { reasoningService } = await loadReasoningService(
     t,
-    "openwhispr-model-setup-cancel-test-",
+    "samma-model-setup-cancel-test-",
     {
       window: {
         electronAPI: {
@@ -717,7 +717,7 @@ test("cancelling tool-ineligible local setup prevents raw streaming", async (t) 
   });
   const { reasoningService } = await loadReasoningService(
     t,
-    "openwhispr-tool-ineligible-model-setup-cancel-test-",
+    "samma-tool-ineligible-model-setup-cancel-test-",
     {
       window: {
         electronAPI: {
@@ -765,7 +765,7 @@ test("cancelling tool-ineligible local setup prevents raw streaming", async (t) 
 
 test("cancelling a raw stream after its reader starts ends normally", async (t) => {
   const streamOwner = new AbortController();
-  const { reasoningService } = await loadReasoningService(t, "openwhispr-raw-reader-cancel-test-");
+  const { reasoningService } = await loadReasoningService(t, "samma-raw-reader-cancel-test-");
   const originalFetch = globalThis.fetch;
   t.after(() => {
     globalThis.fetch = originalFetch;
@@ -812,7 +812,7 @@ test("cancelling a raw stream after its reader starts ends normally", async (t) 
 });
 
 test("a timeout-owned abort during raw response reading remains a timeout error", async (t) => {
-  const { reasoningService } = await loadReasoningService(t, "openwhispr-raw-reader-timeout-test-");
+  const { reasoningService } = await loadReasoningService(t, "samma-raw-reader-timeout-test-");
   const originalFetch = globalThis.fetch;
   const originalSetTimeout = globalThis.setTimeout;
   t.after(() => {
@@ -865,7 +865,7 @@ test("a timeout-owned abort during raw response reading remains a timeout error"
 test("tool-enabled streaming rejects instead of flushing buffered text after a stream error", async (t) => {
   const { reasoningService } = await loadReasoningService(
     t,
-    "openwhispr-error-streaming-think-test-"
+    "samma-error-streaming-think-test-"
   );
   const originalFetch = globalThis.fetch;
   t.after(() => {
@@ -925,7 +925,7 @@ test("tool-enabled streaming rejects instead of flushing buffered text after a s
 test("self-hosted streaming preserves think tags when thinking is enabled", async (t) => {
   const { reasoningService } = await loadReasoningService(
     t,
-    "openwhispr-enabled-streaming-think-test-"
+    "samma-enabled-streaming-think-test-"
   );
   const originalFetch = globalThis.fetch;
   t.after(() => {
@@ -951,7 +951,7 @@ test("self-hosted streaming preserves think tags when thinking is enabled", asyn
 test("non-local streaming remains unfiltered", async (t) => {
   const { reasoningService } = await loadReasoningService(
     t,
-    "openwhispr-cloud-streaming-think-test-",
+    "samma-cloud-streaming-think-test-",
     { window: { electronAPI: { getGroqKey: async () => "test-key" } } }
   );
   const originalFetch = globalThis.fetch;
@@ -976,7 +976,7 @@ test("chat cancellation leaves single-shot reasoning alive until all requests ar
   const bridge = createAgentStreamBridge();
   const { reasoningService } = await loadReasoningService(
     t,
-    "openwhispr-non-streaming-reason-cancel-test-",
+    "samma-non-streaming-reason-cancel-test-",
     { window: { electronAPI: { getGroqKey: async () => "test-key", ...bridge.electronAPI } } }
   );
   const originalFetch = globalThis.fetch;
@@ -1028,7 +1028,7 @@ test("chat cancellation leaves single-shot reasoning alive until all requests ar
 
 test("cloud action requests supply source fidelity once through every tool step", async (t) => {
   const bridge = createAgentStreamBridge();
-  const { reasoningService, vite } = await loadReasoningService(t, "openwhispr-cloud-fidelity-", {
+  const { reasoningService, vite } = await loadReasoningService(t, "samma-cloud-fidelity-", {
     window: { electronAPI: bridge.electronAPI },
   });
   const { getAgentSystemPrompt } = await vite.ssrLoadModule("/config/prompts.ts");
@@ -1080,7 +1080,7 @@ test("cloud action requests supply source fidelity once through every tool step"
 
 test("cloud requests preserve distinct system instructions and instruction-looking history", async (t) => {
   const bridge = createAgentStreamBridge();
-  const { reasoningService } = await loadReasoningService(t, "openwhispr-cloud-system-history-", {
+  const { reasoningService } = await loadReasoningService(t, "samma-cloud-system-history-", {
     window: { electronAPI: bridge.electronAPI },
   });
   const systemPrompt = "Preserve the source's meaning.";
@@ -1108,7 +1108,7 @@ test("cloud agent streaming correlates events to the initiating request", async 
   const bridge = createAgentStreamBridge();
   const { reasoningService } = await loadReasoningService(
     t,
-    "openwhispr-cloud-agent-correlation-test-",
+    "samma-cloud-agent-correlation-test-",
     { window: { electronAPI: bridge.electronAPI } }
   );
   const stream = reasoningService.processTextStreamingCloud([{ role: "user", content: "hello" }], {
@@ -1150,7 +1150,7 @@ test("cloud agent streaming correlates events to the initiating request", async 
 test("a cloud stream sends main only the options the API request carries", async (t) => {
   const streamOwner = new AbortController();
   const bridge = createAgentStreamBridge();
-  const { reasoningService } = await loadReasoningService(t, "openwhispr-cloud-agent-options-", {
+  const { reasoningService } = await loadReasoningService(t, "samma-cloud-agent-options-", {
     window: { electronAPI: bridge.electronAPI },
   });
   const stream = reasoningService.processTextStreamingCloud(
@@ -1159,7 +1159,7 @@ test("a cloud stream sends main only the options the API request carries", async
       systemPrompt: "Answer the user.",
       tools: [{ name: "get_note", description: "Read a note", parameters: {} }],
       screenContext: { data: "aGVsbG8=", mediaType: "image/jpeg" },
-      // Retired with assistant memory (openwhispr-api#243); must not reach main.
+      // Retired with assistant memory (samma-api#243); must not reach main.
       noteChat: true,
     },
     streamOwner.signal
@@ -1181,7 +1181,7 @@ test("cancelling a cloud agent stream aborts main and ends the local generator",
   const bridge = createAgentStreamBridge();
   const { reasoningService } = await loadReasoningService(
     t,
-    "openwhispr-cloud-agent-cancel-test-",
+    "samma-cloud-agent-cancel-test-",
     { window: { electronAPI: bridge.electronAPI } }
   );
   const stream = reasoningService.processTextStreamingCloud(
@@ -1208,7 +1208,7 @@ test("cancelling a cloud stream before its first next prevents the request", asy
   const bridge = createAgentStreamBridge();
   const { reasoningService } = await loadReasoningService(
     t,
-    "openwhispr-cloud-agent-pre-next-cancel-test-",
+    "samma-cloud-agent-pre-next-cancel-test-",
     { window: { electronAPI: bridge.electronAPI } }
   );
   const stream = reasoningService.processTextStreamingCloud(
@@ -1234,7 +1234,7 @@ test("cancelling a cloud agent stream drops chunks already queued locally", asyn
   const bridge = createAgentStreamBridge();
   const { reasoningService } = await loadReasoningService(
     t,
-    "openwhispr-cloud-agent-queued-cancel-test-",
+    "samma-cloud-agent-queued-cancel-test-",
     { window: { electronAPI: bridge.electronAPI } }
   );
   const stream = reasoningService.processTextStreamingCloud(
@@ -1267,7 +1267,7 @@ test("cancelling during a cloud tool execution prevents results and later model 
   const bridge = createAgentStreamBridge();
   const { reasoningService } = await loadReasoningService(
     t,
-    "openwhispr-cloud-agent-tool-cancel-test-",
+    "samma-cloud-agent-tool-cancel-test-",
     { window: { electronAPI: bridge.electronAPI } }
   );
   let resolveTool;
@@ -1318,7 +1318,7 @@ test("cancelling during a cloud tool execution prevents results and later model 
 test("a provider error part rejects the agent stream instead of ending it silently", async (t) => {
   const { reasoningService, vite } = await loadReasoningService(
     t,
-    "openwhispr-stream-error-part-test-"
+    "samma-stream-error-part-test-"
   );
   const { ToolRegistry } = await vite.ssrLoadModule("/services/tools/ToolRegistry.ts");
   const registry = new ToolRegistry();
@@ -1372,7 +1372,7 @@ test("a provider error part rejects the agent stream instead of ending it silent
 test("a custom BYOK endpoint's provider error part is classified self-hosted, not OpenAI", async (t) => {
   const { reasoningService } = await loadReasoningService(
     t,
-    "openwhispr-stream-custom-selfhosted-test-"
+    "samma-stream-custom-selfhosted-test-"
   );
 
   const originalFetch = globalThis.fetch;

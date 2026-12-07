@@ -29,7 +29,7 @@ async function runAgentDictation(
   });
 
   const { window, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-failed-agent-route-test-",
+    cachePrefix: "samma-failed-agent-route-test-",
     settingsKey: "__failedAgentRouteSettings",
     settings: {
       useLocalWhisper: false,
@@ -107,7 +107,7 @@ test("a transcript that succeeded is not lost when the agent selection edit fail
   assert.equal(options.errorCode, "SELECTION_EDIT_CAPTURE_FAILED");
 });
 
-test("an OpenWhispr Cloud transcript is kept under Cloud's client id when the edit fails", async (t) => {
+test("an Samma Cloud transcript is kept under Cloud's client id when the edit fails", async (t) => {
   const onLine = Object.getOwnPropertyDescriptor(globalThis.navigator, "onLine");
   Object.defineProperty(globalThis.navigator, "onLine", { value: true, configurable: true });
   t.after(() => {
@@ -116,7 +116,7 @@ test("an OpenWhispr Cloud transcript is kept under Cloud's client id when the ed
   });
 
   const { saved, errors } = await runAgentDictation(t, {
-    settings: { cloudTranscriptionMode: "openwhispr", isSignedIn: true },
+    settings: { cloudTranscriptionMode: "samma", isSignedIn: true },
     electronAPI: {
       cloudTranscribe: async () => ({
         success: true,
@@ -197,7 +197,7 @@ test("a failure before any transcript exists still saves empty text", async (t) 
 
 test("only a selection edit failure carries the transcript out", async (t) => {
   const { createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-failed-agent-route-test-",
+    cachePrefix: "samma-failed-agent-route-test-",
     settingsKey: "__failedAgentRouteSettings",
     settings: {},
     mockModules: {

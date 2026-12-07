@@ -55,7 +55,7 @@ async function renderChatStreaming(
   installBrowserGlobals(t, { window: { electronAPI } });
   const container = live ? installHookDom(t) : null;
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-chat-streaming-cancellation-test-",
+    cachePrefix: "samma-chat-streaming-cancellation-test-",
     mockModules: SIGNED_OUT_AUTH_MOCK,
   });
   const [{ default: viteI18next }, { initReactI18next }] = await Promise.all([
@@ -436,8 +436,8 @@ test("cloud screen context is sent with its grounding instruction", async (t) =>
   const { captured } = await renderChatStreaming(t, {
     electronAPI,
     settings: {
-      chatAgentMode: "openwhispr",
-      chatAgentCloudMode: "openwhispr",
+      chatAgentMode: "samma",
+      chatAgentCloudMode: "samma",
       isSignedIn: true,
     },
   });

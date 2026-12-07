@@ -31,7 +31,7 @@ test("a warm connection is reused only within the same credential mode", async (
     streaming.buildWebSocketUrl = () => url;
 
     try {
-      await streaming.warmup({ token: "managed-token", mode: "openwhispr" });
+      await streaming.warmup({ token: "managed-token", mode: "samma" });
       assert.equal(streaming.getCachedToken(), "managed-token");
 
       // The main-process singleton serves BYOK and managed dictation alike: a
@@ -57,8 +57,8 @@ test("a warm connection is reused only within the same credential mode", async (
     streaming.buildWebSocketUrl = () => url;
 
     try {
-      await streaming.warmup({ token: "managed-token", mode: "openwhispr" });
-      await streaming.connect({ token: "managed-token", mode: "openwhispr" });
+      await streaming.warmup({ token: "managed-token", mode: "samma" });
+      await streaming.connect({ token: "managed-token", mode: "samma" });
 
       assert.equal(connections.length, 1, "same-mode start rides the warm socket");
       assert.equal(streaming.isConnected, true);
@@ -222,7 +222,7 @@ test("live BYOK models keep their selection across warm sockets and reconnects",
     "registry-deepgram-new"
   );
   assert.equal(
-    modelFor({ mode: "openwhispr", model: "registry-deepgram-new", language: "en" }),
+    modelFor({ mode: "samma", model: "registry-deepgram-new", language: "en" }),
     "nova-3"
   );
   assert.equal(
@@ -274,8 +274,8 @@ test("a warm connection opened for other keyterms is not reused", async () => {
     dialLoopback(streaming, url);
 
     try {
-      await streaming.warmup({ token: "byok-key", mode: "byok", keyterms: ["Whispr"] });
-      await streaming.connect({ token: "byok-key", mode: "byok", keyterms: ["Whispr", "Qdrant"] });
+      await streaming.warmup({ token: "byok-key", mode: "byok", keyterms: ["Samma"] });
+      await streaming.connect({ token: "byok-key", mode: "byok", keyterms: ["Samma", "Qdrant"] });
 
       assert.equal(connections.length, 2, "a dictionary edit must reach the socket");
       assert.match(connections[1], /keyterm=Qdrant/);
@@ -329,7 +329,7 @@ test("adopting a different mode before a warmup drops the other mode's token", a
       await streaming.warmup({ token: "byok-key", mode: "byok" });
       // ipcHandlers adopts the incoming mode before consulting the token cache
       // for a managed start, so the BYOK key can never be replayed as a token.
-      streaming.adoptMode({ mode: "openwhispr" });
+      streaming.adoptMode({ mode: "samma" });
 
       assert.equal(streaming.getCachedToken(), null);
       assert.equal(streaming.hasWarmConnection(), false);
@@ -360,7 +360,7 @@ test("a managed grant token authenticates under the Bearer scheme", async () => 
     streaming.buildWebSocketUrl = () => url;
 
     try {
-      await streaming.connect({ token: "grant-token", mode: "openwhispr" });
+      await streaming.connect({ token: "grant-token", mode: "samma" });
 
       assert.deepEqual(authHeaders, ["Bearer grant-token"]);
     } finally {
@@ -431,7 +431,7 @@ test("a re-warm whose options were dropped does not re-authenticate as managed",
 // export stays green for a week.
 test("the authorization scheme is exported for the canary to reuse", () => {
   assert.equal(DeepgramStreaming.authorizationHeader("byok", "k"), "Token k");
-  assert.equal(DeepgramStreaming.authorizationHeader("openwhispr", "k"), "Bearer k");
+  assert.equal(DeepgramStreaming.authorizationHeader("samma", "k"), "Bearer k");
 });
 
 test("multilingual mode is only asked of the model known to have it", async () => {

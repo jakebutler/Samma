@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { OPENWHISPR_API_URL } from "../config/constants";
+import { SAMMA_API_URL } from "../config/constants";
 import { authClient } from "../lib/auth";
 import { Button } from "./ui/button";
 import { CircleCheck, Loader, Loader2, MailCheck, RefreshCw } from "./icons";
@@ -50,9 +50,9 @@ export default function EmailVerificationStep({
   }, [resendCooldown]);
 
   useEffect(() => {
-    if (!OPENWHISPR_API_URL) return;
+    if (!SAMMA_API_URL) return;
 
-    const url = `${OPENWHISPR_API_URL}/api/auth/verification-status?email=${encodeURIComponent(email)}`;
+    const url = `${SAMMA_API_URL}/api/auth/verification-status?email=${encodeURIComponent(email)}`;
     let stopped = false;
 
     const checkVerificationStatus = async () => {

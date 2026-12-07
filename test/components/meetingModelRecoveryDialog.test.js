@@ -33,7 +33,7 @@ test.before(async (t) => {
     value: browser.localStorage,
   });
   vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-meeting-model-recovery-",
+    cachePrefix: "samma-meeting-model-recovery-",
     resolveAlias: { "@": path.resolve(__dirname, "../../src") },
     mockModules: {
       "react-i18next": ENGLISH_I18N_MOCK,
@@ -284,7 +284,7 @@ test("offers a one-recording cloud action only while eligible, and download open
   const opened = [];
   browser.electronAPI.openSettingsSection = (target) => opened.push(target);
   const ui = await mountChooser(t);
-  assert.match(ui.dialog().textContent, /sent to OpenWhispr/);
+  assert.match(ui.dialog().textContent, /sent to Samma/);
   const goOnline = (online) =>
     ui.act(() => {
       Object.defineProperty(browser.navigator, "onLine", { configurable: true, value: online });
@@ -345,7 +345,7 @@ test("a workspace with no approved downloads explains the restriction and can st
   assert.equal(ui.button("Use Cloud"), undefined);
   assert.match(ui.dialog().textContent, /no approved local model in common/i);
 
-  await ui.act(() => applyPolicy(["local", "openwhispr"], ["unknown-local-model"]));
+  await ui.act(() => applyPolicy(["local", "samma"], ["unknown-local-model"]));
   assert.ok(!ui.button("Download a local model"), "the workspace has no approved download");
   assert.ok(ui.button("Use Cloud for this recording"));
   assert.match(
@@ -353,7 +353,7 @@ test("a workspace with no approved downloads explains the restriction and can st
     /hasn't approved any on-device models this app version supports/i
   );
 
-  await ui.act(() => applyPolicy(["local", "openwhispr"], ["tiny"]));
+  await ui.act(() => applyPolicy(["local", "samma"], ["tiny"]));
   assert.ok(ui.button("Download a local model"), "an approved uninstalled model can be downloaded");
   assert.ok(ui.button("Use Cloud for this recording"));
   assert.equal(ui.button("Record with"), undefined);
@@ -372,7 +372,7 @@ test("when policy permits one installed model, the chooser offers it directly an
   assert.ok(ui.button("Record with Nemotron"));
   assert.equal(ui.dialog().querySelector("select"), null);
   assert.equal(ui.button("Use Cloud"), undefined);
-  await ui.act(() => browser.dispatchEvent(new browser.Event("openwhispr-local-models-changed")));
+  await ui.act(() => browser.dispatchEvent(new browser.Event("samma-local-models-changed")));
   assert.deepEqual(choiceLog, []);
   await ui.click(ui.button("Record with Nemotron"));
   assert.deepEqual(choiceLog, [
@@ -395,7 +395,7 @@ test("a failed inventory check offers Retry alongside explicit eligible Cloud us
   settings.setState({ isSignedIn: true });
   const ui = await mountChooser(t, { inventoryError: true });
   assert.ok(ui.button("Retry"));
-  assert.match(ui.dialog().textContent, /sent to OpenWhispr/);
+  assert.match(ui.dialog().textContent, /sent to Samma/);
   assert.deepEqual(choiceLog, []);
   await ui.click(ui.button("Use Cloud for this recording"));
   assert.deepEqual(choiceLog, [["original", { kind: "cloud" }]]);
@@ -410,7 +410,7 @@ test("installing the original model while the chooser is open updates the sugges
     inventory.models.push({ model: "orukeet-v0.1.0", downloaded: true, success: true });
     return inventory;
   };
-  await ui.act(() => browser.dispatchEvent(new browser.Event("openwhispr-local-models-changed")));
+  await ui.act(() => browser.dispatchEvent(new browser.Event("samma-local-models-changed")));
   assert.match(ui.dialog().textContent, /Orukeet is available again/);
   assert.ok(ui.button("Record with Orukeet"));
   assert.deepEqual(choiceLog, []);

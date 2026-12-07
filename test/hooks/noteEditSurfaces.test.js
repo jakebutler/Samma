@@ -114,7 +114,7 @@ for (const surface of ["note chat", "agent window"]) {
             ...SIGNED_OUT_AUTH_MOCK,
             "/ui/useToast": `export function useToast() { return { toast() {} }; }`,
             "/chat/ChatInput": `export function ChatInput() { return null; }`,
-            // Cloud sync is deleted in the Gransper trim; the store's push hook
+            // Cloud sync is deleted in the Samma trim; the store's push hook
             // consumes this surface, so stub it.
             "/services/SyncService": `export const syncService = { debouncedPush() {} };`,
           },
@@ -124,10 +124,10 @@ for (const surface of ["note chat", "agent window"]) {
         usePolicyStore.setState({ status: "unmanaged", policy: null });
         useSettingsStore.setState({
           isSignedIn: true,
-          chatAgentMode: provider === "cloud" ? "openwhispr" : "providers",
+          chatAgentMode: provider === "cloud" ? "samma" : "providers",
           chatAgentProvider: "openai",
           chatAgentModel: "gpt-5-mini",
-          dictationAgentMode: provider === "cloud" ? "openwhispr" : "providers",
+          dictationAgentMode: provider === "cloud" ? "samma" : "providers",
           dictationAgentProvider: "openai",
           dictationAgentModel: "gpt-5-mini",
         });

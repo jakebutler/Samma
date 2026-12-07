@@ -66,7 +66,7 @@ test("pressing a toast leaves the dialog open, and pressing anywhere else closes
   const { happyWindow, createRoot } = await installHappyDom();
   const ui = interactions(happyWindow);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-dismiss-guard-",
+    cachePrefix: "samma-dismiss-guard-",
     noExternal: ["react-i18next"],
     mockModules: { "react-i18next": ENGLISH_I18N_MOCK },
   });

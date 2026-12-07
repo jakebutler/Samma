@@ -60,7 +60,7 @@ function createPcm16Wav(sampleValue, sampleCount = 160) {
 }
 
 test("transcribes audible mono 16 kHz WAV input", async (t) => {
-  const tempHome = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-parakeet-wav-test-"));
+  const tempHome = fs.mkdtempSync(path.join(os.tmpdir(), "samma-parakeet-wav-test-"));
   const originalLoad = Module._load;
   let ffmpegUtils;
   let conversions = 0;
@@ -95,7 +95,7 @@ test("transcribes audible mono 16 kHz WAV input", async (t) => {
   }
 
   try {
-    const modelDir = path.join(tempHome, ".cache", "openwhispr", "parakeet-models", MODEL_NAME);
+    const modelDir = path.join(tempHome, ".cache", "samma", "parakeet-models", MODEL_NAME);
     fs.mkdirSync(modelDir, { recursive: true });
     for (const file of getRequiredModelFiles(MODEL_NAME)) {
       fs.writeFileSync(path.join(modelDir, file), "");

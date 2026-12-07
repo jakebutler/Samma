@@ -125,7 +125,7 @@ async function installMuteHarness(t, { connection, withDom = false } = {}) {
   }
 
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-meeting-mic-mute-test-",
+    cachePrefix: "samma-meeting-mic-mute-test-",
   });
   store = await vite.ssrLoadModule("/stores/meetingRecordingStore.ts");
   return { store, vite, mics, workletPorts, sent, mutedReports };

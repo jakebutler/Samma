@@ -24,7 +24,7 @@ const DICTATION_WORDS_NEEDED = 200;
 // The modes the API's analytics ledger knows (resolveAnalyticsMode's values).
 const DICTATION_MODES = new Set([
   "local",
-  "openwhispr_cloud",
+  "samma_cloud",
   "byok",
   "self_hosted",
   "enterprise",

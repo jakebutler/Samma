@@ -256,7 +256,7 @@ async function recordingHarness(t, { language = "en", spokenLanguages } = {}) {
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-meeting-fragment-stop-test-",
+    cachePrefix: "samma-meeting-fragment-stop-test-",
   });
   store = await vite.ssrLoadModule("/stores/meetingRecordingStore.ts");
   assert.equal(

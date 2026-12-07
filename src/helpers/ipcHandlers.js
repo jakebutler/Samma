@@ -397,7 +397,7 @@ const { createConnectionCheckCache } = require("./connectionCheckCache");
 const { PAID_KEY_CHECKS_FILE, createPaidKeyCheck } = require("./paidKeyCheck");
 const productEventsFile = () => path.join(app.getPath("userData"), "product-events.json");
 const { createUploadCancelRegistry } = require("./uploadCancelRegistry");
-const { applyOpenWhisprOriginHeader } = require("./sessionHeaders");
+const { applySammaOriginHeader } = require("./sessionHeaders");
 const {
   CLOUD_UPLOAD_TIMEOUT_MS,
   CLOUD_CHUNK_MAX_ATTEMPTS,
@@ -432,7 +432,7 @@ const cloudUploadSessions = new Map();
 function getCloudUploadSession(partition) {
   if (!cloudUploadSessions.has(partition)) {
     const uploadSession = session.fromPartition(partition);
-    applyOpenWhisprOriginHeader(uploadSession);
+    applySammaOriginHeader(uploadSession);
     cloudUploadSessions.set(partition, uploadSession);
   }
   return cloudUploadSessions.get(partition);
@@ -533,7 +533,7 @@ function resolveAllowedAudioPath(filePath) {
 }
 
 function buildMultipartBody(fileBuffer, fileName, contentType, fields = {}) {
-  const boundary = `----OpenWhispr${Date.now()}`;
+  const boundary = `----Samma${Date.now()}`;
   const parts = [];
 
   parts.push(
@@ -918,7 +918,7 @@ class IPCHandlers {
     this.audioTapManager = managers.audioTapManager;
     this.meetingAecManager = managers.meetingAecManager;
     this.oauthProtocolRegistered = managers.oauthProtocolRegistered === true;
-    this.oauthProtocol = managers.oauthProtocol || "openwhispr";
+    this.oauthProtocol = managers.oauthProtocol || "samma";
     this.sessionId = crypto.randomUUID();
     // requestId -> AbortControllers for in-flight audio-upload work (cloud
     // upload, bring-your-own-key upload, or local transcription + diarization
@@ -2741,7 +2741,7 @@ class IPCHandlers {
           : route.transport === "managed"
             ? "enterprise"
             : route.transport === "cloud"
-              ? "openwhispr"
+              ? "samma"
               : route.provider === "self-hosted" || selectedMode === "self-hosted"
                 ? "self-hosted"
                 : "providers";
@@ -5323,7 +5323,7 @@ class IPCHandlers {
         const resolved = path.resolve(filePath);
         const basename = path.basename(resolved);
         if (!basename.startsWith("ow-url-") && !basename.startsWith("ow-diarize-")) {
-          return { success: false, error: "Not an OpenWhispr temp file" };
+          return { success: false, error: "Not an Samma temp file" };
         }
         const real = fs.realpathSync(resolved);
         let tempDir = getSafeTempDir();
@@ -5332,7 +5332,7 @@ class IPCHandlers {
         } catch {}
         const rel = path.relative(tempDir, real);
         if (rel.startsWith("..") || path.isAbsolute(rel)) {
-          return { success: false, error: "Not an OpenWhispr temp file" };
+          return { success: false, error: "Not an Samma temp file" };
         }
         fs.unlinkSync(real);
         return { success: true };
@@ -6506,7 +6506,7 @@ class IPCHandlers {
 
       // These caches are not owned by one account. Remove them only through
       // the explicit device-erasure path, never during normal account deletion.
-      const homeCacheRoot = path.join(os.homedir(), ".cache", "openwhispr");
+      const homeCacheRoot = path.join(os.homedir(), ".cache", "samma");
       for (const cacheName of ["yt-dlp"]) {
         try {
           fs.rmSync(path.join(homeCacheRoot, cacheName), { recursive: true, force: true });
@@ -8916,9 +8916,9 @@ class IPCHandlers {
     })();
 
     const getApiUrl = () =>
-      process.env.OPENWHISPR_API_URL ||
-      process.env.VITE_OPENWHISPR_API_URL ||
-      runtimeEnv.VITE_OPENWHISPR_API_URL ||
+      process.env.SAMMA_API_URL ||
+      process.env.VITE_SAMMA_API_URL ||
+      runtimeEnv.VITE_SAMMA_API_URL ||
       "";
 
     const getAuthUrl = () =>
@@ -9476,7 +9476,7 @@ class IPCHandlers {
       sender.once("destroyed", cancelSenderRequests);
       try {
         const apiUrl = getApiUrl();
-        if (!apiUrl) throw new Error("OpenWhispr API URL not configured");
+        if (!apiUrl) throw new Error("Samma API URL not configured");
 
         const authHeader = await getAuthHeader(event);
         if (!Object.keys(authHeader).length) throw new Error("Not authenticated");
@@ -9675,18 +9675,18 @@ class IPCHandlers {
           route.transport !== "managed" &&
           route.transport !== "local" &&
           route.provider !== "self-hosted" &&
-          settings?.cloudTranscriptionMode === "openwhispr";
+          settings?.cloudTranscriptionMode === "samma";
         const signal = await trackTranscriptionRoute(
           usesCloud ? { transport: "cloud" } : route,
           settings?.transcriptionMode
         );
 
-        // An error route is fatal unless OpenWhispr cloud is selected — a
+        // An error route is fatal unless Samma cloud is selected — a
         // leftover BYOK misconfiguration must not block the cloud pipeline.
         if (
           route.transport === "error" &&
           (settings?.transcriptionMode === "self-hosted" ||
-            settings?.cloudTranscriptionMode !== "openwhispr")
+            settings?.cloudTranscriptionMode !== "samma")
         ) {
           const err = new Error(route.message);
           if (route.code) err.code = route.code;
@@ -9694,13 +9694,13 @@ class IPCHandlers {
           throw err;
         }
 
-        // Mirrors the branch order below: self-hosted wins over OpenWhispr
+        // Mirrors the branch order below: self-hosted wins over Samma
         // cloud, which wins over the BYOK providers. Managed, local and cloud
         // failures keep their own shape.
         if (
           (route.transport === "http-batch" && route.provider === "self-hosted") ||
           ((route.transport === "http-batch" || route.transport === "proxied") &&
-            settings?.cloudTranscriptionMode !== "openwhispr")
+            settings?.cloudTranscriptionMode !== "samma")
         ) {
           providerErrorContext = {
             provider: transcriptionProviderName(route.provider),
@@ -9790,7 +9790,7 @@ class IPCHandlers {
                     policyHeaders: withPolicyHeaders(authHeader),
                     multipartFields,
                   });
-                  result = { text, source: "openwhispr", model: "cloud", warning };
+                  result = { text, source: "samma", model: "cloud", warning };
                 } else {
                   const { body, boundary } = buildMultipartBody(
                     buffer,
@@ -9814,7 +9814,7 @@ class IPCHandlers {
                   const responseData = interpretTranscribeResponse(data);
                   result = {
                     text: responseData.text,
-                    source: "openwhispr",
+                    source: "samma",
                     model: "cloud",
                   };
                 }
@@ -14037,7 +14037,7 @@ class IPCHandlers {
       sender.once("destroyed", cancelSenderRequests);
       try {
         const apiUrl = getApiUrl();
-        if (!apiUrl) throw new Error("OpenWhispr API URL not configured");
+        if (!apiUrl) throw new Error("Samma API URL not configured");
 
         const authHeader = await getAuthHeader(event);
         if (!Object.keys(authHeader).length) throw new Error("Not authenticated");
@@ -14193,7 +14193,7 @@ class IPCHandlers {
         };
         assertAllowed();
         const apiUrl = getApiUrl();
-        if (!apiUrl) throw new Error("OpenWhispr API URL not configured");
+        if (!apiUrl) throw new Error("Samma API URL not configured");
 
         const authHeader = await getAuthHeader(event);
         if (!Object.keys(authHeader).length) throw new Error("Not authenticated");
@@ -14310,7 +14310,7 @@ class IPCHandlers {
     handleRemoteProduct("agent-web-search", async (event, query, numResults = 5) => {
       try {
         const apiUrl = getApiUrl();
-        if (!apiUrl) throw new Error("OpenWhispr API URL not configured");
+        if (!apiUrl) throw new Error("Samma API URL not configured");
 
         const authHeader = await getAuthHeader(event);
         if (!Object.keys(authHeader).length) throw new Error("Not authenticated");
@@ -14350,7 +14350,7 @@ class IPCHandlers {
       async (event, text, audioDurationSeconds, opts = {}) => {
         try {
           const apiUrl = getApiUrl();
-          if (!apiUrl) throw new Error("OpenWhispr API URL not configured");
+          if (!apiUrl) throw new Error("Samma API URL not configured");
 
           const authHeader = await getAuthHeader(event);
           if (!Object.keys(authHeader).length) throw new Error("Not authenticated");
@@ -14412,7 +14412,7 @@ class IPCHandlers {
     ipcMain.handle("cloud-usage", async (event) => {
       try {
         const apiUrl = getApiUrl();
-        if (!apiUrl) throw new Error("OpenWhispr API URL not configured");
+        if (!apiUrl) throw new Error("Samma API URL not configured");
 
         const authHeader = await getAuthHeader(event);
         if (!Object.keys(authHeader).length) throw new Error("Not authenticated");
@@ -14448,7 +14448,7 @@ class IPCHandlers {
     const fetchStripeUrl = async (event, endpoint, errorPrefix, body, expectedAuthGeneration) => {
       try {
         const apiUrl = getApiUrl();
-        if (!apiUrl) throw new Error("OpenWhispr API URL not configured");
+        if (!apiUrl) throw new Error("Samma API URL not configured");
 
         const fence =
           expectedAuthGeneration === undefined
@@ -14518,7 +14518,7 @@ class IPCHandlers {
     ipcMain.handle("cloud-switch-plan", async (event, opts) => {
       try {
         const apiUrl = getApiUrl();
-        if (!apiUrl) throw new Error("OpenWhispr API URL not configured");
+        if (!apiUrl) throw new Error("Samma API URL not configured");
 
         const authHeader = await getAuthHeader(event);
         if (!Object.keys(authHeader).length) throw new Error("Not authenticated");
@@ -14550,7 +14550,7 @@ class IPCHandlers {
     ipcMain.handle("cloud-preview-switch", async (event, opts) => {
       try {
         const apiUrl = getApiUrl();
-        if (!apiUrl) throw new Error("OpenWhispr API URL not configured");
+        if (!apiUrl) throw new Error("Samma API URL not configured");
 
         const authHeader = await getAuthHeader(event);
         if (!Object.keys(authHeader).length) throw new Error("Not authenticated");
@@ -14620,20 +14620,20 @@ class IPCHandlers {
     );
 
     ipcMain.handle("get-stt-config", () => {
-      // Local-mode STT config. Upstream fetched this from OpenWhispr Cloud
+      // Local-mode STT config. Upstream fetched this from Samma Cloud
       // (server-driven managed streaming routes plus the hosted Fourier
-      // pilot); the Gransper hard fork has no cloud, so the handler answers
+      // pilot); the Samma hard fork has no cloud, so the handler answers
       // with the static local-only shape. The renderer's recording-start path
       // invokes this unconditionally before deciding the dictation route
       // (#1673 flow); every managed route checks a field this config omits
       // (streamingProvider, dictation.mode, optionalBatchModels), so callers
-      // fall through to the local/batch routing that Gransper ships.
+      // fall through to the local/batch routing that Samma ships.
       return { success: true, managed: false };
     });
 
     ipcMain.handle("get-note-recording-config", () => {
       // Local-mode note-recording config. Upstream fetched the managed
-      // streaming-provider list from OpenWhispr Cloud; the Gransper hard fork
+      // streaming-provider list from Samma Cloud; the Samma hard fork
       // has no cloud, so the handler answers with an empty provider list. The
       // renderer's streamingProvidersStore seeds its zustand store from this
       // answer (meetingRecordingStore routes managed streaming through it),
@@ -14663,7 +14663,7 @@ class IPCHandlers {
           if (!realCloud) return { success: false, error: "File path not allowed" };
 
           const apiUrl = getApiUrl();
-          if (!apiUrl) throw new Error("OpenWhispr API URL not configured");
+          if (!apiUrl) throw new Error("Samma API URL not configured");
 
           const authHeader = await getAuthHeader(event);
           if (!Object.keys(authHeader).length) throw new Error("Not authenticated");
@@ -15194,7 +15194,7 @@ class IPCHandlers {
       try {
         const apiUrl = getApiUrl();
         if (!apiUrl) {
-          throw new Error("OpenWhispr API URL not configured");
+          throw new Error("Samma API URL not configured");
         }
 
         const authHeader = await getAuthHeader(event);
@@ -15230,7 +15230,7 @@ class IPCHandlers {
       try {
         const apiUrl = getApiUrl();
         if (!apiUrl) {
-          throw new Error("OpenWhispr API URL not configured");
+          throw new Error("Samma API URL not configured");
         }
 
         const authHeader = await getAuthHeader(event);
@@ -15268,7 +15268,7 @@ class IPCHandlers {
       try {
         const apiUrl = getApiUrl();
         if (!apiUrl) {
-          throw new Error("OpenWhispr API URL not configured");
+          throw new Error("Samma API URL not configured");
         }
 
         const authHeader = await getAuthHeader(event);
@@ -15364,7 +15364,7 @@ class IPCHandlers {
 
     ipcMain.handle(
       "get-model-registry-updates",
-      () => process.env.OPENWHISPR_MODEL_REGISTRY_MODE !== "bundled"
+      () => process.env.SAMMA_MODEL_REGISTRY_MODE !== "bundled"
     );
 
     ipcMain.handle("set-model-registry-updates", async (event, enabled) => {
@@ -15425,7 +15425,7 @@ class IPCHandlers {
     const fetchStreamingToken = async (event) => {
       const apiUrl = getApiUrl();
       if (!apiUrl) {
-        throw new Error("OpenWhispr API URL not configured");
+        throw new Error("Samma API URL not configured");
       }
 
       const authHeader = await getAuthHeader(event);
@@ -15676,7 +15676,7 @@ class IPCHandlers {
 
     const fetchDeepgramStreamingTokenFromWindow = async (windowId) => {
       const apiUrl = getApiUrl();
-      if (!apiUrl) throw new Error("OpenWhispr API URL not configured");
+      if (!apiUrl) throw new Error("Samma API URL not configured");
 
       const win = BrowserWindow.fromId(windowId);
       if (!win || win.isDestroyed()) throw new Error("Window not available for token refresh");
@@ -15710,7 +15710,7 @@ class IPCHandlers {
     const fetchDeepgramStreamingToken = async (event) => {
       const apiUrl = getApiUrl();
       if (!apiUrl) {
-        throw new Error("OpenWhispr API URL not configured");
+        throw new Error("Samma API URL not configured");
       }
 
       const authHeader = await getAuthHeader(event);

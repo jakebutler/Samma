@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-// Gransper is local-only: the workspace policy manager is a stub that answers
+// Samma is local-only: the workspace policy manager is a stub that answers
 // a permanent "unmanaged, unrestricted" verdict. These tests pin that contract —
 // every managed-workspace admission behavior upstream tested is gone with the
 // hosted workspace surface.

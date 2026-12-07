@@ -9,7 +9,7 @@ async function mountNudge(t, initial) {
   let root = null;
   t.after(() => root && React.act(async () => root.unmount()));
   const happyWindow = await installHappyDom(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-answer-nudge-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-answer-nudge-" });
   const { useAnswerNudge, ANSWER_NUDGE_MS } = await vite.ssrLoadModule(
     "/components/agent/useAnswerNudge.ts"
   );

@@ -44,7 +44,7 @@ const MOCKS = {
     }
   `,
   "/utils/agentName": `
-    export const getAgentName = () => "Whispr";
+    export const getAgentName = () => "Samma";
   `,
   "/stores/sharedDictionaryStore": `
     export function useSharedDictionaryStore(selector) { return selector(globalThis.__shared); }
@@ -197,7 +197,7 @@ function setState(t, { initialStorage = {}, shared = {}, settings = {} } = {}) {
   globalThis.__toasts = [];
   globalThis.__results = { deleteSharedWords: { undo: async () => {} } };
   globalThis.__settings = {
-    customDictionary: ["OpenWhispr", "Supabase", "Whispr"],
+    customDictionary: ["Atlas", "Supabase", "Samma"],
     updateCustomDictionary: (changes, listsOwner) => {
       calls.push(["updateCustomDictionary", changes]);
       globalThis.__listsOwner.writes.push(listsOwner);
@@ -274,7 +274,7 @@ async function renderView(t, options = {}) {
   const { storage } = installBrowserGlobals(t, { initialStorage, window: { electronAPI } });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-dictionary-view-test-",
+    cachePrefix: "samma-dictionary-view-test-",
     noExternal: ["react-i18next"],
     mockModules: { ...MOCKS, ...options.mockModules },
   });
@@ -386,7 +386,7 @@ test("the grouping dropdown names the selected list and switches its words", asy
 
   await openList(container, "personal");
   assert.ok(byAttribute(container, "aria-label", "dictionary.shared.personal"));
-  assert.ok(rowFor(container, "OpenWhispr"));
+  assert.ok(rowFor(container, "Atlas"));
   assert.equal(rowFor(container, "Qdrant"), null);
 });
 
@@ -410,10 +410,10 @@ test("closing search restores all words and returns keyboard focus to its button
   assert.ok(globalThis.document.activeElement === searchInput(), "search receives keyboard focus");
   await type(searchInput(), "Qdrant");
   assert.ok(rowFor(container, "Qdrant"));
-  assert.equal(rowFor(container, "OpenWhispr"), null);
+  assert.equal(rowFor(container, "Atlas"), null);
 
   await React.act(async () => searchInput().dispatchEvent(domEvent("keydown", { key: "Escape" })));
-  assert.ok(rowFor(container, "OpenWhispr"));
+  assert.ok(rowFor(container, "Atlas"));
   assert.ok(globalThis.document.activeElement === searchButton(), "Escape returns focus to search");
 
   await click(searchButton());
@@ -431,7 +431,7 @@ test("without the shared dictionary the page is Personal alone, with Clear all a
   assert.equal(pickerEntry(container, "allShared"), null);
   assert.ok(!container.textContent.includes("dictionary.shared.group"));
   assert.ok(container.textContent.includes("dictionary.shared.personal · 2"));
-  assert.ok(rowFor(container, "OpenWhispr"));
+  assert.ok(rowFor(container, "Atlas"));
   assert.equal(rowFor(container, "ARR"), null);
   assert.ok(byAttribute(container, "aria-label", "dictionary.clearAll"));
   assert.ok(byAttribute(container, "aria-label", "dictionary.exportDictionary"));
@@ -512,10 +512,10 @@ test("Delete for everyone runs only after confirming, then offers Undo", async (
 test("personal and hidden rows have their own hover actions", async (t) => {
   const { container } = await renderView(t);
   await openList(container, "personal");
-  assert.deepEqual(ariaLabels(rowFor(container, "OpenWhispr")), [
-    named("dictionary.shared.selection.selectWord", "OpenWhispr"),
-    named("dictionary.editWord", "OpenWhispr"),
-    named("dictionary.shared.actions.deleteWord", "OpenWhispr"),
+  assert.deepEqual(ariaLabels(rowFor(container, "Atlas")), [
+    named("dictionary.shared.selection.selectWord", "Atlas"),
+    named("dictionary.editWord", "Atlas"),
+    named("dictionary.shared.actions.deleteWord", "Atlas"),
   ]);
 
   globalThis.__shared.snapshot = { ...SNAPSHOT, hiddenIds: ["e-arr"] };
@@ -579,7 +579,7 @@ test("sort choice persists to localStorage", async (t) => {
       .querySelectorAll("li")
       .map((node) => node.getAttribute("data-word"))
       .filter(Boolean);
-  assert.deepEqual(words(), ["Supabase", "OpenWhispr"]);
+  assert.deepEqual(words(), ["Supabase", "Atlas"]);
 
   const az = findElement(
     container,
@@ -589,7 +589,7 @@ test("sort choice persists to localStorage", async (t) => {
   );
   await click(az);
   assert.equal(storage.getItem("dictionarySort"), "az");
-  assert.deepEqual(words(), ["OpenWhispr", "Supabase"]);
+  assert.deepEqual(words(), ["Atlas", "Supabase"]);
 });
 
 test("Enter adds to Personal through the settings store and to a shared list through the API", async (t) => {
@@ -759,38 +759,38 @@ test("a Personal rename to a word only hidden under a shared copy goes through",
   });
   await openList(container, "personal");
   const editButton = byAttribute(
-    rowFor(container, "OpenWhispr"),
+    rowFor(container, "Atlas"),
     "aria-label",
-    named("dictionary.editWord", "OpenWhispr")
+    named("dictionary.editWord", "Atlas")
   );
   await click(editButton);
   const editor = () =>
-    findElement(rowFor(container, "OpenWhispr"), (node) => node.tagName === "INPUT");
+    findElement(rowFor(container, "Atlas"), (node) => node.tagName === "INPUT");
   await type(editor(), "supabase");
   await pressEnter(editor());
   assert.ok(!container.textContent.includes("dictionary.shared.alreadyIn"));
   assert.deepEqual(calls.filter(([name]) => name === "updateCustomDictionary").at(-1), [
     "updateCustomDictionary",
-    { add: ["supabase"], remove: ["OpenWhispr"] },
+    { add: ["supabase"], remove: ["Atlas"] },
   ]);
 });
 
 test("a Personal rename to a visible Personal word or the agent name is refused", async (t) => {
   const { container, calls } = await renderView(t);
   await openList(container, "personal");
-  for (const word of ["supabase", "whispr"]) {
+  for (const word of ["supabase", "samma"]) {
     await click(
       byAttribute(
-        rowFor(container, "OpenWhispr"),
+        rowFor(container, "Atlas"),
         "aria-label",
-        named("dictionary.editWord", "OpenWhispr")
+        named("dictionary.editWord", "Atlas")
       )
     );
-    const editor = findElement(rowFor(container, "OpenWhispr"), (node) => node.tagName === "INPUT");
+    const editor = findElement(rowFor(container, "Atlas"), (node) => node.tagName === "INPUT");
     await type(editor, word);
     await pressEnter(editor);
     assert.ok(
-      rowFor(container, "OpenWhispr").textContent.includes(
+      rowFor(container, "Atlas").textContent.includes(
         'dictionary.shared.alreadyIn{"list":"dictionary.shared.personal"}'
       ),
       word
@@ -886,12 +886,12 @@ test("clear-all and export leave out moved words, which can be added back", asyn
   );
   assert.deepEqual(
     calls.find(([name]) => name === "updateCustomDictionary"),
-    ["updateCustomDictionary", { remove: ["OpenWhispr"] }]
+    ["updateCustomDictionary", { remove: ["Atlas"] }]
   );
 
   await click(byAttribute(container, "aria-label", "dictionary.exportDictionary"));
   // The export keeps the agent name, as it always has.
-  assert.deepEqual(exported, [["OpenWhispr", "Whispr"]]);
+  assert.deepEqual(exported, [["Atlas", "Samma"]]);
 
   // A moved word isn't shown in Personal, so adding it back is allowed.
   await type(addInput(container), "Supabase");
@@ -1178,7 +1178,7 @@ test("an empty list imports into itself or sends the member to Personal", async 
 
   await click(buttonWithText(container, "dictionary.shared.empty.shareFromPersonal"));
   assert.equal(pickerEntry(container, "personal").getAttribute("aria-current"), "true");
-  assert.ok(rowFor(container, "OpenWhispr"), "Personal is open");
+  assert.ok(rowFor(container, "Atlas"), "Personal is open");
   // ...in select mode: the bar is up with nothing ticked yet, and the rows show their checkboxes.
   assert.ok(
     toolbar(container).textContent.includes('dictionary.shared.selection.count{"count":0}')
@@ -1307,12 +1307,12 @@ test("All words shows a word in two lists once, and hiding it hides both copies"
 
 test("Delete in a mixed selection removes the personal words and keeps the shared ones selected", async (t) => {
   const { container, calls } = await renderView(t);
-  await click(checkboxFor(container, "OpenWhispr"));
+  await click(checkboxFor(container, "Atlas"));
   await click(checkboxFor(container, "ARR"));
   await click(barButton(container, "dictionary.shared.actions.delete"));
   assert.deepEqual(calls.filter(([name]) => name === "updateCustomDictionary").at(-1), [
     "updateCustomDictionary",
-    { remove: ["OpenWhispr"] },
+    { remove: ["Atlas"] },
   ]);
   assert.ok(toolbar(container), "the shared word is still selected");
   assert.ok(checkedWords(container).includes("ARR"));
@@ -1322,7 +1322,7 @@ test("a word a shared list can't use is refused before it's sent, and badged whe
   const snapshot = { ...SNAPSHOT, entries: [...SNAPSHOT.entries, entry("e-pipe", "a | b", null)] };
   const { container, calls } = await renderView(t, {
     shared: { snapshot },
-    settings: { customDictionary: ["OpenWhispr", "x<y>"] },
+    settings: { customDictionary: ["Atlas", "x<y>"] },
   });
   await openList(container, "workspace");
   assert.ok(rowFor(container, "a | b").textContent.includes("dictionary.shared.notUsed"));
@@ -1657,11 +1657,11 @@ test("paused: Clear all, Export and Already in act on the moved words Personal s
   );
   assert.deepEqual(
     calls.find(([name]) => name === "updateCustomDictionary"),
-    ["updateCustomDictionary", { remove: ["OpenWhispr", "Supabase"] }]
+    ["updateCustomDictionary", { remove: ["Atlas", "Supabase"] }]
   );
 
   await click(byAttribute(container, "aria-label", "dictionary.exportDictionary"));
-  assert.deepEqual(exported, [["OpenWhispr", "Supabase", "Whispr"]]);
+  assert.deepEqual(exported, [["Atlas", "Supabase", "Samma"]]);
 });
 
 test("signed out, the page is Personal alone with no Business upsell", async (t) => {
@@ -1672,7 +1672,7 @@ test("signed out, the page is Personal alone with no Business upsell", async (t)
   assert.equal(pickerEntry(container, "all"), null);
   assert.ok(!container.textContent.includes("dictionary.shared.group"));
   assert.ok(!container.textContent.includes("dictionary.shared.locked"));
-  assert.ok(rowFor(container, "OpenWhispr"));
+  assert.ok(rowFor(container, "Atlas"));
   assert.ok(byAttribute(container, "aria-label", "dictionary.clearAll"));
 });
 
@@ -1769,7 +1769,7 @@ test("an add that stops part-way counts what went in and names what was left out
 
 test("deleting or renaming a personal word a list also has says the list still has it", async (t) => {
   const { container, calls } = await renderView(t, {
-    settings: { customDictionary: ["OpenWhispr", "Qdrant", "Whispr"] },
+    settings: { customDictionary: ["Atlas", "Qdrant", "Samma"] },
   });
   const action = (word, key) =>
     byAttribute(rowFor(container, word), "aria-label", named(key, word));
@@ -1783,7 +1783,7 @@ test("deleting or renaming a personal word a list also has says the list still h
   assert.equal(globalThis.__toasts.at(-1).title, stillIn);
 
   const toasts = globalThis.__toasts.length;
-  await click(action("OpenWhispr", "dictionary.shared.actions.deleteWord"));
+  await click(action("Atlas", "dictionary.shared.actions.deleteWord"));
   assert.equal(globalThis.__toasts.length, toasts, "no shared copy, no toast");
 
   const rename = async (word) => {
@@ -1802,7 +1802,7 @@ test("deleting or renaming a personal word a list also has says the list still h
 
 test("paused, deleting a personal word a list has adds no toast: the list doesn't apply", async (t) => {
   const { container } = await renderView(t, {
-    settings: { customDictionary: ["OpenWhispr", "Qdrant", "Whispr"] },
+    settings: { customDictionary: ["Atlas", "Qdrant", "Samma"] },
     shared: { snapshot: PAUSED },
   });
   await click(
@@ -1933,7 +1933,7 @@ test("Dragon confirmation checks current store state before React renders its up
 
 test("Dragon preserves cancellation, dedupe, warnings, errors and retry behavior", async (t) => {
   const { container, calls, rerender } = await renderView(t);
-  await pickDragon(container, "OpenWhispr\nalpha\nALPHA\nbeta\\\\spoken\n" + "x".repeat(101));
+  await pickDragon(container, "Atlas\nalpha\nALPHA\nbeta\\\\spoken\n" + "x".repeat(101));
   assert.equal(
     dragonDialog(container).getAttribute("data-confirm-text"),
     'dictionary.dragonImport.confirm{"count":2}'
@@ -1945,7 +1945,7 @@ test("Dragon preserves cancellation, dedupe, warnings, errors and retry behavior
   await click(dragonConfirm(container));
   assert.deepEqual(personalUpdates(calls), [{ add: ["alpha", "beta"] }]);
   assert.equal(globalThis.__toasts.pop().title, 'dictionary.dragonImport.done{"count":2}');
-  globalThis.__settings.customDictionary = ["OpenWhispr", "alpha", "beta"];
+  globalThis.__settings.customDictionary = ["Atlas", "alpha", "beta"];
   await rerender();
   await pickDragon(container, "alpha\nbeta");
   assert.ok(isDisabled(dragonConfirm(container)));
@@ -1969,7 +1969,7 @@ test("Dragon preserves cancellation, dedupe, warnings, errors and retry behavior
 test("the Dragon menu preserves personal Enter, manual import, editing, removal and export", async (t) => {
   const { container, calls, exported } = await renderView(t, {
     shared: { status: "unavailable" },
-    settings: { customDictionary: ["Whispr", "existing"] },
+    settings: { customDictionary: ["Samma", "existing"] },
   });
   await type(addInput(container), "new word");
   await pressEnter(addInput(container));
@@ -2001,7 +2001,7 @@ test("the Dragon menu preserves personal Enter, manual import, editing, removal 
   );
   assert.deepEqual(personalUpdates(calls).at(-1), { remove: ["existing"] });
   await click(byAttribute(container, "aria-label", "dictionary.exportDictionary"));
-  assert.deepEqual(exported, [["Whispr", "existing"]]);
+  assert.deepEqual(exported, [["Samma", "existing"]]);
 });
 
 test("Dragon confirmation reports only additions that still fit before the next render", async (t) => {

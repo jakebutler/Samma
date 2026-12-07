@@ -248,16 +248,16 @@ export function requiresManagedAnthropic(llm: OrgPolicy["llm"] | undefined): boo
   );
 }
 
-/** Workspace AI text may use Anthropic but never OpenWhispr's hosted processing. Mirrors the API. */
+/** Workspace AI text may use Anthropic but never Samma's hosted processing. Mirrors the API. */
 export function keepsTextOffHostedProcessing(llm: OrgPolicy["llm"]): boolean {
   return (
     llm.allowedModes.includes("enterprise") &&
     llm.allowedEnterpriseProviders.includes("anthropic") &&
-    !llm.allowedModes.includes("openwhispr")
+    !llm.allowedModes.includes("samma")
   );
 }
 
-/** Whether OpenWhispr hosted processing is allowed under the current policy snapshot. */
+/** Whether Samma hosted processing is allowed under the current policy snapshot. */
 export function isHostedProcessingAllowed(state: PolicyDecisionSnapshot): boolean {
   return managedPolicyDecision(state, (policy) => !keepsTextOffHostedProcessing(policy.llm));
 }

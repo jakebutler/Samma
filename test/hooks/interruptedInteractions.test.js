@@ -37,7 +37,7 @@ async function mount(t, initial, options = {}) {
   installBrowserGlobals(t, { window: { electronAPI: options.electronAPI ?? {} } });
   const container = installHookDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-interrupted-interactions-test-",
+    cachePrefix: "samma-interrupted-interactions-test-",
   });
   const [{ default: i18n }, { useInterruptedInteractions }, store] = await Promise.all([
     vite.ssrLoadModule("/i18n.ts"),

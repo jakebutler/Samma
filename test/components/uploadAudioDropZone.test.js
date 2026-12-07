@@ -34,7 +34,7 @@ const MOCKS = {
     export const selectIsCloudCleanupMode = () => false;
     export const selectResolvedUploadTranscription = (settings) => ({
       useLocalWhisper: false,
-      cloudTranscriptionMode: "openwhispr",
+      cloudTranscriptionMode: "samma",
       cloudTranscriptionProvider: "openai",
       cloudTranscriptionModel: "whisper-1",
       transcriptionMode: "cloud",
@@ -125,7 +125,7 @@ async function renderUploadAudio(
   const container = installInteractiveDom(t);
   const { createRoot } = require("react-dom/client");
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-upload-audio-drop-zone-test-",
+    cachePrefix: "samma-upload-audio-drop-zone-test-",
     noExternal: ["react-i18next"],
     mockModules: {
       ...MOCKS,

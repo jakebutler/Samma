@@ -17,7 +17,7 @@ workspace feature policy.
    settings. Gateways retain custom prefixes, ports and non-secret query parameters.
    Never place credentials in the provider JSON, URL, CA bundle or deep link.
 3. Install corporate roots in the device trust store before sign-in/configuration
-   access if the network intercepts OpenWhispr control-plane traffic. Workspace PEM
+   access if the network intercepts Samma control-plane traffic. Workspace PEM
    bundles arrive through that control plane, so they cannot bootstrap trust for it.
 4. Upload additional public PEM roots through the admin console when needed for
    the audio endpoint, its proxy or the Azure token exchange. Compare the displayed
@@ -49,11 +49,11 @@ deliver to the application installation directory. Common production paths are:
 
 | OS      | `userData` directory                        |
 | ------- | ------------------------------------------- |
-| macOS   | `~/Library/Application Support/open-whispr` |
-| Windows | `%APPDATA%\open-whispr`                     |
-| Linux   | `${XDG_CONFIG_HOME:-~/.config}/open-whispr` |
+| macOS   | `~/Library/Application Support/samma` |
+| Windows | `%APPDATA%\samma`                     |
+| Linux   | `${XDG_CONFIG_HOME:-~/.config}/samma` |
 
-Staging and development use `OpenWhispr-staging` and `OpenWhispr-development`
+Staging and development use `Samma-staging` and `Samma-development`
 under the OS application-data directory. Confirm the running channel's diagnostic
 path before delivery.
 
@@ -142,7 +142,7 @@ system roots, and any selected workspace bundle. Electron resolves system/PAC
 proxy candidates for both operations; Node performs the connection. Fixed
 HTTP/HTTPS proxies use CONNECT. Both proxy TLS and destination TLS must validate.
 Additional roots are scoped to the enterprise transport; unrelated providers and
-their transports retain their current trust/proxy handling. OpenWhispr
+their transports retain their current trust/proxy handling. Samma
 control-plane requests retain their existing Electron network path.
 
 Supported proxy modes are `system` (default), `fixed` and `direct`. Fixed profiles
@@ -193,7 +193,7 @@ Setup returns bounded diagnostic codes such as `CREDENTIAL_MISSING`, `TLS_FAILED
 `PROXY_FAILED`, `AUTH_REJECTED`, `TIMEOUT`, `CONFIG_CHANGED` or `PROTOCOL_FAILED`.
 The desktop shows `SECURE_STORAGE_UNAVAILABLE` and `CA_UNAVAILABLE` locally and
 reports them to the admin console as `CREDENTIAL_MISSING` and `TLS_FAILED`. A
-refusal by the OpenWhispr API itself (SSO required, Enterprise plan required,
+refusal by the Samma API itself (SSO required, Enterprise plan required,
 configuration changed, rate limited) is shown on the device and is not reported as
 a failed device check.
 Check credential presence, exact account/workspace/profile binding, CA fingerprints,
@@ -205,14 +205,14 @@ do not include API keys, proxy passwords or bootstrap contents. See the
 ## Data destinations and rollout
 
 Audio inference goes to the configured customer endpoint. Azure federation also
-contacts OpenWhispr's assertion API and Microsoft Entra; gateway credentials remain
-device-local. Transcript/note sync and backup use their existing OpenWhispr
+contacts Samma's assertion API and Microsoft Entra; gateway credentials remain
+device-local. Transcript/note sync and backup use their existing Samma
 destinations and policy. Formatting/chat use their own selected provider. Local
 history/audio retention remains separately governed. An Azure STT setting alone
 does not keep transcripts, summaries or backups inside Azure. Verify all four
 destinations and the effective backup/retention policy during acceptance.
 
-Azure text deployments are validated by OpenWhispr's servers, so they must be
+Azure text deployments are validated by Samma's servers, so they must be
 publicly reachable from them; a private-endpoint-only resource cannot pass the
 server text check (the API answers `PROVIDER_ENDPOINT_NOT_PUBLIC`). Audio
 operations behind device network settings are proven by an admin's device test
@@ -261,7 +261,7 @@ the actual Electron binaries in `ELECTRON_RUN_AS_NODE` mode:
 | OS                 | Runtime                                             | Result                               |
 | ------------------ | --------------------------------------------------- | ------------------------------------ |
 | macOS              | Packaged Electron 41.10.7                           | 11/11 passed, zero skipped or failed |
-| Windows 11         | Installed OpenWhispr Electron 41.10.5, Node 24.18.0 | 11/11 passed, zero skipped or failed |
+| Windows 11         | Installed Samma Electron 41.10.5, Node 24.18.0 | 11/11 passed, zero skipped or failed |
 | Linux arm64 Docker | Electron 41.10.7 binary                             | 11/11 passed, zero skipped or failed |
 
 The same 11 tests also passed without skips under Windows Node 24.19 with OpenSSL
@@ -278,12 +278,12 @@ change's `enterprise-audio-v1` client. The API's activation floor checks only th
 version number, so a 1.11.0+ build without the client would be treated as able to
 enforce enterprise audio.
 
-Desktop: [desktop #2989](https://github.com/OpenWhispr/openwhispr/pull/2989), stacked
-on [desktop #2988](https://github.com/OpenWhispr/openwhispr/pull/2988). API:
-[API #340](https://github.com/OpenWhispr/openwhispr-api/pull/340) (the feature
-controls, [API #339](https://github.com/OpenWhispr/openwhispr-api/pull/339), are
-merged). Admin: [admin #30](https://github.com/OpenWhispr/openwhispr-admin/pull/30)
-([admin #29](https://github.com/OpenWhispr/openwhispr-admin/pull/29) is merged).
+Desktop: [desktop #2989](https://github.com/Samma/samma/pull/2989), stacked
+on [desktop #2988](https://github.com/Samma/samma/pull/2988). API:
+[API #340](https://github.com/Samma/samma-api/pull/340) (the feature
+controls, [API #339](https://github.com/Samma/samma-api/pull/339), are
+merged). Admin: [admin #30](https://github.com/Samma/samma-admin/pull/30)
+([admin #29](https://github.com/Samma/samma-admin/pull/29) is merged).
 Deploy in this order:
 
 1. Apply migration 097 on dev and prod.
@@ -293,11 +293,11 @@ Deploy in this order:
    That fails closed, but keep the window short.
 4. Release desktop 1.11.0 with #2989 (after #2988).
 
-Existing work was incorporated from [API #267](https://github.com/OpenWhispr/openwhispr-api/pull/267)
-and [admin #26](https://github.com/OpenWhispr/openwhispr-admin/pull/26) for bounded,
+Existing work was incorporated from [API #267](https://github.com/Samma/samma-api/pull/267)
+and [admin #26](https://github.com/Samma/samma-admin/pull/26) for bounded,
 configuration-bound Azure probes/consent, and
-[desktop #2839](https://github.com/OpenWhispr/openwhispr/pull/2839) for shared identity
+[desktop #2839](https://github.com/Samma/samma/pull/2839) for shared identity
 request/body deadlines, already present in the desktop base. The older
-[desktop #1009](https://github.com/OpenWhispr/openwhispr/pull/1009) informed Azure
+[desktop #1009](https://github.com/Samma/samma/pull/1009) informed Azure
 endpoint/API-key review only; its historical BYOK branch was not copied wholesale.
 These references are implementation provenance, not acceptance evidence.

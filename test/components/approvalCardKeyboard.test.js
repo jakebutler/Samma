@@ -105,7 +105,7 @@ async function mountPendingCard(t, options = {}) {
   });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-approval-card-keyboard-test-",
+    cachePrefix: "samma-approval-card-keyboard-test-",
     mockModules: {
       // toolOutcome.ts localizes tool-step text through the app's i18n
       // module, which would initialize react-i18next; keep keys as labels.

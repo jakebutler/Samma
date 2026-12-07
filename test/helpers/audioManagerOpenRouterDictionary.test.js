@@ -32,7 +32,7 @@ const settingsFor = (setup) => ({
   cloudTranscriptionMode: "byok",
   allowLocalFallback: false,
   preferredLanguage: "en",
-  customDictionary: ["OpenWhispr"],
+  customDictionary: ["Samma"],
   ...setup,
 });
 
@@ -70,7 +70,7 @@ async function setup(t, cachePrefix) {
 }
 
 test("dictation keeps the dictionary off OpenRouter, which would drop it", async (t) => {
-  const { setSettings, dictate } = await setup(t, "openwhispr-openrouter-dictionary-sent-");
+  const { setSettings, dictate } = await setup(t, "samma-openrouter-dictionary-sent-");
   const bodies = replyWith(t, "Ship it tonight.");
 
   for (const [name, openRouter] of Object.entries(OPENROUTER_SETUPS)) {
@@ -82,21 +82,21 @@ test("dictation keeps the dictionary off OpenRouter, which would drop it", async
 
   setSettings(settingsFor(OPENAI_SETUP));
   await dictate();
-  assert.equal(bodies.at(-1).get("prompt"), "OpenWhispr", "OpenAI still gets the dictionary");
+  assert.equal(bodies.at(-1).get("prompt"), "Samma", "OpenAI still gets the dictionary");
 });
 
-// "OpenWhispr." is the whole dictionary read back. From a model that saw the
+// "Samma." is the whole dictionary read back. From a model that saw the
 // dictionary that is the Whisper echo pathology and is discarded; OpenRouter
 // never saw it, so it is simply what the user said.
 test("a dictation made of dictionary words survives on OpenRouter", async (t) => {
-  const { setSettings, dictate } = await setup(t, "openwhispr-openrouter-dictionary-echo-");
-  replyWith(t, "OpenWhispr.");
+  const { setSettings, dictate } = await setup(t, "samma-openrouter-dictionary-echo-");
+  replyWith(t, "Samma.");
 
   for (const [name, openRouter] of Object.entries(OPENROUTER_SETUPS)) {
     setSettings(settingsFor(openRouter));
     const result = await dictate();
     assert.equal(result.success, true, name);
-    assert.equal(result.rawText, "OpenWhispr.", name);
+    assert.equal(result.rawText, "Samma.", name);
   }
 
   setSettings(settingsFor(OPENAI_SETUP));

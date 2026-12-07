@@ -61,9 +61,9 @@ const PERSISTED_KEYS = [
   "VERTEX_PROJECT",
   "VERTEX_LOCATION",
   // Written by the Settings debug toggle (set-debug-logging)
-  "OPENWHISPR_LOG_LEVEL",
+  "SAMMA_LOG_LEVEL",
   // "bundled" turns off model catalog updates (Settings privacy toggle, or managed installs)
-  "OPENWHISPR_MODEL_REGISTRY_MODE",
+  "SAMMA_MODEL_REGISTRY_MODE",
 ];
 
 // Module-level so writes are serialized across all instances — hotkeyManager
@@ -237,7 +237,7 @@ class EnvironmentManager {
     // otherwise a partial-migration recovery can lose unencrypted secrets.
     const stripSecrets =
       this._encryptionAvailable() && fs.existsSync(this._getMigrationSentinelPath());
-    let envContent = "# OpenWhispr Environment Variables\n";
+    let envContent = "# Samma Environment Variables\n";
     for (const key of PERSISTED_KEYS) {
       if (stripSecrets && SECRET_KEY_SET.has(key)) continue;
       if (process.env[key]) {
@@ -523,10 +523,8 @@ class EnvironmentManager {
         }
 
         const lines = content.split("\n");
-        const logLevelIndex = lines.findIndex((line) =>
-          line.trim().startsWith("OPENWHISPR_LOG_LEVEL=")
-        );
-        const logLevelLine = `OPENWHISPR_LOG_LEVEL=${logLevel}`;
+        const logLevelIndex = lines.findIndex((line) => line.trim().startsWith("SAMMA_LOG_LEVEL="));
+        const logLevelLine = `SAMMA_LOG_LEVEL=${logLevel}`;
         if (logLevelIndex !== -1) {
           lines[logLevelIndex] = logLevelLine;
         } else {
@@ -537,7 +535,7 @@ class EnvironmentManager {
         const tmpPath = `${envPath}.tmp`;
         await fsPromises.writeFile(tmpPath, lines.join("\n"), "utf8");
         await fsPromises.rename(tmpPath, envPath);
-        process.env.OPENWHISPR_LOG_LEVEL = logLevel;
+        process.env.SAMMA_LOG_LEVEL = logLevel;
       });
     return envWriteQueue;
   }
@@ -545,10 +543,10 @@ class EnvironmentManager {
   // Off keeps the app on its bundled model catalog: no cached update, no network check.
   saveModelRegistryUpdates(enabled) {
     if (enabled) {
-      delete process.env.OPENWHISPR_MODEL_REGISTRY_MODE;
-      return this.removeKeyFromEnvFile("OPENWHISPR_MODEL_REGISTRY_MODE");
+      delete process.env.SAMMA_MODEL_REGISTRY_MODE;
+      return this.removeKeyFromEnvFile("SAMMA_MODEL_REGISTRY_MODE");
     }
-    process.env.OPENWHISPR_MODEL_REGISTRY_MODE = "bundled";
+    process.env.SAMMA_MODEL_REGISTRY_MODE = "bundled";
     return this._writeEnvFileAtomic(path.join(app.getPath("userData"), ".env"));
   }
 

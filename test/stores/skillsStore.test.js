@@ -29,7 +29,7 @@ async function loadStore(t, electronAPI) {
       },
     },
   });
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-skills-store-test-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-skills-store-test-" });
   const store = await vite.ssrLoadModule("/stores/skillsStore.ts");
   return { store, windowListeners };
 }

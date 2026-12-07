@@ -60,7 +60,7 @@ export function canUseMeetingRecoveryCloud(): boolean {
     !policy.localOnly &&
     navigator.onLine !== false &&
     isAudioFeatureAllowed(policy, "meeting") &&
-    isModeAllowedByPolicy(policy, "transcription", "openwhispr") &&
+    isModeAllowedByPolicy(policy, "transcription", "samma") &&
     !getManagedTranscriptionResolution("realtime")
   );
 }

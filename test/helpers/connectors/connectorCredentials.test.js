@@ -22,7 +22,7 @@ async function setup(initialAccount = "acct-a") {
     load(),
     loadStore(),
   ]);
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-connector-credentials-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "samma-connector-credentials-"));
   let accountId = initialAccount;
   const credentials = createConnectorCredentials({
     store: createCredentialStore({ dir, secretCrypto: fakeCrypto, logger: silentLogger }),
@@ -33,7 +33,7 @@ async function setup(initialAccount = "acct-a") {
 
 const code = (expected) => (error) => error.code === expected;
 
-test("each OpenWhispr account has its own login slot", async () => {
+test("each Samma account has its own login slot", async () => {
   const { credentials, dir } = await setup();
 
   credentials.replace("acct-a", "slack", { accessToken: "a" }, 0);

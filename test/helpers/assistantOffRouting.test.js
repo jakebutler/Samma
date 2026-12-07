@@ -4,7 +4,7 @@ const { loadAudioManager } = require("./harness/audioManager");
 
 // Onboarding's "assistant off" writes the agent scope as this device with no model
 // and turns the agent off (localSetupSettings.ts). For a signed-in user that must
-// never route the wake word or the voice-assistant key to OpenWhispr Cloud.
+// never route the wake word or the voice-assistant key to Samma Cloud.
 const ASSISTANT_OFF = {
   isSignedIn: true,
   useCleanupModel: false,
@@ -12,7 +12,7 @@ const ASSISTANT_OFF = {
   dictationAgentMode: "local",
   dictationAgentProvider: "",
   dictationAgentModel: "",
-  dictationAgentCloudMode: "openwhispr",
+  dictationAgentCloudMode: "samma",
   dictationAgentRemoteUrl: "",
   enterpriseSetupMode: "personal",
   preferredLanguage: "en",
@@ -36,7 +36,7 @@ test("the switched-off agent scope is neither Cloud nor reachable", async () => 
 
 async function loadRoute(t) {
   const { vite } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-assistant-off-routing-test-",
+    cachePrefix: "samma-assistant-off-routing-test-",
     settingsKey: KEY,
     settings: ASSISTANT_OFF,
     mockModules: {

@@ -4,11 +4,11 @@ const { createRendererServer, installBrowserGlobals } = require("../lib/renderer
 
 const good = {
   useLocalWhisper: false,
-  cloudTranscriptionMode: "openwhispr",
+  cloudTranscriptionMode: "samma",
   isSignedIn: true,
   useCleanupModel: true,
-  cleanupMode: "openwhispr",
-  cleanupCloudMode: "openwhispr",
+  cleanupMode: "samma",
+  cleanupCloudMode: "samma",
   customPrompts: { cleanup: "Keep product names exactly." },
   customDictionary: ["Orukeet"],
   uiLanguage: "en",
@@ -48,7 +48,7 @@ test("combined cleanup options honor every eligibility guard and use the actual 
   const manager = createManager();
   useSettingsStore.setState(good);
   const untoned = {
-    agentName: "OpenWhispr",
+    agentName: "Samma",
     customDictionary: ["Orukeet"],
     customPrompt: good.customPrompts.cleanup,
     language: "en",
@@ -72,7 +72,7 @@ test("combined cleanup options honor every eligibility guard and use the actual 
   assert.deepEqual(
     manager.getPipelineCleanupOptions(useSettingsStore.getState(), { appCategory: "email" }),
     {
-      agentName: "OpenWhispr",
+      agentName: "Samma",
       customDictionary: ["Orukeet"],
       customPrompt: undefined,
       tone: "excited",
@@ -117,7 +117,7 @@ test("combined cleanup options honor every eligibility guard and use the actual 
   const policy = {
     version: 1,
     llm: { allowedModes: ["local"], allowedByokProviders: [], allowedEnterpriseProviders: [] },
-    transcription: { allowedModes: ["openwhispr", "local"], allowedByokProviders: [] },
+    transcription: { allowedModes: ["samma", "local"], allowedByokProviders: [] },
     features: { agentEnabled: true, webSearchEnabled: true },
     sharing: { externalLinkSharing: "allowed" },
     dataRetention: {
@@ -349,7 +349,7 @@ test("combined cleanup options carry shared words in sharedDictionary only when 
     sharedDictionaryHints: { space: ["Kube"], workspace: ["orukeet", "Acme"] },
   });
   assert.deepEqual(manager.getPipelineCleanupOptions(useSettingsStore.getState()), {
-    agentName: "OpenWhispr",
+    agentName: "Samma",
     customDictionary: ["Orukeet"],
     sharedDictionary: ["Kube", "Acme"],
     customPrompt: good.customPrompts.cleanup,
@@ -362,7 +362,7 @@ test("combined cleanup options carry shared words in sharedDictionary only when 
   assert.equal(
     JSON.stringify(personalOnly),
     JSON.stringify({
-      agentName: "OpenWhispr",
+      agentName: "Samma",
       customDictionary: ["Orukeet"],
       customPrompt: good.customPrompts.cleanup,
       language: "en",

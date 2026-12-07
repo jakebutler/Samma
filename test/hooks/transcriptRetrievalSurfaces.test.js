@@ -88,10 +88,10 @@ for (const surface of ["note chat", "agent window"]) {
       usePolicyStore.setState({ status: "unmanaged", policy: null });
       useSettingsStore.setState({
         isSignedIn: true,
-        chatAgentMode: provider === "cloud" ? "openwhispr" : "providers",
+        chatAgentMode: provider === "cloud" ? "samma" : "providers",
         chatAgentProvider: "openai",
         chatAgentModel: "gpt-5-mini",
-        dictationAgentMode: provider === "cloud" ? "openwhispr" : "providers",
+        dictationAgentMode: provider === "cloud" ? "samma" : "providers",
         dictationAgentProvider: "openai",
         dictationAgentModel: "gpt-5-mini",
       });
@@ -257,7 +257,7 @@ for (const boundary of ["grounding", "tool"]) {
     const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
     const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
     usePolicyStore.setState({ status: "unmanaged", policy: null });
-    useSettingsStore.setState({ isSignedIn: true, chatAgentMode: "openwhispr" });
+    useSettingsStore.setState({ isSignedIn: true, chatAgentMode: "samma" });
     reasoning = (await vite.ssrLoadModule("/services/ReasoningService.ts")).default;
     t.mock.method(reasoning, "processTextStreamingCloud", (_messages, config) =>
       (async function* () {
@@ -380,7 +380,7 @@ test("the note chat sends a transcript whole when it fits the model, else a prev
     chatAgentModel: model,
   });
   const whole = { whole: true, preview: false, rule: false };
-  assert.deepEqual(await ask({ chatAgentMode: "openwhispr" }), whole, "OpenWhispr Cloud");
+  assert.deepEqual(await ask({ chatAgentMode: "samma" }), whole, "Samma Cloud");
   assert.deepEqual(
     await ask({
       chatAgentMode: "providers",
@@ -423,7 +423,7 @@ test("the note chat sends a transcript whole when it fits the model, else a prev
     "a CJK transcript is budgeted by tokens, not characters"
   );
   assert.deepEqual(
-    await ask({ chatAgentMode: "openwhispr" }),
+    await ask({ chatAgentMode: "samma" }),
     whole,
     "hosted still takes it whole"
   );

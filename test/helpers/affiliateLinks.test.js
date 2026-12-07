@@ -23,19 +23,19 @@ Module._load = function (request, parent, isMain) {
 };
 const links = require("../../src/helpers/affiliateLinks");
 Module._load = original;
-const domain = "open-whispr-affiliate-sandbox.dub.link";
+const domain = "samma-affiliate-sandbox.dub.link";
 const link = `https://${domain}/creator`;
-const arrival = `openwhispr://affiliate?link=${encodeURIComponent(link)}`;
+const arrival = `samma://affiliate?link=${encodeURIComponent(link)}`;
 test.beforeEach((t) => {
   directory = fs.mkdtempSync(path.join(os.tmpdir(), "affiliate-links-"));
   state = { token: null, generation: 0 };
   accountId = null;
-  process.env.OPENWHISPR_AFFILIATE_ENABLED = "true";
-  process.env.OPENWHISPR_AFFILIATE_DOMAIN = domain;
+  process.env.SAMMA_AFFILIATE_ENABLED = "true";
+  process.env.SAMMA_AFFILIATE_DOMAIN = domain;
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
 });
 test("only exact configured creator and protocol hosts are accepted", () => {
-  assert.ok(links.parseArrival(arrival, "openwhispr", domain));
+  assert.ok(links.parseArrival(arrival, "samma", domain));
   for (const value of [
     link.replace(domain, `${domain}.evil.test`),
     link.replace("https:", "http:"),
@@ -46,12 +46,12 @@ test("only exact configured creator and protocol hosts are accepted", () => {
   for (const value of [
     arrival.replace("affiliate?", "auth?"),
     arrival.replace("affiliate?", "user@affiliate?"),
-    arrival.replace("openwhispr:", "other:"),
+    arrival.replace("samma:", "other:"),
   ])
-    assert.equal(links.parseArrival(value, "openwhispr", domain), null);
+    assert.equal(links.parseArrival(value, "samma", domain), null);
 });
 test("an install candidate binds once to signup and does not follow an account switch", () => {
-  assert.equal(links.capture(arrival, "openwhispr"), true);
+  assert.equal(links.capture(arrival, "samma"), true);
   state = { token: "a", generation: 1 };
   accountId = "a";
   assert.equal(links.candidateForCurrentAccount().link, link);
@@ -62,7 +62,7 @@ test("an install candidate binds once to signup and does not follow an account s
 });
 test("a candidate captured under an unresolved credential cannot bind to another login", () => {
   state = { token: "a", generation: 1 };
-  links.capture(arrival, "openwhispr");
+  links.capture(arrival, "samma");
   state = { token: "b", generation: 2 };
   accountId = "b";
   assert.equal(links.candidateForCurrentAccount(), null);
@@ -81,14 +81,14 @@ test("new links entered after a validated signed-out session survive signing in"
 test("a new protocol link after session rejection is an unbound guest candidate", () => {
   state = { token: "expired", generation: 20 };
   links.setAccountScope(null, 20);
-  links.capture(arrival, "openwhispr");
+  links.capture(arrival, "samma");
   state = { token: "renewed", generation: 21 };
   accountId = "a";
   assert.equal(links.candidateForCurrentAccount().link, link);
 });
 test("a signed-out verdict does not release an earlier unresolved candidate", () => {
   state = { token: "expired", generation: 30 };
-  links.capture(arrival, "openwhispr");
+  links.capture(arrival, "samma");
   links.setAccountScope(null, 30);
   state = { token: "other", generation: 31 };
   accountId = "b";
@@ -102,13 +102,13 @@ test("partial edits persist, stale writes fail, and a saved creator cannot be re
   assert.throws(() => links.saveCandidate({ link, generation: 0 }), /AUTH_CONTEXT_CHANGED/);
   links.saveCandidate({ link, clickId: "click", saved: true, generation: 1 });
   links.saveCandidate({ link: `https://${domain}/other`, generation: 1 });
-  links.capture(`openwhispr://affiliate?dub_id=second`, "openwhispr");
+  links.capture(`samma://affiliate?dub_id=second`, "samma");
   assert.equal(links.candidateForCurrentAccount().clickId, "click");
 });
 test("a queued candidate save cannot overwrite a newer native arrival", () => {
-  links.capture(arrival, "openwhispr");
+  links.capture(arrival, "samma");
   const expectedCandidate = links.candidateForCurrentAccount();
-  links.capture("openwhispr://affiliate?dub_id=new-click", "openwhispr");
+  links.capture("samma://affiliate?dub_id=new-click", "samma");
   assert.throws(
     () =>
       links.saveCandidate({
@@ -125,7 +125,7 @@ test("a queued candidate save cannot overwrite a newer native arrival", () => {
   assert.equal(links.candidateForCurrentAccount().saved, true);
 });
 test("candidate comparison includes the resolved click and saved state", () => {
-  links.capture(arrival, "openwhispr");
+  links.capture(arrival, "samma");
   const expectedCandidate = links.candidateForCurrentAccount();
   links.saveCandidate({ ...expectedCandidate, clickId: "new-click", generation: 0 });
   assert.throws(

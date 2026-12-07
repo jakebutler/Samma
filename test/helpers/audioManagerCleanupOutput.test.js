@@ -12,7 +12,7 @@ test("invalid completed cleanup keeps raw text across dictation routes", async (
   Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
   t.after(() => delete navigator.onLine);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-audio-cleanup-output-",
+    cachePrefix: "samma-audio-cleanup-output-",
     mockModules: {
       "/utils/logger":
         "export default { debug() {}, info() {}, warn() {}, error() {}, logReasoning() {} };",
@@ -28,8 +28,8 @@ test("invalid completed cleanup keeps raw text across dictation routes", async (
   useSettingsStore.setState({
     isSignedIn: true,
     useCleanupModel: true,
-    cleanupMode: "openwhispr",
-    cleanupCloudMode: "openwhispr",
+    cleanupMode: "samma",
+    cleanupCloudMode: "samma",
     useDictationAgent: false,
     customPrompts: { cleanup: "" },
     preferredLanguage: "en",
@@ -67,7 +67,7 @@ test("invalid completed cleanup keeps raw text across dictation routes", async (
           const manager = createManager();
           let result;
           if (route === "batch") {
-            result = await manager.processWithOpenWhisprCloud(new Blob(["synthetic audio"]));
+            result = await manager.processWithSammaCloud(new Blob(["synthetic audio"]));
             result = { ...result, ...manager._takePendingResultExtras() };
             assert.equal(result.rawText, RAW);
           } else if (route === "streaming" || route === "byok-streaming") {
@@ -83,7 +83,7 @@ test("invalid completed cleanup keeps raw text across dictation routes", async (
                 awaitsFinalTranscript: true,
                 stop: async () => ({ success: true }),
               }),
-              getStreamingProviderName: () => "openwhispr",
+              getStreamingProviderName: () => "samma",
               shouldUseStreaming: () => false,
               onTranscriptionComplete: (value) => {
                 result = value;
@@ -232,7 +232,7 @@ test("invalid completed cleanup keeps raw text across dictation routes", async (
         // Prompt Studio runs the selected model with the edited cleanup prompt and
         // the same language context as dictation.
         const { preferredLanguage, chineseScriptPreference } = useSettingsStore.getState();
-        const preview = await service.processText(mixed, "claude-opus-5-5", "OpenWhispr", {
+        const preview = await service.processText(mixed, "claude-opus-5-5", "Samma", {
           inferenceScope: "dictationCleanup",
           ...getCleanupLanguageContext(preferredLanguage, chineseScriptPreference),
         });
@@ -248,7 +248,7 @@ test("invalid completed cleanup keeps raw text across dictation routes", async (
         chineseScriptPreference: "simplified",
         customPrompts: { cleanup: "" },
       });
-      useSettingsStore.setState({ cleanupMode: "openwhispr", cleanupCloudMode: "openwhispr" });
+      useSettingsStore.setState({ cleanupMode: "samma", cleanupCloudMode: "samma" });
       window.electronAPI.cloudTranscribe = async () => ({ success: true, text: raw });
       for (const accepted of [true, false, undefined]) {
         let options;
@@ -257,7 +257,7 @@ test("invalid completed cleanup keeps raw text across dictation routes", async (
           return { success: true, text: accepted ? clean : raw, cleanupApplied: accepted };
         };
         const expected = accepted ? clean : "这是繁体中文软件";
-        const result = await manager.processWithOpenWhisprCloud(new Blob(["audio"]));
+        const result = await manager.processWithSammaCloud(new Blob(["audio"]));
         assert.equal(result.text, expected);
         assert.equal(result.rawText, raw);
         assert.equal(options.cleanupScript, "simplified");
@@ -271,7 +271,7 @@ test("invalid completed cleanup keeps raw text across dictation routes", async (
         cleanupApplied: true,
       });
       assert.equal(
-        (await manager.processWithOpenWhisprCloud(new Blob(["audio"]))).text,
+        (await manager.processWithSammaCloud(new Blob(["audio"]))).text,
         "这是繁体中文软件"
       );
       window.electronAPI.cloudReason = async () => ({
@@ -280,7 +280,7 @@ test("invalid completed cleanup keeps raw text across dictation routes", async (
         cleanupApplied: true,
       });
       assert.equal(
-        (await manager.processWithOpenWhisprCloud(new Blob(["audio"]))).text,
+        (await manager.processWithSammaCloud(new Blob(["audio"]))).text,
         "这是繁体中文软件"
       );
       useSettingsStore.setState({ useCleanupModel: false });

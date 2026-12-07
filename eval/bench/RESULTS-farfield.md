@@ -1,7 +1,7 @@
 # Round 4 — far-field benchmark (DiPCo S01/S07/S08) + TagSpeech-AMI feasibility
 
 Question this round answers: do the headset-corpus engine rankings survive
-contact with far-field audio? Gransper's system-audio tap lives in that regime.
+contact with far-field audio? Samma's system-audio tap lives in that regime.
 Audio: DiPCo U01 array channel 1 (single distant mic), 3 sessions (47.4, 26.3,
 15.8 min). Engines: parakeet (unified-en-0.6b int8, 30s chunks), whisper.cpp
 ggml-medium, moonshine base v2 quant, all sharing the sherpa diarizer. Scoring

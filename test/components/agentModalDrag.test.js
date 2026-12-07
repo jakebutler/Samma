@@ -11,7 +11,7 @@ for (const surface of ["header", "pill", "modal pill"]) {
     const drags = [];
     dom.electronAPI = { agentWindowSetDragging: (active) => drags.push(active) };
     const vite = await createRendererServer(t, {
-      cachePrefix: "openwhispr-agent-modal-drag-",
+      cachePrefix: "samma-agent-modal-drag-",
       // The chat switcher's workspace scope plays no part in dragging, and its stores would load
       // the translations this test's labels are looked up without.
       mockModules: {

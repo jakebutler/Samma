@@ -22,7 +22,7 @@ try {
 }
 
 test("a note title ending in transcript keeps both mirrored files", (t) => {
-  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-markdown-mirror-"));
+  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "samma-markdown-mirror-"));
   t.after(() => fs.rmSync(basePath, { recursive: true, force: true }));
 
   const note = {
@@ -49,7 +49,7 @@ test("a note title ending in transcript keeps both mirrored files", (t) => {
 });
 
 test("folder names cannot escape the configured mirror directory", (t) => {
-  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-markdown-mirror-"));
+  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "samma-markdown-mirror-"));
   t.after(() => fs.rmSync(basePath, { recursive: true, force: true }));
 
   markdownMirror.init(basePath);
@@ -64,7 +64,7 @@ test("folder names cannot escape the configured mirror directory", (t) => {
 });
 
 test("unsafe folder names do not collide with portable folder names", (t) => {
-  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-markdown-mirror-"));
+  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "samma-markdown-mirror-"));
   t.after(() => fs.rmSync(basePath, { recursive: true, force: true }));
 
   markdownMirror.init(basePath);
@@ -86,7 +86,7 @@ test("unsafe folder names do not collide with portable folder names", (t) => {
 });
 
 test("encoded folder keys cannot collide with logical folder names", (t) => {
-  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-markdown-mirror-"));
+  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "samma-markdown-mirror-"));
   t.after(() => fs.rmSync(basePath, { recursive: true, force: true }));
 
   markdownMirror.init(basePath);
@@ -101,8 +101,8 @@ test("encoded folder keys cannot collide with logical folder names", (t) => {
 });
 
 test("writes reject a symlinked folder that resolves outside the mirror", (t) => {
-  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-markdown-mirror-"));
-  const outsidePath = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-markdown-outside-"));
+  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "samma-markdown-mirror-"));
+  const outsidePath = fs.mkdtempSync(path.join(os.tmpdir(), "samma-markdown-outside-"));
   t.after(() => fs.rmSync(basePath, { recursive: true, force: true }));
   t.after(() => fs.rmSync(outsidePath, { recursive: true, force: true }));
   fs.symlinkSync(outsidePath, path.join(basePath, "linked"), "dir");
@@ -115,8 +115,8 @@ test("writes reject a symlinked folder that resolves outside the mirror", (t) =>
 });
 
 test("writes reject a symlinked note file without changing its target", (t) => {
-  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-markdown-mirror-"));
-  const outsidePath = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-markdown-outside-"));
+  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "samma-markdown-mirror-"));
+  const outsidePath = fs.mkdtempSync(path.join(os.tmpdir(), "samma-markdown-outside-"));
   t.after(() => fs.rmSync(basePath, { recursive: true, force: true }));
   t.after(() => fs.rmSync(outsidePath, { recursive: true, force: true }));
   const outsideFile = path.join(outsidePath, "outside.md");
@@ -132,7 +132,7 @@ test("writes reject a symlinked note file without changing its target", (t) => {
 });
 
 test("Windows-reserved and trailing-character folder names use distinct portable keys", (t) => {
-  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-markdown-mirror-"));
+  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "samma-markdown-mirror-"));
   t.after(() => fs.rmSync(basePath, { recursive: true, force: true }));
   const folderNames = ["CON", "NUL.txt", "CONIN$", "folder.", "folder "];
 
@@ -161,7 +161,7 @@ test("Windows-reserved and trailing-character folder names use distinct portable
 });
 
 test("portable folders still support the normal ensure, move, and delete journey", (t) => {
-  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-markdown-mirror-"));
+  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "samma-markdown-mirror-"));
   t.after(() => fs.rmSync(basePath, { recursive: true, force: true }));
 
   markdownMirror.init(basePath);
@@ -180,7 +180,7 @@ test("portable folders still support the normal ensure, move, and delete journey
 });
 
 test("renaming a mirrored note cleans up both stale files and reveals the note", (t) => {
-  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-markdown-mirror-"));
+  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "samma-markdown-mirror-"));
   t.after(() => fs.rmSync(basePath, { recursive: true, force: true }));
 
   const note = {
@@ -227,7 +227,7 @@ function uploadNote(overrides = {}) {
 }
 
 function mirrorUpload(t) {
-  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-markdown-mirror-"));
+  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "samma-markdown-mirror-"));
   t.after(() => fs.rmSync(basePath, { recursive: true, force: true }));
   markdownMirror.init(basePath);
   return {
@@ -349,7 +349,7 @@ function readFrontmatter(fileContent) {
 }
 
 test("a title with control characters keeps the frontmatter a valid single-line mapping", (t) => {
-  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-markdown-mirror-"));
+  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "samma-markdown-mirror-"));
   t.after(() => fs.rmSync(basePath, { recursive: true, force: true }));
 
   const note = {
@@ -374,7 +374,7 @@ test("a title with control characters keeps the frontmatter a valid single-line 
 });
 
 test("deleteNote removes the note's other files even when one unlink fails", (t) => {
-  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-markdown-mirror-"));
+  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "samma-markdown-mirror-"));
   t.after(() => fs.rmSync(basePath, { recursive: true, force: true }));
 
   const note = {
@@ -415,7 +415,7 @@ test("deleteNote removes the note's other files even when one unlink fails", (t)
 });
 
 test("a note file re-saved with a BOM or CRLF is still recognised as its note", (t) => {
-  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-markdown-mirror-"));
+  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "samma-markdown-mirror-"));
   t.after(() => fs.rmSync(basePath, { recursive: true, force: true }));
 
   const note = {
@@ -440,7 +440,7 @@ test("a note file re-saved with a BOM or CRLF is still recognised as its note", 
 const placement = (...segments) => ({ segments, space: segments[1] });
 
 function tempMirror(t) {
-  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-markdown-mirror-"));
+  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "samma-markdown-mirror-"));
   t.after(() => fs.rmSync(basePath, { recursive: true, force: true }));
   markdownMirror.init(basePath);
   return basePath;
@@ -559,7 +559,7 @@ test("a name too long for one path segment still gets a directory", (t) => {
 
 test("a nested level that is a link out of the mirror isn't written through", (t) => {
   const basePath = tempMirror(t);
-  const outsidePath = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-markdown-outside-"));
+  const outsidePath = fs.mkdtempSync(path.join(os.tmpdir(), "samma-markdown-outside-"));
   t.after(() => fs.rmSync(outsidePath, { recursive: true, force: true }));
   fs.mkdirSync(path.join(basePath, "Workspaces"));
   fs.symlinkSync(outsidePath, path.join(basePath, "Workspaces", "Acme"), "dir");
@@ -964,7 +964,7 @@ test(
 );
 
 function caseInsensitiveFileSystem() {
-  const probe = fs.mkdtempSync(path.join(os.tmpdir(), "OpenWhisprCaseProbe-"));
+  const probe = fs.mkdtempSync(path.join(os.tmpdir(), "SammaCaseProbe-"));
   try {
     return fs.existsSync(probe.toLowerCase()) && fs.existsSync(probe.toUpperCase());
   } finally {
@@ -1029,7 +1029,7 @@ test("a typed name that looks made safe, in any case, doesn't share a directory"
 
 test("recorded cleanup never follows a replaced ancestor directory", (t) => {
   const basePath = tempMirror(t);
-  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-cleanup-outside-"));
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "samma-cleanup-outside-"));
   t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
   for (const edited of [false, true]) {
     const note = { id: edited ? 902 : 901, title: "Plan", content: "Body" };
@@ -1058,7 +1058,7 @@ test("a cached old-layout path is not cleaned through a replaced ancestor", (t) 
   const before = "---\nid: 903\ntitle: Plan\ntype: personal\nfolder: General\n---\n\nBody";
   fs.writeFileSync(path.join(oldDir, "903-plan.md"), before);
   markdownMirror.legacyNoteIds();
-  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-old-outside-"));
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "samma-old-outside-"));
   t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
   const moved = path.join(outside, "General");
   fs.renameSync(oldDir, moved);
@@ -1453,7 +1453,7 @@ test("a save whose close fails gets the file's previous content back", (t) => {
 
 test("a dangling link at a note's path is refused even where links can be followed", (t) => {
   const basePath = tempMirror(t);
-  const outsidePath = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-markdown-outside-"));
+  const outsidePath = fs.mkdtempSync(path.join(os.tmpdir(), "samma-markdown-outside-"));
   t.after(() => fs.rmSync(outsidePath, { recursive: true, force: true }));
   const dir = path.join(basePath, "Private notes");
   fs.mkdirSync(dir);

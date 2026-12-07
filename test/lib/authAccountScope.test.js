@@ -60,8 +60,8 @@ test("a direct account replacement purges before remembering the new user", () =
 
 test("an account replacement clears the previous user's Insights sync consent", async (t) => {
   const { values, restore } = installStorage({
-    "openwhispr:accountScopeUserId": "user-a",
-    "openwhispr:accountScopeValidated": "true",
+    "samma:accountScopeUserId": "user-a",
+    "samma:accountScopeValidated": "true",
     isSignedIn: "true",
     insightsSyncEnabled: "true",
   });
@@ -79,8 +79,8 @@ test("an account replacement clears the previous user's Insights sync consent", 
 
 test("sign-out clears the previous user's Insights sync consent", async (t) => {
   const { values, restore } = installStorage({
-    "openwhispr:accountScopeUserId": "user-a",
-    "openwhispr:accountScopeValidated": "true",
+    "samma:accountScopeUserId": "user-a",
+    "samma:accountScopeValidated": "true",
     isSignedIn: "true",
     insightsSyncEnabled: "true",
   });
@@ -166,8 +166,8 @@ test("a session fetch error blocks cached account scope without authorizing purg
 
 test("a rejected purge persists the required marker even after capability disappears", async (t) => {
   const { values, restore } = installStorage({
-    "openwhispr:accountScopeUserId": "user-a",
-    "openwhispr:accountScopeValidated": "true",
+    "samma:accountScopeUserId": "user-a",
+    "samma:accountScopeValidated": "true",
     isSignedIn: "true",
     teamSpacesCapability: "true",
   });
@@ -186,13 +186,13 @@ test("a rejected purge persists the required marker even after capability disapp
     /database unavailable/
   );
 
-  assert.equal(values.get("openwhispr:accountScopePurgeRequired"), "true");
+  assert.equal(values.get("samma:accountScopePurgeRequired"), "true");
   assert.equal(accountScopeRequiresPurge(null), true);
 });
 
 test("the required marker survives clearing the legacy signed-in evidence", async (t) => {
   const { values, restore } = installStorage({
-    "openwhispr:accountScopeValidated": "true",
+    "samma:accountScopeValidated": "true",
     isSignedIn: "true",
   });
   t.after(restore);
@@ -212,13 +212,13 @@ test("the required marker survives clearing the legacy signed-in evidence", asyn
   });
 
   assert.equal(purgeCalls, 1);
-  assert.equal(values.has("openwhispr:accountScopePurgeRequired"), false);
+  assert.equal(values.has("samma:accountScopePurgeRequired"), false);
 });
 
 test("concurrent hook reconciliations share one purge and release only after verification", async (t) => {
   const { values, restore } = installStorage({
-    "openwhispr:accountScopeUserId": "user-a",
-    "openwhispr:accountScopeValidated": "true",
+    "samma:accountScopeUserId": "user-a",
+    "samma:accountScopeValidated": "true",
     isSignedIn: "true",
     teamSpacesCapability: "true",
   });
@@ -251,8 +251,8 @@ test("concurrent hook reconciliations share one purge and release only after ver
 
   assert.equal(purgeCalls, 1);
   assert.equal(values.get("isSignedIn"), "false");
-  assert.equal(values.has("openwhispr:accountScopeUserId"), false);
-  assert.equal(values.has("openwhispr:accountScopePurgeRequired"), false);
+  assert.equal(values.has("samma:accountScopeUserId"), false);
+  assert.equal(values.has("samma:accountScopePurgeRequired"), false);
   assert.equal(accountScopeRequiresPurge(null), false);
 });
 
@@ -278,8 +278,8 @@ test("failed first-upgrade verification stays non-destructive and unvalidated", 
 
   assert.equal(purgeCalls, 0);
   assert.equal(values.get("teamSpacesCapability"), "true");
-  assert.equal(values.has("openwhispr:accountScopePurgeRequired"), false);
-  assert.equal(values.has("openwhispr:accountScopeValidated"), false);
+  assert.equal(values.has("samma:accountScopePurgeRequired"), false);
+  assert.equal(values.has("samma:accountScopeValidated"), false);
 });
 
 test("account reconciliation retry backoff is bounded", () => {
@@ -340,8 +340,8 @@ test("every consumer asking for the same scope at once sends main one request", 
 
 test("a purge already required is marked again without rerunning anyone", async (t) => {
   const { values, restore } = installStorage({
-    "openwhispr:accountScopeUserId": "user-a",
-    "openwhispr:accountScopeValidated": "true",
+    "samma:accountScopeUserId": "user-a",
+    "samma:accountScopeValidated": "true",
     isSignedIn: "false",
     teamSpacesCapability: "true",
   });
@@ -368,11 +368,11 @@ test("a purge already required is marked again without rerunning anyone", async 
   for (let i = 0; i < 50; i += 1) await new Promise((resolve) => setImmediate(resolve));
   // The first mark and the reconcile starting rerun it; a mark already in place reruns nothing.
   assert.ok(passes < 5, `${passes} passes while one purge waited`);
-  assert.equal(values.get("openwhispr:accountScopePurgeRequired"), "true");
+  assert.equal(values.get("samma:accountScopePurgeRequired"), "true");
 
   releasePurge();
   for (let i = 0; i < 50; i += 1) await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(values.has("openwhispr:accountScopePurgeRequired"), false);
+  assert.equal(values.has("samma:accountScopePurgeRequired"), false);
   assert.equal(values.get("isSignedIn"), "true");
   assert.ok(passes < 10, `${passes} passes in all`);
 });

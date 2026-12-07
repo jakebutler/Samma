@@ -33,7 +33,7 @@ const SHARED_CHANNEL_PROVIDERS = ["openai-realtime", "tinfoil-realtime"];
 const SETTINGS_DEFAULTS = {
   cloudTranscriptionProvider: "openai",
   cloudTranscriptionModel: "gpt-4o-mini-transcribe",
-  cloudTranscriptionMode: "openwhispr",
+  cloudTranscriptionMode: "samma",
   cortiEnvironment: undefined,
   cortiTenant: undefined,
 };
@@ -75,7 +75,7 @@ const RESOLUTION_MATRIX = [
     "corti",
   ],
   [
-    "corti on openwhispr cloud is not corti streaming; realtime model still wins",
+    "corti on samma cloud is not corti streaming; realtime model still wins",
     { settings: settingsWith({ cloudTranscriptionProvider: "corti" }) },
     "openai-realtime",
   ],
@@ -133,7 +133,7 @@ const RESOLUTION_MATRIX = [
     "deepgram",
   ],
   [
-    "deepgram on openwhispr cloud stays on the managed path",
+    "deepgram on samma cloud stays on the managed path",
     { settings: settingsWith({ cloudTranscriptionProvider: "deepgram" }) },
     "openai-realtime",
   ],
@@ -279,15 +279,15 @@ test("options: openai-realtime sends provider explicitly and no preview (#1624)"
     providerName: "openai-realtime",
     settings: settingsWith({}),
     language: "en",
-    keyterms: ["OpenWhispr"],
+    keyterms: ["Samma"],
   });
   assert.deepEqual(options, {
     provider: "openai-realtime",
     sampleRate: 16000,
     language: "en",
-    keyterms: ["OpenWhispr"],
+    keyterms: ["Samma"],
     model: "gpt-4o-mini-transcribe",
-    mode: "openwhispr",
+    mode: "samma",
     environment: undefined,
     tenant: undefined,
   });
@@ -443,14 +443,14 @@ test("options: sarvam resolves a model left by another provider before connectin
         cloudTranscriptionMode: "byok",
         cloudTranscriptionModel,
         sarvamMode: "translate",
-        customDictionary: ["OpenWhispr"],
+        customDictionary: ["Samma"],
       }),
       language: "hi",
     });
   const stale = build("gpt-4o-mini-transcribe");
   assert.equal(stale.sarvamMode, "translate");
   assert.equal(stale.model, "saaras:v4");
-  assert.deepEqual(stale.keyterms, ["OpenWhispr"]);
+  assert.deepEqual(stale.keyterms, ["Samma"]);
   const v3 = build("saaras:v3");
   assert.equal(v3.model, "saaras:v3");
   assert.equal(v3.keyterms, undefined);

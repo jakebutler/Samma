@@ -41,7 +41,7 @@ async function mountDictionary(t) {
   installBrowserGlobals(t, { window: { location: { search: "" }, electronAPI: {} } });
   const container = installHookDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-dictionary-openrouter-notice-",
+    cachePrefix: "samma-dictionary-openrouter-notice-",
     resolveAlias: { "@": path.resolve(__dirname, "../../src") },
     noExternal: ["react-i18next"],
     mockModules: {

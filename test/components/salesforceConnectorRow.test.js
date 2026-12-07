@@ -76,7 +76,7 @@ async function renderSalesforceRow(
   });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-salesforce-connector-row-test-",
+    cachePrefix: "samma-salesforce-connector-row-test-",
     mockModules: {
       "/ui/button": `
         import React from "react";

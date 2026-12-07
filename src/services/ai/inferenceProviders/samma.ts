@@ -5,11 +5,11 @@ import { getSettings } from "../../../stores/settingsStore";
 import logger from "../../../utils/logger";
 import { toCloudDictionaryFields } from "../../../utils/snippets";
 
-export const openwhisprProvider: InferenceProvider = {
-  id: "openwhispr",
+export const sammaProvider: InferenceProvider = {
+  id: "samma",
   supportsImages: true,
   async call({ text, model, agentName, config, ctx, onManagedCleanupApplied }) {
-    logger.logReasoning("OPENWHISPR_START", {
+    logger.logReasoning("SAMMA_START", {
       model,
       agentName,
       hasScreenContext: !!config.screenContext,
@@ -50,7 +50,7 @@ export const openwhisprProvider: InferenceProvider = {
 
       if (!res?.success) {
         const err: Error & { code?: string } = new Error(
-          res?.error || "OpenWhispr cloud reasoning failed"
+          res?.error || "Samma cloud reasoning failed"
         );
         err.code = res?.code;
         throw err;
@@ -59,7 +59,7 @@ export const openwhisprProvider: InferenceProvider = {
       return res;
     });
 
-    logger.logReasoning("OPENWHISPR_SUCCESS", {
+    logger.logReasoning("SAMMA_SUCCESS", {
       model: result.model,
       provider: result.provider,
       resultLength: result.text.length,

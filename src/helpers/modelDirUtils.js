@@ -16,8 +16,8 @@ function ensureDir(dir) {
 
 function getAsciiSafeFallbackRoot() {
   const candidates = [
-    path.join(process.env.ProgramData || "C:\\ProgramData", "OpenWhispr", "cache"),
-    path.join(process.env.SystemDrive || "C:", "OpenWhispr", "cache"),
+    path.join(process.env.ProgramData || "C:\\ProgramData", "Samma", "cache"),
+    path.join(process.env.SystemDrive || "C:", "Samma", "cache"),
   ];
 
   for (const candidate of candidates) {
@@ -31,21 +31,21 @@ function getAsciiSafeFallbackRoot() {
 }
 
 function getPreferredCacheRoot(homeCache) {
-  if (process.env.OPENWHISPR_CACHE_ROOT) {
-    return process.env.OPENWHISPR_CACHE_ROOT;
+  if (process.env.SAMMA_CACHE_ROOT) {
+    return process.env.SAMMA_CACHE_ROOT;
   }
 
   if (process.platform === "win32") {
     const redirectedProfile = process.env.USERPROFILE;
     if (redirectedProfile && path.isAbsolute(redirectedProfile)) {
-      return path.join(redirectedProfile, ".cache", "openwhispr");
+      return path.join(redirectedProfile, ".cache", "samma");
     }
   }
 
   if (process.platform === "linux") {
     const xdgCacheHome = process.env.XDG_CACHE_HOME;
     if (xdgCacheHome && path.isAbsolute(xdgCacheHome)) {
-      return path.join(xdgCacheHome, "openwhispr");
+      return path.join(xdgCacheHome, "samma");
     }
   }
 
@@ -120,9 +120,19 @@ function migrateLegacyModelDirs(legacyRoot, targetRoot) {
   }
 }
 
+// Cache roots earlier releases downloaded models into, checked read-only by
+// the getModelsDirForService fallback: the pre-rename home cache, and the
+// Windows ProgramData root the upstream app used.
+function getLegacyCacheRoots(homeDir) {
+  return [
+    path.join(homeDir, ".cache", "openwhispr"),
+    path.join(process.env.ProgramData || "C:\\ProgramData", "OpenWhispr", "cache"),
+  ];
+}
+
 function getCacheRoot() {
   const homeDir = app?.getPath?.("home") || os.homedir();
-  const homeCache = path.join(homeDir, ".cache", "openwhispr");
+  const homeCache = path.join(homeDir, ".cache", "samma");
   let targetRoot = getPreferredCacheRoot(homeCache);
 
   if (process.platform === "win32" && pathHasProblematicChars(targetRoot)) {
@@ -134,7 +144,18 @@ function getCacheRoot() {
 }
 
 function getModelsDirForService(service) {
-  return path.join(getCacheRoot(), `${service}-models`);
+  const dir = path.join(getCacheRoot(), `${service}-models`);
+  // Fallback read: a model downloaded before the rename still lives under a
+  // legacy cache root. Models are re-downloadable, so the legacy dir only
+  // needs to stay readable, not moved.
+  if (!fs.existsSync(dir)) {
+    const homeDir = app?.getPath?.("home") || os.homedir();
+    for (const legacyRoot of getLegacyCacheRoots(homeDir)) {
+      const legacyDir = path.join(legacyRoot, `${service}-models`);
+      if (fs.existsSync(legacyDir)) return legacyDir;
+    }
+  }
+  return dir;
 }
 
 // Only missing paths mean the model was removed. Permission and I/O failures

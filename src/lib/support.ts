@@ -60,7 +60,7 @@ export function githubIssueUrl({ appVersion, os }: FeedbackDiagnostics): string 
 }
 
 function emailDraft({ appVersion, os }: FeedbackDiagnostics) {
-  const subject = "OpenWhispr feedback";
+  const subject = "Samma feedback";
   const footer = [appVersion && `App version: ${appVersion}`, os && `OS: ${os}`].filter(Boolean);
   const body = footer.length ? `\n\n---\n${footer.join("\n")}` : "";
   return { subject, body };

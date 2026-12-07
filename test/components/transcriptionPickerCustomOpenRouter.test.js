@@ -53,7 +53,7 @@ const setter = (context, name) => {
 async function loadPicker(t) {
   installBrowserGlobals(t, { window: { location: { search: "" }, electronAPI: electronApi() } });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-picker-custom-openrouter-",
+    cachePrefix: "samma-picker-custom-openrouter-",
     resolveAlias: { "@": path.resolve(__dirname, "../../src") },
     mockModules: {
       "react-i18next": `export function useTranslation() { return { t(key) { return key; }, i18n: { language: "en" } }; }`,

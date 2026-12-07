@@ -13,9 +13,9 @@ function withPolicyRequestHeaders(headers, appVersion) {
   }
   return {
     ...headers,
-    "x-openwhispr-policy-version": POLICY_CAPABILITY_VERSION,
-    "x-openwhispr-version": appVersion,
-    "x-openwhispr-capabilities": CLIENT_CAPABILITIES,
+    "x-samma-policy-version": POLICY_CAPABILITY_VERSION,
+    "x-samma-version": appVersion,
+    "x-samma-capabilities": CLIENT_CAPABILITIES,
   };
 }
 

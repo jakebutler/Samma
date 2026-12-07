@@ -9,7 +9,7 @@ const { bundledRegistryData: registry } = require("../../src/models/registryData
 test("every single-key transcription provider resolves its own key for uploads", async (t) => {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-file-transcription-keys-test-",
+    cachePrefix: "samma-file-transcription-keys-test-",
     mockModules: {
       "/lib/auth": "export const withSessionRefresh = (fn) => fn();",
     },

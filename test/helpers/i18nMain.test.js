@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 
 const { normalizeUiLanguage } = require("../../src/helpers/i18nMain");
 
-// Gransper ships English-only: every UI language tag normalizes to "en",
+// Samma ships English-only: every UI language tag normalizes to "en",
 // whatever the OS reports.
 describe("normalizeUiLanguage", () => {
   it("normalizes every tag to English", () => {

@@ -7,7 +7,7 @@ const { loadAudioManager } = require("./harness/audioManager");
 // another app holding the mic in exclusive mode surfaces as NotReadableError (#1138).
 async function managerWhoseMicFails(t, error) {
   const { createManager, vite } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-mic-start-errors-test-",
+    cachePrefix: "samma-mic-start-errors-test-",
     settingsKey: "__micStartErrorsSettings",
     mockModules: { "/utils/platform": 'export const getCachedPlatform = () => "win32";' },
   });

@@ -24,7 +24,7 @@ test("cloud Fourier selection is opt-in, scoped to the account and explicit Engl
     if (previous) Object.defineProperty(globalThis, "localStorage", previous);
     else delete globalThis.localStorage;
   });
-  const settings = { cloudTranscriptionMode: "openwhispr" };
+  const settings = { cloudTranscriptionMode: "samma" };
   const use = (c = config, s = settings, l = "en-US") => selectedFourierBatch(c, s, l);
   assert.equal(use(), false);
   values.set(fourierPreferenceKey(config), "1");
@@ -53,7 +53,7 @@ test("cloud Fourier selection is opt-in, scoped to the account and explicit Engl
 
 test("an opted-in retry or chat take refreshes main's view of the offer, bounded in time", async (t) => {
   const { refreshFourierOffer } = require("../../src/helpers/fourierPilotSelection.js");
-  const values = new Map([["openwhispr:fourier-english:a", "1"]]);
+  const values = new Map([["samma:fourier-english:a", "1"]]);
   const previousStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
   Object.defineProperty(globalThis, "localStorage", {
@@ -74,7 +74,7 @@ test("an opted-in retry or chat take refreshes main's view of the offer, bounded
       else delete globalThis[name];
     }
   });
-  const settings = { cloudTranscriptionMode: "openwhispr" };
+  const settings = { cloudTranscriptionMode: "samma" };
 
   await refreshFourierOffer(settings, "a");
   assert.equal(getSttConfig.mock.callCount(), 1);

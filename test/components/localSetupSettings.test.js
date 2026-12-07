@@ -5,7 +5,7 @@ const { createRendererServer, installBrowserGlobals } = require("../lib/renderer
 const table = require("../../src/models/localSetupTable.json");
 
 // Josh's must-have: a switched-off, unavailable or policy-hidden feature ends up
-// off, on this device with no model — never on OpenWhispr Cloud, even for a
+// off, on this device with no model — never on Samma Cloud, even for a
 // signed-in user and after a restart.
 
 const mac = (o) => ({
@@ -28,9 +28,9 @@ const NO_AGENT_POLICY = {
   appVersion: "1.0.0",
   policy: {
     version: 1,
-    transcription: { allowedModes: ["openwhispr", "local"], allowedByokProviders: [] },
+    transcription: { allowedModes: ["samma", "local"], allowedByokProviders: [] },
     llm: {
-      allowedModes: ["openwhispr", "local"],
+      allowedModes: ["samma", "local"],
       allowedByokProviders: [],
       allowedEnterpriseProviders: [],
     },
@@ -64,7 +64,7 @@ async function loadStore(vite) {
 async function setup(t) {
   const { storage } = installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-local-setup-settings-test-",
+    cachePrefix: "samma-local-setup-settings-test-",
   });
   const store = await loadStore(vite);
   store.useSettingsStore.getState().setIsSignedIn(true);
@@ -201,7 +201,7 @@ test("restart keeps every switched-off scope local", async (t) => {
   storage.removeItem("_dictationAgentSeeded");
   // Startup's reconciles run too. The agent's name is already in the
   // dictionary, so startup has no dictionary write to make.
-  storage.setItem("customDictionary", JSON.stringify(["OpenWhispr"]));
+  storage.setItem("customDictionary", JSON.stringify(["Samma"]));
   vite.moduleGraph.invalidateAll();
   const restarted = await loadStore(vite);
   await restarted.initializeSettings();
@@ -334,7 +334,7 @@ test("a scope inheriting cleanup's local model keeps it when cleanup moves to Cl
   assert.equal(noteFormatting().model, "qwen3.5-2b-q4_k_m");
 
   // A mode switch keeps the stored model, so the local one is still there to lend.
-  store.useSettingsStore.setState({ cleanupMode: "openwhispr" });
+  store.useSettingsStore.setState({ cleanupMode: "samma" });
   assert.equal(noteFormatting().mode, "local");
   assert.equal(noteFormatting().provider, "qwen");
   assert.equal(noteFormatting().model, "qwen3.5-2b-q4_k_m");
@@ -361,7 +361,7 @@ test("note formatting left off never borrows a cleanup model from another mode",
     { mode: "local", provider: "", model: "" }
   );
 
-  store.setResolvedLLMConfig("dictationCleanup", { mode: "openwhispr", provider: "", model: "" });
+  store.setResolvedLLMConfig("dictationCleanup", { mode: "samma", provider: "", model: "" });
   assert.equal(noteFormatting().model, "");
   assert.equal(store.selectIsCloudNoteFormattingMode(store.useSettingsStore.getState()), false);
 

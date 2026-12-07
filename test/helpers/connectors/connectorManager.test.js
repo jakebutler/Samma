@@ -854,9 +854,9 @@ test("a status says whether the connector is configured; only an explicit false 
 
 test("a status keeps a github.com manage link and drops any other", async () => {
   for (const [manageUrl, kept] of [
-    ["https://github.com/apps/openwhispr/installations/new", true],
-    ["http://github.com/apps/openwhispr/installations/new", false],
-    ["https://github.com.evil.test/apps/openwhispr", false],
+    ["https://github.com/apps/samma/installations/new", true],
+    ["http://github.com/apps/samma/installations/new", false],
+    ["https://github.com.evil.test/apps/samma", false],
     ["https://evil.test/https://github.com/", false],
     ["javascript:alert(1)//https://github.com/", false],
     [42, false],
@@ -2340,7 +2340,7 @@ test("a query is refused, in order, before the connector is asked", async () => 
   fake.setBinding(null);
   assert.deepEqual(await manager.query("fake", "search", {}, ALLOWED), refused("not_connected"));
 
-  // A login filed under another OpenWhispr account must not answer for this one.
+  // A login filed under another Samma account must not answer for this one.
   fake.setBinding({ ownerAccountId: "account-b", accountId: "U1", generation: 1 });
   assert.deepEqual(await manager.query("fake", "search", {}, ALLOWED), refused("account_changed"));
 

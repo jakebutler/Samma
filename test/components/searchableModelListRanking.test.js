@@ -61,7 +61,7 @@ async function mountList(t, overrides = {}) {
   installBrowserGlobals(t);
   const container = installHookDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-model-ranking-",
+    cachePrefix: "samma-model-ranking-",
     noExternal: ["react-i18next", "@tanstack/react-virtual"],
     resolveAlias: { "@": path.resolve(__dirname, "../../src") },
     mockModules: {

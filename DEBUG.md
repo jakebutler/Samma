@@ -8,10 +8,10 @@ Enable verbose logging to diagnose issues like "no audio detected" or transcript
 
 ```bash
 # macOS
-/Applications/OpenWhispr.app/Contents/MacOS/OpenWhispr --log-level=debug
+/Applications/Samma.app/Contents/MacOS/Samma --log-level=debug
 
 # Windows
-OpenWhispr.exe --log-level=debug
+Samma.exe --log-level=debug
 ```
 
 ### Option 2: Environment File
@@ -19,14 +19,14 @@ OpenWhispr.exe --log-level=debug
 Add to your `.env` file and restart:
 
 ```
-OPENWHISPR_LOG_LEVEL=debug
+SAMMA_LOG_LEVEL=debug
 ```
 
 **Env file locations:**
 
-- macOS: `~/Library/Application Support/open-whispr/.env`
-- Windows: `%APPDATA%\open-whispr\.env`
-- Linux: `~/.config/open-whispr/.env` (`$XDG_CONFIG_HOME/open-whispr/.env` when `XDG_CONFIG_HOME` is set)
+- macOS: `~/Library/Application Support/samma/.env`
+- Windows: `%APPDATA%\samma\.env`
+- Linux: `~/.config/samma/.env` (`$XDG_CONFIG_HOME/samma/.env` when `XDG_CONFIG_HOME` is set)
 
 These are the release-build folders; development and staging builds use their own (see [Log File Locations](#log-file-locations)).
 
@@ -38,11 +38,11 @@ A `--log-level` flag (Option 1) takes precedence over the `.env` file and the to
 
 ## Log File Locations
 
-- **macOS**: `~/Library/Application Support/open-whispr/logs/debug-*.log`
-- **Windows**: `%APPDATA%\open-whispr\logs\debug-*.log`
-- **Linux**: `~/.config/open-whispr/logs/debug-*.log` (`$XDG_CONFIG_HOME/open-whispr/logs/` when `XDG_CONFIG_HOME` is set)
+- **macOS**: `~/Library/Application Support/samma/logs/debug-*.log`
+- **Windows**: `%APPDATA%\samma\logs\debug-*.log`
+- **Linux**: `~/.config/samma/logs/debug-*.log` (`$XDG_CONFIG_HOME/samma/logs/` when `XDG_CONFIG_HOME` is set)
 
-These folders are for release builds. Development and staging builds use `OpenWhispr-development` and `OpenWhispr-staging` in the same parent folder instead. The **Open Logs Folder** button (Option 3) always opens the folder for the build you are running.
+These folders are for release builds. Development and staging builds use `Samma-development` and `Samma-staging` in the same parent folder instead. The **Open Logs Folder** button (Option 3) always opens the folder for the build you are running.
 
 ## What Gets Logged
 
@@ -97,6 +97,6 @@ When reporting issues:
 
 Debug mode is off by default. To ensure it's disabled:
 
-- Turn off **Debug mode** in **Settings → System → Debug Logging** (this sets `OPENWHISPR_LOG_LEVEL=info` in `.env`)
+- Turn off **Debug mode** in **Settings → System → Debug Logging** (this sets `SAMMA_LOG_LEVEL=info` in `.env`)
 - Remove `--log-level=debug` from command
-- Remove `OPENWHISPR_LOG_LEVEL` from `.env`
+- Remove `SAMMA_LOG_LEVEL` from `.env`

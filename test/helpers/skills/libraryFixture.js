@@ -65,7 +65,7 @@ function fakeDatabase() {
 }
 
 function setup(t) {
-  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-skill-library-"));
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "samma-skill-library-"));
   t.after(() => fs.rmSync(userDataDir, { recursive: true, force: true }));
   const database = fakeDatabase();
   const library = new SkillLibrary({ userDataDir, database, recommendedDir: RECOMMENDED_DIR });

@@ -5,7 +5,7 @@ export function resolveStreamingFallbackTarget({
   cloudTranscriptionMode,
   isSignedIn,
 }) {
-  const isCloudMode = !useLocalWhisper && cloudTranscriptionMode === "openwhispr";
+  const isCloudMode = !useLocalWhisper && cloudTranscriptionMode === "samma";
   if (isCloudMode) return isSignedIn ? "cloud" : "skip";
   return "byok";
 }
@@ -40,9 +40,9 @@ export function isTranscriptionPolicyRefusal(error) {
   return typeof error?.code === "string" && /^(DEVICE_)?POLICY_/.test(error.code);
 }
 
-// Orukeet over OpenWhispr Cloud sessions, as opposed to a self-hosted server.
+// Orukeet over Samma Cloud sessions, as opposed to a self-hosted server.
 export function isManagedOrukeetStream({ providerName, cloudTranscriptionMode }) {
-  return providerName === "orukeet" && cloudTranscriptionMode === "openwhispr";
+  return providerName === "orukeet" && cloudTranscriptionMode === "samma";
 }
 
 // AssemblyAI with the user's own key, whose opening audio waits in the renderer.

@@ -52,7 +52,7 @@ function apiHeaders(token) {
   return {
     Accept: "application/vnd.github+json",
     Authorization: `Bearer ${token}`,
-    "User-Agent": "OpenWhispr-Downloader",
+    "User-Agent": "Samma-Downloader",
   };
 }
 

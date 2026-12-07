@@ -51,7 +51,7 @@ test("Connect runs the browser flow once and says why it failed", async (t) => {
   });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-slack-connector-row-test-",
+    cachePrefix: "samma-slack-connector-row-test-",
     mockModules: {
       "/ui/button": `
         import React from "react";
@@ -113,7 +113,7 @@ async function renderDisconnectedRow(t, { connectorConnect }) {
   });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-slack-connector-row-reconnect-test-",
+    cachePrefix: "samma-slack-connector-row-reconnect-test-",
     mockModules: {
       "/ui/button": `
         import React from "react";
@@ -210,7 +210,7 @@ async function renderConnectedRow(t, { connectorDisconnect }) {
   });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-slack-connector-row-disconnect-test-",
+    cachePrefix: "samma-slack-connector-row-disconnect-test-",
     mockModules: {
       "/ui/button": `
         import React from "react";

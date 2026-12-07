@@ -3,7 +3,7 @@ const i18next = require("i18next");
 const enTranslation = require("../locales/en/translation.json");
 const enPrompts = require("../locales/en/prompts.json");
 
-// Keep in sync with src/i18n.ts. Gransper ships English-only (hard fork;
+// Keep in sync with src/i18n.ts. Samma ships English-only (hard fork;
 // locale surface pruned in Phase 0).
 const SUPPORTED_UI_LANGUAGES = ["en"];
 

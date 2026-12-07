@@ -47,7 +47,7 @@ async function load(t, rows = [], initialKind = "action") {
   globalThis.__actionDialogToasts = toasts;
   t.after(() => delete globalThis.__actionDialogToasts);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-action-manager-",
+    cachePrefix: "samma-action-manager-",
     noExternal: ["react-i18next"],
     mockModules: {
       "react-i18next": `const t = (key) => key; export function useTranslation() { return { t }; }

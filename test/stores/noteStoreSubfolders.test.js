@@ -71,7 +71,7 @@ async function loadStore(t) {
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-note-store-subfolders-",
+    cachePrefix: "samma-note-store-subfolders-",
     mockModules: {
       "/services/SyncService.js": `export const syncService = {
         setNoteOpen() {},

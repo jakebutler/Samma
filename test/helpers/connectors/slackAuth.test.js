@@ -132,7 +132,7 @@ test("authorize without a client id fails fast with not_configured", async () =>
 test("the redirect override accepts only an https URL", async () => {
   const { slackRedirectUri, SLACK_RELAY_REDIRECT_URI } = await loadAuth();
   const preview =
-    "https://openwhispr-website-git-feat-slack-oauth-relay.vercel.app/auth/slack/callback";
+    "https://samma-website-git-feat-slack-oauth-relay.vercel.app/auth/slack/callback";
 
   assert.equal(slackRedirectUri({}), SLACK_RELAY_REDIRECT_URI);
   assert.equal(slackRedirectUri({ SLACK_OAUTH_REDIRECT_URI: preview }), preview);

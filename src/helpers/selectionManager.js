@@ -517,7 +517,7 @@ class SelectionManager {
   async _captureViaClipboard(sendCopy, expectedTarget) {
     const original = this.clipboardManager._saveClipboard();
     const beforeWrite = this.clipboardManager._readClipboardTextAll();
-    const sentinel = `__GRANSPER_SELECTION_${crypto.randomUUID()}__`;
+    const sentinel = `__SAMMA_SELECTION_${crypto.randomUUID()}__`;
     this.clipboardManager._writeClipboardTextAll(sentinel);
     const afterWrite = this.clipboardManager._readClipboardTextAll();
     const baseline = new Set(

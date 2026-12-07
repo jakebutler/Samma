@@ -19,7 +19,7 @@ test("retired groq model selections migrate to served replacements", async (t) =
 
   const { storage } = installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-retired-groq-models-test-",
+    cachePrefix: "samma-retired-groq-models-test-",
   });
 
   const load = async () => {

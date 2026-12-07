@@ -20,7 +20,7 @@ async function mountChat(t, electronAPI = {}) {
   globalThis.__agentSkillCalls = calls;
   t.after(() => delete globalThis.__agentSkillCalls);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-agent-skills-",
+    cachePrefix: "samma-agent-skills-",
     noExternal: ["react-i18next"],
     mockModules: {
       "react-i18next": SKILLS_MOCKS["react-i18next"],

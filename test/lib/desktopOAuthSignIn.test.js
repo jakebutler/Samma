@@ -10,7 +10,7 @@ test("signInWithSocial and signInWithSSO arm pending sign-in and pass desktop_st
     window: {
       location: { href: "file:///app/index.html", search: "?panel=true" },
       electronAPI: {
-        getOAuthProtocol: async () => "openwhispr-dev",
+        getOAuthProtocol: async () => "samma-dev",
         beginDesktopOAuthSignIn: async () => {
           beginCalls += 1;
           return { state: `state-${beginCalls}`, expiresAt: Date.now() + 60_000 };
@@ -35,13 +35,13 @@ test("signInWithSocial and signInWithSSO arm pending sign-in and pass desktop_st
   const socialUrl = new URL(openedUrls[0]);
   assert.equal(socialUrl.pathname, "/api/desktop-signin/google");
   const socialCallback = new URL(socialUrl.searchParams.get("callbackURL"));
-  assert.equal(socialCallback.searchParams.get("protocol"), "openwhispr-dev");
+  assert.equal(socialCallback.searchParams.get("protocol"), "samma-dev");
   assert.equal(socialCallback.searchParams.get("desktop_state"), "state-1");
 
   const ssoUrl = new URL(openedUrls[1]);
   assert.equal(ssoUrl.pathname, "/api/desktop-signin/sso");
   assert.equal(ssoUrl.searchParams.get("email"), "ada@example.com");
   const ssoCallback = new URL(ssoUrl.searchParams.get("callbackURL"));
-  assert.equal(ssoCallback.searchParams.get("protocol"), "openwhispr-dev");
+  assert.equal(ssoCallback.searchParams.get("protocol"), "samma-dev");
   assert.equal(ssoCallback.searchParams.get("desktop_state"), "state-2");
 });

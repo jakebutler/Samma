@@ -6,19 +6,19 @@ const load = () => import("../../src/config/agentDetection.ts");
 test("stripAgentAddress removes the leading cue and name, keeping the command", async () => {
   const { stripAgentAddress } = await load();
   assert.equal(
-    stripAgentAddress("Hey OpenWhispr, make this formal", "OpenWhispr"),
+    stripAgentAddress("Hey Samma, make this formal", "Samma"),
     "make this formal"
   );
   assert.equal(stripAgentAddress("Max take a note", "Max"), "take a note");
   assert.equal(stripAgentAddress("7. Jarvis, set a timer", "Jarvis"), "set a timer");
   assert.equal(
-    stripAgentAddress("That's everything. OpenWhispr, format this", "OpenWhispr"),
+    stripAgentAddress("That's everything. Samma, format this", "Samma"),
     "That's everything. format this"
   );
-  assert.equal(stripAgentAddress("make this formal", "OpenWhispr"), "make this formal");
+  assert.equal(stripAgentAddress("make this formal", "Samma"), "make this formal");
   assert.equal(
-    stripAgentAddress("OpenWhispr", "OpenWhispr"),
-    "OpenWhispr",
+    stripAgentAddress("Samma", "Samma"),
+    "Samma",
     "never returns an empty command"
   );
 });
@@ -26,14 +26,14 @@ test("stripAgentAddress removes the leading cue and name, keeping the command", 
 test("matches the name when it starts the dictation", async () => {
   const { detectAgentName } = await load();
 
-  assert.equal(detectAgentName("OpenWhispr, summarize this note", "OpenWhispr"), true);
+  assert.equal(detectAgentName("Samma, summarize this note", "Samma"), true);
   assert.equal(detectAgentName("Max take a note", "Max"), true);
 });
 
 test("matches the name after a greeting cue", async () => {
   const { detectAgentName } = await load();
 
-  assert.equal(detectAgentName("hey OpenWhispr make this formal", "OpenWhispr"), true);
+  assert.equal(detectAgentName("hey Samma make this formal", "Samma"), true);
   assert.equal(detectAgentName("okay Max stop recording", "Max"), true);
 });
 
@@ -41,7 +41,7 @@ test("matches the name opening a new sentence", async () => {
   const { detectAgentName } = await load();
 
   assert.equal(
-    detectAgentName("That's everything. OpenWhispr, format this as bullets", "OpenWhispr"),
+    detectAgentName("That's everything. Samma, format this as bullets", "Samma"),
     true
   );
 });
@@ -49,21 +49,21 @@ test("matches the name opening a new sentence", async () => {
 test("ignores mentions that are dictated content, not commands", async () => {
   const { detectAgentName } = await load();
 
-  assert.equal(detectAgentName("I showed OpenWhispr to a friend yesterday", "OpenWhispr"), false);
-  assert.equal(detectAgentName("we shipped the OpenWhispr update today", "OpenWhispr"), false);
+  assert.equal(detectAgentName("I showed Samma to a friend yesterday", "Samma"), false);
+  assert.equal(detectAgentName("we shipped the Samma update today", "Samma"), false);
   assert.equal(detectAgentName("the max value is ten", "Max"), false);
 });
 
 test("handles STT splitting or misspelling the name, with the same gating", async () => {
   const { detectAgentName } = await load();
 
-  // Split across tokens ("Open Whisper") and misheard endings still match
+  // Split across tokens ("Sam ma") and misheard endings still match
   // when addressed...
-  assert.equal(detectAgentName("hey open whisper translate this", "OpenWhispr"), true);
-  assert.equal(detectAgentName("Open Whisper, take a note", "OpenWhispr"), true);
+  assert.equal(detectAgentName("hey sam ma translate this", "Samma"), true);
+  assert.equal(detectAgentName("Sam ma, take a note", "Samma"), true);
   // ...but not as a mid-sentence mention.
   assert.equal(
-    detectAgentName("people keep calling open whisper a dictation app", "OpenWhispr"),
+    detectAgentName("people keep calling sam ma a dictation app", "Samma"),
     false
   );
 });
@@ -255,30 +255,30 @@ test("every locale's advertised wake phrase triggers detection in its language",
 });
 
 // A snippet trigger is a phrase the snippet feature owns. When it happens to
-// start with the agent name ("openwhispr review"), the wake-word scan used to
+// start with the agent name ("samma review"), the wake-word scan used to
 // read it as an address and hijack an ordinary dictation into the agent.
 test("a name inside a snippet trigger is not an address", async () => {
   const { detectAgentName } = await load();
-  const snippets = [{ trigger: "openwhispr review", replacement: "Review the PR" }];
+  const snippets = [{ trigger: "samma review", replacement: "Review the PR" }];
 
   assert.equal(
-    detectAgentName("openwhispr review this PR", "OpenWhispr", undefined, snippets),
+    detectAgentName("samma review this PR", "Samma", undefined, snippets),
     false
   );
   assert.equal(
-    detectAgentName("That's done. openwhispr review this PR", "OpenWhispr", undefined, snippets),
+    detectAgentName("That's done. samma review this PR", "Samma", undefined, snippets),
     false
   );
 });
 
 test("a real address still counts when the dictation also uses a snippet trigger", async () => {
   const { detectAgentName } = await load();
-  const snippets = [{ trigger: "openwhispr review", replacement: "Review the PR" }];
+  const snippets = [{ trigger: "samma review", replacement: "Review the PR" }];
 
   assert.equal(
     detectAgentName(
-      "Hey OpenWhispr, run openwhispr review on PR 5",
-      "OpenWhispr",
+      "Hey Samma, run samma review on PR 5",
+      "Samma",
       undefined,
       snippets
     ),
@@ -288,20 +288,20 @@ test("a real address still counts when the dictation also uses a snippet trigger
 
 test("stripAgentAddress removes the real address, not the snippet trigger", async () => {
   const { stripAgentAddress } = await load();
-  const snippets = [{ trigger: "openwhispr review", replacement: "Review the PR" }];
+  const snippets = [{ trigger: "samma review", replacement: "Review the PR" }];
 
   assert.equal(
     stripAgentAddress(
-      "openwhispr review. OpenWhispr summarize it",
-      "OpenWhispr",
+      "samma review. Samma summarize it",
+      "Samma",
       undefined,
       snippets
     ),
-    "openwhispr review. summarize it"
+    "samma review. summarize it"
   );
   assert.equal(
-    stripAgentAddress("openwhispr review this PR", "OpenWhispr", undefined, snippets),
-    "openwhispr review this PR",
+    stripAgentAddress("samma review this PR", "Samma", undefined, snippets),
+    "samma review this PR",
     "no address left once the trigger is excluded"
   );
 });
@@ -333,18 +333,18 @@ test("characterization: a decomposed trigger falls back to firing the agent", as
 });
 
 // A candidate window spans up to maxSpan tokens so STT splitting the name
-// ("open whispr") still matches. Only a window the trigger fully contains is
+// ("open samma") still matches. Only a window the trigger fully contains is
 // the trigger being spoken; one that merely clips a trigger is a real address.
 test("a trigger clipping part of a split name does not suppress the address", async () => {
   const { detectAgentName, stripAgentAddress } = await load();
-  const snippets = [{ trigger: "open", replacement: "OPEN" }];
+  const snippets = [{ trigger: "sam", replacement: "SAM" }];
 
   assert.equal(
-    detectAgentName("open whispr summarize this", "OpenWhispr", undefined, snippets),
+    detectAgentName("sam ma summarize this", "Samma", undefined, snippets),
     true
   );
   assert.equal(
-    stripAgentAddress("open whispr summarize this", "OpenWhispr", undefined, snippets),
+    stripAgentAddress("sam ma summarize this", "Samma", undefined, snippets),
     "summarize this"
   );
 });
@@ -355,19 +355,19 @@ test("a trigger clipping part of a split name does not suppress the address", as
 // command into their document. The cue wins.
 test("an explicit cue outranks a trigger the address happens to span", async () => {
   const { detectAgentName, stripAgentAddress } = await load();
-  const snippets = [{ trigger: "openwhispr review", replacement: "Review the PR" }];
+  const snippets = [{ trigger: "samma review", replacement: "Review the PR" }];
 
   assert.equal(
-    detectAgentName("Hey OpenWhispr review this PR", "OpenWhispr", undefined, snippets),
+    detectAgentName("Hey Samma review this PR", "Samma", undefined, snippets),
     true
   );
   assert.equal(
-    stripAgentAddress("Hey OpenWhispr review this PR", "OpenWhispr", undefined, snippets),
+    stripAgentAddress("Hey Samma review this PR", "Samma", undefined, snippets),
     "review this PR"
   );
   // No cue, so the trigger still wins — the reported bug stays fixed.
   assert.equal(
-    detectAgentName("openwhispr review this PR", "OpenWhispr", undefined, snippets),
+    detectAgentName("samma review this PR", "Samma", undefined, snippets),
     false
   );
 });
@@ -377,11 +377,11 @@ test("an explicit cue outranks a trigger the address happens to span", async () 
 // app is in Japanese or Chinese. The trigger exclusion has to survive it.
 test("a name inside a snippet trigger is not an address under CJK normalization", async () => {
   const { detectAgentName } = await load();
-  const snippets = [{ trigger: "openwhispr review", replacement: "Review the PR" }];
+  const snippets = [{ trigger: "samma review", replacement: "Review the PR" }];
 
   for (const language of ["ja", "zh", "zh-CN", "zh-TW"]) {
     assert.equal(
-      detectAgentName("openwhispr review this PR", "OpenWhispr", language, snippets),
+      detectAgentName("samma review this PR", "Samma", language, snippets),
       false,
       language
     );
@@ -404,26 +404,26 @@ test("CJK normalization does not invent a trigger the transcript never had", asy
 test("format-preserving wake removal chooses the closest overlapping name without consuming operands", async () => {
   const { stripAgentAddressPreservingFormatting: strip, detectAgentName } = await load();
   for (const [input, language, expected] of [
-    ["B. OpenWhispr, use B.", "en", "B. use B."],
-    ["OpenWhisp, R. Use the letter after your name.", "en", "R. Use the letter after your name."],
-    ["!. OpenWhispr, use punctuation.", "en", "!. use punctuation."],
+    ["B. Samma, use B.", "en", "B. use B."],
+    ["Samna, R. Use the letter after your name.", "en", "R. Use the letter after your name."],
+    ["!. Samma, use punctuation.", "en", "!. use punctuation."],
     [
-      "🙂.  OpenWhispr、「か\u3099」を「き」に変えて。",
+      "🙂.  Samma、「か\u3099」を「き」に変えて。",
       "ja",
       "🙂.  「か\u3099」を「き」に変えて。",
     ],
-    ["10。OpenWhispr，把旧改为新。", "zh", "10。把旧改为新。"],
+    ["10。Samma，把旧改为新。", "zh", "10。把旧改为新。"],
     [
-      "Hey Open Whisper, replace OpenWhispr with Assistant.",
+      "Hey Sam ma, replace Samma with Assistant.",
       "en",
-      "replace OpenWhispr with Assistant.",
+      "replace Samma with Assistant.",
     ],
     [
-      "Open Whisper, say this. OpenWhispr, keep this literal.",
+      "Sam ma, say this. Samma, keep this literal.",
       "en",
-      "say this. OpenWhispr, keep this literal.",
+      "say this. Samma, keep this literal.",
     ],
   ])
-    assert.equal(strip(input, "OpenWhispr", language), expected, input);
-  assert.equal(detectAgentName("「OpenWhispr、選択範囲を短くして。」", "OpenWhispr", "ja"), true);
+    assert.equal(strip(input, "Samma", language), expected, input);
+  assert.equal(detectAgentName("「Samma、選択範囲を短くして。」", "Samma", "ja"), true);
 });

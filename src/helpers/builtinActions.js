@@ -345,7 +345,7 @@ const DISCOVERY_SUPPORT_CONTEXT =
 
 // The spec's standup/1:1 report: updates by person, blockers, decisions,
 // action items, follow-ups for next time.
-const GRANSPER_STANDUP_SECTIONS = [
+const SAMMA_STANDUP_SECTIONS = [
   {
     heading: "Summary",
     instruction: "1–2 bullets on the team's overall progress and anything that needs attention.",
@@ -373,7 +373,7 @@ const GRANSPER_STANDUP_SECTIONS = [
 // The spec's sales/prospect report: what was asked, pains stated (quotes),
 // objections plus our answers, next step with its owner, and a follow-up
 // email draft ready to paste.
-const GRANSPER_SALES_SECTIONS = [
+const SAMMA_SALES_SECTIONS = [
   {
     heading: "Summary of What Was Asked",
     instruction: "What the prospect wanted to learn or decide in this call.",
@@ -773,19 +773,19 @@ export const BUILTIN_ACTIONS = [
     sections: USER_INTERVIEW_SECTIONS,
     sortOrder: 12,
   }),
-  // Gransper's typed after-action reports (build spec, section 04). The
+  // Samma's typed after-action reports (build spec, section 04). The
   // meeting-type classifier resolves a meeting note to one of these; their
   // keys are the stable ids the classifier maps to.
   builtinTemplate({
-    key: "gransperStandup",
+    key: "sammaStandup",
     name: "Standup / 1:1 report",
     description: "Updates by person, blockers, decisions, and action items",
     prompt: STAND_UP_CONTEXT,
-    sections: GRANSPER_STANDUP_SECTIONS,
+    sections: SAMMA_STANDUP_SECTIONS,
     sortOrder: 20,
   }),
   builtinTemplate({
-    key: "gransperTechReview",
+    key: "sammaTechReview",
     name: "Tech / design review report",
     description: "Proposal reviewed, decisions with rationale, concerns, and open questions",
     prompt: TECH_REVIEW_CONTEXT,
@@ -793,15 +793,15 @@ export const BUILTIN_ACTIONS = [
     sortOrder: 21,
   }),
   builtinTemplate({
-    key: "gransperSalesReport",
+    key: "sammaSalesReport",
     name: "Sales / prospect report",
     description: "What was asked, pains, objections, and the next step with its owner",
     prompt: SALES_CALL_CONTEXT,
-    sections: GRANSPER_SALES_SECTIONS,
+    sections: SAMMA_SALES_SECTIONS,
     sortOrder: 22,
   }),
   builtinTemplate({
-    key: "gransperDiscoveryReport",
+    key: "sammaDiscoveryReport",
     name: "Discovery / support report",
     description: "Who they are, pains in their words, workarounds, and logged requests",
     prompt: DISCOVERY_SUPPORT_CONTEXT,
@@ -809,6 +809,23 @@ export const BUILTIN_ACTIONS = [
     sortOrder: 23,
   }),
 ];
+
+// The Gransper releases persisted the typed-report template ids under
+// "notes.actions.builtin.gransper*" keys (in actions rows, notes'
+// enhancement_template_id values and the default-template setting). The
+// database migration in src/helpers/database.js rewrites the stored rows and
+// the startup localStorage sweep rewrites settings values; this alias keeps
+// any straggler resolving instead of disappearing.
+const LEGACY_TEMPLATE_KEY_ALIASES = {
+  "notes.actions.builtin.gransperStandup": "notes.actions.builtin.sammaStandup",
+  "notes.actions.builtin.gransperTechReview": "notes.actions.builtin.sammaTechReview",
+  "notes.actions.builtin.gransperSalesReport": "notes.actions.builtin.sammaSalesReport",
+  "notes.actions.builtin.gransperDiscoveryReport": "notes.actions.builtin.sammaDiscoveryReport",
+};
+
+export function normalizeTemplateId(templateId) {
+  return (templateId && LEGACY_TEMPLATE_KEY_ALIASES[templateId]) || templateId;
+}
 
 // A flat Detailed Notes prompt (one the user edited before templates had
 // sections) is a complete instruction set and must not be wrapped in the
@@ -818,8 +835,8 @@ export const STANDALONE_PROMPT_KEYS = new Set([DETAILED_NOTES_KEY]);
 // The typed after-action report each meeting type generates (build spec,
 // section 04). "general" has no entry: it keeps generic notes only.
 export const MEETING_TYPE_TEMPLATE_KEYS = {
-  standup_1on1: "notes.actions.builtin.gransperStandup",
-  tech_design_review: "notes.actions.builtin.gransperTechReview",
-  sales_prospect: "notes.actions.builtin.gransperSalesReport",
-  discovery_support: "notes.actions.builtin.gransperDiscoveryReport",
+  standup_1on1: "notes.actions.builtin.sammaStandup",
+  tech_design_review: "notes.actions.builtin.sammaTechReview",
+  sales_prospect: "notes.actions.builtin.sammaSalesReport",
+  discovery_support: "notes.actions.builtin.sammaDiscoveryReport",
 };

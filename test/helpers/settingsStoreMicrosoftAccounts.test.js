@@ -10,7 +10,7 @@ async function startSettings(t, { mcalGetConnectionStatus, storageListeners = []
       mcalAccounts: JSON.stringify(SAVED_ACCOUNTS),
       // Already holds the agent name, so startup writes no dictionary and
       // starts no cloud sync that would outlive the test's module server.
-      customDictionary: '["OpenWhispr"]',
+      customDictionary: '["Samma"]',
     },
     window: {
       addEventListener(type, listener) {
@@ -24,7 +24,7 @@ async function startSettings(t, { mcalGetConnectionStatus, storageListeners = []
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-settings-mcal-accounts-test-",
+    cachePrefix: "samma-settings-mcal-accounts-test-",
   });
   const { initializeSettings, useSettingsStore } = await vite.ssrLoadModule(
     "/stores/settingsStore.ts"

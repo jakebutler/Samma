@@ -76,7 +76,7 @@ async function transcribeAudio({
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       encounter: {
-        identifier: `openwhispr-${crypto.randomUUID()}`,
+        identifier: `samma-${crypto.randomUUID()}`,
         status: "completed",
         type: "consultation",
       },

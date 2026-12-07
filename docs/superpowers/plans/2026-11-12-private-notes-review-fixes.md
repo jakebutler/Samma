@@ -39,7 +39,7 @@ The user explicitly chose to keep all affected conversations, existing root hist
 
 ## Review comment coverage
 
-Both [boseq's initial review](https://github.com/OpenWhispr/openwhispr/pull/3167#pullrequestreview-5858079950) and [signed-in follow-up](https://github.com/OpenWhispr/openwhispr/pull/3167#pullrequestreview-5863500549) were checked against the implementation:
+Both [boseq's initial review](https://github.com/Samma/samma/pull/3167#pullrequestreview-5858079950) and [signed-in follow-up](https://github.com/Samma/samma/pull/3167#pullrequestreview-5863500549) were checked against the implementation:
 
 | Finding                                                      | Resolution and verification                                                                                                                                           |
 | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

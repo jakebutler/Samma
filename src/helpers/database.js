@@ -43,7 +43,7 @@ const {
 const { EMBEDDING_VERSION } = require("../constants/speakerDetection.json");
 const { app } = require("electron");
 
-// Server-enforced trigger cap (openwhispr-api); enforced here so one oversized
+// Server-enforced trigger cap (samma-api); enforced here so one oversized
 // trigger can't 400 the whole sync batch.
 const MAX_SNIPPET_TRIGGER_LENGTH = 100;
 // Skill changes are stamped to the millisecond: a pull compares them with the server's own.
@@ -1326,7 +1326,7 @@ class DatabaseManager {
       } catch (err) {
         if (!err.message.includes("duplicate column")) throw err;
       }
-      // Gransper: the meeting type a manual override set (build spec section
+      // Samma: the meeting type a manual override set (build spec section
       // 04). Null means classify from the calendar title.
       try {
         this.db.exec("ALTER TABLE notes ADD COLUMN meeting_type TEXT");
@@ -1546,7 +1546,7 @@ class DatabaseManager {
         "CREATE INDEX IF NOT EXISTS idx_connector_actions_connector ON connector_actions(connector, created_at)"
       );
       // Destination labels name channels and people in someone's workspace,
-      // so a receipt belongs to the OpenWhispr account that made it. Tables
+      // so a receipt belongs to the Samma account that made it. Tables
       // created before the column existed gain it here.
       try {
         this.db.exec("ALTER TABLE connector_actions ADD COLUMN account_id TEXT");
@@ -1602,6 +1602,30 @@ class DatabaseManager {
         LEGACY_DETAILED_NOTES.translationKey,
       ];
       this.db.transaction(() => {
+        // The pre-rename releases persisted the typed reports under
+        // "notes.actions.builtin.gransper*" keys (rows here, plus the notes
+        // whose enhancement_template_id points at them). Re-key them to the
+        // Samma keys before the unknown-key fallback below can turn them into
+        // second AI Summaries. LIKE-filtered, so it is idempotent.
+        const legacyTemplatePrefix = "notes.actions.builtin.gransper";
+        const templatePrefix = "notes.actions.builtin.samma";
+        this.db
+          .prepare(
+            `UPDATE actions SET translation_key = replace(translation_key, ?, ?), client_id = replace(client_id, ?, ?) WHERE is_builtin = 1 AND translation_key LIKE ?`
+          )
+          .run(
+            legacyTemplatePrefix,
+            templatePrefix,
+            legacyTemplatePrefix,
+            templatePrefix,
+            `${legacyTemplatePrefix}%`
+          );
+        this.db
+          .prepare(
+            `UPDATE notes SET enhancement_template_id = replace(enhancement_template_id, ?, ?) WHERE enhancement_template_id LIKE ?`
+          )
+          .run(legacyTemplatePrefix, templatePrefix, `${legacyTemplatePrefix}%`);
+
         // Older builds rename unfamiliar keys. Recover even the retired key
         // before the unknown-key fallback can turn it into a second AI Summary.
         this.db

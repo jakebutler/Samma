@@ -49,7 +49,7 @@ async function loadStore(t, electronAPI) {
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-tutorial-hotkey-stop-test-",
+    cachePrefix: "samma-tutorial-hotkey-stop-test-",
   });
   const store = await vite.ssrLoadModule("/stores/tutorialRecordingStore.ts");
   const settings = await vite.ssrLoadModule("/stores/settingsStore.ts");

@@ -87,7 +87,7 @@ async function mountPicker(t, vulkanStatus, cudaStatus = cudaPack(), gpuBackend 
     window: { location: { search: "" }, electronAPI: { getPlatform: () => "win32" } },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-gpu-failure-reason-",
+    cachePrefix: "samma-gpu-failure-reason-",
     resolveAlias: { "@": path.resolve(__dirname, "../../src") },
   });
   const container = installHookDom(t);
@@ -496,7 +496,7 @@ test("#3511: a failed Remove keeps showing the folder path even when no GPU pack
   });
   const packs = onlyCuda({ gpuInfo: OLD_NVIDIA, ...failedWith("could not launch (UNKNOWN)") });
   const picker = await mountPicker(t, noVulkan, packs.cuda);
-  const lockedDir = "C:\\Users\\test\\AppData\\Roaming\\open-whispr\\bin\\whisper-cuda";
+  const lockedDir = "C:\\Users\\test\\AppData\\Roaming\\samma\\bin\\whisper-cuda";
   globalThis.window.electronAPI.deleteCudaWhisperBinary = async () => ({
     success: false,
     error: "EBUSY: resource busy",
@@ -560,7 +560,7 @@ test("#3511: Remove disables actions while delete is in flight and prevents conc
 test("#3511: re-enabling CUDA from another tab clears a stale CUDA remove-failure notice", async (t) => {
   const packs = onlyCuda(failedWith("could not launch (UNKNOWN)"));
   const picker = await mountPicker(t, packs.vulkan, packs.cuda);
-  const lockedDir = "C:\\Users\\test\\AppData\\Roaming\\open-whispr\\bin\\whisper-cuda";
+  const lockedDir = "C:\\Users\\test\\AppData\\Roaming\\samma\\bin\\whisper-cuda";
   globalThis.window.electronAPI.deleteCudaWhisperBinary = async () => ({
     success: false,
     error: "EBUSY: resource busy",

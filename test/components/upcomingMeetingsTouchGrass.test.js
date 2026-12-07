@@ -13,7 +13,7 @@ async function mountUpcomingMeetings(t) {
   installBrowserGlobals(t);
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-touch-grass-test-",
+    cachePrefix: "samma-touch-grass-test-",
     mockModules: {
       "/hooks/useSystemAudioPermission": `export const useSystemAudioPermission = () => ({ granted: true });`,
       "/TouchGrass": `export default function TouchGrass() { return null; }`,

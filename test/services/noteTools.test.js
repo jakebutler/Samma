@@ -36,7 +36,7 @@ test.beforeEach(async () => {
     request: {
       url: "https://auth.test/get-session",
       headers: { Authorization: "Bearer test-token" },
-      openWhisprAuthGeneration: 1,
+      sammaAuthGeneration: 1,
     },
   });
   assert.equal(auth.commitValidatedAuthContext(1, "account-a"), true);
@@ -126,7 +126,7 @@ test("an unbound Private container uses the local library with its container sco
 async function registryCreateNote(t, { activeWorkspaceId, scopeSpaceIds }) {
   const { createRendererServer } = require("../lib/rendererTestHarness");
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-create-note-registry-",
+    cachePrefix: "samma-create-note-registry-",
     mockModules: {
       "/SyncService.js": "export const syncService = { debouncedPush() {} };",
       "/stores/workspaceStore": `export const readActiveWorkspaceId = () => ${JSON.stringify(

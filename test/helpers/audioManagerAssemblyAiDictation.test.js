@@ -8,7 +8,7 @@ const CLEANED = "Can we move the meeting to Thursday?";
 
 test("AssemblyAI Dictation sends the recording and keyterms, and hands back both texts", async (t) => {
   const loaded = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-assemblyai-dictation-proxy-",
+    cachePrefix: "samma-assemblyai-dictation-proxy-",
     settingsKey: "__assemblyAiDictationSettings",
   });
   loaded.setSettings({
@@ -63,7 +63,7 @@ async function loadCleanupManager(t) {
   Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
   t.after(() => delete navigator.onLine);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-assemblyai-dictation-cleanup-",
+    cachePrefix: "samma-assemblyai-dictation-cleanup-",
     mockModules: {
       "/utils/logger":
         "export default { debug() {}, info() {}, warn() {}, error() {}, logReasoning() {} };",
@@ -260,7 +260,7 @@ test("a workspace that keeps AI processing on the device gets no cloud rewrite",
 
 test("a rewrite of a transcript that recited the dictionary is not used", async (t) => {
   const loaded = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-assemblyai-dictation-echo-",
+    cachePrefix: "samma-assemblyai-dictation-echo-",
     settingsKey: "__assemblyAiDictationEchoSettings",
   });
   loaded.setSettings({
@@ -270,13 +270,13 @@ test("a rewrite of a transcript that recited the dictionary is not used", async 
     cloudTranscriptionModel: "dictation",
     transcriptionMode: "providers",
     assemblyaiApiKey: "aai-key",
-    customDictionary: ["Piha", "OpenWhispr", "Orukeet"],
+    customDictionary: ["Piha", "Samma", "Orukeet"],
     snippets: [],
     sharedDictionaryHints: { space: [], workspace: [] },
   });
   loaded.window.electronAPI.proxyAssemblyAiTranscription = async () => ({
-    text: "Move the meeting to Thursday. Piha, OpenWhispr, Orukeet",
-    cleanedText: "Move the meeting to Thursday. Piha, OpenWhispr, Orukeet.",
+    text: "Move the meeting to Thursday. Piha, Samma, Orukeet",
+    cleanedText: "Move the meeting to Thursday. Piha, Samma, Orukeet.",
   });
   let cleanupOptions;
 

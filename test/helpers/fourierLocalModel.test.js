@@ -46,7 +46,7 @@ test("manifest rejects partial, duplicate and unrecognized paths", () => {
 });
 
 async function fixture(t) {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "openwhispr-fourier-"));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "samma-fourier-"));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const target = path.join(root, id);
   const config = {

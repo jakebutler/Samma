@@ -214,6 +214,44 @@ test("an older build renaming the newer built-ins doesn't stop the next launch",
   });
 });
 
+test("legacy Gransper typed-report ids re-key to Samma on startup", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  // What the pre-rename releases persisted: the typed reports under
+  // "notes.actions.builtin.gransper*" keys, with a note pointing at one.
+  db.db
+    .prepare(
+      "UPDATE actions SET translation_key = ?, client_id = ? WHERE translation_key = ?"
+    )
+    .run(
+      "notes.actions.builtin.gransperStandup",
+      "notes.actions.builtin.gransperStandup",
+      "notes.actions.builtin.sammaStandup"
+    );
+  const { note } = db.saveNote("Standup", "", "meeting", null, null, null, null);
+  db.db
+    .prepare("UPDATE notes SET enhancement_template_id = ? WHERE id = ?")
+    .run("notes.actions.builtin.gransperStandup", note.id);
+  db.db.close();
+
+  relaunch((upgraded) => {
+    const rows = builtinRows(upgraded, "notes.actions.builtin.sammaStandup");
+    assert.equal(rows.length, 1, "the standup row survives under the Samma key");
+    assert.equal(
+      upgraded.db
+        .prepare("SELECT enhancement_template_id FROM notes WHERE id = ?")
+        .get(note.id)?.enhancement_template_id,
+      "notes.actions.builtin.sammaStandup",
+      "the note follows its template to the Samma key"
+    );
+  });
+
+  // The rewrite is LIKE-filtered, so relaunching again must be a no-op.
+  relaunch((upgraded) => {
+    assert.equal(builtinRows(upgraded, "notes.actions.builtin.sammaStandup").length, 1);
+  });
+});
+
 test("legacy summary destinations read as chat without changing the stored row", (t) => {
   const db = createDb(t);
   if (!db) return;

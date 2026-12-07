@@ -54,7 +54,7 @@ async function mountLiveTranscript(t, initialProps = {}) {
   });
   const container = installHookDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-live-transcript-hold-test-",
+    cachePrefix: "samma-live-transcript-hold-test-",
   });
   const { useLiveTranscriptPanel } = await vite.ssrLoadModule("/hooks/useLiveTranscriptPanel.js");
   let props = {

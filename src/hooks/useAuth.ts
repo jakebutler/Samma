@@ -3,7 +3,7 @@ import { usePolicyStore } from "../stores/policyStore";
 import type { OfflineAccountProfile } from "../lib/offlineAccountProfile";
 
 /**
- * Auth is gone in the Gransper hard fork: the app is local-only. Every consumer
+ * Auth is gone in the Samma hard fork: the app is local-only. Every consumer
  * keeps its shape and sees the signed-out, loaded, local-only presentation, the
  * same one the policy store's localOnly mode presented before the fork.
  */

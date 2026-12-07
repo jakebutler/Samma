@@ -181,7 +181,7 @@ async function setupLifecycle(t, { signedIn = true, initialCandidate = null } = 
       request: {
         url: "https://auth.openwhispr.test/api/auth/get-session",
         headers: new Headers(native.token ? { Authorization: `Bearer ${native.token}` } : {}),
-        openWhisprAuthGeneration: native.generation,
+        sammaAuthGeneration: native.generation,
       },
     });
     if (user) assert.equal(auth.commitValidatedAuthContext(native.generation, user), true);

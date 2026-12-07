@@ -203,7 +203,7 @@ test("policy judges a saved-key provider as bring-your-own-key whatever mode the
   assert.ok(SAVED_KEY_PROVIDERS.has("elevenlabs-realtime"));
   for (const provider of SAVED_KEY_PROVIDERS) {
     assert.deepEqual(
-      realtimeSelection({ provider, mode: "openwhispr" }),
+      realtimeSelection({ provider, mode: "samma" }),
       { mode: "providers", provider: provider.replace(/-realtime$/, "") },
       provider
     );

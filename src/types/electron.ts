@@ -81,7 +81,7 @@ export interface MainWindowInputRegion {
 
 export type ChineseScriptPreference = "simplified" | "traditional" | "as-transcribed";
 
-export type InferenceMode = "openwhispr" | "providers" | "local" | "self-hosted" | "enterprise";
+export type InferenceMode = "samma" | "providers" | "local" | "self-hosted" | "enterprise";
 
 /** Each LLM scope's resolved mode and model, from which the main process decides the shared llama-server. */
 export interface LocalServerPrefs {
@@ -147,7 +147,7 @@ export interface DictationRealtimeSessionOptions {
   provider: string;
   baseUrl?: string;
   model?: string;
-  mode?: "byok" | "openwhispr";
+  mode?: "byok" | "samma";
   transcriptionMode?: string;
   language?: string;
   sampleRate?: number;
@@ -366,7 +366,7 @@ export interface TranscriptionItem {
   deleted_at: string | null;
 }
 
-export type AnalyticsMode = "local" | "openwhispr_cloud" | "byok" | "self_hosted" | "unknown";
+export type AnalyticsMode = "local" | "samma_cloud" | "byok" | "self_hosted" | "unknown";
 
 export interface AnalyticsEventInput {
   eventId: string;
@@ -3367,7 +3367,7 @@ declare global {
         callback: (state: { generation: number; hasToken: boolean }) => void
       ) => () => void;
 
-      // OpenWhispr Cloud API
+      // Samma Cloud API
       cloudTranscribe?: (
         audioBuffer: ArrayBuffer,
         opts: {

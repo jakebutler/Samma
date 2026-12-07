@@ -65,7 +65,7 @@
         "reason": "tooSlow",
         "firstWordsSeconds": [180, 420]
       },
-      "source": "P: tightening pass (Titan 7f688d9e3); x86 speech and cleanup from openwhispr-bench run 39917900845, Whisper Small on the processor"
+      "source": "P: tightening pass (Titan 7f688d9e3); x86 speech and cleanup from samma-bench run 39917900845, Whisper Small on the processor"
     },
     "pc-16-plus": {
       "dictation": {

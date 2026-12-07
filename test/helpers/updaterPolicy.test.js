@@ -437,7 +437,7 @@ test("a check during a download leaves IT policy the download's token to cancel"
 for (const platform of ["win32", "linux"]) {
   test(`${platform} installs a finished download on quit only under a current verdict`, async () => {
     Object.defineProperty(process, "platform", { value: platform, configurable: true });
-    if (platform === "linux") process.env.APPIMAGE = "/tmp/OpenWhispr.AppImage";
+    if (platform === "linux") process.env.APPIMAGE = "/tmp/Samma.AppImage";
     const { manager, autoUpdater, app } = setup();
     manager.setAutoUpdatesEnabled(false);
     await manager.checkForUpdates();
@@ -595,7 +595,7 @@ test("late native staging broadcasts status even while IT policy blocks update e
 for (const platform of ["win32", "linux"]) {
   test(`${platform} supported installer obeys IT and always-on policy`, async () => {
     Object.defineProperty(process, "platform", { value: platform, configurable: true });
-    if (platform === "linux") process.env.APPIMAGE = "/tmp/OpenWhispr.AppImage";
+    if (platform === "linux") process.env.APPIMAGE = "/tmp/Samma.AppImage";
     const { manager, autoUpdater, setPolicy } = setup({ snapshot: managed("it_managed") });
     manager.setAutoUpdatesEnabled(false);
     assert.equal((await manager.checkForUpdates()).code, "UPDATES_MANAGED_BY_ORG");

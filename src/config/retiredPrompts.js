@@ -85,7 +85,7 @@ export const RETIRED_DEFAULT_PROMPT_HASHES = new Set([
 // Hashes of the defaults currently shipped, keyed by locale/bundle key. Not
 // used by the sweep; the registry test compares these against the live locale
 // bundles so a prompt change cannot land without updating the retired set.
-// Gransper ships English-only; the other locales were pruned in Phase 0.
+// Samma ships English-only; the other locales were pruned in Phase 0.
 export const CURRENT_DEFAULT_PROMPT_HASHES = {
   "en/cleanupPrompt": "58ed65fbc679a7bac1483ef850c51ac7932a02d17fab9ca688f4d11f6aa9b7e6",
   "en/fullPrompt": "9312644f8de56d874e0de9e18d610a3ed6afd0ca1b31411f02d021e012fee601",

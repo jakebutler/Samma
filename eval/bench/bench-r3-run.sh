@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 R="node bench-r3.js"
 OUTD=eval/data/bench
 RES=eval/bench/results
-MODELS_HOME="$HOME/.cache/openwhispr/whisper-models"
+MODELS_HOME="$HOME/.cache/samma/whisper-models"
 
 run_engine () { # engine_name result_dir
   local eng="$1" dir="$2"; shift 2

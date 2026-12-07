@@ -62,7 +62,7 @@ function createRegistryLoader({
     require("./downloadUtils")
       .getAssetDownloadSession()
       .fetch(...args),
-  isEnabled = () => process.env.OPENWHISPR_MODEL_REGISTRY_MODE !== "bundled",
+  isEnabled = () => process.env.SAMMA_MODEL_REGISTRY_MODE !== "bundled",
   onError = () => {},
   startupDelayMs = 5000,
   intervalMs = 15 * 60 * 1000,

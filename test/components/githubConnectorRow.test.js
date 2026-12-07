@@ -51,7 +51,7 @@ const GITHUB = {
   accountLabel: "@dana",
   workspaceLabel: "3",
   needsReconnect: false,
-  manageUrl: "https://github.com/apps/openwhispr-dev/installations/new",
+  manageUrl: "https://github.com/apps/samma-dev/installations/new",
 };
 const DISCONNECTED = {
   ...GITHUB,
@@ -148,7 +148,7 @@ async function renderGithubRow(
     return findElement(this, (element) => element !== this && element.tagName === "BUTTON");
   };
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-github-connector-row-test-",
+    cachePrefix: "samma-github-connector-row-test-",
     noExternal: ["react-i18next"],
     mockModules: {
       "react-i18next": `
@@ -225,7 +225,7 @@ async function renderGithubRow(
 
 test("GitHub is listed after Gmail and Slack", async (t) => {
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-github-connector-rows-order-",
+    cachePrefix: "samma-github-connector-rows-order-",
   });
   const { CONNECTOR_ROWS } = await vite.ssrLoadModule("/components/connectors/connectorRows.tsx");
   const ids = CONNECTOR_ROWS.map((row) => row.id);
@@ -842,7 +842,7 @@ test("after Disconnect, the row links to GitHub's authorizations page", async (t
   assert.deepEqual(opened, ["https://github.com/settings/apps/authorizations"]);
 });
 
-test("switching OpenWhispr accounts clears the previous account's Disconnect note", async (t) => {
+test("switching Samma accounts clears the previous account's Disconnect note", async (t) => {
   const scopeListeners = new Set();
   let broadcast = () => {};
   const { container, broadcastStatus } = await renderGithubRow(t, {

@@ -5,7 +5,7 @@ const { createRendererServer, installBrowserGlobals } = require("../lib/renderer
 
 // Mirrors the BYOK/local "tool-result" branch of ReasoningService.processTextStreamingAI:
 // a successful tool's object/array output must be forwarded as `metadata` on the
-// yielded `tool_result` chunk (the way the OpenWhispr Cloud path already does), so
+// yielded `tool_result` chunk (the way the Samma Cloud path already does), so
 // tool-result cards (e.g. note cards) render for BYOK and local models too.
 
 function createOpenAiChunk(delta, finishReason = null) {
@@ -108,7 +108,7 @@ async function runToolMetadataScenario(t, cachePrefix, toolExecute, calledTool =
 test("a successful object tool output is forwarded as metadata", async (t) => {
   const toolResult = await runToolMetadataScenario(
     t,
-    "openwhispr-tool-metadata-object-test-",
+    "samma-tool-metadata-object-test-",
     async () => ({
       success: true,
       data: { id: 42, title: "Q3 notes" },
@@ -126,7 +126,7 @@ test("a successful array tool output (search results) is forwarded as metadata",
   ];
   const toolResult = await runToolMetadataScenario(
     t,
-    "openwhispr-tool-metadata-array-test-",
+    "samma-tool-metadata-array-test-",
     async () => ({
       success: true,
       data: results,
@@ -140,7 +140,7 @@ test("a successful array tool output (search results) is forwarded as metadata",
 test("a failed tool output is marked failed, with no metadata and its error as displayText", async (t) => {
   const toolResult = await runToolMetadataScenario(
     t,
-    "openwhispr-tool-metadata-error-test-",
+    "samma-tool-metadata-error-test-",
     async () => ({
       success: false,
       data: null,
@@ -159,7 +159,7 @@ test("a connector's failed result is still metadata, so its outcome reaches late
   const failed = { status: "failed", errorCode: "network", error: "Couldn't reach Slack" };
   const toolResult = await runToolMetadataScenario(
     t,
-    "openwhispr-tool-metadata-connector-failed-test-",
+    "samma-tool-metadata-connector-failed-test-",
     async () => ({ success: true, data: failed, displayText: "That didn't work." })
   );
 
@@ -170,7 +170,7 @@ test("a connector's failed result is still metadata, so its outcome reaches late
 test("a successful string tool output yields no metadata", async (t) => {
   const toolResult = await runToolMetadataScenario(
     t,
-    "openwhispr-tool-metadata-string-test-",
+    "samma-tool-metadata-string-test-",
     async () => ({
       success: true,
       data: "plain string result",
@@ -187,7 +187,7 @@ test("a call the SDK rejects still settles, with its error as displayText", asyn
   let executed = false;
   const toolResult = await runToolMetadataScenario(
     t,
-    "openwhispr-tool-metadata-rejected-test-",
+    "samma-tool-metadata-rejected-test-",
     async () => {
       executed = true;
       return { success: true, data: "unreachable", displayText: "Done" };
@@ -206,7 +206,7 @@ test("a call the SDK rejects still settles, with its error as displayText", asyn
 test("the cloud tool loop marks a call failed when its executor says so or throws", async (t) => {
   const { reasoningService } = await loadReasoningService(
     t,
-    "openwhispr-tool-metadata-cloud-failed-test-"
+    "samma-tool-metadata-cloud-failed-test-"
   );
   let step = 0;
   t.mock.method(reasoningService, "streamFromIPC", () => {

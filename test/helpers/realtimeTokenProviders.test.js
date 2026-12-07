@@ -61,7 +61,7 @@ test("openai cloud mints per-stream client secrets and validates the dual pair",
     },
   });
   const options = {
-    mode: "openwhispr",
+    mode: "samma",
     model: "gpt-4o-mini-transcribe",
     language: "en",
     purpose: "dictation",
@@ -135,7 +135,7 @@ test("deepgram byok duplicates the key; cloud mints per stream", async () => {
     await fetchRealtimeTokenForProvider(
       "deepgram-realtime",
       cloudDeps,
-      { mode: "openwhispr", purpose: "meeting" },
+      { mode: "samma", purpose: "meeting" },
       { streams: 2 }
     ),
     ["dg-1", "dg-2"]
@@ -163,14 +163,14 @@ test("gemini byok duplicates the raw key; cloud mints one token per stream", asy
     await fetchRealtimeTokenForProvider(
       "gemini-realtime",
       cloudDeps,
-      { mode: "openwhispr", purpose: "dictation" },
+      { mode: "samma", purpose: "dictation" },
       { streams: 2 }
     ),
     ["gm-1", "gm-2"]
   );
   await assert.rejects(
     fetchRealtimeTokenForProvider("gemini-realtime", deps({ postServerToken: async () => ({}) }), {
-      mode: "openwhispr",
+      mode: "samma",
       purpose: "dictation",
     }),
     /No Gemini token received/
@@ -227,17 +227,17 @@ test("wire bodies identify dictation and meetings explicitly, including single-s
   // Dictation: ipcHandlers' connectDictationStreaming passes { mode, provider, language }
   // (base ISO-639-1, undefined for Auto) and never a model — the server owns it (#2050).
   await fetchRealtimeTokenForProvider("openai-realtime", cloudDeps, {
-    mode: "openwhispr",
+    mode: "samma",
     language: "de",
     purpose: "dictation",
   });
   await fetchRealtimeTokenForProvider("openai-realtime", cloudDeps, {
-    mode: "openwhispr",
+    mode: "samma",
     language: undefined,
     purpose: "dictation",
   });
   await fetchRealtimeTokenForProvider("openai-realtime", cloudDeps, {
-    mode: "openwhispr",
+    mode: "samma",
     language: "brx",
     purpose: "dictation",
   });
@@ -245,7 +245,7 @@ test("wire bodies identify dictation and meetings explicitly, including single-s
   await fetchRealtimeTokenForProvider(
     "openai-realtime",
     cloudDeps,
-    { mode: "openwhispr", model: "gpt-4o-mini-transcribe", language: "en", purpose: "meeting" },
+    { mode: "samma", model: "gpt-4o-mini-transcribe", language: "en", purpose: "meeting" },
     { streams: 2 }
   );
   // Meeting whose system audio is unsupported (connectRealtimeStreaming's single-stream
@@ -254,7 +254,7 @@ test("wire bodies identify dictation and meetings explicitly, including single-s
     "openai-realtime",
     cloudDeps,
     {
-      mode: "openwhispr",
+      mode: "samma",
       model: "gpt-4o-mini-transcribe",
       language: "brx",
       purpose: "meeting",
@@ -264,7 +264,7 @@ test("wire bodies identify dictation and meetings explicitly, including single-s
 
   // Gemini is dictation-only and carries the same explicit purpose.
   await fetchRealtimeTokenForProvider("gemini-realtime", cloudDeps, {
-    mode: "openwhispr",
+    mode: "samma",
     purpose: "dictation",
   });
 
@@ -307,7 +307,7 @@ test("a managed mint without an audio purpose is refused before it reaches the s
   ]) {
     for (const purpose of [undefined, "upload"]) {
       await assert.rejects(
-        fetchRealtimeTokenForProvider(provider, cloudDeps, { mode: "openwhispr", purpose }),
+        fetchRealtimeTokenForProvider(provider, cloudDeps, { mode: "samma", purpose }),
         { code: "AUDIO_PURPOSE_REQUIRED" },
         `${provider} (${purpose})`
       );
@@ -464,7 +464,7 @@ test("elevenlabs uses the saved key for both streams and fails without one", asy
     ),
     ["xi-key", "xi-key"]
   );
-  assert.equal(minted, 0, "OpenWhispr Cloud never mints for ElevenLabs");
+  assert.equal(minted, 0, "Samma Cloud never mints for ElevenLabs");
 
   await assert.rejects(
     fetchRealtimeTokenForProvider(

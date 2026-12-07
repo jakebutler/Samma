@@ -12,7 +12,7 @@ const DUPLICATE = `**Cleaned transcript:**\n${CLEAN}\n\n${CLEAN}`;
 
 test("cleanup validates completed provider output using the request's prompt settings", async (t) => {
   const { window } = installBrowserGlobals(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-cleanup-output-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-cleanup-output-" });
   const service = (await vite.ssrLoadModule("/services/ReasoningService.ts")).default;
   t.after(() => service.destroy());
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
@@ -90,7 +90,7 @@ test("cleanup validates completed provider output using the request's prompt set
           { headers: { "Content-Type": "application/json" } }
         );
       for (const config of [
-        { provider: "openwhispr" },
+        { provider: "samma" },
         { provider: "anthropic" },
         { provider: "bedrock" },
         { provider: "gemini" },
@@ -190,7 +190,7 @@ test("cleanup validates completed provider output using the request's prompt set
       isTranscriptionContextAllowed: () => true,
       usePolicyStore,
       useCleanupModel: true,
-      getAgentName: () => "OpenWhispr",
+      getAgentName: () => "Samma",
       executeTranslationChain,
       shouldRunTranslateStep,
       logger: { warn() {} },
@@ -226,9 +226,9 @@ test("cleanup validates completed provider output using the request's prompt set
 
     // A clean retry confirms without a description.
     toasts.length = 0;
-    window.localStorage.setItem("openwhispr:fourier-english:account-a", "1");
+    window.localStorage.setItem("samma:fourier-english:account-a", "1");
     useSettingsStore.setState({
-      cloudTranscriptionMode: "openwhispr",
+      cloudTranscriptionMode: "samma",
       useLocalWhisper: false,
       customDictionary: [],
       sharedDictionaryHints: { space: [], workspace: [] },

@@ -1,21 +1,21 @@
-# OpenWhispr threat model
+# Samma threat model
 
 This file is read by Anthropic's OSS Scanner before it audits the repository. `SECURITY.md` is the public
 reporting policy; this file adds the detail a reviewer needs.
 
 ## What this project does
 
-OpenWhispr is a dictation and meeting-notes app. This repository holds two clients:
+Samma is a dictation and meeting-notes app. This repository holds two clients:
 
 - **Desktop** (repository root): an Electron app for macOS, Windows and Linux. It records the microphone (and
   system audio for meetings), transcribes locally (whisper.cpp, sherpa-onnx) or through cloud providers, pastes
   the text into the focused app, keeps notes and history in SQLite, and runs an AI assistant with tools and
   connectors that act on the user's accounts (Gmail send, Slack, Linear, GitHub, calendars).
-- **Mobile** (`openwhispr-mobile/`): an Expo / React Native iOS app with a keyboard extension, a Live Activity,
+- **Mobile** (`samma-mobile/`): an Expo / React Native iOS app with a keyboard extension, a Live Activity,
   background uploads and on-device models. Only its TypeScript builds and tests on Linux; the Swift sources
   under `modules/` and `plugins/` are in scope for review.
 
-The server side (the OpenWhispr API and the openwhispr.com website, including its OAuth relay routes) lives in
+The server side (the Samma API and the openwhispr.com website, including its OAuth relay routes) lives in
 other repositories and is out of scope, except where a client sends it something it shouldn't.
 
 ## Who the attacker is
@@ -26,7 +26,7 @@ In scope:
   (title, description, attendees, meeting link), a shared or synced note, an email address, a Slack, Linear or
   GitHub search result, a web search result, a provider's HTTP response, a downloaded model, a deep link.
 - A web page in the user's browser that reaches the app's loopback servers (DNS rebinding, CSRF, a guessed
-  OAuth `state`) or opens an `openwhispr://` link.
+  OAuth `state`) or opens an `samma://` link.
 - Another user account on the same machine, or another app on the same phone.
 - Prompt injection: text from any of the sources above that steers the assistant.
 
@@ -43,11 +43,11 @@ anyway), physical access to an unlocked device, and attacks that need the user t
   and assistant output, release notes, calendar text. XSS in the renderer, and Markdown images or links that leak
   data to a third party, matter.
 - **Loopback HTTP servers**: the CLI bridge (`src/helpers/cliBridge.js`, 127.0.0.1:8200–8219, bearer token in
-  `~/.openwhispr/cli-bridge.json`; `POST /v1/transcribe` takes a file path checked by `approveAudioPath`) and
+  `~/.samma/cli-bridge.json`; `POST /v1/transcribe` takes a file path checked by `approveAudioPath`) and
   the OAuth PKCE loopback flow (`src/helpers/oauthLoopbackFlow.js`, used by the Google and Microsoft calendars,
   Gmail, Slack and Linear). Slack and Linear redirect through an openwhispr.com relay that forwards to the
   loopback port carried in `state` (`v1.<port>.<nonce>`), so check what a forged or replayed callback can do.
-- **Deep links**: `openwhispr://` (`main.js` `open-url`, `second-instance`, `linuxUrlSchemeHandler.js`):
+- **Deep links**: `samma://` (`main.js` `open-url`, `second-instance`, `linuxUrlSchemeHandler.js`):
   sign-in and OAuth callbacks, note links, workspace invitations, upgrade links. Any web page can open one.
 - **Agent tools and connectors** (`src/helpers/connectors/`, `src/services/`, `src/components/chat/`): any
   action other people see (sending an email, posting to Slack, creating a Linear or GitHub issue or comment)
@@ -56,7 +56,7 @@ anyway), physical access to an unlocked device, and attacks that need the user t
   capped (`queryResult.js`). A way around any of this is high or critical.
 - **Credentials**: BYOK API keys and enterprise cloud credentials (`src/helpers/environment.js`,
   `userData/secure-keys/`, Electron `safeStorage`); connector logins (`connectorCredentials.js`,
-  `boundLogin.js`, one encrypted file per account under `userData/connectors/`); OpenWhispr session tokens.
+  `boundLogin.js`, one encrypted file per account under `userData/connectors/`); Samma session tokens.
   Check for leaks into logs (`debugLogger.js`), renderer, URLs, crash output, other accounts on the same device,
   or the wrong OAuth client.
 - **Native helpers and child processes**: `resources/*.c`, `resources/*.swift`, `native/`, and the code that
@@ -85,7 +85,7 @@ anyway), physical access to an unlocked device, and attacks that need the user t
 
 ## Where untrusted input enters (mobile)
 
-- Deep links (`openwhispr://`) and universal links, the auth flow (`src/lib/authClient.ts`), note share tokens
+- Deep links (`samma://`) and universal links, the auth flow (`src/lib/authClient.ts`), note share tokens
   (`src/lib/notes/noteShareTokens.ts`).
 - The keyboard extension (`plugins/keyboard-extension/`) and the App Group storage it shares with the app
   (`modules/app-group-storage/`): what a host app can read or trigger, and what the extension stores.
@@ -115,7 +115,7 @@ agents), `nix/` packaging.
 - Native helpers are compiled into `resources/bin/` during the image build (`linux-key-listener`,
   `linux-fast-paste`, `linux-text-monitor`, `linux-system-audio-helper`, `meeting-aec-helper-linux-<arch>`).
   FFmpeg is at `node_modules/ffmpeg-static/ffmpeg`, the binary the app decodes imported audio with.
-- Mobile tests: `cd openwhispr-mobile && node_modules/.bin/jest --ci --runInBand <path>`.
+- Mobile tests: `cd samma-mobile && node_modules/.bin/jest --ci --runInBand <path>`.
 - The full Electron app can't be launched in this image (no display, no Electron binary); prefer unit-level
   reproducers against the real module.
 
@@ -128,7 +128,7 @@ agents), `nix/` packaging.
   account, joins a workspace, or shares notes or recordings (their later notes and dictations would reach
   someone else); renderer XSS from synced or shared content; reading or writing arbitrary files through IPC
   or the CLI bridge; command injection into a helper process; prompt injection that exfiltrates notes,
-  transcripts or contacts to a third party (e.g. through a rendered image URL or a tool); one OpenWhispr
+  transcripts or contacts to a third party (e.g. through a rendered image URL or a tool); one Samma
   account's data or connector logins reachable from another account on the same device; memory corruption in
   a native helper on attacker-controlled input.
 - **Medium**: secrets or note content written to logs; a deep link that changes a setting without the user's
@@ -150,8 +150,8 @@ platform-specific (macOS, Windows, a Linux desktop, iOS).
 
 - On Linux without a keyring, `safeStorage` falls back to plaintext. This matches Electron's default and is
   documented in `SECURITY.md`.
-- Same-user local access to `userData/`, `~/.openwhispr/cli-bridge.json` or the keychain.
-- Development-only code paths (`npm run dev`, Vite dev server, `OPENWHISPR_LOG_LEVEL=debug` verbosity) unless
+- Same-user local access to `userData/`, `~/.samma/cli-bridge.json` or the keychain.
+- Development-only code paths (`npm run dev`, Vite dev server, `SAMMA_LOG_LEVEL=debug` verbosity) unless
   they ship in a release build.
 - Long emails copied to the clipboard by the email-draft connector when they don't fit a compose URL (intended).
 - GitHub Disconnect deleting the login locally without revoking it on github.com (intended; see `CLAUDE.md`).

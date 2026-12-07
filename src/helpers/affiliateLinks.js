@@ -12,9 +12,9 @@ function setAccountScope(accountId, generation) {
 }
 
 function configuration() {
-  const domain = process.env.OPENWHISPR_AFFILIATE_DOMAIN;
-  return process.env.OPENWHISPR_AFFILIATE_ENABLED === "true" &&
-    ["try.openwhispr.com", "open-whispr-affiliate-sandbox.dub.link"].includes(domain)
+  const domain = process.env.SAMMA_AFFILIATE_DOMAIN;
+  return process.env.SAMMA_AFFILIATE_ENABLED === "true" &&
+    ["try.openwhispr.com", "samma-affiliate-sandbox.dub.link"].includes(domain)
     ? { domain }
     : null;
 }

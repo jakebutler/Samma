@@ -89,7 +89,11 @@ import {
   resolvePremiumPickerOptions,
   snapPremiumProviderChoice,
 } from "../../helpers/meetingPremiumPicker";
-import { GENERATE_NOTES_KEY, MEETING_TYPE_TEMPLATE_KEYS } from "../../helpers/builtinActions";
+import {
+  GENERATE_NOTES_KEY,
+  MEETING_TYPE_TEMPLATE_KEYS,
+  normalizeTemplateId,
+} from "../../helpers/builtinActions";
 import { resolveMeetingType } from "../../helpers/meetingTypeClassifier";
 import EmbeddedChat, { type EmbeddedChatMode } from "./EmbeddedChat";
 import { useEmbeddedChat } from "../../hooks/useEmbeddedChat";
@@ -524,7 +528,7 @@ export default function NoteEditor({
     !!onRunNoteAction && !!noteTemplate && canEditNote && !isRecording && hasNoteMaterial;
   // The AI Summary tab names the template that wrote the summary, when it still exists.
   const summaryLabel =
-    noteTemplate && noteTemplate.client_id === note.enhancement_template_id
+    noteTemplate && noteTemplate.client_id === normalizeTemplateId(note.enhancement_template_id)
       ? getActionName(noteTemplate, t)
       : t("notes.editor.aiSummary");
 

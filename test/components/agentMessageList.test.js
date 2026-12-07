@@ -13,7 +13,7 @@ const {
 
 async function renderList(t, { messages, forkOrigin }) {
   installBrowserGlobals(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-agent-message-list-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-agent-message-list-" });
   const { AgentMessageList } = await vite.ssrLoadModule("/components/agent/AgentMessages.tsx");
   const noop = () => {};
   return renderToStaticMarkup(
@@ -66,7 +66,7 @@ test("the selection toolbar is placed again when Fork from here appears", async 
   });
   const happyWindow = await installHappyDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-agent-message-list-",
+    cachePrefix: "samma-agent-message-list-",
     // Counts the placements; the real math is covered on its own.
     mockModules: {
       "/selectionToolbarPlacement": `
@@ -144,7 +144,7 @@ async function mountLiveList(t) {
     if (root) await React.act(async () => root.unmount());
   });
   const happyWindow = await installHappyDom(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-agent-message-list-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-agent-message-list-" });
   const { AgentMessageList } = await vite.ssrLoadModule("/components/agent/AgentMessages.tsx");
   const { useAgentInteractionStore } = await vite.ssrLoadModule("/stores/agentInteractionStore.ts");
   const { useSkillApprovalStore } = await vite.ssrLoadModule("/stores/skillApprovalStore.ts");

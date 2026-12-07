@@ -4,7 +4,7 @@ const { createRendererServer, installBrowserGlobals } = require("../lib/renderer
 
 async function editor(t, settings = {}) {
   installBrowserGlobals(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-selection-edit-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-selection-edit-" });
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
   usePolicyStore.setState({ status: "unmanaged", policy: null });
@@ -27,7 +27,7 @@ test("selection edits send the screenshot on their first call and validate compl
   const calls = [];
   t.mock.method(service, "processText", async (...args) => {
     calls.push(args);
-    const marker = args[3].systemPrompt.match(/__OPENWHISPR_SELECTION_COMPLETE_[0-9a-f-]+/)[0];
+    const marker = args[3].systemPrompt.match(/__SAMMA_SELECTION_COMPLETE_[0-9a-f-]+/)[0];
     return `Revised paragraph.${marker}`;
   });
   const result = await editSelectedText("Elaborate this", "Short paragraph.", {
@@ -53,7 +53,7 @@ test("the completion marker's instruction stays last, after the screen-context b
   t.mock.method(service, "processText", async (...args) => {
     configs.push(args[3]);
     if (configs.length === 1) throw new Error("image rejected");
-    return `Revised.${args[3].systemPrompt.match(/__OPENWHISPR_SELECTION_COMPLETE_[0-9a-f-]+/)[0]}`;
+    return `Revised.${args[3].systemPrompt.match(/__SAMMA_SELECTION_COMPLETE_[0-9a-f-]+/)[0]}`;
   });
   await editSelectedText("Elaborate this", "Short.", {
     attachment: { image: "fixture-image", mediaType: "image/jpeg" },
@@ -62,14 +62,14 @@ test("the completion marker's instruction stays last, after the screen-context b
   assert.equal(configs.length, 2);
   for (const { systemPrompt } of configs) {
     const lastLine = systemPrompt.trimEnd().split("\n").at(-1);
-    assert.match(lastLine, /append this exact completion marker.*__OPENWHISPR_SELECTION_COMPLETE_/);
+    assert.match(lastLine, /append this exact completion marker.*__SAMMA_SELECTION_COMPLETE_/);
   }
   const withScreen = configs[0].systemPrompt;
   assert.ok(withScreen.indexOf("SCREEN CONTEXT:") < withScreen.indexOf("SELECTION EDITING MODE:"));
 });
 
 test("a Cloud screenshot edit validates its JSON envelope; text-only and BYOK require a nonce", async (t) => {
-  const cloud = await editor(t, { dictationAgentMode: "openwhispr", isSignedIn: true });
+  const cloud = await editor(t, { dictationAgentMode: "samma", isSignedIn: true });
   let response = '{"replacement":"Revised paragraph."}';
   const calls = [];
   t.mock.method(cloud.service, "processText", async (...args) => {
@@ -104,15 +104,15 @@ test("a Cloud screenshot edit validates its JSON envelope; text-only and BYOK re
     );
   }
   for (const replacement of [
-    "__OPENWHISPR_SELECTION_QUESTION",
-    "__OPENWHISPR_SELECTION_QUESTION__\nWhat change should I make?",
+    "__SAMMA_SELECTION_QUESTION",
+    "__SAMMA_SELECTION_QUESTION__\nWhat change should I make?",
   ]) {
     response = JSON.stringify({ replacement });
     await assert.rejects(cloud.editSelectedText("Explain this", "Short.", { attachment, signal }), {
       code: "SELECTION_EDIT_INVALID_RESPONSE",
     });
   }
-  const literalMarker = "The document mentions __OPENWHISPR_SELECTION_QUESTION__ in passing.";
+  const literalMarker = "The document mentions __SAMMA_SELECTION_QUESTION__ in passing.";
   response = JSON.stringify({ replacement: literalMarker });
   assert.equal(
     await cloud.editSelectedText("Keep this unchanged", literalMarker, { attachment, signal }),
@@ -122,7 +122,7 @@ test("a Cloud screenshot edit validates its JSON envelope; text-only and BYOK re
   await assert.rejects(cloud.editSelectedText("Elaborate this", "Short.", { signal }), {
     code: "SELECTION_EDIT_INVALID_RESPONSE",
   });
-  response = '{"replacement":"__OPENWHISPR_SELECTION_QUESTION__"}';
+  response = '{"replacement":"__SAMMA_SELECTION_QUESTION__"}';
   assert.equal(
     await cloud.editSelectedText("Explain this", "Short.", { attachment, signal }),
     null
@@ -137,7 +137,7 @@ test("a Cloud screenshot edit validates its JSON envelope; text-only and BYOK re
 
 test("a Cloud screenshot retry rejects raw prose and keeps the complete JSON contract", async (t) => {
   const { service, editSelectedText } = await editor(t, {
-    dictationAgentMode: "openwhispr",
+    dictationAgentMode: "samma",
     isSignedIn: true,
   });
   let response = "I can't see your screen, but here is a fuller version.";
@@ -173,8 +173,8 @@ test("a Cloud screenshot retry rejects raw prose and keeps the complete JSON con
     signal: new AbortController().signal,
   };
   for (const replacement of [
-    "__OPENWHISPR_SELECTION_QUESTION",
-    "__OPENWHISPR_SELECTION_QUESTION__\nWhat change should I make?",
+    "__SAMMA_SELECTION_QUESTION",
+    "__SAMMA_SELECTION_QUESTION__\nWhat change should I make?",
   ]) {
     response = JSON.stringify({ replacement });
     const before = configs.length;
@@ -184,9 +184,9 @@ test("a Cloud screenshot retry rejects raw prose and keeps the complete JSON con
     assert.equal(configs.length, before + 2);
     assert.equal(configs.at(-1).screenContext, undefined);
   }
-  response = '{"replacement":"__OPENWHISPR_SELECTION_QUESTION__"}';
+  response = '{"replacement":"__SAMMA_SELECTION_QUESTION__"}';
   assert.equal(await editSelectedText("Explain this", "Short.", options), null);
-  const literalMarker = "The document mentions __OPENWHISPR_SELECTION_QUESTION__ in passing.";
+  const literalMarker = "The document mentions __SAMMA_SELECTION_QUESTION__ in passing.";
   response = JSON.stringify({ replacement: literalMarker });
   assert.equal(
     await editSelectedText("Keep this unchanged", literalMarker, options),
@@ -200,7 +200,7 @@ test("a screenshot the model refuses costs the edit nothing: it runs once more w
   t.mock.method(service, "processText", async (...args) => {
     configs.push(args[3]);
     if (configs.length === 1) throw new Error("image rejected");
-    const marker = args[3].systemPrompt.match(/__OPENWHISPR_SELECTION_COMPLETE_[0-9a-f-]+/)[0];
+    const marker = args[3].systemPrompt.match(/__SAMMA_SELECTION_COMPLETE_[0-9a-f-]+/)[0];
     return `Revised.${marker}`;
   });
   const attachment = { image: "fixture-image", mediaType: "image/jpeg" };
@@ -214,7 +214,7 @@ test("a screenshot the model refuses costs the edit nothing: it runs once more w
   assert.match(configs[0].systemPrompt, /SCREEN CONTEXT:/);
   assert.equal(configs[1].screenContext, undefined);
   assert.doesNotMatch(configs[1].systemPrompt, /SCREEN CONTEXT:/);
-  assert.match(configs[1].systemPrompt, /__OPENWHISPR_SELECTION_COMPLETE_/);
+  assert.match(configs[1].systemPrompt, /__SAMMA_SELECTION_COMPLETE_/);
 
   // Without a screenshot, or once cancelled, a failure is the answer.
   for (const [options, controller] of [
@@ -236,7 +236,7 @@ test("a screenshot the model refuses costs the edit nothing: it runs once more w
 
 test("selection questions return the existing editor verdict; partial edits are rejected", async (t) => {
   const { service, editSelectedText } = await editor(t);
-  let response = "__OPENWHISPR_SELECTION_QUESTION__";
+  let response = "__SAMMA_SELECTION_QUESTION__";
   t.mock.method(service, "processText", async () => response);
   const options = { signal: new AbortController().signal };
   assert.equal(await editSelectedText("Explain this", "Original text", options), null);
@@ -250,7 +250,7 @@ test("an edit ending at the nonce, with no closing underscores, is accepted; a p
   const { service, editSelectedText } = await editor(t);
   let cut = 0;
   t.mock.method(service, "processText", async (...args) => {
-    const nonce = args[3].systemPrompt.match(/__OPENWHISPR_SELECTION_COMPLETE_[0-9a-f-]+/)[0];
+    const nonce = args[3].systemPrompt.match(/__SAMMA_SELECTION_COMPLETE_[0-9a-f-]+/)[0];
     return `Revised.${nonce.slice(0, nonce.length - cut)}`;
   });
   const options = { signal: new AbortController().signal };
@@ -285,11 +285,11 @@ test("the local editor uses its JSON contract and drops an answer after cancella
   });
 });
 
-for (const mode of ["providers", "local", "openwhispr"]) {
+for (const mode of ["providers", "local", "samma"]) {
   test(`the ${mode} selection editor preserves the selected app's Tone & Style`, async (t) => {
     const { service, editSelectedText } = await editor(t, {
       dictationAgentMode: mode,
-      isSignedIn: mode === "openwhispr",
+      isSignedIn: mode === "samma",
       toneStyleEnabled: true,
       toneStyles: { personal: "very_casual", work: "formal", email: "formal", other: "formal" },
       customDictionary: ["ZephyrWidget"],
@@ -298,12 +298,12 @@ for (const mode of ["providers", "local", "openwhispr"]) {
     let prompt;
     t.mock.method(service, "processText", async (_text, _model, _name, config) => {
       prompt = config.systemPrompt;
-      const marker = prompt.match(/__OPENWHISPR_SELECTION_COMPLETE_[0-9a-f-]+/)?.[0] ?? "";
+      const marker = prompt.match(/__SAMMA_SELECTION_COMPLETE_[0-9a-f-]+/)?.[0] ?? "";
       return mode === "providers" ? `edited${marker}` : '{"replacement":"edited"}';
     });
     await editSelectedText("Rewrite this", "Original", {
       appCategory: "personal",
-      ...(mode === "openwhispr"
+      ...(mode === "samma"
         ? { attachment: { image: "fixture-image", mediaType: "image/jpeg" } }
         : {}),
       signal: new AbortController().signal,

@@ -19,11 +19,11 @@ const ROOT = (() => {
   return d;
 })();
 // Machine-pinned defaults for the benchmark Mac; override via env on other hosts.
-const BIN = process.env.BENCH_BIN || "/Users/jacobbutler/GransperBuild/resources/bin";
-const MAIN_NODE_MODULES = process.env.BENCH_NODE_MODULES || "/Users/jacobbutler/GransperBuild/node_modules";
-const WHISPER_MODEL = process.env.WHISPER_MODEL || path.join(process.env.HOME, ".cache/openwhispr/whisper-models/ggml-base.bin");
-const PARAKEET_DIR = path.join(process.env.HOME, ".cache/openwhispr/parakeet-models/parakeet-unified-en-0.6b");
-const DIAR_DIR = path.join(process.env.HOME, ".cache/openwhispr/diarization-models");
+const BIN = process.env.BENCH_BIN || "/Users/jacobbutler/SammaBuild/resources/bin";
+const MAIN_NODE_MODULES = process.env.BENCH_NODE_MODULES || "/Users/jacobbutler/SammaBuild/node_modules";
+const WHISPER_MODEL = process.env.WHISPER_MODEL || path.join(process.env.HOME, ".cache/samma/whisper-models/ggml-base.bin");
+const PARAKEET_DIR = path.join(process.env.HOME, ".cache/samma/parakeet-models/parakeet-unified-en-0.6b");
+const DIAR_DIR = path.join(process.env.HOME, ".cache/samma/diarization-models");
 const MOONSHINE_DIR = path.join(ROOT, "eval/data/bench/models/sherpa-onnx-moonshine-base-en-quantized-2026-02-27");
 const AUDIO = (m) => path.join(ROOT, "eval/data/ami/audio", `${m}.Mix-Headset.wav`);
 const OUT = path.join(ROOT, "eval/data/bench");

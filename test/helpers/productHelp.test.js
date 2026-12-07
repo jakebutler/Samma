@@ -145,7 +145,7 @@ test("untrusted result cannot supply foreign URLs or execute another operation",
   assert.ok(r.articles.every((a) => a.url === `https://docs.openwhispr.com${a.path}`));
   assert.equal(f.calls.length, 4);
   assert.ok(
-    f.calls.slice(2).every((c) => c.body.params.name === "query_docs_filesystem_open_whispr")
+    f.calls.slice(2).every((c) => c.body.params.name === "query_docs_filesystem_open_samma")
   );
 });
 
@@ -221,7 +221,7 @@ test("context projection is topic-scoped and excludes secrets, endpoints, paths 
     snippets: [{ body: "PRIVATE_NOTE" }],
     cloudBackupEnabled: true,
     transcriptionMode: "local",
-    meetingTranscriptionMode: "openwhispr",
+    meetingTranscriptionMode: "samma",
     uploadTranscriptionMode: "providers",
   };
   const basics = {
@@ -281,7 +281,7 @@ test("managed minimum version is enforced without blocking an up-to-date client"
     policy: {
       minAppVersion: "1.10.2",
       features: { webSearchEnabled: true },
-      llm: { allowedModes: ["openwhispr"] },
+      llm: { allowedModes: ["samma"] },
     },
   };
   assert.equal(remoteHelpAllowed(policy, "1.9.9"), false);
@@ -294,7 +294,7 @@ test("the main-process helper loads using only files included in desktop packagi
   const fs = require("node:fs");
   const os = require("node:os");
   const path = require("node:path");
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-help-package-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "samma-help-package-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const packageFiles = require("../../electron-builder.json").files;
   for (const directory of ["helpers", "config"]) {

@@ -27,6 +27,7 @@ import { normalizeEmailDraftTarget, type EmailDraftTargetSetting } from "../util
 import { normalizeToneStyles, type ToneStyles } from "../config/toneStyle";
 import { PROMPT_KIND_LIST, type PromptKind } from "../config/prompts/registry";
 import { sweepRetiredPromptOverrides } from "../config/retiredPrompts";
+import { migrateLegacyPersistedValues } from "./legacyPersistedValues";
 import {
   sweepRetiredCloudModelSelections,
   type RetiredModelProvider,
@@ -148,14 +149,14 @@ export const LLM_ENTERPRISE_POLICY_PROVIDER_IDS = ["bedrock"] as const;
 export const TRANSCRIPTION_ENTERPRISE_POLICY_PROVIDER_IDS = ["azure", "openai-compatible"] as const;
 
 const TRANSCRIPTION_POLICY_CATALOG = {
-  modes: ["openwhispr", "providers", "local", "self-hosted", "enterprise"] as const,
+  modes: ["samma", "providers", "local", "self-hosted", "enterprise"] as const,
   byokProviders: TRANSCRIPTION_POLICY_PROVIDER_IDS,
   enterpriseProviders: TRANSCRIPTION_ENTERPRISE_POLICY_PROVIDER_IDS,
 };
 
 const MEETING_TRANSCRIPTION_POLICY_CATALOG = {
   // Self-hosted realtime is not implemented for Note Recording.
-  modes: ["openwhispr", "providers", "local", "enterprise"] as const,
+  modes: ["samma", "providers", "local", "enterprise"] as const,
   enterpriseProviders: TRANSCRIPTION_ENTERPRISE_POLICY_PROVIDER_IDS,
   byokProviders: modelRegistryData.transcriptionProviders
     .filter(
@@ -167,7 +168,7 @@ const MEETING_TRANSCRIPTION_POLICY_CATALOG = {
 };
 
 const LLM_POLICY_CATALOG = {
-  modes: ["openwhispr", "providers", "local", "self-hosted", "enterprise"] as const,
+  modes: ["samma", "providers", "local", "self-hosted", "enterprise"] as const,
   byokProviders: LLM_POLICY_PROVIDER_IDS,
   enterpriseProviders: LLM_ENTERPRISE_POLICY_PROVIDER_IDS,
 };
@@ -292,6 +293,12 @@ if (isBrowser && localStorage.getItem("sarvamModesMigrated") !== "true") {
   localStorage.setItem("sarvamModesMigrated", "true");
 }
 
+// One-time rewrite of values persisted under the pre-rename app name, before
+// any read below sees them (readString and the direct getItem sites alike).
+if (isBrowser) {
+  migrateLegacyPersistedValues(localStorage);
+}
+
 // Literal rather than an import from ModelRegistry: ModelRegistry imports this
 // store, so importing back would create a require cycle.
 const DEFAULT_COHERE_MODEL = "cohere-transcribe-03-2026";
@@ -413,7 +420,7 @@ interface PromptDictionarySettings {
 // The shared words that reach the transcription prompt beside the personal
 // words and snippet triggers. Auto-learn treats these as already applying, so
 // they follow the tightest STT paths: the Whisper decoder's window that local
-// engines and OpenWhispr Cloud get, less the script bias (see audioManager's
+// engines and Samma Cloud get, less the script bias (see audioManager's
 // getCustomDictionaryPromptTiers), and the keyterm list, which drops words
 // too long for a keyterm. A team word cut from either is learned into
 // Personal, where it is always sent.
@@ -688,7 +695,7 @@ function deriveTranscriptionMode(
   if (cloudTranscriptionMode === "byok") {
     return cloudTranscriptionProvider === "custom" ? "self-hosted" : "providers";
   }
-  return "openwhispr";
+  return "samma";
 }
 
 // Map the legacy `cloudReasoningMode` + provider pair to the InferenceMode the
@@ -700,7 +707,7 @@ function deriveLegacyReasoningMode(
   cloudMode: string | null,
   provider: string | null
 ): InferenceMode {
-  if (cloudMode !== "byok") return "openwhispr";
+  if (cloudMode !== "byok") return "samma";
   if (provider === "custom") return "self-hosted";
   if (provider === "bedrock" || provider === "azure" || provider === "vertex") {
     return "enterprise";
@@ -802,7 +809,7 @@ migrateMeetingFollowFlags();
 // persists is available to copy. Before this context existed the upload page
 // used the base dictation settings, so copy each value the user actually set
 // into the matching `upload*` key. Fresh installs have no base keys persisted,
-// so nothing is copied and the upload context falls through to its OpenWhispr
+// so nothing is copied and the upload context falls through to its Samma
 // Cloud defaults.
 const UPLOAD_TRANSCRIPTION_PAIRS: ReadonlyArray<[string, string]> = [
   ["useLocalWhisper", "uploadUseLocalWhisper"],
@@ -854,7 +861,7 @@ migrateUploadSelfHosted();
 
 // Dictation and upload render `*TranscriptionMode` in their picker but route on
 // `*UseLocalWhisper` (audioManager, fileTranscription) and `*CloudTranscriptionMode`
-// (the `isOpenWhisprCloud` test), so routing can disagree with what the user sees
+// (the `isSammaCloud` test), so routing can disagree with what the user sees
 // (#2086). Must run after the upload one-shot copy, which mirrors the dictation
 // keys desync-and-all and then latches.
 //
@@ -892,7 +899,7 @@ function reconcileTranscriptionRouting(): void {
     // derivable when the scope's own cloud key is set, so unset is not a desync.
     if (
       (mode === "providers" || mode === "self-hosted") &&
-      localStorage.getItem(keys.cloudMode) === "openwhispr"
+      localStorage.getItem(keys.cloudMode) === "samma"
     ) {
       localStorage.setItem(keys.cloudMode, "byok");
       repaired.push(keys.cloudMode);
@@ -1072,11 +1079,11 @@ seedDictationAgentScopeFromChat();
 // The two modes fail differently when absent, so they are healed differently.
 // `meetingTranscriptionMode` has no fallback: selectResolvedMeetingTranscription
 // passes it straight through and the store default sends note recordings to
-// OpenWhispr Cloud, so every mode is reconstructed from the snapshot the copy
+// Samma Cloud, so every mode is reconstructed from the snapshot the copy
 // did write — with the same functions migrateProviderSettings() uses, not from
 // today's dictation keys, which the user may have changed since.
-// `noteFormattingMode` does have one: an absent mode reads "openwhispr", but
-// selectIsCloudNoteFormattingMode also requires cloudMode "openwhispr", and the
+// `noteFormattingMode` does have one: an absent mode reads "samma", but
+// selectIsCloudNoteFormattingMode also requires cloudMode "samma", and the
 // copied cloudMode is "byok", so buildNoteFormattingOverrides emits no provider
 // and processText dispatches from the dictation-cleanup scope. Note formatting
 // therefore follows cleanup rather than leaking, and the only cohort at risk is
@@ -1173,7 +1180,7 @@ function migrateRetiredCloudModels() {
       .map(({ storeKeys }) => storeKeys)
       .filter(({ mode }) => {
         const storedMode = localStorage.getItem(mode);
-        // An unset mode loads as the default, openwhispr.
+        // An unset mode loads as the default, samma.
         return !storedMode || usesCloudModelCatalog(storedMode);
       })
   );
@@ -1908,8 +1915,8 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   reasoningModelByProvider: readModelMemory("reasoningModelByProvider"),
   // Secrets aren't hydrated yet at construction; the BYOK default is set
   // post-hydration in initializeSettings.
-  cloudTranscriptionMode: readString("cloudTranscriptionMode", "openwhispr"),
-  cleanupCloudMode: readString("cleanupCloudMode", "openwhispr"),
+  cloudTranscriptionMode: readString("cloudTranscriptionMode", "samma"),
+  cleanupCloudMode: readString("cleanupCloudMode", "samma"),
   cleanupCloudBaseUrl: readString("cleanupCloudBaseUrl", API_ENDPOINTS.OPENAI_BASE),
   sarvamMode: resolveSarvamMode(readString("sarvamMode", "")),
   meetingSarvamMode: resolveSarvamMode(readString("meetingSarvamMode", "")),
@@ -2094,9 +2101,9 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   isSignedIn: readBoolean("isSignedIn", false),
 
   transcriptionMode: (() => {
-    const v = readString("transcriptionMode", "openwhispr");
-    if (v === "openwhispr" || v === "providers" || v === "local" || v === "self-hosted") return v;
-    return "openwhispr" as InferenceMode;
+    const v = readString("transcriptionMode", "samma");
+    if (v === "samma" || v === "providers" || v === "local" || v === "self-hosted") return v;
+    return "samma" as InferenceMode;
   })(),
   remoteTranscriptionType: (() => {
     const v = readString("remoteTranscriptionType", "lan");
@@ -2106,24 +2113,24 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   remoteTranscriptionModel: readString("remoteTranscriptionModel", ""),
   selfHostedSttHeaders: { dictation: [], upload: [] },
   cleanupMode: (() => {
-    const v = readString("cleanupMode", "openwhispr");
+    const v = readString("cleanupMode", "samma");
     if (
-      v === "openwhispr" ||
+      v === "samma" ||
       v === "providers" ||
       v === "local" ||
       v === "self-hosted" ||
       v === "enterprise"
     )
       return v;
-    return "openwhispr" as InferenceMode;
+    return "samma" as InferenceMode;
   })(),
   cleanupRemoteUrl: readString("cleanupRemoteUrl", ""),
   keepLocalModelLoaded: readBoolean("keepLocalModelLoaded", false),
 
   meetingTranscriptionMode: (() => {
-    const v = readString("meetingTranscriptionMode", "openwhispr");
-    if (v === "openwhispr" || v === "providers" || v === "local" || v === "self-hosted") return v;
-    return "openwhispr" as InferenceMode;
+    const v = readString("meetingTranscriptionMode", "samma");
+    if (v === "samma" || v === "providers" || v === "local" || v === "self-hosted") return v;
+    return "samma" as InferenceMode;
   })(),
   meetingUseLocalWhisper: readBoolean("meetingUseLocalWhisper", false),
   meetingWhisperModel: readString("meetingWhisperModel", ""),
@@ -2142,9 +2149,9 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   meetingRemoteTranscriptionUrl: readString("meetingRemoteTranscriptionUrl", ""),
 
   uploadTranscriptionMode: (() => {
-    const v = readString("uploadTranscriptionMode", "openwhispr");
-    if (v === "openwhispr" || v === "providers" || v === "local" || v === "self-hosted") return v;
-    return "openwhispr" as InferenceMode;
+    const v = readString("uploadTranscriptionMode", "samma");
+    if (v === "samma" || v === "providers" || v === "local" || v === "self-hosted") return v;
+    return "samma" as InferenceMode;
   })(),
   uploadUseLocalWhisper: readBoolean("uploadUseLocalWhisper", false),
   uploadWhisperModel: readString("uploadWhisperModel", ""),
@@ -2159,16 +2166,16 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   uploadRemoteTranscriptionModel: readString("uploadRemoteTranscriptionModel", ""),
 
   noteFormattingMode: (() => {
-    const v = readString("noteFormattingMode", "openwhispr");
+    const v = readString("noteFormattingMode", "samma");
     if (
-      v === "openwhispr" ||
+      v === "samma" ||
       v === "providers" ||
       v === "local" ||
       v === "self-hosted" ||
       v === "enterprise"
     )
       return v;
-    return "openwhispr" as InferenceMode;
+    return "samma" as InferenceMode;
   })(),
   noteFormattingProvider: readString("noteFormattingProvider", ""),
   noteFormattingModel: readString("noteFormattingModel", ""),
@@ -2178,20 +2185,20 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   noteFormattingCustomApiKey: readString("noteFormattingCustomApiKey", ""),
 
   translationMode: (() => {
-    const v = readString("translationMode", "openwhispr");
+    const v = readString("translationMode", "samma");
     if (
-      v === "openwhispr" ||
+      v === "samma" ||
       v === "providers" ||
       v === "local" ||
       v === "self-hosted" ||
       v === "enterprise"
     )
       return v;
-    return "openwhispr" as InferenceMode;
+    return "samma" as InferenceMode;
   })(),
   translationProvider: readString("translationProvider", ""),
   translationModel: readString("translationModel", ""),
-  translationCloudMode: readString("translationCloudMode", "openwhispr"),
+  translationCloudMode: readString("translationCloudMode", "samma"),
   translationCloudBaseUrl: readString("translationCloudBaseUrl", ""),
   translationRemoteUrl: readString("translationRemoteUrl", ""),
   translationCustomApiKey: readString("translationCustomApiKey", ""),
@@ -2298,38 +2305,38 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
 
   chatAgentModel: readString("chatAgentModel", "openai/gpt-oss-120b"),
   chatAgentProvider: readString("chatAgentProvider", "groq"),
-  chatAgentCloudMode: readString("chatAgentCloudMode", "openwhispr"),
+  chatAgentCloudMode: readString("chatAgentCloudMode", "samma"),
   chatAgentMode: (() => {
-    const v = readString("chatAgentMode", "openwhispr");
+    const v = readString("chatAgentMode", "samma");
     if (
-      v === "openwhispr" ||
+      v === "samma" ||
       v === "providers" ||
       v === "local" ||
       v === "self-hosted" ||
       v === "enterprise"
     )
       return v;
-    return "openwhispr" as InferenceMode;
+    return "samma" as InferenceMode;
   })(),
   chatAgentRemoteUrl: readString("chatAgentRemoteUrl", ""),
   chatAgentCloudBaseUrl: readString("chatAgentCloudBaseUrl", ""),
   chatAgentCustomApiKey: readString("chatAgentCustomApiKey", ""),
 
   dictationAgentMode: (() => {
-    const v = readString("dictationAgentMode", "openwhispr");
+    const v = readString("dictationAgentMode", "samma");
     if (
-      v === "openwhispr" ||
+      v === "samma" ||
       v === "providers" ||
       v === "local" ||
       v === "self-hosted" ||
       v === "enterprise"
     )
       return v;
-    return "openwhispr" as InferenceMode;
+    return "samma" as InferenceMode;
   })(),
   dictationAgentProvider: readString("dictationAgentProvider", ""),
   dictationAgentModel: readString("dictationAgentModel", ""),
-  dictationAgentCloudMode: readString("dictationAgentCloudMode", "openwhispr"),
+  dictationAgentCloudMode: readString("dictationAgentCloudMode", "samma"),
   dictationAgentCloudBaseUrl: readString("dictationAgentCloudBaseUrl", ""),
   dictationAgentRemoteUrl: readString("dictationAgentRemoteUrl", ""),
   dictationAgentCustomApiKey: readString("dictationAgentCustomApiKey", ""),
@@ -2344,7 +2351,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   dictationAgentVisionMode: "providers" as InferenceMode,
   dictationAgentVisionProvider: readString("dictationAgentVisionProvider", ""),
   dictationAgentVisionModel: readString("dictationAgentVisionModel", ""),
-  dictationAgentVisionCloudMode: readString("dictationAgentVisionCloudMode", "openwhispr"),
+  dictationAgentVisionCloudMode: readString("dictationAgentVisionCloudMode", "samma"),
   dictationAgentVisionCloudBaseUrl: readString("dictationAgentVisionCloudBaseUrl", ""),
   dictationAgentVisionCustomApiKey: readString("dictationAgentVisionCustomApiKey", ""),
 
@@ -2429,9 +2436,9 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     const meetingProvider = s.meetingCloudTranscriptionProvider || s.cloudTranscriptionProvider;
     if (
       providerId !== s.cloudTranscriptionProvider &&
-      providerId !== "openwhispr" &&
+      providerId !== "samma" &&
       !canInheritDictationProviderForMeeting(providerId) &&
-      (s.meetingTranscriptionMode === "openwhispr" || meetingProviders.includes(meetingProvider))
+      (s.meetingTranscriptionMode === "samma" || meetingProviders.includes(meetingProvider))
     ) {
       preserveInheritedMeetingSelection(s);
     }
@@ -2464,8 +2471,8 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     const remembered = memory[`${context}:${providerId}`];
     if (context === "dictation") s.setCloudTranscriptionProvider(providerId);
     else setStringSetting(keys.provider, providerId);
-    // OpenWhispr Cloud is not a catalog provider: it has no model to restore or default to.
-    if (providerId === "openwhispr") return;
+    // Samma Cloud is not a catalog provider: it has no model to restore or default to.
+    if (providerId === "samma") return;
     setStringSetting(
       keys.model,
       remembered &&
@@ -3110,7 +3117,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
       cloudTranscriptionModel,
     } = useSettingsStore.getState();
     // Each Settings tab selects on its InferenceMode field, so set it for every
-    // scope — otherwise the UI keeps showing the previous mode (e.g. OpenWhispr
+    // scope — otherwise the UI keeps showing the previous mode (e.g. Samma
     // Cloud) even though the cloud routing now points at the new provider.
     const mode = deriveTranscriptionMode(
       useLocalWhisper,
@@ -3173,10 +3180,10 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     // Onboarding routes every scope to the local runtime or the enterprise
     // provider by passing "local"/"enterprise" as cleanupCloudMode. Those are
     // InferenceModes of their own, not cloud routings — deriveReasoningMode
-    // collapses everything non-byok to "openwhispr", which would misroute
+    // collapses everything non-byok to "samma", which would misroute
     // privacy-local and manual-enterprise setups to the managed cloud. Map them
     // straight through and keep them out of the *CloudMode fields, which only
-    // ever hold real cloud routings ("openwhispr"/"byok").
+    // ever hold real cloud routings ("samma"/"byok").
     const requestedCloudMode = settings.cleanupCloudMode ?? s.cleanupCloudMode;
     const isDirectMode = requestedCloudMode === "local" || requestedCloudMode === "enterprise";
     // Derive the mode from the incoming patch (falling back to current state) so
@@ -3255,7 +3262,7 @@ if (isBrowser) {
 // Route cleanup to Cloud on this, never on cleanupCloudMode alone: picking a local
 // model or the notes onboarding mode toggle sets cleanupMode and leaves that field stale.
 export const selectIsCloudCleanupMode = (state: SettingsState) =>
-  state.isSignedIn && state.cleanupMode === "openwhispr" && state.cleanupCloudMode === "openwhispr";
+  state.isSignedIn && state.cleanupMode === "samma" && state.cleanupCloudMode === "samma";
 
 // The calendar tools read the shared provider-deduped events table, so any
 // connected provider enables them.
@@ -3263,26 +3270,22 @@ export const selectCalendarConnected = (state: SettingsState) =>
   state.gcalConnected || state.mcalConnected || state.appleCalendarConnected;
 
 export const selectEffectiveCleanupProvider = (state: SettingsState) =>
-  selectIsCloudCleanupMode(state) ? "openwhispr" : state.cleanupProvider;
+  selectIsCloudCleanupMode(state) ? "samma" : state.cleanupProvider;
 
 export const selectIsCloudChatAgentMode = (state: SettingsState) =>
-  state.isSignedIn &&
-  state.chatAgentMode === "openwhispr" &&
-  state.chatAgentCloudMode === "openwhispr";
+  state.isSignedIn && state.chatAgentMode === "samma" && state.chatAgentCloudMode === "samma";
 
 export const selectIsCloudDictationAgentMode = (state: SettingsState) =>
   state.isSignedIn &&
-  state.dictationAgentMode === "openwhispr" &&
-  state.dictationAgentCloudMode === "openwhispr";
+  state.dictationAgentMode === "samma" &&
+  state.dictationAgentCloudMode === "samma";
 
 export const selectIsCloudTranslationMode = (state: SettingsState) =>
-  state.isSignedIn &&
-  state.translationMode === "openwhispr" &&
-  state.translationCloudMode === "openwhispr";
+  state.isSignedIn && state.translationMode === "samma" && state.translationCloudMode === "samma";
 
 export const selectIsCloudNoteFormattingMode = (state: SettingsState) => {
   const cfg = selectResolvedNoteFormatting(state);
-  return state.isSignedIn && cfg.mode === "openwhispr" && cfg.cloudMode === "openwhispr";
+  return state.isSignedIn && cfg.mode === "samma" && cfg.cloudMode === "samma";
 };
 
 export interface ResolvedMeetingTranscription {
@@ -3655,7 +3658,7 @@ export function selectPolicyEffectiveSettings(
 
     writable[keys.mode] = selection.mode;
     writable[keys.useLocal] = selection.mode === "local";
-    writable[keys.cloudMode] = selection.mode === "openwhispr" ? "openwhispr" : "byok";
+    writable[keys.cloudMode] = selection.mode === "samma" ? "samma" : "byok";
     if (selection.mode === "providers") {
       const providerChanged = selection.provider !== rawSelection.provider;
       writable[keys.provider] = selection.provider;
@@ -3743,8 +3746,7 @@ export function selectPolicyEffectiveSettings(
 
     writable[definition.storeKeys.mode] = selection.mode;
     if (definition.storeKeys.cloudMode) {
-      writable[definition.storeKeys.cloudMode] =
-        selection.mode === "openwhispr" ? "openwhispr" : "byok";
+      writable[definition.storeKeys.cloudMode] = selection.mode === "samma" ? "samma" : "byok";
     }
 
     // A local scope with no model is switched off on this device (onboarding's
@@ -3758,7 +3760,7 @@ export function selectPolicyEffectiveSettings(
     }
 
     let provider = selection.provider;
-    if (selection.mode === "openwhispr") provider = "openwhispr";
+    if (selection.mode === "samma") provider = "samma";
     if (selection.mode === "self-hosted") provider = "lan";
     if (selection.mode === "local" && !localLlmProviderIds.has(provider)) {
       provider = modelRegistryData.localProviders[0]?.id ?? "";
@@ -4164,7 +4166,7 @@ export function reconcileRetiredCloudModelSelections(): void {
     const replacement =
       retiredReplacement("cloudProviders", provider, model, cloudProviders) ??
       (isAwaitingLlmCatalog(model) ? null : pickDefaultModelId(providerDef));
-    // An OpenWhispr Cloud scope only stores this pair and never sends it, so moving it
+    // An Samma Cloud scope only stores this pair and never sends it, so moving it
     // is not news to its user.
     if (replacement)
       repoint(

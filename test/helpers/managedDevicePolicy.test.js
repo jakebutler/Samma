@@ -58,10 +58,10 @@ test("fields and device values a later build reads are ignored; known ones stay 
 // The meeting audit log (#3029) writes to AuditLogPath; a device that sets only
 // it is managed, so the log is on.
 test("AuditLogPath is read as a non-empty string and marks the device managed", () => {
-  const snapshot = normalizeDeviceValues({ AuditLogPath: "/var/log/openwhispr" });
+  const snapshot = normalizeDeviceValues({ AuditLogPath: "/var/log/samma" });
   assert.equal(snapshot.status, "valid");
   assert.equal(snapshot.managed, true);
-  assert.equal(snapshot.auditLogPath, "/var/log/openwhispr");
+  assert.equal(snapshot.auditLogPath, "/var/log/samma");
   assert.equal(normalizeDeviceValues({ RequireSignIn: false }).auditLogPath, null);
   for (const AuditLogPath of ["", "  ", 5, true])
     assert.throws(() => normalizeDeviceValues({ AuditLogPath }), String(AuditLogPath));
@@ -108,7 +108,7 @@ const policiesListing = (...subkeys) =>
     ...["Microsoft", ...subkeys].map((key) => `HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\${key}`),
   ].join("\r\n");
 
-// reg.exe without the OpenWhispr key or, `blocked`, unable to read any key.
+// reg.exe without the Samma key or, `blocked`, unable to read any key.
 function registryWithoutPolicy({ blocked = false } = {}) {
   return async () => {
     if (blocked)
@@ -125,11 +125,11 @@ function registryExport(lines) {
   return (run) =>
     readWindowsValues(async (command, args, options) => {
       run?.(command, args, options);
-      if (args[0] === "query") return { stdout: policiesListing("OpenWhispr") };
+      if (args[0] === "query") return { stdout: policiesListing("Samma") };
       const text = [
         "Windows Registry Editor Version 5.00",
         "",
-        "[HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\OpenWhispr]",
+        "[HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Samma]",
         ...lines,
         "",
       ].join("\r\n");
@@ -144,21 +144,21 @@ test("Windows reader exports the 64-bit machine key and keeps typed, Unicode val
   const values = await registryExport([
     `"Policy"="${policy}"`,
     '"RequireSignIn"=dword:00000000',
-    '"AuditLogPath"="C:\\\\ProgramData\\\\OpenWhispr\\\\Audit"',
+    '"AuditLogPath"="C:\\\\ProgramData\\\\Samma\\\\Audit"',
     '"Unrelated"=hex(2):43,00,00,00',
   ])((...args) => {
     command = args;
   });
   assert.deepEqual(JSON.parse(values.Policy), defaultDevicePolicy());
   assert.equal(values.RequireSignIn, false);
-  assert.equal(values.AuditLogPath, "C:\\ProgramData\\OpenWhispr\\Audit");
+  assert.equal(values.AuditLogPath, "C:\\ProgramData\\Samma\\Audit");
   assert.equal(
     command[0],
     path.win32.join(process.env.SystemRoot || "C:\\Windows", "System32", "reg.exe")
   );
   assert.deepEqual(
     command[1].filter((arg) => arg !== command[1][2]),
-    ["export", "HKLM\\SOFTWARE\\Policies\\OpenWhispr", "/y", "/reg:64"]
+    ["export", "HKLM\\SOFTWARE\\Policies\\Samma", "/y", "/reg:64"]
   );
   assert.equal(command[2].windowsHide, true);
   assert.equal(fs.existsSync(command[1][2]), false);
@@ -189,7 +189,7 @@ test("Windows reader exports the 64-bit machine key and keeps typed, Unicode val
     readWindowsValues(async (_command, args) => {
       if (args[0] === "export")
         throw Object.assign(new Error("ERROR: Access is denied."), { code: 1 });
-      return { stdout: policiesListing("openwhispr") };
+      return { stdout: policiesListing("samma") };
     }),
     /Access is denied/
   );
@@ -297,15 +297,15 @@ test("evidence of a deployment is the policy key or file, not the reader's succe
   assert.equal(
     await hasPolicyEvidence({
       platform: "linux",
-      fileSystem: existing(["/etc/openwhispr/device.json"]),
+      fileSystem: existing(["/etc/samma/device.json"]),
     }),
     true
   );
   assert.equal(
-    await hasPolicyEvidence({ platform: "linux", fileSystem: existing(["/etc/openwhispr"]) }),
+    await hasPolicyEvidence({ platform: "linux", fileSystem: existing(["/etc/samma"]) }),
     false
   );
-  const plist = "/Library/Managed Preferences/com.gizmolabs.openwhispr.plist";
+  const plist = "/Library/Managed Preferences/com.gizmolabs.samma.plist";
   assert.equal(
     await hasPolicyEvidence({ platform: "darwin", fileSystem: existing([plist]) }),
     true
@@ -317,7 +317,7 @@ test("evidence of a deployment is the policy key or file, not the reader's succe
       platform: "win32",
       run: async (command, args) => {
         query = args;
-        return { stdout: policiesListing("OpenWhispr") };
+        return { stdout: policiesListing("Samma") };
       },
     }),
     true
@@ -385,12 +385,12 @@ test("Linux reads raw policy and separate device metadata", async () => {
   const values = await readLinuxValues({
     fileSystem: linuxFileSystem({
       "policy.json": defaultDevicePolicy(),
-      "device.json": { RequireSignIn: false, AuditLogPath: "/var/log/openwhispr" },
+      "device.json": { RequireSignIn: false, AuditLogPath: "/var/log/samma" },
     }),
   });
   assert.equal(JSON.parse(values.Policy).version, 1);
   assert.equal(values.RequireSignIn, false);
-  assert.equal(values.AuditLogPath, "/var/log/openwhispr");
+  assert.equal(values.AuditLogPath, "/var/log/samma");
   for (const options of [
     { directory: { mode: 0o777 } },
     { directory: { uid: 501 } },
@@ -454,7 +454,7 @@ test("a reader that can't tell whether a policy is deployed reads as absent, and
 
 test("an invalid policy keeps its audit folder, so its refusals reach IT", async () => {
   const reader = deviceReader();
-  const auditLogPath = "/var/log/openwhispr";
+  const auditLogPath = "/var/log/samma";
   for (const invalid of [
     async () => ({ Policy: "{not json", AuditLogPath: auditLogPath }),
     // A registry value of the wrong type, and a Policy placed in device.json.

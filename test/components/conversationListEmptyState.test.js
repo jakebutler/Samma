@@ -30,7 +30,7 @@ async function renderConversationList(t, { active, archived }) {
   });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-conversation-list-empty-test-",
+    cachePrefix: "samma-conversation-list-empty-test-",
   });
   const { default: ConversationList } = await vite.ssrLoadModule(
     "/components/chat/ConversationList.tsx"
@@ -82,7 +82,7 @@ test("a background refresh keeps the rows and buttons in place", async (t) => {
   });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-conversation-list-empty-test-",
+    cachePrefix: "samma-conversation-list-empty-test-",
   });
   const { useChatTurnStore, resetForAccountChange } = await vite.ssrLoadModule(
     "/stores/chatTurnStore.ts"

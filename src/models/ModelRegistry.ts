@@ -393,7 +393,7 @@ export function getProviderDisplayName(provider: string): string {
 
 export function getModelProvider(modelId: string): string {
   if (isCloudCleanupMode()) {
-    return "openwhispr";
+    return "samma";
   }
 
   const storedProvider = getSettings().cleanupProvider;

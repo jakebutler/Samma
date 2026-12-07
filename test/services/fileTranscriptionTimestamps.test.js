@@ -12,7 +12,7 @@ function byokConfig() {
     localTranscriptionProvider: "whisper",
     whisperModel: "base",
     parakeetModel: "parakeet-tdt-0.6b-v3",
-    isOpenWhisprCloud: false,
+    isSammaCloud: false,
     getApiKey: () => "sk-test",
     cloudTranscriptionProvider: "openai",
     cloudTranscriptionBaseUrl: "",
@@ -25,7 +25,7 @@ function byokConfig() {
 test("timestamps opt-in reaches the BYOK IPC call and segments flow back", async (t) => {
   const { window } = installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-file-timestamps-test-",
+    cachePrefix: "samma-file-timestamps-test-",
     mockModules: {
       "/lib/auth": "export const withSessionRefresh = (fn) => fn();",
     },
@@ -66,7 +66,7 @@ test("timestamps opt-in reaches the BYOK IPC call and segments flow back", async
 test("Sarvam sends the saved output mode with file and chat microphone requests", async (t) => {
   const { window } = installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-file-sarvam-mode-",
+    cachePrefix: "samma-file-sarvam-mode-",
     mockModules: {
       "/lib/auth": "export const withSessionRefresh = (fn) => fn();",
     },
@@ -97,7 +97,7 @@ test("Sarvam sends the saved output mode with file and chat microphone requests"
 test("Sarvam keeps the starting output mode and credential generation throughout an upload queue", async (t) => {
   const { window } = installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-queue-sarvam-mode-",
+    cachePrefix: "samma-queue-sarvam-mode-",
     mockModules: { "/lib/auth": "export const withSessionRefresh = (fn) => fn();" },
   });
   const { addFiles, processBatchQueue, useBatchQueueStore } = await vite.ssrLoadModule(
@@ -175,7 +175,7 @@ test("Sarvam keeps the starting output mode and credential generation throughout
 test("local diarization labels the provider's timed segments by overlap", async (t) => {
   const { window } = installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-file-timestamps-diarize-test-",
+    cachePrefix: "samma-file-timestamps-diarize-test-",
     mockModules: {
       "/lib/auth": "export const withSessionRefresh = (fn) => fn();",
     },
@@ -234,7 +234,7 @@ test("local diarization labels the provider's timed segments by overlap", async 
 test("a Sarvam upload keeps local speaker turns when one timed phrase covers both voices", async (t) => {
   const { window } = installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-sarvam-speaker-turns-",
+    cachePrefix: "samma-sarvam-speaker-turns-",
     mockModules: { "/lib/auth": "export const withSessionRefresh = (fn) => fn();" },
   });
   const { transcribeFileWithSpeakers } = await vite.ssrLoadModule("/services/fileTranscription.ts");

@@ -12,8 +12,8 @@ const {
 test("validateCallbackDeepLink accepts auth/callback with tokens and rejects arbitrary paths", () => {
   assert.deepEqual(
     validateCallbackDeepLink(
-      "openwhispr://auth/callback?bearer_token=raw-tok&token=signed-tok&desktop_state=st-1",
-      "openwhispr"
+      "samma://auth/callback?bearer_token=raw-tok&token=signed-tok&desktop_state=st-1",
+      "samma"
     ),
     {
       kind: "callback",
@@ -22,26 +22,26 @@ test("validateCallbackDeepLink accepts auth/callback with tokens and rejects arb
   );
 
   assert.deepEqual(
-    validateCallbackDeepLink("openwhispr://signin?bearer_token=attacker-tok", "openwhispr"),
+    validateCallbackDeepLink("samma://signin?bearer_token=attacker-tok", "samma"),
     { kind: "rejected", reason: "invalid_path" }
   );
 
   assert.deepEqual(
-    validateCallbackDeepLink("openwhispr://auth/other?token=attacker-tok", "openwhispr"),
+    validateCallbackDeepLink("samma://auth/other?token=attacker-tok", "samma"),
     { kind: "rejected", reason: "invalid_path" }
   );
 
-  assert.deepEqual(validateCallbackDeepLink("openwhispr://verified", "openwhispr"), {
+  assert.deepEqual(validateCallbackDeepLink("samma://verified", "samma"), {
     kind: "noop",
   });
 
   assert.deepEqual(
-    validateCallbackDeepLink("openwhispr://auth/callback?gcal_connected=true", "openwhispr"),
+    validateCallbackDeepLink("samma://auth/callback?gcal_connected=true", "samma"),
     { kind: "noop" }
   );
 
   assert.deepEqual(
-    validateCallbackDeepLink("openwhispr-dev://auth/callback?bearer_token=raw-tok", "openwhispr"),
+    validateCallbackDeepLink("samma-dev://auth/callback?bearer_token=raw-tok", "samma"),
     { kind: "ignored", reason: "wrong_protocol" }
   );
 });

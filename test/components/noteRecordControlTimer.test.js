@@ -18,7 +18,7 @@ async function renderRecordControl(t, { elapsedMs, isRecording = true, ...props 
     delete globalThis.__recordingElapsedMs;
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-note-record-control-timer-test-",
+    cachePrefix: "samma-note-record-control-timer-test-",
     mockModules: {
       "/stores/meetingRecordingStore": `
         const state = {

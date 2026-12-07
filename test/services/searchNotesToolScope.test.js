@@ -97,7 +97,7 @@ test.beforeEach(async () => {
     request: {
       url: "https://auth.test/get-session",
       headers: { Authorization: "Bearer test-token" },
-      openWhisprAuthGeneration: 1,
+      sammaAuthGeneration: 1,
     },
   });
   assert.equal(auth.commitValidatedAuthContext(1, "account-a"), true);
@@ -503,7 +503,7 @@ test("update_note refuses another workspace's private note", async (t) => {
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-update-note-scope-",
+    cachePrefix: "samma-update-note-scope-",
     mockModules: {
       "/SyncService.js": "export const syncService = { debouncedPush() {} };",
     },

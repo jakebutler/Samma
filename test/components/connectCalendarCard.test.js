@@ -14,7 +14,7 @@ async function mountCard(t, { platform, state = {} }) {
   globalThis.window.electronAPI.getPlatform = () => platform;
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-connect-calendar-test-",
+    cachePrefix: "samma-connect-calendar-test-",
     mockModules: {
       "/hooks/useCalendarConnect": `
         export const calls = [];

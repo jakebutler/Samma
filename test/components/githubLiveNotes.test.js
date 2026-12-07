@@ -74,7 +74,7 @@ async function mountCard(t, { connectorId, preview, language = "en" }) {
   });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-github-live-notes-test-",
+    cachePrefix: "samma-github-live-notes-test-",
     noExternal: ["react-i18next"],
     mockModules: {
       "/i18n": `export default { t: (key) => key };`,

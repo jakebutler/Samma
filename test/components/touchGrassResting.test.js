@@ -25,7 +25,7 @@ test("the lawn rests while the window is in the background", async (t) => {
   });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-touch-grass-resting-test-",
+    cachePrefix: "samma-touch-grass-resting-test-",
   });
   const { default: TouchGrass } = await vite.ssrLoadModule("/components/TouchGrass.tsx");
 

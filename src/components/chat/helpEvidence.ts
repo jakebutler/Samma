@@ -66,9 +66,7 @@ export function extractHelpEvidence(toolCalls?: ToolCallInfo[]): HelpEvidenceDat
       item.status === "completed" &&
       record(item.metadata) &&
       ((item.name === "grounded_product_help" && item.metadata.kind === "grounded-help") ||
-        (["search_openwhispr_help", "read_openwhispr_help", "get_openwhispr_context"].includes(
-          item.name
-        ) &&
+        (["search_samma_help", "read_samma_help", "get_samma_context"].includes(item.name) &&
           item.metadata.kind === "product-help"))
   );
   if (!calls?.length) return null;

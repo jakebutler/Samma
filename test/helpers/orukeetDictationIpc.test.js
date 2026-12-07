@@ -57,7 +57,7 @@ const backendFetch = async (url, options) => {
 };
 const managedOptions = {
   provider: "orukeet",
-  mode: "openwhispr",
+  mode: "samma",
   model: "orukeet-v0.1.0",
   baseUrl: "https://untrusted-renderer.test",
 };
@@ -173,7 +173,7 @@ function buildFakeThis() {
 }
 
 test.before(async () => {
-  process.env.OPENWHISPR_API_URL = "https://api.openwhispr.test";
+  process.env.SAMMA_API_URL = "https://api.openwhispr.test";
   server = new WebSocketServer({ host: "127.0.0.1", port: 0 });
   await once(server, "listening");
   server.on("connection", (socket) => {

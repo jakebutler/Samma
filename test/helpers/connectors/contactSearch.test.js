@@ -347,9 +347,9 @@ const request = (overrides) => ({
   ...overrides,
 });
 
-test("the note chat's lookup also drops the user's OpenWhispr and Gmail addresses, organizer included", async () => {
+test("the note chat's lookup also drops the user's Samma and Gmail addresses, organizer included", async () => {
   const lookup = await noteLookup({
-    events: { "evt-1": { organizer_email: "Me@OpenWhispr.test" } },
+    events: { "evt-1": { organizer_email: "Me@Samma.test" } },
     gmail: "me.sends@gmail.test",
   });
   const participants = [
@@ -358,17 +358,17 @@ test("the note chat's lookup also drops the user's OpenWhispr and Gmail addresse
     { email: "chad@example.com", displayName: "Me (calendar)" },
   ];
 
-  // The organizer is the user's OpenWhispr address: left out like the rest.
+  // The organizer is the user's Samma address: left out like the rest.
   assert.deepEqual(
     await lookup(
-      request({ participants, calendarEventId: "evt-1", selfEmail: "me@openwhispr.test" })
+      request({ participants, calendarEventId: "evt-1", selfEmail: "me@samma.test" })
     ),
     [{ name: "Dana", email: "dana@example.com" }]
   );
   // Without that address, the organizer is someone else and comes last.
   assert.deepEqual(await lookup(request({ participants, calendarEventId: "evt-1" })), [
     { name: "Dana", email: "dana@example.com" },
-    { name: null, email: "Me@OpenWhispr.test" },
+    { name: null, email: "Me@Samma.test" },
   ]);
   // No event, or one that's gone: just the note's attendees.
   for (const calendarEventId of [null, "evt-missing"]) {

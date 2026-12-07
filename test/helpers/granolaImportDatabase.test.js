@@ -5,7 +5,7 @@ const os = require("node:os");
 const path = require("node:path");
 const Module = require("node:module");
 
-let userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-granola-db-"));
+let userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "samma-granola-db-"));
 const originalLoad = Module._load;
 
 Module._load = function patchedLoad(request, parent, isMain) {
@@ -35,7 +35,7 @@ function isNativeBindingUnavailable(error) {
 }
 
 function createDb(t) {
-  userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-granola-db-"));
+  userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "samma-granola-db-"));
   try {
     return new DatabaseManager();
   } catch (error) {

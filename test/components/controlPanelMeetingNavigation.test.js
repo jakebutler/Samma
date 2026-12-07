@@ -146,8 +146,8 @@ async function mount(
     appVersion: "1.11.1",
     policy: {
       version: 1,
-      transcription: { allowedModes: ["openwhispr", "local"], allowedByokProviders: [] },
-      llm: { allowedModes: ["openwhispr"], allowedByokProviders: [] },
+      transcription: { allowedModes: ["samma", "local"], allowedByokProviders: [] },
+      llm: { allowedModes: ["samma"], allowedByokProviders: [] },
       features,
       meetings: { transcriptionStart },
       sharing: { externalLinkSharing: "allowed" },

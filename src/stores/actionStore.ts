@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { TFunction } from "i18next";
 import type { ActionItem, ActionKind } from "../types/electron";
-import { GENERATE_NOTES_KEY } from "../helpers/builtinActions";
+import { GENERATE_NOTES_KEY, normalizeTemplateId } from "../helpers/builtinActions";
 
 interface ActionState {
   actions: ActionItem[];
@@ -95,12 +95,14 @@ export function resolveDefaultTemplate(
 }
 
 // Regeneration preserves the note's template when it is still available locally.
+// A persisted id from before the Samma rename normalizes to its current key.
 export function resolveTemplate(
   templates: ActionItem[],
   clientId: string | null | undefined
 ): ActionItem | null {
+  const normalized = clientId ? normalizeTemplateId(clientId) : clientId;
   return (
-    templates.find((action) => action.kind === "template" && action.client_id === clientId) ??
+    templates.find((action) => action.kind === "template" && action.client_id === normalized) ??
     resolveDefaultTemplate(templates)
   );
 }

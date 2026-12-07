@@ -12,7 +12,7 @@ async function loadProfileMenu(t) {
   });
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-profile-menu-",
+    cachePrefix: "samma-profile-menu-",
     mockModules: {
       "/hooks/useAuth": "export const useAuth = () => globalThis.__auth;",
       "/hooks/useUsage": "export const useUsage = () => null;",

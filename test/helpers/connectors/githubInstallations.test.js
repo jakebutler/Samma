@@ -160,7 +160,7 @@ test("an archived repo, and the user's push access, come from the listing", asyn
   );
 });
 
-test("an installation with more repositories than OpenWhispr reads marks the list cut", async () => {
+test("an installation with more repositories than Samma reads marks the list cut", async () => {
   const { installations } = await setup({
     [INSTALLATIONS]: [installationsPage([installation(2, "dana")])],
     // Every page links to another, so the read stops at its page cap.
@@ -420,22 +420,22 @@ function installedOnly(repositories, { truncated = false } = {}) {
 }
 
 test("a bare name as said aloud finds the repo it nearly names, an exact name first", async () => {
-  const OPEN_WHISPR = repo("acme/open-whispr", "2026-09-27T10:00:00Z");
-  const { installations } = await setup(installedOnly([OPEN_WHISPR, ACME_WEB]));
-  for (const input of ["open whispr", "openwhispr", "Open_Whispr", "open"]) {
+  const SAMMA_APP = repo("acme/samma-app", "2026-09-27T10:00:00Z");
+  const { installations } = await setup(installedOnly([SAMMA_APP, ACME_WEB]));
+  for (const input of ["sam ma", "samma", "Sam_ma", "samma-a"]) {
     assert.equal(
       (await installations.resolveRepo(BINDING, TOKEN, input)).repo?.fullName,
-      "acme/open-whispr",
+      "acme/samma-app",
       input
     );
   }
 
   const both = await setup(
-    installedOnly([OPEN_WHISPR, repo("acme/openwhispr", "2026-09-26T10:00:00Z")])
+    installedOnly([SAMMA_APP, repo("acme/samma", "2026-09-26T10:00:00Z")])
   );
   assert.equal(
-    (await both.installations.resolveRepo(BINDING, TOKEN, "OpenWhispr")).repo.fullName,
-    "acme/openwhispr"
+    (await both.installations.resolveRepo(BINDING, TOKEN, "Samma")).repo.fullName,
+    "acme/samma"
   );
 
   // An owner/name is never matched loosely.
@@ -465,16 +465,16 @@ test("a bare name that nearly names several repos is a question", async () => {
 
 test("a list cut at the read limit finds only an exact name, since a looser one may be unread", async () => {
   const { installations } = await setup(
-    installedOnly([repo("acme/open-whispr", "2026-09-27T10:00:00Z")], { truncated: true })
+    installedOnly([repo("acme/samma-app", "2026-09-27T10:00:00Z")], { truncated: true })
   );
 
-  assert.deepEqual(await installations.resolveRepo(BINDING, TOKEN, "open whispr"), {
+  assert.deepEqual(await installations.resolveRepo(BINDING, TOKEN, "sam ma"), {
     ok: false,
     errorCode: "repo_unlisted",
   });
   assert.equal(
-    (await installations.resolveRepo(BINDING, TOKEN, "Open-Whispr")).repo.fullName,
-    "acme/open-whispr"
+    (await installations.resolveRepo(BINDING, TOKEN, "Samma-App")).repo.fullName,
+    "acme/samma-app"
   );
 });
 

@@ -196,7 +196,7 @@ async function mountSkillsComponent(
   // Loaded once the DOM exists: react-dom checks for native input events when it loads.
   const { createRoot } = require("react-dom/client");
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-skills-screen-test-",
+    cachePrefix: "samma-skills-screen-test-",
     noExternal: ["react-i18next"],
     mockModules: { ...SKILLS_MOCKS, ...mocks },
   });

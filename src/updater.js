@@ -66,8 +66,8 @@ class UpdateManager {
 
     autoUpdater.setFeedURL({
       provider: "github",
-      owner: "OpenWhispr",
-      repo: "openwhispr",
+      owner: "Samma",
+      repo: "samma",
       private: false,
     });
 

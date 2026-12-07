@@ -15,9 +15,9 @@ test("adds the exact policy capability, canonical app version and client capabil
   );
   assert.deepEqual(withPolicyRequestHeaders({ Authorization: "Bearer token" }, "1.8.1"), {
     Authorization: "Bearer token",
-    "x-openwhispr-policy-version": "1",
-    "x-openwhispr-version": "1.8.1",
-    "x-openwhispr-capabilities":
+    "x-samma-policy-version": "1",
+    "x-samma-version": "1.8.1",
+    "x-samma-capabilities":
       "orukeet,orukeet-pipeline-v2,orukeet-language-routing,enterprise-audio-v1,private-workspace-placement,managed-anthropic",
   });
 });
@@ -26,16 +26,16 @@ test("does not allow callers to override desktop policy capability headers", () 
   assert.deepEqual(
     withPolicyRequestHeaders(
       {
-        "x-openwhispr-policy-version": "2",
-        "x-openwhispr-version": "0.0.1",
-        "x-openwhispr-capabilities": "",
+        "x-samma-policy-version": "2",
+        "x-samma-version": "0.0.1",
+        "x-samma-capabilities": "",
       },
       "1.8.1"
     ),
     {
-      "x-openwhispr-policy-version": "1",
-      "x-openwhispr-version": "1.8.1",
-      "x-openwhispr-capabilities":
+      "x-samma-policy-version": "1",
+      "x-samma-version": "1.8.1",
+      "x-samma-capabilities":
         "orukeet,orukeet-pipeline-v2,orukeet-language-routing,enterprise-audio-v1,private-workspace-placement,managed-anthropic",
     }
   );

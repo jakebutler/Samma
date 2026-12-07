@@ -181,14 +181,14 @@ test("getDictionaryHintWords returns empty list on nullish, empty, or partial se
 });
 
 test("getDictionaryHintWords preserves customDictionary when snippets are absent or empty", () => {
-  const customDictionary = ["OpenWhispr", "Supabase"];
+  const customDictionary = ["Samma", "Supabase"];
   const result = getDictionaryHintWords({ customDictionary });
-  assert.deepEqual(result, ["OpenWhispr", "Supabase"]);
+  assert.deepEqual(result, ["Samma", "Supabase"]);
   // Must return a fresh array, not the input reference
   assert.notEqual(result, customDictionary);
 
   const emptySnippetsResult = getDictionaryHintWords({ customDictionary, snippets: [] });
-  assert.deepEqual(emptySnippetsResult, ["OpenWhispr", "Supabase"]);
+  assert.deepEqual(emptySnippetsResult, ["Samma", "Supabase"]);
   assert.notEqual(emptySnippetsResult, customDictionary);
 });
 
@@ -206,14 +206,14 @@ test("getDictionaryHintWords extracts triggers when customDictionary is absent o
 
 test("getDictionaryHintWords combines dictionary words and snippet triggers safely", () => {
   const settings = {
-    customDictionary: ["OpenWhispr", "Supabase"],
+    customDictionary: ["Samma", "Supabase"],
     snippets: [
       { trigger: "my cal", replacement: "cal.com/me" },
       { trigger: "zoom link", replacement: "zoom.us/j/123" },
     ],
   };
   assert.deepEqual(getDictionaryHintWords(settings), [
-    "OpenWhispr",
+    "Samma",
     "Supabase",
     "my cal",
     "zoom link",
@@ -221,16 +221,16 @@ test("getDictionaryHintWords combines dictionary words and snippet triggers safe
 });
 
 test("findSnippetTriggerRanges reports where each trigger occurs", () => {
-  const snippets = [{ trigger: "openwhispr review", replacement: "Review the PR" }];
+  const snippets = [{ trigger: "samma review", replacement: "Review the PR" }];
 
-  assert.deepEqual(findSnippetTriggerRanges("openwhispr review this PR", snippets), [
-    { start: 0, end: 17 },
+  assert.deepEqual(findSnippetTriggerRanges("samma review this PR", snippets), [
+    { start: 0, end: 12 },
   ]);
-  assert.deepEqual(findSnippetTriggerRanges("please openwhispr review it", snippets), [
-    { start: 7, end: 24 },
+  assert.deepEqual(findSnippetTriggerRanges("please samma review it", snippets), [
+    { start: 7, end: 19 },
   ]);
   assert.deepEqual(findSnippetTriggerRanges("nothing to expand here", snippets), []);
-  assert.deepEqual(findSnippetTriggerRanges("openwhispr review", null), []);
+  assert.deepEqual(findSnippetTriggerRanges("samma review", null), []);
 });
 
 // Wake-word suppression keys off these ranges, so a range that expandSnippets
@@ -247,10 +247,10 @@ test("findSnippetTriggerRanges reports only ranges expandSnippets will replace",
 
 test("tiers dedupe case-insensitively with personal spelling", () => {
   const tiers = getDictionaryHintTiers({
-    customDictionary: ["OpenWhispr"],
-    sharedDictionaryHints: { space: [], workspace: ["openwhispr", "ARR"] },
+    customDictionary: ["Samma"],
+    sharedDictionaryHints: { space: [], workspace: ["samma", "ARR"] },
   });
-  assert.deepEqual(tiers, [["OpenWhispr"], [], ["ARR"]]);
+  assert.deepEqual(tiers, [["Samma"], [], ["ARR"]]);
 });
 
 test("snippet triggers rank in the personal tier", () => {
@@ -356,13 +356,13 @@ test("tiers dedupe on NFC-normalised, trimmed, lowercased keys with personal spe
 
 test("splitSharedDictionaryWords tells applied shared words from personal ones", () => {
   const settings = {
-    customDictionary: ["OpenWhispr"],
+    customDictionary: ["Samma"],
     snippets: [{ trigger: "sig", replacement: "Regards" }],
-    sharedDictionaryHints: { space: ["openwhispr", "Kube"], workspace: ["Acme", "SIG"] },
+    sharedDictionaryHints: { space: ["samma", "Kube"], workspace: ["Acme", "SIG"] },
   };
   const words = getLlmDictionaryWords(settings, { includeTriggers: true });
   assert.deepEqual(splitSharedDictionaryWords(words, settings), {
-    personal: ["OpenWhispr", "sig"],
+    personal: ["Samma", "sig"],
     shared: ["Kube", "Acme"],
   });
   assert.deepEqual(splitSharedDictionaryWords(["a", "b"], { customDictionary: ["a", "b"] }), {

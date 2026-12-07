@@ -94,12 +94,12 @@ function RecoveryChoices({ request }: { request: MeetingModelRecoveryRequest }):
       subscribeRegistry(refresh),
     ];
     window.addEventListener(LOCAL_MODELS_CHANGED_EVENT, refresh);
-    window.addEventListener("openwhispr-models-cleared", refresh);
+    window.addEventListener("samma-models-cleared", refresh);
     return () => {
       revision++;
       unsubscribe.forEach((stop) => stop());
       window.removeEventListener(LOCAL_MODELS_CHANGED_EVENT, refresh);
-      window.removeEventListener("openwhispr-models-cleared", refresh);
+      window.removeEventListener("samma-models-cleared", refresh);
     };
   }, [request]);
 

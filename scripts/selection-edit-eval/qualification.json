@@ -62,7 +62,7 @@
     },
     {
       "id": "qualify_10",
-      "instruction": "OpenWhispr, um, change the word tentative to confirmed, and, uh, keep all the other words the same.",
+      "instruction": "Samma, um, change the word tentative to confirmed, and, uh, keep all the other words the same.",
       "text": "The booking is tentative until noon.",
       "expected": "The booking is confirmed until noon."
     },

@@ -9,8 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Linux Hold works with arrow keys, Enter, Backspace, Delete, Print Screen, numpad and media keys.** OpenWhispr's key listener didn't recognize them and watched only the hotkey's modifiers, so with Hold on Ctrl+Shift+Up, any Ctrl+Shift shortcut started dictation. Without a desktop shortcut backend, a hotkey with a key the listener still doesn't know now turns Hold off for that hotkey and says so.
-- **GNOME Hold explains how to stop when a modifier comes up first.** GNOME doesn't report a Hold's release when you let go of Ctrl or Shift before the hotkey's own key, so recording kept going. OpenWhispr already stops it in that case when it can read your keyboard. Without that access, Settings and onboarding now name the key to release first and show the command that grants access. (#3201, thanks @meisolated)
+- **Linux Hold works with arrow keys, Enter, Backspace, Delete, Print Screen, numpad and media keys.** Samma's key listener didn't recognize them and watched only the hotkey's modifiers, so with Hold on Ctrl+Shift+Up, any Ctrl+Shift shortcut started dictation. Without a desktop shortcut backend, a hotkey with a key the listener still doesn't know now turns Hold off for that hotkey and says so.
+- **GNOME Hold explains how to stop when a modifier comes up first.** GNOME doesn't report a Hold's release when you let go of Ctrl or Shift before the hotkey's own key, so recording kept going. Samma already stops it in that case when it can read your keyboard. Without that access, Settings and onboarding now name the key to release first and show the command that grants access. (#3201, thanks @meisolated)
 
 ## [1.12.2] - 2026-11-25
 
@@ -62,7 +62,7 @@ A richer note editor with toggles, callouts, note links and find & replace, a re
 - **Custom headers for self-hosted transcription,** kept separately for the Dictation and Upload servers. (#3206, thanks @jaehunshin-git)
 - **Opening Settings no longer moves Note Recording or Upload onto OpenAI.** Signed-out and unmanaged users had a blank provider saved over as OpenAI, sending meetings and uploads (including from a self-hosted server) to api.openai.com. (#3329)
 - **A provider tab you're only browsing says which provider is still in use,** and that choosing a model switches. (#3168)
-- **Choosing OpenWhispr Cloud during onboarding keeps your transcription model** instead of saving `whisper-1` for every scope. (#3363)
+- **Choosing Samma Cloud during onboarding keeps your transcription model** instead of saving `whisper-1` for every scope. (#3363)
 - **Cloud Whisper no longer pastes words from silence.** No-speech segments are dropped from dictation, Retry and voice drafts. (#3128, thanks @hsusul)
 - **Signing in, out or switching accounts refetches the speech-to-text config** instead of keeping the previous account's until restart. (#3308)
 
@@ -116,7 +116,7 @@ A richer note editor with toggles, callouts, note links and find & replace, a re
 
 ### macOS
 
-- **Auto-paste setup works with the macOS 27.3 app control picker.** Onboarding asks you to select OpenWhispr under Privacy & Security → System & App Protection Override instead of offering a drag tile, and its guide no longer covers the Settings controls. Earlier macOS versions keep the drag flow. (#3407)
+- **Auto-paste setup works with the macOS 27.3 app control picker.** Onboarding asks you to select Samma under Privacy & Security → System & App Protection Override instead of offering a drag tile, and its guide no longer covers the Settings controls. Earlier macOS versions keep the drag flow. (#3407)
 
 ## [1.12.0] - 2026-11-17
 
@@ -206,7 +206,7 @@ A new assistant window you can use from any app, and workspaces that grow into a
 - **Every toast has the dictation error card's design,** with a status icon and a hover ×. (#3051)
 - **The app explains why it exited** when another copy is already running. (#3087, thanks @widechaos)
 - **The Hold to Speak setup explains the Linux session restart.** (#3005, thanks @widechaos)
-- **Debug docs name the real `open-whispr` data folder.** (#2584, thanks @etzelm)
+- **Debug docs name the real `samma` data folder.** (#2584, thanks @etzelm)
 
 ### Linux
 
@@ -284,7 +284,7 @@ Business and Enterprise teams now share a dictionary, the assistant can follow s
 
 ### Linux
 
-- **Dictation pastes into Omarchy agent terminals.** Codex and Claude Code there read Ctrl+V as "paste image", so OpenWhispr now uses Shift+Insert. (#2907, thanks @hsearcy)
+- **Dictation pastes into Omarchy agent terminals.** Codex and Claude Code there read Ctrl+V as "paste image", so Samma now uses Shift+Insert. (#2907, thanks @hsearcy)
 - **Hyprland Lua configs keep their own `require` and `dofile` lines,** aren't rewritten when nothing changed, and are written in one step so a failed write leaves them intact. (#2742, thanks @widechaos and @tadsn3w for the report)
 
 ### Security and build
@@ -294,16 +294,16 @@ Business and Enterprise teams now share a dictionary, the assistant can follow s
 
 ## [1.10.4] - 2026-10-21
 
-Tone & Style writes your dictation, and the assistant's drafts, in the tone you pick for each kind of app. The AI Summary now writes detailed notes by default, and you can link a calendar event to any note, pick a reasoning effort for each model scope and ask the chat how OpenWhispr works. This release also keeps your transcript when a later step fails, and fixes meeting transcripts, Linux paste and local Whisper on Windows.
+Tone & Style writes your dictation, and the assistant's drafts, in the tone you pick for each kind of app. The AI Summary now writes detailed notes by default, and you can link a calendar event to any note, pick a reasoning effort for each model scope and ask the chat how Samma works. This release also keeps your transcript when a later step fails, and fixes meeting transcripts, Linux paste and local Whisper on Windows.
 
 ### Tone & Style
 
-- **Dictation writes in your tone for each kind of app.** Pick how cleanup writes personal messages (Formal, Casual, Very Casual), work messages, email and everything else (Formal, Casual, Excited). At the start of a dictation OpenWhispr works out which kind of app you're in from the app, its window title and, in a browser, the page's site, and cleanup writes in the tone you picked for it. Window titles and sites stay in the main process and never reach the logs; only the kind of app is used. Tone & Style is off by default: after you've dictated about 70 words a short setup offers it, and Settings → Tone & Style has the switch. (#2654)
+- **Dictation writes in your tone for each kind of app.** Pick how cleanup writes personal messages (Formal, Casual, Very Casual), work messages, email and everything else (Formal, Casual, Excited). At the start of a dictation Samma works out which kind of app you're in from the app, its window title and, in a browser, the page's site, and cleanup writes in the tone you picked for it. Window titles and sites stay in the main process and never reach the logs; only the kind of app is used. Tone & Style is off by default: after you've dictated about 70 words a short setup offers it, and Settings → Tone & Style has the switch. (#2654)
 - **The assistant and chats write drafts in your tone too.** A message, email, reply or post the assistant drafts for you uses your tone for that kind of text. Its own answers keep their voice, a tone you ask for wins, and code is never restyled. An answer pasted at the caret is written for the app it lands in. (#2655)
 
 ### Assistant and chat
 
-- **Ask the chat about OpenWhispr.** Questions about the app go to your selected model, which can read the official documentation and your current settings, instead of an English-only keyword match that cut in on ordinary requests. Lookups follow your web search and organization policy, and stay off when you're signed out or fully local. (#2517)
+- **Ask the chat about Samma.** Questions about the app go to your selected model, which can read the official documentation and your current settings, instead of an English-only keyword match that cut in on ordinary requests. Lookups follow your web search and organization policy, and stay off when you're signed out or fully local. (#2517)
 - **Cancelling a voice follow-up no longer leaves the panel thinking forever.** The stuck panel also kept the voice assistant hotkey from working until it was closed, and closing the panel during a follow-up reopened it. (#2693)
 - **Long chat replies aren't cut off while they're still arriving.** The reply timeout now resets whenever the model sends anything, and local and self-hosted models get up to 10 minutes to start answering. (#2651, thanks @atty57)
 
@@ -333,9 +333,9 @@ Tone & Style writes your dictation, and the assistant's drafts, in the tone you 
 - **A failed later step keeps your transcript.** When a step after transcription failed, usually a selection edit, history saved the entry with empty text, so a long recording had to be transcribed again. The failed entry now keeps the transcript, and the failure pill offers it. (#2678, thanks @etzelm)
 - **A recited dictionary list is removed.** Models sometimes appended your custom dictionary after your last sentence, and it was pasted and saved as part of the transcript. (#2586, thanks @etzelm)
 - **Cleanup that's on with no usable model tells you,** once, with a link to AI Models, instead of pasting the raw transcript as if cleanup had run. (#2634, thanks @hsusul)
-- **A streaming dictation finishes on the provider it started on.** A settings refresh during the recording could leave an OpenWhispr Cloud stream unfinished and lose a short dictation. (#2434)
-- **Local cleanup models stay local.** With a local, self-hosted or enterprise cleanup model, dictations through OpenWhispr Cloud transcription or a streaming provider always uses your own model. (#2713)
-- **OpenWhispr Cloud can clean up in the same streaming session.** For accounts in the rollout, Orukeet returns cleaned text in the session that transcribes it, with your cleanup prompt and dictionary, and falls back to normal cleanup when it can't. (#2436, thanks @Nathan-Roll1)
+- **A streaming dictation finishes on the provider it started on.** A settings refresh during the recording could leave an Samma Cloud stream unfinished and lose a short dictation. (#2434)
+- **Local cleanup models stay local.** With a local, self-hosted or enterprise cleanup model, dictations through Samma Cloud transcription or a streaming provider always uses your own model. (#2713)
+- **Samma Cloud can clean up in the same streaming session.** For accounts in the rollout, Orukeet returns cleaned text in the session that transcribes it, with your cleanup prompt and dictionary, and falls back to normal cleanup when it can't. (#2436, thanks @Nathan-Roll1)
 
 ### Transcription
 
@@ -358,7 +358,7 @@ Tone & Style writes your dictation, and the assistant's drafts, in the tone you 
 
 - **Provider keys are checked as you type.** Onboarding no longer makes you press Run Test, and Deepgram keys are really verified; before, any key passed. (#2652)
 - **Simpler permissions and sign-in screens,** and a calmer demo celebration. (#2593, #2595, thanks @clarkmaan)
-- **Your own key no longer counts against the Cloud allowance.** Streaming dictation with your own key reported its usage to OpenWhispr Cloud, so Plans & Billing could say "Limit reached" while own-key dictation kept working. The meter now reads as the weekly OpenWhispr Cloud allowance. (#2559, thanks @agn-7)
+- **Your own key no longer counts against the Cloud allowance.** Streaming dictation with your own key reported its usage to Samma Cloud, so Plans & Billing could say "Limit reached" while own-key dictation kept working. The meter now reads as the weekly Samma Cloud allowance. (#2559, thanks @agn-7)
 
 ### Settings and UI
 
@@ -370,7 +370,7 @@ Tone & Style writes your dictation, and the assistant's drafts, in the tone you 
 
 - **Voice assistant answers paste at the caret.** Linux builds shipped an outdated text monitor that couldn't check whether the focused field was writable, so answers always went to the panel. (#2717)
 - **The voice assistant panel takes the keyboard;** typing in it went to the app that was focused before. (#2644)
-- **niri, sway and Hyprland paste the transcript, not your old clipboard.** These compositors hand OpenWhispr's clipboard to Wayland apps only while an X11 window has focus, so only `wl-copy` reaches them. The paste now waits until `wl-copy` has written it, and when wl-clipboard is missing the transcript stays in a Retry pill with a prompt to install it. (#2643, thanks @Li-john1021, whose #2417 had the wl-copy timeout fix)
+- **niri, sway and Hyprland paste the transcript, not your old clipboard.** These compositors hand Samma's clipboard to Wayland apps only while an X11 window has focus, so only `wl-copy` reaches them. The paste now waits until `wl-copy` has written it, and when wl-clipboard is missing the transcript stays in a Retry pill with a prompt to install it. (#2643, thanks @Li-john1021, whose #2417 had the wl-copy timeout fix)
 - **KDE pastes on non-Latin keyboard layouts and keeps your clipboard,** and KDE before 6.0.3 pastes into native Wayland apps instead of the previous clipboard. (#2520, thanks @mhasgari for the report; #2098, thanks @Adityakk9031)
 - **The dictation pill sits above each monitor's own KDE panel** on multi-monitor desks. (#2624)
 - **GNOME F13–F24 hotkeys fire.** They registered without error and then did nothing. (#2622)
@@ -386,14 +386,14 @@ Tone & Style writes your dictation, and the assistant's drafts, in the tone you 
 
 ## [1.10.3] - 2026-10-12
 
-The assistant can now act in other apps: it drafts and sends email, posts to Slack, and works with Linear and GitHub issues, always behind a card you approve. Notes get templates for the AI Summary, actions that answer in a docked chat, and real tables. OpenWhispr also uses far less memory when idle, shows a plain-language error when your API key or provider fails, and fixes a long list of bugs on Linux, Windows and macOS.
+The assistant can now act in other apps: it drafts and sends email, posts to Slack, and works with Linear and GitHub issues, always behind a card you approve. Notes get templates for the AI Summary, actions that answer in a docked chat, and real tables. Samma also uses far less memory when idle, shows a plain-language error when your API key or provider fails, and fixes a long list of bugs on Linux, Windows and macOS.
 
 ### Assistant and connectors
 
 - **The assistant can draft email and look up contacts.** From typed chat or the voice panel, the assistant opens a pre-filled draft in Gmail, Outlook on the web (work or Outlook.com) or your default mail app, and finds a person's address from your calendar meetings and contacts. You review the draft and press Send yourself. Connectors are available on paid plans and follow your organization's policy, which fails closed. (#2331)
 - **Post to Slack after approval.** With Slack connected under Settings → Integrations → Connectors, the assistant can post a message as you. Nothing reaches Slack until you press **Send** on a card showing exactly what will go out. (#2369)
 - **Send email through Gmail, and connectors in note chat.** With Gmail connected, a drafted email becomes an editable card in the chat and is sent through the Gmail API only when you press **Send**. Every note's chat now gets the connector tools, and a meeting note puts its attendees in the chat's context. (#2385)
-- **Linear and GitHub issues from chat.** The assistant can search Linear issues and GitHub issues and pull requests, and create an issue or comment on one as you. Search results reach the model marked as untrusted, and every write goes through the approval card. GitHub works only in repositories where you installed the OpenWhispr GitHub App, which can't read code. (#2391, #2401, #2402)
+- **Linear and GitHub issues from chat.** The assistant can search Linear issues and GitHub issues and pull requests, and create an issue or comment on one as you. Search results reach the model marked as untrusted, and every write goes through the approval card. GitHub works only in repositories where you installed the Samma GitHub App, which can't read code. (#2391, #2401, #2402)
 - **Follow-ups no longer redo a sent action.** History told the model which tools ran but not what they did, so answering a follow-up question could create a second issue or send an email again. Earlier turns now record each action's outcome. (#2575)
 - **Drafted emails are signed with your name** instead of a `[Your Name]` placeholder that could go out as written. With no name on the account, the email has no signature line. (#2576)
 - **The assistant knows what it can and can't do.** The prompt lists the tools on offer grouped by capability, names integrations that exist but aren't connected yet and how to enable them, and history shows the model which tools it used in earlier turns, so it stops answering "I don't have access to the web" when web search is right there. (#2503)
@@ -402,7 +402,7 @@ The assistant can now act in other apps: it drafts and sends email, posts to Sla
 - **Selection edits on local models are more reliable.** The bundled local model returns edits as structured JSON, short spoken words before the assistant's name are kept, and errors use selection-specific wording instead of dictation-cleanup text. (#2523)
 - **Assistant selection capture handles dormant macOS accessibility trees.** When accessibility exposes only a browser or Electron window, selection capture now tries a synthetic copy instead of assuming nothing is selected. The caret probe also waits long enough for its native retries to finish. Automatic answer delivery still requires a verified writable field at capture and delivery time: an unknown target keeps the answer in the panel and, with Auto-Paste enabled, copies it for manual paste. Dormant inputs still require manual paste because an empty copy cannot distinguish them from an integrated terminal, a page without an input, or some live selections. (#1952)
 - **Markdown images in replies are links, not fetches.** An image in an assistant or chat reply was fetched as soon as it rendered, so a prompt injection in a note, calendar event, web result or the clipboard could send data to a third-party server. Images now render as links that open only on click. (#2413)
-- **Note cards appear on BYOK and local models.** Tool results that carried data were dropped on those paths, so note cards only rendered on OpenWhispr Cloud. (#2346)
+- **Note cards appear on BYOK and local models.** Tool results that carried data were dropped on those paths, so note cards only rendered on Samma Cloud. (#2346)
 - **`<br>` in table cells renders as a line break** in chat, note chat, folder chat and the assistant panel; every other HTML tag stays escaped. (#2572)
 - **Folder and space chats keep replies in the right conversation.** Switching conversations or starting a new chat mid-reply saved the reply into the newly selected conversation, and a question sent while the previous one was still being sent could be dropped. (#2433)
 
@@ -439,7 +439,7 @@ The assistant can now act in other apps: it drafts and sends email, posts to Sla
 
 ### Dictation
 
-- **OpenWhispr Cloud dictation streams while you talk.** Orukeet dictation streams audio during the recording and commits the transcript after the final flush, through the usual cleanup and paste pipeline. A dictation detected in a language Orukeet doesn't support is transcribed again by the Cloud provider. A stalled stream fails over within seconds, and a refused session, a commit refused for capacity or a session request that times out falls back to the Cloud upload without losing the opening words. (#2231, #2339, #2341, #2343, #2387, #2422, thanks @Nathan-Roll1)
+- **Samma Cloud dictation streams while you talk.** Orukeet dictation streams audio during the recording and commits the transcript after the final flush, through the usual cleanup and paste pipeline. A dictation detected in a language Orukeet doesn't support is transcribed again by the Cloud provider. A stalled stream fails over within seconds, and a refused session, a commit refused for capacity or a session request that times out falls back to the Cloud upload without losing the opening words. (#2231, #2339, #2341, #2343, #2387, #2422, thanks @Nathan-Roll1)
 - **Dictation audio survives a hung or crashed app.** Audio is spooled while recording, and anything recorded before a hang or crash comes back on the next launch as a failed history entry with its audio, ready to transcribe again. (#2099, thanks @Adityakk9031)
 - **Cleanup no longer pastes your text twice.** When the cleanup model repeated the whole transcript, the doubled text was accepted; it now falls back to the raw transcript with the usual warning. (#2300)
 - **Self-hosted cleanup gets the key you just saved.** The dictation window only read secrets at startup, so a key saved afterwards never reached the server. (#2426, thanks @Abhishek-B-R)
@@ -469,7 +469,7 @@ The assistant can now act in other apps: it drafts and sends email, posts to Sla
 
 ### Performance
 
-- **Idle OpenWhispr no longer keeps a vector database and an inference process running.** The Qdrant sidecar and the embedding model started on every launch and stayed up for the whole session, and the meeting detectors ran from boot even with meeting notifications turned off. Semantic search now starts on the first assistant search, serves keyword results while it warms up, and releases Qdrant and the embedding session after five minutes without a search. Note edits made while it is asleep are journaled in the notes database and indexed on the next activation, so search results stay complete. The microphone and meeting-app detectors start only once your saved notification preferences are loaded, stop when meeting notifications are off, and a detector stopped mid-scan can no longer come back reporting a meeting app. (#2143)
+- **Idle Samma no longer keeps a vector database and an inference process running.** The Qdrant sidecar and the embedding model started on every launch and stayed up for the whole session, and the meeting detectors ran from boot even with meeting notifications turned off. Semantic search now starts on the first assistant search, serves keyword results while it warms up, and releases Qdrant and the embedding session after five minutes without a search. Note edits made while it is asleep are journaled in the notes database and indexed on the next activation, so search results stay complete. The microphone and meeting-app detectors start only once your saved notification preferences are loaded, stop when meeting notifications are off, and a detector stopped mid-scan can no longer come back reporting a meeting app. (#2143)
 - **The speaker model unloads when idle,** so the ONNX worker can exit after a meeting instead of holding its memory until the app quits. (#2371)
 
 ### Onboarding and account
@@ -536,7 +536,7 @@ A follow-up to 1.10.0 built from everything that landed since. Notes open straig
 ### Notes
 
 - **"Enhanced" is now "AI Summary".** The tab, the toggle and every mention of the generated note now match the **Generate AI Summary** action that produces it, in all 11 locales. (#2163)
-- **Generate AI Summary no longer saves your transcript back as the "Enhanced" note.** With an OpenAI reasoning model such as GPT-5.6 Terra, the summary could finish with no error and an Enhanced tab that was just the raw transcript run together. Whenever the model returned no text, the OpenAI provider fell back to handing its input straight back, and the app saved that as the enhanced note. The fallback now only applies to plain dictation cleanup, which its callers already guard; a summary or any other prompted task reports an error instead, including a refusal or a response that ran out of tokens before writing anything. Every other reasoning path, bring-your-own-key, local, enterprise, and OpenWhispr Cloud alike, also reports an error on a blank result rather than saving a blank page. OpenAI's reasoning models additionally get at least 25k output tokens so hidden reasoning cannot crowd out the answer.
+- **Generate AI Summary no longer saves your transcript back as the "Enhanced" note.** With an OpenAI reasoning model such as GPT-5.6 Terra, the summary could finish with no error and an Enhanced tab that was just the raw transcript run together. Whenever the model returned no text, the OpenAI provider fell back to handing its input straight back, and the app saved that as the enhanced note. The fallback now only applies to plain dictation cleanup, which its callers already guard; a summary or any other prompted task reports an error instead, including a refusal or a response that ran out of tokens before writing anything. Every other reasoning path, bring-your-own-key, local, enterprise, and Samma Cloud alike, also reports an error on a blank result rather than saving a blank page. OpenAI's reasoning models additionally get at least 25k output tokens so hidden reasoning cannot crowd out the answer.
 - **Notes open on their AI Summary when one exists.** Clicking a note in the sidebar used to land on the raw notes tab every time, even when a summary had already been generated. A note with an AI Summary now opens on that tab; a note without one still opens on your notes, and the Transcript tab is never the default. The "Notes" tab is also renamed "Your notes" so it reads clearly next to "AI Summary" and "Transcript". (#2196)
 - **Detailed Notes gets a shorter, sharper prompt.** The 1.10.0 prompt was three times longer than it needed to be, described the transcript layout incorrectly, ended with a self-check list that added reasoning time, and asked for action items in a shape the editor's owner tagging could never match, so nobody got an owner chip. The rewrite keeps the rules that matter, uses the same `- [ ] Action — Owner` shape as Generate Notes, drops the "Owner not specified" filler, corrects transcription misspellings of names from the participant list and custom dictionary, only lists actions someone actually took on, and says what to do with plain notes that have no transcript. Tested side by side against the old prompt on real meetings of 30, 60, and 90 minutes. Anyone still on the shipped prompt moves to the new one automatically; an edited prompt is left alone.
 - **New note is a split button in the top bar.** `+ New note` creates a note in the current space or folder and starts recording, as before; its chevron adds **Assistant chat**, which opens a fresh conversation on the Chat tab, and **Team space** for anyone who can create one. The button sits right of the search bar next to the window controls on Windows and Linux, and at the far right on macOS. It is hidden during notes onboarding and in the side-panel layout. (#2163)
@@ -566,19 +566,19 @@ A follow-up to 1.10.0 built from everything that landed since. Notes open straig
 - **The Linux dictation pill stays hoverable.** The cancel **X** appeared on the first hover and never again, so a recording could no longer be cancelled from the pill. Returning the window to click-through asks Electron to forward hover events, which only macOS honours; on Linux it left a 1×1 input region that nothing could hover back into. Linux now keeps normal hit-testing, as Windows already did, and the pill also stays visible after **Retry**. (#2161, thanks @boseq)
 - **A cleanup reply the model cut short is no longer pasted.** When cleanup hit its output-token limit, the truncated text was pasted as if it were complete, so a long dictation could end mid-sentence with no warning. Cleanup now requires a complete reply: a truncated or empty one keeps your raw transcript, pastes that instead, and raises the **Cleanup failed** toast with a translated reason. Retrying cleanup from history reports the failure rather than saving the partial text, and Gemini's output cap is removed so a heavy-thinking model cannot trip it. (#2130)
 - **Gemini cleanup no longer pastes a half-finished dictation.** When the cleanup response stopped early — Gemini counts its hidden thinking against the same output budget, so a long dictation could exhaust it — the truncated text was pasted as though it were the whole transcript, with nothing to say a sentence had gone missing. An incomplete or empty response is now rejected so the original transcript survives through the existing fallback. Output headroom was raised, thinking controls are set per model, Gemini 3 uses Google's recommended default temperature unless you override it, and the cleanup instructions are sent separately from your words. Other providers and local models are unchanged. (#2092, thanks @IdrisGit)
-- **Snippets whose trigger starts with the assistant's name expand instead of waking it.** A trigger such as `openwhispr review` was read as an address to the assistant, which stripped the name and sent "review" off as a command. Any match for the assistant's name that falls inside a snippet trigger is now ignored, in both detection and the address stripping, so the two can never disagree. A trigger that is exactly the bare name still shadows the wake word. (#2153)
+- **Snippets whose trigger starts with the assistant's name expand instead of waking it.** A trigger such as `samma review` was read as an address to the assistant, which stripped the name and sent "review" off as a command. Any match for the assistant's name that falls inside a snippet trigger is now ignored, in both detection and the address stripping, so the two can never disagree. A trigger that is exactly the bare name still shadows the wake word. (#2153)
 - **Quick actions in the tray and the pill.** The tray menu now leads with **Start listening** / **Stop listening**, **Ask assistant** and **Start meeting recording**, and the dictation pill's right-click menu gains **Start meeting recording** while idle. Each action runs where it belongs: listening goes to the existing dictation start and stop, a meeting goes through the same entry the meeting hotkey uses and brings a live recording forward instead of opening an empty note over it, and only **Ask assistant** asks the renderer, since only it can open the panel. If organisation policy forbids the assistant, or policy is still loading, the pill surfaces and says why. (#2163)
-- **Windows: a dictation started from the tray pastes where you were working.** Starting from the tray captured OpenWhispr's own menu-owner window as the paste target, so the fast-paste helper pulled the foreground onto OpenWhispr, dropped the keystroke and restored the clipboard over your text. A target that is ours but is not one of our real windows is now dropped; the note editor remains a valid target. (#2163)
+- **Windows: a dictation started from the tray pastes where you were working.** Starting from the tray captured Samma's own menu-owner window as the paste target, so the fast-paste helper pulled the foreground onto Samma, dropped the keystroke and restored the clipboard over your text. A target that is ours but is not one of our real windows is now dropped; the note editor remains a valid target. (#2163)
 
 ### Transcription
 
 - **Local transcription now uses sherpa-onnx 1.13.8.** Cohere Transcribe now returns an empty result for silent audio instead of hallucinating a sentence; the bundled ONNX Runtime also moves to 1.28.2. (#1951, thanks @emanuelet)
 - **Long local dictations transcribe faster.** Parakeet and Orukeet decode audio in 15-second segments, and the app sent them to the local server one after another even though the server decodes on three threads. Segments now decode side by side, one per server thread and sized to the machine's cores, so a one-minute dictation no longer waits on four serial passes. Dictations under 15 seconds are unchanged. (#2178)
 - **Local dictation skips a decode step after you stop.** The app records in compressed WebM/Opus and used to hand that to FFmpeg to unpack before Parakeet, Orukeet, Cohere Transcribe or whisper.cpp could start, about half a second on Windows and a few milliseconds on macOS. The microphone now also keeps a raw 16 kHz copy from the moment it opens, pre-roll included, and the local engine decodes that directly. The WebM is still saved to history and remains what cloud providers, very long recordings and any fallback receive. Transcripts are unchanged: on the real engine, raw and Opus-decoded audio differed in about one word in a hundred, in the raw copy's favour. whisper.cpp also no longer needs FFmpeg present for a ready WAV. (#2179)
-- **Your own Deepgram key works again.** Every Deepgram connection failed with `Unexpected server response: 401`, even though the same key tested fine in Settings and worked against Deepgram directly. Deepgram accepts a raw API key only under its `Token` authorization scheme and reserves `Bearer` for the short-lived tokens OpenWhispr Cloud mints on your behalf — and the app was presenting your key as a `Bearer`. This broke bring-your-own-key dictation as well as Note Recording. (#2140, thanks @nikhilmaddirala)
+- **Your own Deepgram key works again.** Every Deepgram connection failed with `Unexpected server response: 401`, even though the same key tested fine in Settings and worked against Deepgram directly. Deepgram accepts a raw API key only under its `Token` authorization scheme and reserves `Bearer` for the short-lived tokens Samma Cloud mints on your behalf — and the app was presenting your key as a `Bearer`. This broke bring-your-own-key dictation as well as Note Recording. (#2140, thanks @nikhilmaddirala)
 - **Your own AssemblyAI key works in Note Recording again.** Recordings died seconds in with `Input Duration Violation: 40.0 ms`, followed by a cascade of reconnect errors. AssemblyAI accepts audio in 50-1000 ms frames, and the app measured those frames against dictation's 16 kHz — but Note Recording streams at 24 kHz, where the same frame lasts only 33-40 ms. The frame size now follows the rate each session actually opened at, and an oversized burst — which a busy moment can produce on the system-audio channel — is split instead of being sent as one frame that trips the same limit from the other end. Dictation was never affected. (#2140, thanks @nikhilmaddirala)
 - **Local transcription no longer silently drops parts of a recording.** whisper.cpp decodes audio in 30-second windows, and the app was starting whisper-server with `--no-timestamps`. Without timestamp tokens the decoder cannot report where it stopped inside a window, so whisper.cpp skipped to the next 30-second mark regardless and the speech in between was discarded — with no gap or warning, and the surviving text still reading as a complete thought. Dictation was the most exposed, but notes and meeting recordings lost the same words whenever a passage ran up to a window boundary. The 60-character segment wrap that `--no-timestamps` was there to suppress is now switched off directly, so words still never split mid-word. (#2150)
-- **Upload takes video and almost any audio container.** The Upload view refused MPEG audio, video with a speech track (`.mp4`, `.mov`, `.mkv`, `.3gp`) and lossless formats like `.aiff`, `.wma` and `.caf`, even though the bundled FFmpeg decodes every one of them, and dropping such a file did nothing at all. One shared extension list now drives the drop zone and the native file dialog; local engines already decode through FFmpeg, and for OpenWhispr Cloud and bring-your-own-key uploads a container the provider would reject is re-encoded once to mono 16 kHz MP3 on the way out, with the temp file removed afterwards. The nine formats that worked before still upload byte for byte. Files the app cannot read are listed as skipped, with the reason, instead of being ignored. (#2193, fixes #2188)
+- **Upload takes video and almost any audio container.** The Upload view refused MPEG audio, video with a speech track (`.mp4`, `.mov`, `.mkv`, `.3gp`) and lossless formats like `.aiff`, `.wma` and `.caf`, even though the bundled FFmpeg decodes every one of them, and dropping such a file did nothing at all. One shared extension list now drives the drop zone and the native file dialog; local engines already decode through FFmpeg, and for Samma Cloud and bring-your-own-key uploads a container the provider would reject is re-encoded once to mono 16 kHz MP3 on the way out, with the temp file removed afterwards. The nine formats that worked before still upload byte for byte. Files the app cannot read are listed as skipped, with the reason, instead of being ignored. (#2193, fixes #2188)
 - **Uploads and meetings use the local engine you chose in onboarding.** When the upload or meeting scope had no engine of its own it fell back to Whisper, so a fresh install that picked Parakeet or Cohere Transcribe transcribed uploads with Whisper `base`. Unset scopes now inherit the dictation engine, and switching every scope to cloud writes the same provider into all of them. Explicitly choosing Whisper for uploads still sticks. (#2033, thanks @hsusul)
 - **The download tray says Installing once extraction starts.** A local model that had finished transferring sat behind a full bar and a 100% label under a header that still said **Download in progress**, so it read as stalled while it unpacked. The header now says **Installing** with an animated ellipsis, only once every row in the tray has reached that stage, and the animation is skipped when the system asks for reduced motion. (#2137)
 - **Orukeet installs count on Hugging Face.** Orukeet ships as a single archive, which Hugging Face's download counter does not recognise, so the model's real usage was invisible. After a fresh, successful install the app fetches the model's small JSON manifest from the same pinned revision once, in the background, with a three-second timeout and no retries, and saves the published provenance beside the model. Already-installed models, reused archives, cancelled or failed installs and every other model make no request; installation and transcription never wait for it, and the archive's checksum is verified against what the manifest publishes. (#2157, thanks @Nathan-Roll1)
@@ -599,7 +599,7 @@ A follow-up to 1.10.0 built from everything that landed since. Notes open straig
 
 ### Assistant
 
-- **Voice Assistant on OpenWhispr Cloud with a stray "Separate vision model" switch.** On a managed workspace, an override that was switched on but never given a model was shown with an invented provider and model, and every screenshot command went to that provider without a key, failing with "OpenAI API key not configured". Workspace policy no longer invents a target for an override the user never configured, and a chosen override that policy moves to another provider is cleared rather than repointed, so it asks to be picked again. A failed assistant request is now written to the debug log. (#2139)
+- **Voice Assistant on Samma Cloud with a stray "Separate vision model" switch.** On a managed workspace, an override that was switched on but never given a model was shown with an invented provider and model, and every screenshot command went to that provider without a key, failing with "OpenAI API key not configured". Workspace policy no longer invents a target for an override the user never configured, and a chosen override that policy moves to another provider is cleared rather than repointed, so it asks to be picked again. A failed assistant request is now written to the debug log. (#2139)
 - **Assistant answers render tables.** A table in an assistant reply collapsed into a single paragraph of literal pipes, and always had: the renderer follows CommonMark, which has no table syntax. Headings, bold and lists were never affected. (#2131)
 - **Long assistant answers stream more smoothly.** Every streamed token re-parsed the entire answer as markdown, so a long reply got slower the further it ran. Streamed text now reaches the screen at most every 32 ms, flushed immediately on completion, cancel or close, so the answer you end up with is unchanged. (#2171)
 
@@ -635,7 +635,7 @@ The desktop app gets a new look: an inset content container with a top bar and �
 - **Deepgram and AssemblyAI join as streaming providers.** Both are bring-your-own-key and streaming-only. AssemblyAI offers Universal-3.5 Pro and warns when a request would silently fall back to a lesser model. (#2063)
 - **Gemini Live streams dictation.** Google's live speech model is available as a streaming bring-your-own-key provider, with cold-start audio flushed on readiness so the opening of a dictation is not clipped. (#2062)
 - **Groundwork for gpt-live-transcribe.** The realtime client can now run OpenAI's realtime successor to gpt-4o-mini-transcribe when the server mints such a session. Nothing switches yet: no picker change and no default change. Note recording cannot route onto it. (#2077)
-- **Cohere Transcribe runs locally.** A third local engine at 5.42% average WER across 14 languages — the most accurate offline model OpenWhispr ships — served by the same sherpa-onnx server as Parakeet, so there is no new sidecar to install. It has no automatic language detection, so the dictation language is part of the server's identity and changing it restarts the engine. Roughly 1.7GB to download and 2.7GB on disk. (#1949)
+- **Cohere Transcribe runs locally.** A third local engine at 5.42% average WER across 14 languages — the most accurate offline model Samma ships — served by the same sherpa-onnx server as Parakeet, so there is no new sidecar to install. It has no automatic language detection, so the dictation language is part of the server's identity and changing it restarts the engine. Roughly 1.7GB to download and 2.7GB on disk. (#1949)
 - **Cohere Transcribe rejected some perfectly ordinary language codes.** A locale written with an underscore rather than a hyphen, or carrying stray whitespace, failed to resolve and the engine fell back to English. (#1967, thanks @hsusul)
 - **Long custom dictionaries were being cut roughly in half.** Every direct-API provider had its dictionary prompt capped at 900 characters, a limit only Groq (896) and the Whisper family (~224 prompt tokens) actually impose. On `gpt-4o-transcribe` and `gpt-4o-mini-transcribe`, which accept a 16k-token context, a 1,633-character dictionary silently became 899 — about half the words dropped, with no indication anywhere. The cap now applies only where the provider requires it, the 4o family gets an 8,000-character guard, and the dictionary view warns when your list outgrows the Groq/Whisper window so the top-wins ordering is no longer undocumented. Local whisper.cpp keeps the _last_ 224 tokens rather than the first, so that path is trimmed to match. (#1632)
 - **Local dictations that came back as pieces of your own dictionary.** whisper.cpp can echo its prompt instead of transcribing, so a dictation could return dictionary terms you never said. Output that looks like a prompt fragment is now retried without the dictionary and without VAD, and the retry is kept only when it carries more real content than the original. Detection was tightened so speech that genuinely contains dictionary terms — a comma-separated list you actually dictated, or a word you happened to say twice — is never rewritten. (#1960)
@@ -644,7 +644,7 @@ The desktop app gets a new look: an inset content container with a top bar and �
 ### Meetings
 
 - **Recording works again after a reload.** A renderer reload mid-recording left the main process holding the session, so every later start failed with "Operation in progress" until the app restarted. The session now stops when its window navigates away, and a restart from the same window retires the stale session first.
-- **Smoother notification swipe.** The meeting notification card follows your pointer, fades as it goes, and leaves through the edge you dragged it toward. The window no longer shows scrollbars mid-animation, and on macOS it now sits above every other window, including OpenWhispr's own floating panels.
+- **Smoother notification swipe.** The meeting notification card follows your pointer, fades as it goes, and leaves through the edge you dragged it toward. The window no longer shows scrollbars mid-animation, and on macOS it now sits above every other window, including Samma's own floating panels.
 - **Meeting recordings that went silent partway through on macOS.** The macOS audio tap is built once against the devices present when recording starts and never follows the machine afterwards, so a route change — headphones connecting, a device going away — could stop capture while the helper process stayed alive. Nothing noticed: no exit, no error, and silence from a dead tap is indistinguishable from a quiet call, so the rest of the meeting was lost. A watchdog now restarts the helper when no audio arrives for 6 seconds or the pinned device reports that it changed, up to three attempts, and tells you either way. A genuinely quiet call only warns, since restarting a working capture would cost real audio. (#2040, thanks @alekc)
 - **Playback no longer raises a meeting prompt.** Combined input/output devices report audio activity while merely playing sound, so on macOS watching a video could prompt you to start a meeting note. Aggregate-device activity now prompts only while a known meeting app is running, background speech services are excluded from microphone ownership, and a detection listener that crashes respawns with backoff instead of staying down for the rest of the session. (#2071)
 
@@ -683,7 +683,7 @@ The desktop app gets a new look: an inset content container with a top bar and �
 ### AI models & routing
 
 - **The voice assistant can read and edit your dictionary and snippets.** Three new tools fetch a snippet by its trigger, add or remove dictionary words, and create, replace, or delete snippets, with a confirmation step before any bulk cleanup. The CLI bridge gains matching snippet routes and the API key picker exposes dictionary and snippet scopes. (#2119)
-- **The separate vision model override is bring-your-own-key only.** OpenWhispr Cloud already routes screenshot commands to a vision model, so offering it there was a no-op. Cloud reasoning requests now declare their purpose, so translation and note formatting can use their own fallback chains. (#2115)
+- **The separate vision model override is bring-your-own-key only.** Samma Cloud already routes screenshot commands to a vision model, so offering it there was a no-op. Cloud reasoning requests now declare their purpose, so translation and note formatting can use their own fallback chains. (#2115)
 - **Astra and Fable 5.1 are available as reasoning models.** (#2107)
 - **Gemini replies could come back empty.** Responses split across multiple parts, or carrying the model's thinking alongside its answer, were not reassembled — so a perfectly good reply could surface as nothing at all. (#1969, thanks @hsusul)
 - **Dictation cleanup was sampling at temperature 0.7.** Cleanup has been specified as deterministic since it was introduced, but neither cleanup config actually passed a temperature, so the three IPC-bridged providers fell back to their own defaults — 0.7 for a local llama-server model, 0.3 for Anthropic and enterprise. Both cleanup routes now pass 0 explicitly, and only where the model registry says the model accepts the parameter. The agent, translation, and selection-edit steps are unchanged. (#2007, thanks @xlurie)
@@ -702,14 +702,14 @@ The desktop app gets a new look: an inset content container with a top bar and �
 
 ### Transcription routing
 
-- **Signing in no longer silently reroutes dictation to OpenWhispr Cloud.** Restarting onboarding from Settings (Create Free Account, the plan cards, or picking OpenWhispr Cloud while signed out) armed a post-sign-in "cloud migration" that rewrote how audio was routed but not the mode the Settings picker reads. Whether you had chosen Local, your own API keys, or your own endpoint, Settings kept showing that choice while your audio went to OpenWhispr Cloud — and clicking the mode already shown did nothing. That migration is gone, and a profile already stuck this way is repaired on the next launch from the mode its picker shows, for dictation and audio upload. The repair only ever moves away from our servers, so it can never start sending audio that was staying on your device or going to your own provider. Note Recording was not affected by this particular bug: it reads the same setting its picker shows. It had a separate problem of its own, below. (#2086)
-- One consequence of that repair worth knowing: the picker is the only record of what you asked for, so a profile is moved back to what it shows even if it has been transcribing elsewhere for a while. A picker reading "Local" returns to Local, and one reading "API Keys" or a self-hosted endpoint returns to your own credential. If the local model was never downloaded, or the API key has since been removed or expired, dictation now says so instead of quietly using OpenWhispr Cloud — pick a mode again in Settings → Speech to Text to settle it. (#2086)
-- **Note recordings could go to OpenWhispr Cloud for a user who is Local everywhere else.** Profiles that upgraded straight from 1.6.7 or earlier to 1.6.10 or later copied their Note Recording settings from dictation before the modes those settings are read from existed, so Note Recording fell back to OpenWhispr Cloud while every other setting said Local. Those profiles now have the mode re-derived from what was copied. Running 1.6.8 or 1.6.9 in between avoided it — a six-day window, 14 to 20 April 2026. Where the copied settings name an endpoint or provider that cannot stream, Note Recording now says so instead of quietly using OpenWhispr Cloud. (#2097)
-- **Note formatting could follow dictation cleanup to OpenWhispr Cloud after a local setup was skipped by the same copy.** Note formatting falls back to the dictation cleanup model when its own mode was never written, so those profiles kept working locally until they switched cleanup to OpenWhispr Cloud, at which point their note text followed. A skipped local setup is now restored to Local. A skipped cloud setup is deliberately left alone so it keeps following cleanup, rather than being pinned to a provider the user may have moved away from. (#2097)
+- **Signing in no longer silently reroutes dictation to Samma Cloud.** Restarting onboarding from Settings (Create Free Account, the plan cards, or picking Samma Cloud while signed out) armed a post-sign-in "cloud migration" that rewrote how audio was routed but not the mode the Settings picker reads. Whether you had chosen Local, your own API keys, or your own endpoint, Settings kept showing that choice while your audio went to Samma Cloud — and clicking the mode already shown did nothing. That migration is gone, and a profile already stuck this way is repaired on the next launch from the mode its picker shows, for dictation and audio upload. The repair only ever moves away from our servers, so it can never start sending audio that was staying on your device or going to your own provider. Note Recording was not affected by this particular bug: it reads the same setting its picker shows. It had a separate problem of its own, below. (#2086)
+- One consequence of that repair worth knowing: the picker is the only record of what you asked for, so a profile is moved back to what it shows even if it has been transcribing elsewhere for a while. A picker reading "Local" returns to Local, and one reading "API Keys" or a self-hosted endpoint returns to your own credential. If the local model was never downloaded, or the API key has since been removed or expired, dictation now says so instead of quietly using Samma Cloud — pick a mode again in Settings → Speech to Text to settle it. (#2086)
+- **Note recordings could go to Samma Cloud for a user who is Local everywhere else.** Profiles that upgraded straight from 1.6.7 or earlier to 1.6.10 or later copied their Note Recording settings from dictation before the modes those settings are read from existed, so Note Recording fell back to Samma Cloud while every other setting said Local. Those profiles now have the mode re-derived from what was copied. Running 1.6.8 or 1.6.9 in between avoided it — a six-day window, 14 to 20 April 2026. Where the copied settings name an endpoint or provider that cannot stream, Note Recording now says so instead of quietly using Samma Cloud. (#2097)
+- **Note formatting could follow dictation cleanup to Samma Cloud after a local setup was skipped by the same copy.** Note formatting falls back to the dictation cleanup model when its own mode was never written, so those profiles kept working locally until they switched cleanup to Samma Cloud, at which point their note text followed. A skipped local setup is now restored to Local. A skipped cloud setup is deliberately left alone so it keeps following cleanup, rather than being pinned to a provider the user may have moved away from. (#2097)
 
 ### CLI
 
-- **Transcribe files from the terminal with your local models.** The CLI bridge gains `POST /v1/transcribe`, which takes a file path and runs whichever local model the app is set to use (whisper.cpp, Parakeet, Nemotron, Cohere, or Orukeet), and `GET /v1/transcribe/models`, which lists downloaded models. Audio never crosses the bridge; the app reads the file itself. Powers `openwhispr transcribe <file>` in `@openwhispr/cli` 0.3.0. (#2121)
+- **Transcribe files from the terminal with your local models.** The CLI bridge gains `POST /v1/transcribe`, which takes a file path and runs whichever local model the app is set to use (whisper.cpp, Parakeet, Nemotron, Cohere, or Orukeet), and `GET /v1/transcribe/models`, which lists downloaded models. Audio never crosses the bridge; the app reads the file itself. Powers `samma transcribe <file>` in `@samma/cli` 0.3.0. (#2121)
 
 ### macOS
 
@@ -729,7 +729,7 @@ The desktop app gets a new look: an inset content container with a top bar and �
 ### Security
 
 - **Two high-severity advisories in bundled dependencies were closed.** The note editor's Tiptap packages moved from 3.30.4 to 3.31.3, clearing a quadratic ReDoS in Markdown attribute parsing (GHSA-j95f-988m-3j2f) and, by way of prosemirror-view 1.42.3, a cross-site scripting vector reachable from pasted content (GHSA-c8x8-7fp4-3x9w). js-yaml moved to 4.3.2, clearing unbounded CPU use on empty merge sources (GHSA-2883-xcg3-v3hh). Neither change alters behavior. (#2079)
-- **One advisory remains open.** adm-zip's symlink-following issue (GHSA-vwc7-r8mq-g2x9, moderate) reaches OpenWhispr as a transitive dependency of onnxruntime-node, which still requires it as of 1.29.0, and it has no patched release to move to. It stays visible in the audit output rather than being suppressed. (#2079)
+- **One advisory remains open.** adm-zip's symlink-following issue (GHSA-vwc7-r8mq-g2x9, moderate) reaches Samma as a transitive dependency of onnxruntime-node, which still requires it as of 1.29.0, and it has no patched release to move to. It stays visible in the audit output rather than being suppressed. (#2079)
 
 ## [1.9.2] - 2026-08-29
 
@@ -746,7 +746,7 @@ A repair release for two 1.9.1 regressions. Windows desktop sign-in works again 
 ### Meetings
 
 - **Windows meetings that recorded only your own voice.** On some machines the system-audio helper starts up reporting itself healthy and then captures nothing but digital silence, so meeting notes contained your microphone and none of the other participants — with no error anywhere in the app. The check that picked the capture method only asked Windows whether loopback capture was _available_, never whether any audio was actually arriving, so the working fallback was never reached. The helper now compares its own output against what your speakers or headphones are really playing, and a recording that hits this switches to the fallback a few seconds in and keeps the rest of the call. (#1935, thanks @KishenG)
-- **Meeting prompts kept appearing after the first call.** Closing a meeting prompt any way other than its own buttons — a compositor killing the window on Hyprland, a failed load, onboarding taking over the screen — left the detection marked as still on screen, so no later meeting ever prompted again for the rest of the session. On Linux the prompt also fired on OpenWhispr's own microphone use, and it now waits until the audio server has said which application owns the capture. A second call raises a fresh prompt once the first one's microphone has actually gone quiet, while an ongoing call still prompts only once. Explicitly dismissing keeps its five-minute pause, and letting a card expire still costs nothing. (#1918, thanks @IdrisGit)
+- **Meeting prompts kept appearing after the first call.** Closing a meeting prompt any way other than its own buttons — a compositor killing the window on Hyprland, a failed load, onboarding taking over the screen — left the detection marked as still on screen, so no later meeting ever prompted again for the rest of the session. On Linux the prompt also fired on Samma's own microphone use, and it now waits until the audio server has said which application owns the capture. A second call raises a fresh prompt once the first one's microphone has actually gone quiet, while an ongoing call still prompts only once. Explicitly dismissing keeps its five-minute pause, and letting a card expire still costs nothing. (#1918, thanks @IdrisGit)
 - **Meeting prompts swipe away like desktop notifications.** A horizontal pointer swipe of 80px in either direction dismisses a meeting card — detection, calendar reminder, or the auto-end restart offer — taking the same path as its close button. Swipes that start on an action button are ignored. (#1906)
 
 ## [1.9.1] - 2026-08-27
@@ -756,7 +756,7 @@ Meeting recordings now stop the moment the call does, with a short window to pic
 ### Meetings
 
 - **Meeting recordings stop as soon as the call ends.** The microphone, silence, and meeting-app signals no longer open a 60-second **Keep recording** countdown first, so recordings now end about a minute sooner than before. A microphone release still waits 5 seconds of continued quiet before it counts, so a headset reconnecting or an app that drops the mic on mute cannot cut a live call short. A 30-second card then offers to restart the same note — keeping its transcript, folder, and speaker settings — and restarting holds auto-end off for five minutes. (#1898)
-- **Meetings that recorded you but nobody else.** On Windows, the system-audio helper excludes OpenWhispr's own process tree from loopback capture — and a browser launched by clicking the meeting link from inside the app landed in that tree, so the other participants were never captured at all. The meeting link now opens outside the tree, and both capture helpers report enough detail for a debug log to tell real silence from a dead transcription socket. (#1864)
+- **Meetings that recorded you but nobody else.** On Windows, the system-audio helper excludes Samma's own process tree from loopback capture — and a browser launched by clicking the meeting link from inside the app landed in that tree, so the other participants were never captured at all. The meeting link now opens outside the tree, and both capture helpers report enough detail for a debug log to tell real silence from a dead transcription socket. (#1864)
 - **A malformed speaker segment no longer throws.** Nullish segments and non-object patches are ignored instead of crashing speaker assignment. (#1798, thanks @hsusul)
 
 ### Transcription
@@ -790,7 +790,7 @@ Meeting recordings now stop the moment the call does, with a short window to pic
 
 ### Data safety
 
-- **Deleting one account no longer erases another account's local content.** Account deletion now removes only that account's private notes and folders, preserves workspace-owned spaces and content with former-user attribution cleared, and leaves downloaded models and device settings intact. Deleting a folder likewise releases other accounts' notes to the space root instead of deleting them. A separate unchecked option erases all app data from the device when you're leaving OpenWhispr permanently. (#1812)
+- **Deleting one account no longer erases another account's local content.** Account deletion now removes only that account's private notes and folders, preserves workspace-owned spaces and content with former-user attribution cleared, and leaves downloaded models and device settings intact. Deleting a folder likewise releases other accounts' notes to the space root instead of deleting them. A separate unchecked option erases all app data from the device when you're leaving Samma permanently. (#1812)
 
 ### Enterprise
 
@@ -835,7 +835,7 @@ The chat agent and the voice agent become one Voice Assistant behind a redesigne
 
 ### Onboarding
 
-- **Guided setup, rebuilt.** A new versioned flow walks through sign-in, permissions, language, use cases, hotkey capture, live dictation and assistant demos, and calendar connection — then branches into guided OpenWhispr Cloud, bring-your-own-key, local-model, or enterprise setup, with provider validation and models downloading in the background. Demo recordings are isolated from the rest of the app, so the floating pill and global hotkeys stay out of the way while you're being shown around. (#1670)
+- **Guided setup, rebuilt.** A new versioned flow walks through sign-in, permissions, language, use cases, hotkey capture, live dictation and assistant demos, and calendar connection — then branches into guided Samma Cloud, bring-your-own-key, local-model, or enterprise setup, with provider validation and models downloading in the background. Demo recordings are isolated from the rest of the app, so the floating pill and global hotkeys stay out of the way while you're being shown around. (#1670)
 - **Signing back in looks like signing up.** The returning-user screen uses the same compact authentication shell as onboarding instead of a form embedded in a full-size control panel. (#1763)
 
 ### Notes
@@ -1094,7 +1094,7 @@ Team spaces and web note sharing headline this release: create shared spaces ins
 ### Team spaces & sharing
 
 - **Team spaces in the notes sidebar.** A new TEAM SPACES section sits alongside your private space: create a space with a name and emoji, organize per-space folders and notes, drag notes between containers, and drive the whole tree from the keyboard. The editor shows where a note lives — a breadcrumb chip that jumps to and reveals its space, and an audience pill showing how many people can see it. Content is local-first: your notes stay in the on-device database as the source of truth, with each space syncing to the cloud in the background. (#925)
-- **Membership, roles, and invitations.** Invite teammates by email with team spaces pre-selected; the invitation email lands on notes.openwhispr.com with a one-click "Open in OpenWhispr" deep link straight into the accept flow (and an honest copy-the-link path on phones). Space members are admins or members, workspace owners and admins hold implicit admin access to every space, and rosters are managed from the space's Members dialog or Settings → Workspace → Team spaces — with type-the-name confirmation before a space is deleted, everywhere it can be deleted from. (#925)
+- **Membership, roles, and invitations.** Invite teammates by email with team spaces pre-selected; the invitation email lands on notes.openwhispr.com with a one-click "Open in Samma" deep link straight into the accept flow (and an honest copy-the-link path on phones). Space members are admins or members, workspace owners and admins hold implicit admin access to every space, and rosters are managed from the space's Members dialog or Settings → Workspace → Team spaces — with type-the-name confirmation before a space is deleted, everywhere it can be deleted from. (#925)
 - **Server-enforced access with graceful revocation.** Membership checks live on the server — non-members get existence privacy, and revoked or archived spaces return typed errors the app understands. Losing access to a space removes its synced notes locally and relocates anything you never managed to sync into your private space, with a toast explaining what happened. If a teammate's edit arrives while you have unpushed changes, a conflict banner names who edited it and lets you take their copy or keep yours. (#925)
 - **Share notes on the web.** Personal notes can be published to notes.openwhispr.com under three visibilities: anyone with the link, anyone signed in under your email domain, or invited people only. Rich link previews (title and snippet) are emitted only for link-visibility shares — restricted notes unfurl generically so nothing leaks into chat preview caches. Team notes deliberately have no public link; their audience is the space. (#925)
 - **Changes land live, everywhere.** Space changes now broadcast across windows the way notes and folders already did: a teammate's rename, a role or member-count change, or a freshly accepted invitation appears in an open sidebar without remounting, skeleton rows clear as a new space's content finishes backfilling, and a deleted space vanishes from every window at once. (#925)
@@ -1177,7 +1177,7 @@ Team spaces and web note sharing headline this release: create shared spaces ins
 
 ### macOS
 
-- **Accessibility guidance when the app isn't listed.** The permissions flow now handles the case where OpenWhispr is missing from the Accessibility list entirely. (#1302)
+- **Accessibility guidance when the app isn't listed.** The permissions flow now handles the case where Samma is missing from the Accessibility list entirely. (#1302)
 
 ## [1.7.6] - 2026-07-18
 
@@ -1207,10 +1207,10 @@ A feature release across the entire app on top of 1.7.5: dictation translation w
 
 - **Liquid AI LFM2/LFM2.5 local reasoning models.** Liquid AI is now a local model provider for on-device AI processing (cleanup, formatting, and other LLM features), with five models downloaded from the official LiquidAI Hugging Face repos: LFM2.5 1.2B (0.73 GB, recommended for its instruction following), LFM2.5 8B MoE (4.8 GB, high quality with only 1.5B active parameters), LFM2 2.6B (1.5 GB), LFM2.5 350M (0.38 GB), and LFM2.5 230M (0.25 GB, instant cleanup on modest hardware). All run on the existing local GGUF runtime with a 32k context window, under the LFM Open License v1.0 (free for commercial use below $10M annual revenue). (#1176)
 - **Local AI cleanup no longer freezes the whole machine.** Starting local LLM cleanup or note formatting could hard-freeze the Mac — on 16 GB machines it escalated to a watchdog kernel panic, even with a small 2 GB model. The bundled `llama-server` was spawned with no `--ctx-size` while auto-fit was disabled, so it allocated the model's full trained context (131K tokens for Llama-3.2-3B) — a ~15 GB KV cache wired into unified memory on top of the weights, which starved the OS until it panicked. Every server start now uses one bounded context policy (16,384 tokens, capped at the model's trained context) across inference, prewarm, and GPU-change restarts, and a model whose weights genuinely don't fit now fails at startup with a visible error instead of taking down the machine. (#1236)
-- **Self-hosted model lists now work when the server URL is missing `/v1`.** Pointing OpenWhispr at LM Studio, Ollama, or vLLM with a bare origin like `http://127.0.0.1:1234` showed no models, and LM Studio's native `/api/v1` base "succeeded" but returned entries with no usable model ids. Those servers serve the OpenAI-compatible API under `/v1`, and while inference already normalized URLs to `/v1`, the model-list UI never did. When the entered base yields no models, the panel now tries the sibling `/v1` base and adopts the one that works — updating the saved URL and the input field so inference targets the same endpoint. (#1235)
-- **Mistral now works as a custom cleanup provider instead of failing with a 422.** Adding Mistral as a custom OpenAI-compatible provider made every cleanup request fail with an error that surfaced as "[object Object]". Mistral validates requests strictly and rejected two fields OpenWhispr always sent — `max_completion_tokens` and `chat_template_kwargs` — and the error parser assumed a string message where Mistral returns a structured detail array. Mistral endpoints are now recognized by host and get their own request dialect (`max_tokens`, temperature kept, `reasoning_effort: "none"` as the thinking switch, and nothing at all for legacy Magistral models, which reason natively) on both the cleanup and agent/chat streaming paths, and API error bodies are parsed properly so failures name the rejected fields. (#1213)
+- **Self-hosted model lists now work when the server URL is missing `/v1`.** Pointing Samma at LM Studio, Ollama, or vLLM with a bare origin like `http://127.0.0.1:1234` showed no models, and LM Studio's native `/api/v1` base "succeeded" but returned entries with no usable model ids. Those servers serve the OpenAI-compatible API under `/v1`, and while inference already normalized URLs to `/v1`, the model-list UI never did. When the entered base yields no models, the panel now tries the sibling `/v1` base and adopts the one that works — updating the saved URL and the input field so inference targets the same endpoint. (#1235)
+- **Mistral now works as a custom cleanup provider instead of failing with a 422.** Adding Mistral as a custom OpenAI-compatible provider made every cleanup request fail with an error that surfaced as "[object Object]". Mistral validates requests strictly and rejected two fields Samma always sent — `max_completion_tokens` and `chat_template_kwargs` — and the error parser assumed a string message where Mistral returns a structured detail array. Mistral endpoints are now recognized by host and get their own request dialect (`max_tokens`, temperature kept, `reasoning_effort: "none"` as the thinking switch, and nothing at all for legacy Magistral models, which reason natively) on both the cleanup and agent/chat streaming paths, and API error bodies are parsed properly so failures name the rejected fields. (#1213)
 - **Groq dictation cleanup no longer fails silently after a pointless retry wait.** With the default "disable thinking" setting on, every Groq cleanup request failed with a 400, sat through a 1+2+4 s retry backoff as if it were a network blip, then quietly pasted the raw transcript. The suppression code sent `reasoning_effort: "none"` plus `chat_template_kwargs` to Groq — gpt-oss models only accept low/medium/high, qwen3 only none/default, and `chat_template_kwargs` isn't supported at all — and thrown API errors carried no HTTP status, so deterministic 4xx errors were retried like network faults. Groq now gets a model-aware dialect, retries are reserved for network faults, 429s, and 5xx, and if cleanup still fails a toast tells you the dictation was pasted unpolished instead of leaving you guessing. (#1211)
-- **"Disable thinking output" now actually works on self-hosted Ollama.** Qwen and similar reasoning models on self-hosted endpoints kept generating hidden thinking tokens on every dictation (~570 per cleanup request) even with the toggle on. OpenWhispr sent Ollama's native `think: false` field to the OpenAI-compatible `/v1/chat/completions` endpoint, which silently drops unknown fields, so the toggle did nothing. It now sends `reasoning: {effort: "none"}`, which Ollama v0.12.4+ maps to disabling thinking, while llama.cpp, vLLM, and LM Studio ignore the object and keep their existing mechanism; older Ollama releases that reject the field get one automatic retry without it. (#1103)
+- **"Disable thinking output" now actually works on self-hosted Ollama.** Qwen and similar reasoning models on self-hosted endpoints kept generating hidden thinking tokens on every dictation (~570 per cleanup request) even with the toggle on. Samma sent Ollama's native `think: false` field to the OpenAI-compatible `/v1/chat/completions` endpoint, which silently drops unknown fields, so the toggle did nothing. It now sends `reasoning: {effort: "none"}`, which Ollama v0.12.4+ maps to disabling thinking, while llama.cpp, vLLM, and LM Studio ignore the object and keep their existing mechanism; older Ollama releases that reject the field get one automatic retry without it. (#1103)
 
 ### Chat
 
@@ -1237,7 +1237,7 @@ A feature release across the entire app on top of 1.7.5: dictation translation w
 
 ### Audio & media
 
-- **Pausing your music during dictation works again on macOS 15.4+.** macOS 15.4 closed the MediaRemote daemon to ordinary processes, and the old fallback typed an F8 keystroke that isn't a media key on modern Macs, so every player silently ignored pause/resume. OpenWhispr now bundles the mediaremote-adapter framework (v0.7.6, BSD-3) and drives it through `/usr/bin/perl` — the one path Apple still trusts to reach MediaRemote — with pause/resume running asynchronously off the main thread and a rewritten Swift helper that posts a genuine media-key event as the last resort; the macOS release pipeline also verifies the packed framework and its perl entry point in every build. (#806)
+- **Pausing your music during dictation works again on macOS 15.4+.** macOS 15.4 closed the MediaRemote daemon to ordinary processes, and the old fallback typed an F8 keystroke that isn't a media key on modern Macs, so every player silently ignored pause/resume. Samma now bundles the mediaremote-adapter framework (v0.7.6, BSD-3) and drives it through `/usr/bin/perl` — the one path Apple still trusts to reach MediaRemote — with pause/resume running asynchronously off the main thread and a rewritten Swift helper that posts a genuine media-key event as the last resort; the macOS release pipeline also verifies the packed framework and its perl entry point in every build. (#806)
 - **A muted microphone no longer produces silent recordings.** If your preferred mic never delivered audio (hardware mute switch, dead device after idle), the single re-acquire retry usually reopened the same silent device and the recording proceeded, capturing nothing. The mic health check now hops to the OS default input when the retry is still silent, remembers the rejected device for the rest of the session so it isn't pinned again, and if no input delivers audio at all the recording fails fast with a "Microphone Muted" error instead of transcribing silence. (#1204)
 - **Your microphone selection survives Chromium device-ID rotation.** The chosen mic was saved by device ID alone, but Chromium rotates media device IDs over time, so the saved ID eventually matched nothing and recordings quietly fell back to the system default until you re-picked the device. The mic's label is now stored alongside its ID, and when the ID no longer resolves, the app remaps to the unique device carrying that label and re-persists the fresh ID — for dictation, meeting recordings, and the Settings picker alike. (#1172)
 
@@ -1266,13 +1266,13 @@ A model-breadth and reliability release on top of 1.7.4: the latest cloud reason
 
 - **New cloud reasoning models.** OpenAI's GPT-5.6 family — Sol (flagship, 1M context), Terra (balanced), and Luna (fastest and lowest-cost) — and Anthropic's Claude Fable 5 (Mythos-class flagship, 1M context) and Claude Sonnet 5 are now selectable in their model pickers. Claude Fable 5 is also offered as an AWS Bedrock enterprise inference profile, and the Claude Opus 4.8 description was re-toned now that Fable 5 is the most capable Claude model. (#1130)
 - **Corti — clinical-grade AI reasoning (BYOK).** Corti, added for medical transcription in 1.7.3, is now also a bring-your-own-key reasoning provider built on the Corti Models gateway. When a healthcare user accepts Corti during onboarding, dictation cleanup and every LLM scope route to Corti so transcribed clinical text never reaches a general-purpose model, and Corti's availability now counts toward having a reasoning provider (cleanup was previously skipped silently for Corti-only setups). The gateway is EU-only and speaks Chat Completions, noted at the top of the Corti reasoning tab. (#1111, #1127)
-- **Clinical reasoning stays in-region.** The Corti Models gateway is EU-only and needs its own key, so a US clinical user used to get Corti transcription while every LLM scope stayed on the default provider (OpenAI) — sending transcribed clinical text to a third party. Onboarding now routes reasoning to Corti only in the EU region with a key, and to the HIPAA-compliant OpenWhispr Cloud everywhere else, never a third-party LLM. The region selector drives which fields appear, and the reasoning model selector flags the EU-only requirement in all ten locales. (#1128)
-- **OpenRouter — first-class LLM provider.** OpenRouter is now its own cloud provider tab with its own encrypted API key, instead of requiring the generic Custom OpenAI-compatible field (which leaked the shared custom key on a tab switch). Its 300–400 models render in a new searchable, grouped model picker — filter, grouping by provider with per-vendor icons, virtualized rows, and a pinned "Selected" group — which also kicks in for any OpenAI-compatible provider above 12 models. Outbound partner links (BYOK key pages, HuggingFace model pages) now carry OpenWhispr UTM attribution. (#1002)
+- **Clinical reasoning stays in-region.** The Corti Models gateway is EU-only and needs its own key, so a US clinical user used to get Corti transcription while every LLM scope stayed on the default provider (OpenAI) — sending transcribed clinical text to a third party. Onboarding now routes reasoning to Corti only in the EU region with a key, and to the HIPAA-compliant Samma Cloud everywhere else, never a third-party LLM. The region selector drives which fields appear, and the reasoning model selector flags the EU-only requirement in all ten locales. (#1128)
+- **OpenRouter — first-class LLM provider.** OpenRouter is now its own cloud provider tab with its own encrypted API key, instead of requiring the generic Custom OpenAI-compatible field (which leaked the shared custom key on a tab switch). Its 300–400 models render in a new searchable, grouped model picker — filter, grouping by provider with per-vendor icons, virtualized rows, and a pinned "Selected" group — which also kicks in for any OpenAI-compatible provider above 12 models. Outbound partner links (BYOK key pages, HuggingFace model pages) now carry Samma UTM attribution. (#1002)
 - **Enterprise: region-aware Bedrock, a live model catalog, and Agent Mode chat.** AWS Bedrock inference profiles are geo-scoped, but suggested model cards always used `us.`-prefixed IDs, so non-US regions rejected them with "the provided model identifier is invalid"; model IDs are now region-aware and rewritten when you change region. A new "Browse all models" button loads the live Bedrock catalog resolved against your own credentials and region, so a picked model is always invocable. Agent Mode chat — the tool-using agent overlay — now works with AWS Bedrock through an IPC-proxied model, and the stop button and window unmount actually cancel enterprise streams now instead of billing to completion. Suggested Bedrock models were refreshed to Claude Sonnet 5 and Claude Opus 4.8 and gained on-demand GPT-OSS 120B, DeepSeek V3.2, and Qwen3 Next 80B; enterprise inference now uses the calling scope's provider instead of always reading the cleanup provider. (#1118)
 
 ### Transcription
 
-- **Tinfoil — confidential transcription for uploaded audio and retries.** Tinfoil was wired only into the realtime dictation socket, so audio upload, retries, and the streaming fallback all fell through to `api.openai.com` — sending the Tinfoil key, or a user's audio under a valid OpenAI key. Every batch path now runs through the attested Tinfoil client (Voxtral), and the streaming fallback routes to the user's configured provider instead of always calling OpenWhispr Cloud. One Voxtral model now covers both realtime and batch, error codes survive the proxy boundary (so `INVALID_KEY` drives the Settings CTA and 429/5xx map to localized messages), and the custom dictionary is forwarded as a prompt. (#1120)
+- **Tinfoil — confidential transcription for uploaded audio and retries.** Tinfoil was wired only into the realtime dictation socket, so audio upload, retries, and the streaming fallback all fell through to `api.openai.com` — sending the Tinfoil key, or a user's audio under a valid OpenAI key. Every batch path now runs through the attested Tinfoil client (Voxtral), and the streaming fallback routes to the user's configured provider instead of always calling Samma Cloud. One Voxtral model now covers both realtime and batch, error codes survive the proxy boundary (so `INVALID_KEY` drives the Settings CTA and 429/5xx map to localized messages), and the custom dictionary is forwarded as a prompt. (#1120)
 - **Tinfoil model list is now dynamic.** The Tinfoil catalog is fetched from `/v1/models` (verified against enclave attestation) and refreshed in the background, with three bundled models as an offline fallback. A refresh that retires a model you're using switches you off it with a toast rather than silently 404-ing, the fetched list is cached across launches, and new users start on a named default instead of whatever the list happens to return first. (#1115)
 - **Cloud recordings retry transient chunk failures.** Long cloud recordings are split into ~4-minute chunks, and a single transient failure (Vercel timeout, 5xx) used to permanently drop a chunk — a silent hole in the transcript, or a failed job. Failed chunks now retry up to twice with backoff (skipping permanent errors: auth, word limit, no speech, other 4xx), non-JSON platform error bodies are classified as coded server errors instead of throwing "Invalid JSON response", and a partial-transcription warning surfaces as a dictation toast and an upload completion notice. (#1094)
 - **Local transcription no longer breaks from binaries stranded inside the app archive.** `fs.existsSync` returns true for paths inside an asar, so a missing unpacked `ffmpeg-static` binary was reported as spawnable and every local transcription failed with a cryptic spawn `ENOENT`; resolution now falls through to the system/PATH scan with an actionable error. On Windows the `ps-list` vendor executable was likewise left inside the asar, breaking meeting-app process detection on every poll. Both binaries are now unpacked, and packaging fails loudly if either is missing rather than shipping broken transcription. (#1124)
@@ -1302,7 +1302,7 @@ A model-breadth and reliability release on top of 1.7.4: the latest cloud reason
 
 ### Windows
 
-- **No more Windows Firewall prompt for local Parakeet transcription.** The bundled sherpa-onnx server only serves OpenWhispr itself over `127.0.0.1`, but the upstream binary has no loopback-only bind option, so Windows raised an "allow public and private networks" prompt when it started. All-users installs now register a scoped inbound block rule for the server binary: the prompt is gone, the port is closed to the network, and transcription is unaffected because Windows never filters loopback traffic. The rule is removed on uninstall. (#1090)
+- **No more Windows Firewall prompt for local Parakeet transcription.** The bundled sherpa-onnx server only serves Samma itself over `127.0.0.1`, but the upstream binary has no loopback-only bind option, so Windows raised an "allow public and private networks" prompt when it started. All-users installs now register a scoped inbound block rule for the server binary: the prompt is gone, the port is closed to the network, and transcription is unaffected because Windows never filters loopback traffic. The rule is removed on uninstall. (#1090)
 
 ### Linux
 
@@ -1331,7 +1331,7 @@ A feature-and-hardening release on top of 1.7.3: Tinfoil confidential inference 
 
 ### Meeting notes
 
-- **Native Windows system-audio capture.** Windows previously captured meeting audio only through Chromium's display-media loopback, which hears just the default output device — so a meeting playing to a non-default device produced silent notes with no error. A new native WASAPI process-loopback helper hears every application on every output device while excluding OpenWhispr's own process tree, and transparently falls back to the Chromium loopback path on Windows versions without process-loopback support (< 10 2004). (#960)
+- **Native Windows system-audio capture.** Windows previously captured meeting audio only through Chromium's display-media loopback, which hears just the default output device — so a meeting playing to a non-default device produced silent notes with no error. A new native WASAPI process-loopback helper hears every application on every output device while excluding Samma's own process tree, and transparently falls back to the Chromium loopback path on Windows versions without process-loopback support (< 10 2004). (#960)
 
 ### Sync
 
@@ -1345,7 +1345,7 @@ A feature-and-hardening release on top of 1.7.3: Tinfoil confidential inference 
 
 ### Onboarding & sign-in
 
-- **Enterprise SSO sign-in.** Onboarding now offers "Sign in with SSO" alongside social and email/password: it reuses your typed work email, opens the external browser to the SSO flow, and returns via the `openwhispr://` callback. (#1034)
+- **Enterprise SSO sign-in.** Onboarding now offers "Sign in with SSO" alongside social and email/password: it reuses your typed work email, opens the external browser to the SSO flow, and returns via the `samma://` callback. (#1034)
 - **API-key drafts are saved on click-outside instead of discarded.** Typing a key and clicking the next field used to silently revert it to empty — worst for Corti BYOK users pasting a client ID and then clicking the client-secret field during onboarding. Click-outside now commits the draft; Escape and the ✕ button still cancel. (#1039)
 
 ### Clipboard & paste
@@ -1380,7 +1380,7 @@ A feature-and-hardening release on top of 1.7.3: Tinfoil confidential inference 
 
 ## [1.7.3] - 2026-06-23
 
-A big release: two new transcription providers (Corti for clinical-grade medical dictation and xAI), a reworked onboarding flow built around what you'll use OpenWhispr for, spoken Snippets, a dedicated Voice Agent hotkey, a redesigned dictionary with cross-device sync, dedicated Audio Upload transcription settings, discarded-dictation history, OS-level notification controls, Linux PipeWire system-audio capture, new AI models, and a stack of fixes across paste, audio, settings, and Linux window managers.
+A big release: two new transcription providers (Corti for clinical-grade medical dictation and xAI), a reworked onboarding flow built around what you'll use Samma for, spoken Snippets, a dedicated Voice Agent hotkey, a redesigned dictionary with cross-device sync, dedicated Audio Upload transcription settings, discarded-dictation history, OS-level notification controls, Linux PipeWire system-audio capture, new AI models, and a stack of fixes across paste, audio, settings, and Linux window managers.
 
 ### Transcription
 
@@ -1388,7 +1388,7 @@ A big release: two new transcription providers (Corti for clinical-grade medical
 - **xAI speech-to-text.** Added xAI as a cloud transcription provider. (#942)
 - **Corti onboarding polish.** Added the Corti provider icon, and the "Get a key" link plus the onboarding Corti links now point to the corti.ai homepage with referral UTM tracking instead of the bare console.
 - **Self-hosted servers skip the API-key check** so local / self-hosted transcription endpoints work without a key. (#835)
-- **Dedicated Audio Upload transcription settings.** Uploaded audio files now have their own Speech-to-Text context (Settings → Speech-to-Text → Audio Upload) with an independent provider and model, split out from dictation the same way Note Recording was. Existing users' dictation preference is migrated over; new users default to OpenWhispr Cloud.
+- **Dedicated Audio Upload transcription settings.** Uploaded audio files now have their own Speech-to-Text context (Settings → Speech-to-Text → Audio Upload) with an independent provider and model, split out from dictation the same way Note Recording was. Existing users' dictation preference is migrated over; new users default to Samma Cloud.
 - **Cancel an in-progress audio-file transcription** from the upload screen — cancelling returns to the upload view and discards the result so nothing is saved.
 
 ### Reasoning & models
@@ -1408,14 +1408,14 @@ A big release: two new transcription providers (Corti for clinical-grade medical
 
 ### Onboarding
 
-- **Intent capture up front.** A new "About you" step lets you multi-select what you'll use OpenWhispr for — dictation, meetings, healthcare, translation, AI commands, or uploading audio — and the rest of onboarding adapts to your choices.
+- **Intent capture up front.** A new "About you" step lets you multi-select what you'll use Samma for — dictation, meetings, healthcare, translation, AI commands, or uploading audio — and the rest of onboarding adapts to your choices.
 - **Inline Corti setup for healthcare.** Picking healthcare surfaces Corti on the finish step — enter Corti credentials right there or open Settings with the Corti provider preselected, with a "Skip for now" escape.
 - **Skippable optional steps**, onboarding progress moved into the macOS title bar, the quit button removed from the title bar, a back-to-sign-in escape on email verification, and ghost-variant styling for subtle auth actions.
 - **Provider chips styling fix** on the notes onboarding screen. (#916)
 
 ### Settings & notifications
 
-- **OS-level notification controls.** New settings to scope which OS-level interruptions OpenWhispr raises. (#781)
+- **OS-level notification controls.** New settings to scope which OS-level interruptions Samma raises. (#781)
 - **Remove button for the agent hotkey.** (#824)
 - **Simpler meeting detection.** Audio-based meeting detection is now driven by the notification toggle (`notificationsEnabled && notifyMeetingDetection`) instead of a separate Audio Detection setting; the standalone setting, its UI section, and the now-dead detection translations were removed so a detector can't burn CPU while notifications are off.
 - **Settings no longer grabs the microphone.** Opening Settings used to call `getUserMedia` to read device labels, which started a mic session and interrupted other audio (e.g. paused music on macOS). It now enumerates devices first and only falls back to `getUserMedia` when labels are missing because permission hasn't been granted.
@@ -1441,7 +1441,7 @@ A big release: two new transcription providers (Corti for clinical-grade medical
 - **Local semantic search restored in packaged builds.** A regression that broke on-device semantic note search in packaged (production) builds is fixed. (#981)
 - **Faster local transcription:** the bundled Whisper server now auto-tunes its thread count to the machine. (#994)
 - **Accurate live speaker counts in note recordings** — per-segment "Speaker N" labels no longer climb past the expected speaker count, and the recorder panel now follows the cursor to the active monitor. (#967)
-- **Cloud users no longer need to manually pick a model** for the Voice Agent hotkey or note formatting — both now reach the OpenWhispr cloud agent without an explicitly selected model.
+- **Cloud users no longer need to manually pick a model** for the Voice Agent hotkey or note formatting — both now reach the Samma cloud agent without an explicitly selected model.
 - **No stale clipboard restores during paste**, and cloud requests that hit a stale auth token now recover via the session cookie (fixes onboarding intent silently failing to save after email/password sign-in).
 
 ## [1.7.2] - 2026-05-20
@@ -1489,7 +1489,7 @@ A follow-up to 1.7.0 with a stronger encryption key for stored secrets, end-to-e
 - **Voice Agent rename.** The Dictation Agent tab and toggle are now labeled "Voice Agent" in all 10 locales; the internal `dictationAgent` identifiers are unchanged. The agent system prompt was compressed ~2700 → ~1200 chars now that name detection (`detectAgentName`) handles routing.
 - **Custom prompts sync across windows without restart.** Storage events for `customPrompt.*` keys now propagate Control Panel edits to the Main Window immediately.
 - **Side-panel layout flip is scoped to the notes view with an active note.** It no longer leaks onto Home, Chat, or Upload when the window is narrow; the layout now also flips correctly when you drag the window narrow on an open note and reverts on widen.
-- **Dictation overlay can't steal focus on Linux WMs.** The floating icon is now `focusable: false`, the cross-platform equivalent of the `no_focus [instance="open-whispr"]` workaround Sway/i3/wlroots users were applying by hand. Mouse clicks on mic and cancel still work; auto-paste no longer breaks because the original text field stays focused.
+- **Dictation overlay can't steal focus on Linux WMs.** The floating icon is now `focusable: false`, the cross-platform equivalent of the `no_focus [instance="samma"]` workaround Sway/i3/wlroots users were applying by hand. Mouse clicks on mic and cancel still work; auto-paste no longer breaks because the original text field stays focused.
 - **Meeting-detected "Start Recording" no longer races on a fresh control panel.** The main process used to fire the `navigate-to-meeting-note` IPC after `did-finish-load` but before React mounted its listener, so the click was silently lost on a newly-created window. Now uses the same store-and-drain handshake the notification window already follows.
 
 ### Reasoning & local LLMs
@@ -1516,7 +1516,7 @@ A follow-up to 1.7.0 with a stronger encryption key for stored secrets, end-to-e
 ### Streaming & cloud
 
 - **OpenAI Realtime GA migration complete.** OpenAI removed the Realtime Beta API on 2026-05-12. 1.7.0 dropped the `OpenAI-Beta` header but kept the Beta wire format — transcription still broke because the GA server emits `session.created` / `session.updated` (not `transcription_session.*`) and rejects `transcription_session.update` in favor of `session.update` with `session.type=transcription` and a nested `audio.input.*` schema. The two server-event handlers and the session configuration payload are now on the GA shape. Closes #805.
-- **Graceful fallback when the OpenWhispr API URL is unconfigured.** `postServerToken` now attaches a `NO_API` code so `startStreamingRecording` can fall back to batch recording instead of surfacing an unhandled error.
+- **Graceful fallback when the Samma API URL is unconfigured.** `postServerToken` now attaches a `NO_API` code so `startStreamingRecording` can fall back to batch recording instead of surfacing an unhandled error.
 
 ### Networking & proxies
 
@@ -1533,8 +1533,8 @@ A follow-up to 1.7.0 with a stronger encryption key for stored secrets, end-to-e
 - **Pop!OS COSMIC is forced to XWayland.** COSMIC's `XDG_CURRENT_DESKTOP=COSMIC` fell outside the relaunch allowlist, so the app ran as a native Wayland client — breaking the orb's initial placement and drag. Now handled like GNOME and KDE.
 - **Terminal detection on GNOME Wayland** now uses AT-SPI2 instead of the X11 selection heuristic, restoring `Ctrl+Shift+V` auto-paste for native Wayland terminal emulators. Fixes #725.
 - **Konsole on X11 auto-paste fixed.** Konsole intermittently reports no `WM_CLASS` via `xdotool`, so terminal detection went blind and fell through to `Ctrl+V` — which AI terminal agents like Codex and Claude Code interpret as image-paste, producing "No image found in clipboard" instead of pasting text. Detection now reads `/proc/<pid>/comm` as a complementary signal, and Konsole + X11 specifically routes through `xdotool windowactivate --sync key shift+Insert` (the XTest `Ctrl+Shift+V` path was being silently dropped by a long-standing focus/grab quirk). Closes #184; original patch and root-cause by @JGKle.
-- **Linux launcher symlinks** (e.g. `/usr/bin/open-whispr` → `/opt/OpenWhispr/open-whispr` from deb/rpm packages) no longer fail with "No such file or directory" — the wrapper now resolves the symlink target before sourcing.
-- **Windows: llama.cpp pinned to b8857** to keep `whisper-server.exe` (frozen at OpenWhispr/whisper.cpp 0.0.6) loading correctly. A llama.cpp release between b8861 and b9020 bumped ggml's ABI, leaving local Whisper users on 1.7.0 unable to transcribe; the download script now requests b8857 explicitly.
+- **Linux launcher symlinks** (e.g. `/usr/bin/samma` → `/opt/Samma/samma` from deb/rpm packages) no longer fail with "No such file or directory" — the wrapper now resolves the symlink target before sourcing.
+- **Windows: llama.cpp pinned to b8857** to keep `whisper-server.exe` (frozen at Samma/whisper.cpp 0.0.6) loading correctly. A llama.cpp release between b8861 and b9020 bumped ggml's ABI, leaving local Whisper users on 1.7.0 unable to transcribe; the download script now requests b8857 explicitly.
 - **Port availability check probes the wildcard address (`0.0.0.0` / `::`)** so sidecars don't false-positive on a free port when something is already bound on all interfaces. Resolved with a consolidated `serverUtils.isPortAvailable` with IPv6 probe. Closes #748.
 
 ### Docs & contributor experience
@@ -1550,10 +1550,10 @@ A big release: new sign-in options, smoother meeting recording, faster cross-dev
 
 - **Sign in with Microsoft** — new on this release, alongside Google and email/password.
 - **Sign in with Apple** on macOS — native Apple ID flow.
-- **Self-hosted authentication.** Sign-in now runs entirely on OpenWhispr infrastructure (we replaced Neon Auth with [Better Auth](https://better-auth.com) at `auth.openwhispr.com`). No third-party vendor lock-in. Self-hosters can point at their own server via `VITE_AUTH_URL`.
+- **Self-hosted authentication.** Sign-in now runs entirely on Samma infrastructure (we replaced Neon Auth with [Better Auth](https://better-auth.com) at `auth.openwhispr.com`). No third-party vendor lock-in. Self-hosters can point at their own server via `VITE_AUTH_URL`.
 - **Bearer-token sessions** stored in your OS keychain replace the old browser-style cookie jar, so signed-in state survives renderer crashes and Electron session resets. Existing 1.7.x users transition silently on first launch.
 - **Forgot password** opens a browser tab to `openwhispr.com/reset-password` instead of an in-app form, matching how every other reset flow works on the web.
-- **Sign-in buttons disable with a tooltip** when the OS hasn't registered the `openwhispr://` callback handler, so OAuth never gets stuck without a return path.
+- **Sign-in buttons disable with a tooltip** when the OS hasn't registered the `samma://` callback handler, so OAuth never gets stuck without a return path.
 
 ### Security
 
@@ -1568,7 +1568,7 @@ A big release: new sign-in options, smoother meeting recording, faster cross-dev
 - **Side-panel layout is opt-in.** A new hotkey-only layout setting (full-width or side-panel) controls whether hotkey-triggered recordings snap the window to a 1/3 panel. Manual record-from-note and calendar joins always open full-width and auto-flip to side-panel only when the window narrows below 1024px.
 - **Per-note diarization preferences persist.** Mid-session toggles for "label speakers" and the "others in call" stepper are saved against the note, so a stop/resume keeps your choices instead of falling back to the global default.
 - **Meeting metadata syncs across devices.** Participants, calendar event ID, diarization toggle, and expected speaker count now travel through cloud sync alongside note content. Older clients that don't send these fields keep working — the columns are nullable and treated as optional server-side.
-- **Three interchangeable streaming providers**: OpenAI Realtime, AssemblyAI Universal-3 Pro, and Deepgram. Which providers are available is set on the OpenWhispr server, so there's no desktop-side toggle to keep in sync.
+- **Three interchangeable streaming providers**: OpenAI Realtime, AssemblyAI Universal-3 Pro, and Deepgram. Which providers are available is set on the Samma server, so there's no desktop-side toggle to keep in sync.
 - **Cleaner mic capture.** A new acoustic gate prevents system audio from leaking into your mic during meetings. Speech onsets are protected so your voice isn't clipped at the start of a sentence.
 - **Better echo cancellation** with built-in noise suppression in the same pass.
 - **Speaker labels capped to attendee count** — no more phantom "Speaker 3+" labels in 1-on-1s and small groups.
@@ -1603,7 +1603,7 @@ A big release: new sign-in options, smoother meeting recording, faster cross-dev
 
 ### CLI
 
-- **Local HTTP bridge** for the `openwhispr` CLI: when the desktop is running, CLI commands hit it directly for note/folder/transcription operations and only fall back to the cloud API if the desktop is closed. Bearer-token auth, 127.0.0.1-only.
+- **Local HTTP bridge** for the `samma` CLI: when the desktop is running, CLI commands hit it directly for note/folder/transcription operations and only fall back to the cloud API if the desktop is closed. Bearer-token auth, 127.0.0.1-only.
 
 ### Network
 
@@ -1623,7 +1623,7 @@ A big release: new sign-in options, smoother meeting recording, faster cross-dev
 
 ### macOS / Windows: bundle identifier change
 
-The app's bundle ID changed from `com.herotools.openwispr` to `com.gizmolabs.openwhispr` to match our new legal entity (Gizmo Labs Inc.) and fix the long-standing typo. Your notes, settings, API keys, and downloaded models carry over automatically on first launch.
+The app's bundle ID changed from `com.herotools.openwispr` to `com.gizmolabs.samma` to match our new legal entity (Gizmo Labs Inc.) and fix the long-standing typo. Your notes, settings, API keys, and downloaded models carry over automatically on first launch.
 
 **Auto-update from 1.6.x cannot reach this release.** Please download the new build manually from [openwhispr.com/download](https://openwhispr.com/download).
 
@@ -1651,7 +1651,7 @@ A one-time onboarding modal walks you through re-granting Microphone, Accessibil
 - **Settings Reorganization**: "AI Models" collapsed into Speech-to-Text and Language Models; "Speech & AI" sidebar group renamed to "AI Models"; Meetings section added with its own sub-tabs; multiple redundant headers removed (sidebar "Settings", Agent Mode, enterprise provider-tabs wrapper, system-prompt textarea wrapper)
 - **Agent Hotkey Relocated**: Moved into the Hotkeys section where it belongs, no longer orphaned under Agent Mode
 - **MCP Pro Gating**: Free users see an upgrade message on the MCP card instead of operational-looking setup steps; paid users get the full flow
-- **README Reframed**: Positions OpenWhispr as an open-source alternative to WisprFlow (dictation) and Granola (meetings)
+- **README Reframed**: Positions Samma as an open-source alternative to WisprFlow (dictation) and Granola (meetings)
 - **Meeting Sub-tabs Simplified**: Engine selectors now shown directly; "follow main settings" toggles dropped. A one-time migration preserves every existing user's behavior with zero breaking changes
 
 ### Fixed
@@ -1892,7 +1892,7 @@ A one-time onboarding modal walks you through re-granting Microphone, Accessibil
 
 ### Changed
 
-- **System Audio Permission Clarity**: Renamed "Screen Recording" to "System Audio" across all permission prompts, onboarding, and settings — makes it clear that OpenWhispr captures other participants' audio, not your screen
+- **System Audio Permission Clarity**: Renamed "Screen Recording" to "System Audio" across all permission prompts, onboarding, and settings — makes it clear that Samma captures other participants' audio, not your screen
 - **Improved Permission Copy**: Microphone permission now reads "Captures your voice for transcription"; System Audio reads "Captures other participants' audio from calls and meetings. We never record your screen."
 - **Electron 39**: Upgraded from Electron 36 to 39, which uses the CoreAudio Tap API by default on macOS 14.2+ — eliminates the purple "screen recording" indicator, the "Your screen is being observed" lock screen message, and the misleading "Screen & System Audio Recording" permission prompt. Users now see "System Audio Recording Only" instead
 - **NSAudioCaptureUsageDescription**: Added the new macOS 14.2+ audio capture usage description to Info.plist, enabling the separate system audio permission dialog
@@ -2142,7 +2142,7 @@ A one-time onboarding modal walks you through re-granting Microphone, Accessibil
 - **Windows Push-to-Talk Refactor**: Moved PTT state management (hold timing, recording tracking, cooldown) from main process into `windowManager` for cleaner separation and consistency with macOS PTT patterns
 - **Audio Recording Reentrancy Guards**: Added lock refs to `useAudioRecording` start/stop to prevent concurrent calls from rapid key presses
 - **Synchronous Activation Mode**: `getActivationMode()` is now synchronous (reads from cache), removing unnecessary async overhead in all PTT and hotkey handlers
-- **Default Agent Name**: Set default agent name to OpenWhispr
+- **Default Agent Name**: Set default agent name to Samma
 
 ### Fixed
 
@@ -2154,7 +2154,7 @@ A one-time onboarding modal walks you through re-granting Microphone, Accessibil
 ### Added
 
 - **Deepgram Streaming Liveness Check**: Detects unresponsive warm connections within 2.5s and transparently reconnects with audio replay
-- **Batch Transcription Fallback**: If streaming produces no text, automatically falls back to batch transcription via OpenWhispr Cloud
+- **Batch Transcription Fallback**: If streaming produces no text, automatically falls back to batch transcription via Samma Cloud
 - **Full Locale Codes**: Pass full locale codes (e.g. en-US, zh-CN) to Deepgram instead of stripping to base codes, preserving dialect precision
 
 ### Fixed
@@ -2317,7 +2317,7 @@ A one-time onboarding modal walks you through re-granting Microphone, Accessibil
 
 ### Added
 
-- **OpenWhispr Cloud**: Cloud-native transcription service — sign in and transcribe without managing API keys
+- **Samma Cloud**: Cloud-native transcription service — sign in and transcribe without managing API keys
   - Google OAuth and email/password authentication via Neon Auth
   - Email verification flow with polling and resend support
   - Password reset via email magic links
@@ -2340,8 +2340,8 @@ A one-time onboarding modal walks you through re-granting Microphone, Accessibil
   - Signed-in users get a streamlined 3-step flow (Welcome → Setup → Activation)
   - Non-signed-in users get a 4-step flow with transcription mode selection
   - Permissions merged into Setup step for signed-in users
-- **Transcription Mode Architecture**: Unified mode selection across OpenWhispr Cloud, Bring Your Own Key (BYOK), and Local
-  - Signed-in users default to OpenWhispr Cloud
+- **Transcription Mode Architecture**: Unified mode selection across Samma Cloud, Bring Your Own Key (BYOK), and Local
+  - Signed-in users default to Samma Cloud
   - Non-signed-in users choose between BYOK and Local
 - **Design System Overhaul**: Complete refactor of styling to use design tokens throughout the codebase
   - Button component now uses `text-foreground`, `bg-muted`, `border-border` instead of hardcoded hex values
@@ -2714,7 +2714,7 @@ A one-time onboarding modal walks you through re-granting Microphone, Accessibil
 
 ### Added
 
-- Button to fully quit OpenWhispr processes from the application
+- Button to fully quit Samma processes from the application
 - Linux terminal detection with automatic paste key switching (Ctrl+Shift+V for terminals)
 
 ### Changed
@@ -2728,7 +2728,7 @@ A one-time onboarding modal walks you through re-granting Microphone, Accessibil
 - Persist OpenAI key before onboarding test to prevent key loss during setup
 - Windows Python discovery now correctly handles output parsing
 - Keep FFmpeg debug schema as boolean type
-- Fixed OpenWhispr documentation paths
+- Fixed Samma documentation paths
 - Windows: Resolved issue #16 with WAV validation, registry-based Python detection, and normalized FFmpeg paths
 
 ## [1.0.13] - 2025-12-24
@@ -2774,7 +2774,7 @@ A one-time onboarding modal walks you through re-granting Microphone, Accessibil
 
 ### Fixed
 
-- Local Whisper now finds Python on Windows more reliably by scanning typical install paths, honoring `OPENWHISPR_PYTHON`, and surfacing actionable ENOENT guidance.
+- Local Whisper now finds Python on Windows more reliably by scanning typical install paths, honoring `SAMMA_PYTHON`, and surfacing actionable ENOENT guidance.
 - Whisper installs automatically retry pip operations that hit PEP‑668, TOML, or permission errors, sanitizing the output and falling back to `--user` + legacy resolver when needed.
 
 ## [1.0.11] - 2025-10-13
@@ -2851,7 +2851,7 @@ A one-time onboarding modal walks you through re-granting Microphone, Accessibil
 - **macOS Window Lifecycle**: Ensured the dictation panel keeps the app visible in Dock and Command-Tab while retaining floating behaviour across spaces.
 - **Control Panel Stability**: Reworked close/minimize handling so the panel stays interactive when switching apps and reopens cleanly without spawning duplicate windows.
 - **Always-On-Top Enforcement**: Centralised the logic that reapplies floating window levels, eliminating redundant timers and focus quirks.
-- **Menu Labelling**: macOS application menu items now display the correct OpenWhispr casing instead of "open-whispr".
+- **Menu Labelling**: macOS application menu items now display the correct Samma casing instead of "samma".
 - **Non-mac Hotkey Guard**: Prevented the mac-only Globe shortcut from being saved on Windows/Linux.
 
 ## [1.0.5] - 2025-09-10
@@ -3055,7 +3055,7 @@ A one-time onboarding modal walks you through re-granting Microphone, Accessibil
 
 ### Added
 
-- Initial release of OpenWhispr (formerly OpenWispr)
+- Initial release of Samma (formerly OpenWispr)
 - Desktop dictation application using OpenAI Whisper
 - Local and cloud-based speech-to-text transcription
 - Real-time audio recording and processing

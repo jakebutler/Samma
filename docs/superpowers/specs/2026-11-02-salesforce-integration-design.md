@@ -5,10 +5,10 @@ Status: implemented and reviewed; automated verification recorded in the plan; l
 
 ## Purpose and agreed scope
 
-Use Otter's Salesforce workflows as a baseline for two focused OpenWhispr experiences:
+Use Otter's Salesforce workflows as a baseline for two focused Samma experiences:
 
 1. Save a reviewed meeting or dictated note to an existing Salesforce record, with optional reviewed Opportunity text-field updates.
-2. Prepare a briefing for one selected customer or Opportunity using current Salesforce details and explicitly associated OpenWhispr conversations.
+2. Prepare a briefing for one selected customer or Opportunity using current Salesforce details and explicitly associated Samma conversations.
 
 The user confirmed these two flows and deferred team administration, automatic record matching, advanced template and mapping configuration, pipeline-wide analysis, and direct Salesforce voice commands.
 
@@ -19,9 +19,9 @@ At design time, repository inspection found existing connector infrastructure an
 These implementation defaults follow the confirmed scope:
 
 - Desktop first, using the existing Electron connector architecture. Mobile support is a later increment.
-- One Salesforce login and organization per signed-in OpenWhispr account on each device. Reuse existing connector entitlement and policy checks.
+- One Salesforce login and organization per signed-in Samma account on each device. Reuse existing connector entitlement and policy checks.
 - Existing Accounts, Contacts, Leads, and Opportunities are selectable. Do not create CRM records other than the meeting activity.
-- Start from a saved OpenWhispr note. A dictated conversation must first be saved as a note using the existing note workflow.
+- Start from a saved Samma note. A dictated conversation must first be saved as a note using the existing note workflow.
 - Manual export only. No automatic exports after recording, background CRM synchronization, or bulk operations.
 - One fixed extraction structure: summary, customer needs, objections, and next steps. Include only supported facts; leave missing information empty.
 - Offer up to three optional Opportunity custom text-field updates per export. The user selects each destination from Salesforce metadata and reviews its proposed value. No saved mapping settings or custom prompt editor.
@@ -59,7 +59,7 @@ Use the existing connector outcomes: confirmed success, definite failure, cancel
 
 1. The user asks for a briefing and explicitly selects an existing Account, Contact, Lead, or Opportunity using the same search flow.
 2. Retrieve a bounded current snapshot of that record. For an Opportunity, include available account name, stage, amount/currency, close date, owner, and next-step information. Omit inaccessible fields.
-3. Retrieve only accessible OpenWhispr notes previously associated with this exact Salesforce record by a successful export on this device. A user may explicitly add another note as context; that does not write it to Salesforce or persist a new association.
+3. Retrieve only accessible Samma notes previously associated with this exact Salesforce record by a successful export on this device. A user may explicitly add another note as context; that does not write it to Salesforce or persist a new association.
 4. Generate a briefing with CRM facts, recent conversation takeaways, outstanding next steps, and questions to clarify. Link CRM claims to the selected Salesforce record and conversation claims to their source notes and available transcript evidence.
 5. Show when the CRM snapshot was retrieved, which notes were used, and whether context was truncated or unavailable. A briefing never updates Salesforce.
 
@@ -72,7 +72,7 @@ Do not reconcile contradictions silently. Identify when a meeting statement diff
 | Concern                          | Existing implementation                                                                              | Salesforce addition                                                                                                                            |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Connector lifecycle and policy   | `src/helpers/connectors/connectorManager.js`, `connectorIpc.js`, `createConnectors.js`               | Register a Salesforce factory and its query/approval actions.                                                                                  |
-| Credential ownership and refresh | `connectorCredentials.js`, `credentialStore.js`, `boundLogin.js`                                     | Bind credentials and pending operations to OpenWhispr account, Salesforce user, organization, environment, and connection generation.          |
+| Credential ownership and refresh | `connectorCredentials.js`, `credentialStore.js`, `boundLogin.js`                                     | Bind credentials and pending operations to Samma account, Salesforce user, organization, environment, and connection generation.          |
 | Browser authorization            | `src/helpers/oauthLoopbackFlow.js`                                                                   | Reuse the PKCE loopback helper after confirming registration and callback requirements.                                                        |
 | Agent queries and writes         | `src/services/tools/connectors/runQueryAction.ts`, `runApprovalAction.ts`, `connectorToolModules.ts` | Add bounded record lookup/read tools, conversation export, and reviewed field-update tools. No arbitrary SOQL or generic record mutation tool. |
 | Settings                         | `src/components/connectors/connectorRows.tsx`                                                        | Individual Salesforce connection row with organization identity and reconnect state.                                                           |
@@ -87,7 +87,7 @@ Connector queries are already treated as untrusted third-party data. Keep that b
 
 ## Local export associations
 
-Persist the minimum needed to update an export and find its source later: OpenWhispr account, local source-note identifier, Salesforce organization/environment, destination object/id, Task id, durable operation reference/state, and last confirmed export time. Keep the existing receipt mechanism for individual approvals.
+Persist the minimum needed to update an export and find its source later: Samma account, local source-note identifier, Salesforce organization/environment, destination object/id, Task id, durable operation reference/state, and last confirmed export time. Keep the existing receipt mechanism for individual approvals.
 
 - Uniqueness is per account, organization/environment, source note, and selected destination.
 - Reconnect to the same organization preserves confirmed associations; switching organization never exposes or reuses them for the new organization.
@@ -100,9 +100,9 @@ Persist the minimum needed to update an export and find its source later: OpenWh
 
 Before live integration testing, register an appropriate Salesforce OAuth client and provide its non-secret client identifier, authorized callback, and a test organization with representative records and writable text fields. Never embed a client secret in the desktop application or modify `.env` files as part of implementation.
 
-Proposed authentication is authorization code with PKCE, a registered fixed localhost callback, and refresh-token support. Salesforce documents this desktop pattern for Data Loader; it is supporting evidence, not proof that an OpenWhispr registration is already configured. Validate current external-client-app distribution, target-org installation/consent requirements, token rotation, and callback behavior before release. Existing Linear relay behavior is not evidence that Salesforce needs the same relay.
+Proposed authentication is authorization code with PKCE, a registered fixed localhost callback, and refresh-token support. Salesforce documents this desktop pattern for Data Loader; it is supporting evidence, not proof that an Samma registration is already configured. Validate current external-client-app distribution, target-org installation/consent requirements, token rotation, and callback behavior before release. Existing Linear relay behavior is not evidence that Salesforce needs the same relay.
 
-Use individual-user API permissions and live object/field metadata. Preserve Salesforce access restrictions. A single registered client may still require Salesforce-admin installation/approval in a customer's organization; deferring OpenWhispr team administration does not remove that dependency.
+Use individual-user API permissions and live object/field metadata. Preserve Salesforce access restrictions. A single registered client may still require Salesforce-admin installation/approval in a customer's organization; deferring Samma team administration does not remove that dependency.
 
 Support a test/sandbox configuration for validation without introducing an end-user multi-org management interface. Confirm allowed Salesforce origins and tenant URLs before attaching tokens; do not accept arbitrary model-supplied URLs as API destinations.
 

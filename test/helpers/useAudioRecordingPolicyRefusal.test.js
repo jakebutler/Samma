@@ -71,7 +71,7 @@ async function setup(t) {
   });
   const container = installHookDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-audio-recording-policy-refusal-",
+    cachePrefix: "samma-audio-recording-policy-refusal-",
     mockModules: { "/helpers/audioManager": FAKE_AUDIO_MANAGER_SOURCE },
   });
   await (await vite.ssrLoadModule("/i18n.ts")).default.changeLanguage("en");

@@ -13,7 +13,7 @@ test("per-provider transcription model memory", async (t) => {
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-model-memory-test-",
+    cachePrefix: "samma-model-memory-test-",
   });
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
   const state = () => useSettingsStore.getState();
@@ -157,17 +157,17 @@ test("per-provider transcription model memory", async (t) => {
     }
   });
 
-  await t.test("setCloudTranscriptionForAllScopes keeps the model for OpenWhispr Cloud", () => {
+  await t.test("setCloudTranscriptionForAllScopes keeps the model for Samma Cloud", () => {
     state().setCloudTranscriptionProvider("openai");
     state().setCloudTranscriptionModel("gpt-4o-transcribe");
 
     state().setCloudTranscriptionForAllScopes({
       useLocalWhisper: false,
-      cloudTranscriptionMode: "openwhispr",
-      cloudTranscriptionProvider: "openwhispr",
+      cloudTranscriptionMode: "samma",
+      cloudTranscriptionProvider: "samma",
     });
 
-    assert.equal(state().cloudTranscriptionProvider, "openwhispr");
+    assert.equal(state().cloudTranscriptionProvider, "samma");
     assert.equal(state().cloudTranscriptionModel, "gpt-4o-transcribe");
     assert.equal(state().meetingCloudTranscriptionModel, "gpt-4o-transcribe");
     assert.equal(state().uploadCloudTranscriptionModel, "gpt-4o-transcribe");
@@ -185,7 +185,7 @@ test("unset upload/meeting local providers inherit dictation, and onboarding mir
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-upload-provider-inherit-test-",
+    cachePrefix: "samma-upload-provider-inherit-test-",
   });
   const {
     useSettingsStore,
@@ -232,7 +232,7 @@ test("explicit model click commits the clicked model, not the remembered one", a
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-model-click-commit-test-",
+    cachePrefix: "samma-model-click-commit-test-",
   });
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
   const state = () => useSettingsStore.getState();
@@ -273,7 +273,7 @@ for (const batchOnly of ["groq", "gemini"]) {
       },
     });
     const vite = await createRendererServer(t, {
-      cachePrefix: "openwhispr-meeting-inherit-test-",
+      cachePrefix: "samma-meeting-inherit-test-",
     });
     const { useSettingsStore, selectResolvedMeetingTranscription } = await vite.ssrLoadModule(
       "/stores/settingsStore.ts"
@@ -298,7 +298,7 @@ test("corrupt persisted model memory hydrates as empty, not a crash", async (t) 
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-model-memory-corrupt-test-",
+    cachePrefix: "samma-model-memory-corrupt-test-",
   });
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
   assert.deepEqual(useSettingsStore.getState().transcriptionModelByProvider, {});

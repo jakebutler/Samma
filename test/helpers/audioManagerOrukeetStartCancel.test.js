@@ -5,7 +5,7 @@ const { deferred } = require("./harness/deferred");
 
 const settings = {
   useLocalWhisper: false,
-  cloudTranscriptionMode: "openwhispr",
+  cloudTranscriptionMode: "samma",
   isSignedIn: true,
   useCleanupModel: false,
   toneStyleEnabled: false,

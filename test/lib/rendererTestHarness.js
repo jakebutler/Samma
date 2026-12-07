@@ -230,7 +230,7 @@ function installHostDom(t) {
 async function createRendererServer(
   t,
   {
-    cachePrefix = "openwhispr-renderer-test-",
+    cachePrefix = "samma-renderer-test-",
     mockModules = {},
     noExternal = false,
     resolveAlias = {},

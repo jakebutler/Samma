@@ -51,7 +51,7 @@ async function renderSection(t, settings, props = {}) {
   installBrowserGlobals(t, { window: { electronAPI: {} } });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-tone-style-section-test-",
+    cachePrefix: "samma-tone-style-section-test-",
     noExternal: ["react-i18next"],
     mockModules: MOCKS,
   });
@@ -135,8 +135,8 @@ test("with cleanup off, the section says so and turns it on", async (t) => {
       toneStyleEnabled: true,
       toneStyles: DEFAULTS,
       isSignedIn: true,
-      cleanupMode: "openwhispr",
-      cleanupCloudMode: "openwhispr",
+      cleanupMode: "samma",
+      cleanupCloudMode: "samma",
     },
     { onOpenCleanupSettings: () => opened++ }
   );

@@ -29,7 +29,7 @@ const PRIVATE = 1;
 const TEAM = 2;
 
 async function createFixture(t, { folders = [], notes = [], accountId = "a1" } = {}) {
-  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-note-subfolders-"));
+  const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "samma-note-subfolders-"));
   const entries = new Map();
   const state = {
     accountId,

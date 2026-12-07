@@ -89,7 +89,7 @@ const WAV_BUFFER = Buffer.concat([
   Buffer.alloc(32),
 ]);
 const CONVERTED_WAV = Buffer.concat([WAV_BUFFER, Buffer.from("converted")]);
-// Just over the inline upload limit, so an OpenWhispr Cloud retry is chunked.
+// Just over the inline upload limit, so an Samma Cloud retry is chunked.
 const CHUNKED_BUFFER = Buffer.alloc(4 * 1024 * 1024 + 1);
 const CLOUD_CHUNKS = ["chunk-000.mp3", "chunk-001.mp3", "chunk-002.mp3", "chunk-003.mp3"];
 
@@ -118,7 +118,7 @@ const piecesOf = (count) => async (_inputPath, outputDir) => {
   return { chunkPaths, durationSeconds: count * 240 };
 };
 let splitBehavior = piecesOf(1);
-// The OpenWhispr Cloud retry's chunker, faked: four tiny pieces.
+// The Samma Cloud retry's chunker, faked: four tiny pieces.
 const cloudChunks = async (_inputPath, chunkDir) => {
   const chunkPaths = CLOUD_CHUNKS.map((name) => path.join(chunkDir, name));
   for (const chunkPath of chunkPaths) fs.writeFileSync(chunkPath, "audio");
@@ -305,11 +305,11 @@ function buildFakeThis() {
 let retryHandler;
 let fakeThis;
 test.before(async (t) => {
-  const originalApiUrl = process.env.OPENWHISPR_API_URL;
-  process.env.OPENWHISPR_API_URL = "https://api.openwhispr.test";
+  const originalApiUrl = process.env.SAMMA_API_URL;
+  process.env.SAMMA_API_URL = "https://api.openwhispr.test";
   t.after(() => {
-    if (originalApiUrl === undefined) delete process.env.OPENWHISPR_API_URL;
-    else process.env.OPENWHISPR_API_URL = originalApiUrl;
+    if (originalApiUrl === undefined) delete process.env.SAMMA_API_URL;
+    else process.env.SAMMA_API_URL = originalApiUrl;
   });
   delete require.cache[handlersModulePath];
   const IPCHandlers = require(handlersModulePath);
@@ -367,11 +367,11 @@ test("retry: custom misconfiguration fails closed with a coded error", async () 
   assert.equal(fetches.length, 0);
 });
 
-test("retry: openwhispr cloud masks a leftover BYOK misconfiguration", async () => {
+test("retry: samma cloud masks a leftover BYOK misconfiguration", async () => {
   fetches.length = 0;
   const result = await invoke({
     cloudTranscriptionProvider: "custom",
-    cloudTranscriptionMode: "openwhispr",
+    cloudTranscriptionMode: "samma",
     transcriptionMode: "providers",
     cloudTranscriptionBaseUrl: "",
   });
@@ -632,21 +632,21 @@ test("retry: an unclassified local failure keeps the engine's own message", asyn
 
 const CLOUD_SETTINGS = {
   transcriptionMode: "providers",
-  cloudTranscriptionMode: "openwhispr",
+  cloudTranscriptionMode: "samma",
   cloudTranscriptionProvider: "openai",
 };
 
 async function withCloudResponse(t, respond, id, settings = CLOUD_SETTINGS) {
   const originalFetchResponse = fetchResponse;
   const originalSplitBehavior = splitBehavior;
-  const originalApiUrl = process.env.OPENWHISPR_API_URL;
+  const originalApiUrl = process.env.SAMMA_API_URL;
   t.after(() => {
     fetchResponse = originalFetchResponse;
     splitBehavior = originalSplitBehavior;
-    if (originalApiUrl === undefined) delete process.env.OPENWHISPR_API_URL;
-    else process.env.OPENWHISPR_API_URL = originalApiUrl;
+    if (originalApiUrl === undefined) delete process.env.SAMMA_API_URL;
+    else process.env.SAMMA_API_URL = originalApiUrl;
   });
-  process.env.OPENWHISPR_API_URL = "https://api.openwhispr.test";
+  process.env.SAMMA_API_URL = "https://api.openwhispr.test";
   splitBehavior = cloudChunks;
   fetchResponse = (url, init) => {
     const { status, body } = respond(init);
@@ -750,7 +750,7 @@ test("retry: a queued completion does not broadcast to the next account", async 
   );
 });
 
-test("retry: no speech from OpenWhispr Cloud is translated like a local engine's", async (t) => {
+test("retry: no speech from Samma Cloud is translated like a local engine's", async (t) => {
   const result = await withCloudResponse(
     t,
     () => ({
@@ -853,7 +853,7 @@ test("ElevenLabs dictation cancellation stops only the sender's request before a
   const sender = { id: 17 };
   const pending = handlers.get("proxy-elevenlabs-transcription")(
     { sender },
-    { audioBuffer: new ArrayBuffer(4), keyterms: ["OpenWhispr"] }
+    { audioBuffer: new ArrayBuffer(4), keyterms: ["Samma"] }
   );
   await until(() => fetches.length === 1);
   const { signal } = fetches[0].init;
@@ -1150,7 +1150,7 @@ const fsNode = require("node:fs");
 const osNode = require("node:os");
 const pathNode = require("node:path");
 
-const uploadTempFile = pathNode.join(osNode.tmpdir(), "openwhispr-upload-handler-test.webm");
+const uploadTempFile = pathNode.join(osNode.tmpdir(), "samma-upload-handler-test.webm");
 
 const progressEvents = [];
 const invokeUpload = (payload, bytes = Buffer.from([1, 2, 3, 4])) => {
@@ -1202,7 +1202,7 @@ test("Sarvam uploads and history retries use the selected output mode for each o
     provider: "sarvam",
     model: "saaras:v4",
     sarvamMode: "codemix",
-    keyterms: ["OpenWhispr"],
+    keyterms: ["Samma"],
     language: "hi",
     transcriptionMode: "providers",
   };
@@ -1220,7 +1220,7 @@ test("Sarvam uploads and history retries use the selected output mode for each o
     transcriptionMode: "providers",
     sarvamMode: "verbatim",
     preferredLanguage: "ta",
-    keyterms: ["OpenWhispr"],
+    keyterms: ["Samma"],
   });
   assert.equal(upload.text, "कल meeting है");
   assert.equal(draft.success, true);
@@ -1233,8 +1233,8 @@ test("Sarvam uploads and history retries use the selected output mode for each o
   const fields = ({ init: { body } }) =>
     ["model", "mode", "language_code", "keyterms"].map((field) => body.get(field));
   assert.deepEqual(fetches.map(fields), [
-    ["saaras:v4", "codemix", null, '["OpenWhispr"]'],
-    ["saaras:v4", "codemix", "hi-IN", '["OpenWhispr"]'],
+    ["saaras:v4", "codemix", null, '["Samma"]'],
+    ["saaras:v4", "codemix", "hi-IN", '["Samma"]'],
     ["saaras:v3", "verbatim", "ta-IN", null],
   ]);
 });
@@ -2443,14 +2443,14 @@ test("file IPCs preserve dictation when uploads are disabled, including cloud so
   const { createAudioFeaturePolicy } = require("../../src/helpers/audioFeaturePolicy");
   const originalPolicy = fakeThis._audioFeaturePolicy;
   const originalLocal = fakeThis.transcribeLocalFile;
-  const originalApiUrl = process.env.OPENWHISPR_API_URL;
+  const originalApiUrl = process.env.SAMMA_API_URL;
   t.after(() => {
     fakeThis._audioFeaturePolicy = originalPolicy;
     fakeThis.transcribeLocalFile = originalLocal;
-    if (originalApiUrl === undefined) delete process.env.OPENWHISPR_API_URL;
-    else process.env.OPENWHISPR_API_URL = originalApiUrl;
+    if (originalApiUrl === undefined) delete process.env.SAMMA_API_URL;
+    else process.env.SAMMA_API_URL = originalApiUrl;
   });
-  process.env.OPENWHISPR_API_URL = "https://api.openwhispr.test";
+  process.env.SAMMA_API_URL = "https://api.openwhispr.test";
   fakeThis._audioFeaturePolicy = createAudioFeaturePolicy({
     getPolicy: async () => ({
       success: true,
@@ -2805,7 +2805,7 @@ test("a local retry ignores a retained cloud preference when cloud inference is 
   const result = await invoke({
     transcriptionMode: "local",
     useLocalWhisper: true,
-    cloudTranscriptionMode: "openwhispr",
+    cloudTranscriptionMode: "samma",
     localTranscriptionProvider: "whisper",
   });
   assert.equal(result.success, true);
@@ -3000,7 +3000,7 @@ test("shared local file decoding refuses forbidden inference modes and minimum v
   });
   for (const restriction of ["mode", "version"]) {
     const policy = require("../../src/helpers/managedDevicePolicy").defaultDevicePolicy();
-    if (restriction === "mode") policy.transcription.allowedModes = ["openwhispr"];
+    if (restriction === "mode") policy.transcription.allowedModes = ["samma"];
     else policy.minAppVersion = "99.0.0";
     policySnapshot = { success: true, managed: true, policy };
     await fakeThis.refreshEffectivePolicy();
@@ -3024,7 +3024,7 @@ test("shared local file decoding aborts both native decoders when local inferenc
     await fakeThis.refreshEffectivePolicy();
     const decode = async (_buffer, { signal }) => {
       const policy = require("../../src/helpers/managedDevicePolicy").defaultDevicePolicy();
-      policy.transcription.allowedModes = ["openwhispr"];
+      policy.transcription.allowedModes = ["samma"];
       policySnapshot = { success: true, managed: true, policy };
       await fakeThis.refreshEffectivePolicy();
       assert.equal(signal.aborted, true, provider);

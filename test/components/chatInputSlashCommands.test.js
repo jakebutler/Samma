@@ -12,7 +12,7 @@ async function mountChatInput(t) {
   installBrowserGlobals(t);
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-chat-input-slash-test-",
+    cachePrefix: "samma-chat-input-slash-test-",
     mockModules: {
       "/ui/useToast": `export const useToast = () => ({ toast: () => {} });`,
       "/useVoiceDraft": `export const useVoiceDraft = () => ({ status: "idle", streamingOnlyProvider: false });`,
@@ -186,7 +186,7 @@ test("a / filter ranks labels with a word starting with it first", async () => {
 
 test("each / row shows its command's icon in the tile", async (t) => {
   installBrowserGlobals(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-slash-menu-icons-test-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-slash-menu-icons-test-" });
   const SlashCommandMenu = (await vite.ssrLoadModule("/components/chat/SlashCommandMenu.tsx"))
     .default;
   const { Mail } = await vite.ssrLoadModule("/components/icons/index.ts");

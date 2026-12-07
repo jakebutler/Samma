@@ -5,7 +5,7 @@ const { loadAudioManager } = require("./harness/audioManager");
 for (const streamingCommit of [false, true]) {
   test(`${streamingCommit ? "uncommitted online" : "offline"} preview stop preserves the complete final recording`, async (t) => {
     const { window, createManager } = await loadAudioManager(t, {
-      cachePrefix: "openwhispr-preview-finalization-test-",
+      cachePrefix: "samma-preview-finalization-test-",
       settingsKey: "__previewFinalizationSettings",
       settings: {
         useLocalWhisper: true,
@@ -58,7 +58,7 @@ for (const streamingCommit of [false, true]) {
 
 test("a revoked preview preserves audio and carries the terminal refusal into processing", async (t) => {
   const { window, createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-preview-policy-test-",
+    cachePrefix: "samma-preview-policy-test-",
     settingsKey: "__previewPolicySettings",
   });
   const refusal = { success: false, error: "Access revoked", code: "POLICY_MODEL_BLOCKED" };

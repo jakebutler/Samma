@@ -101,7 +101,7 @@ export const resumeContextIfNeeded = async () => null;
 const RECORDING = { isRecording: true, isProcessing: false, isStreaming: true };
 const IDLE = { isRecording: false, isProcessing: false, isStreaming: false };
 
-const MANAGED_ORUKEET = { streaming: true, provider: "orukeet", mode: "openwhispr" };
+const MANAGED_ORUKEET = { streaming: true, provider: "orukeet", mode: "samma" };
 const SARVAM = { streaming: true, provider: "sarvam", mode: "byok" };
 
 async function mountHook(t, route = MANAGED_ORUKEET, options) {
@@ -144,7 +144,7 @@ async function mountHook(t, route = MANAGED_ORUKEET, options) {
   });
 
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-audio-recording-start-effects-",
+    cachePrefix: "samma-audio-recording-start-effects-",
     mockModules: {
       "/helpers/audioManager": FAKE_AUDIO_MANAGER_SOURCE,
       "/utils/dictationCues": FAKE_CUES_SOURCE,
@@ -442,9 +442,9 @@ test("recording state outside a start, such as mic recovery, changes nothing", a
 });
 
 for (const [name, route] of [
-  ["another streaming provider", { streaming: true, provider: "deepgram", mode: "openwhispr" }],
+  ["another streaming provider", { streaming: true, provider: "deepgram", mode: "samma" }],
   ["Orukeet with the user's own key", { streaming: true, provider: "orukeet", mode: "byok" }],
-  ["batch recording", { streaming: false, provider: "deepgram", mode: "openwhispr" }],
+  ["batch recording", { streaming: false, provider: "deepgram", mode: "samma" }],
 ]) {
   test(`${name} keeps acting when the start resolves`, async (t) => {
     const hook = await mountHook(t, route);

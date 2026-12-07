@@ -5,7 +5,7 @@ const os = require("node:os");
 const path = require("node:path");
 const Module = require("node:module");
 
-let userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-shared-dict-db-"));
+let userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "samma-shared-dict-db-"));
 const originalLoad = Module._load;
 
 Module._load = function patchedLoad(request, parent, isMain) {
@@ -34,7 +34,7 @@ function isNativeBindingUnavailable(error) {
 }
 
 function createDb(t) {
-  userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-shared-dict-db-"));
+  userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "samma-shared-dict-db-"));
   try {
     const BetterSqlite = require("better-sqlite3");
     const probe = new BetterSqlite(path.join(userDataDir, "probe.db"));
@@ -607,15 +607,15 @@ test("getDictionaryEntriesByWords matches case-insensitively", (t) => {
   db.upsertDictionaryFromCloud({
     id: "cloud-1",
     client_dict_id: "client-1",
-    word: "OpenWhispr",
+    word: "Samma",
     updated_at: "2026-10-20T09:00:00.000Z",
   });
   db.applyDictionaryChanges({ add: ["Parakeet", "Removed"] });
   db.applyDictionaryChanges({ remove: ["Removed"] });
 
-  const result = db.getDictionaryEntriesByWords(["openwhispr", "PARAKEET", "removed", "missing"]);
+  const result = db.getDictionaryEntriesByWords(["samma", "PARAKEET", "removed", "missing"]);
   assert.deepEqual(result, [
-    { word: "OpenWhispr", cloudId: "cloud-1", accountId: null },
+    { word: "Samma", cloudId: "cloud-1", accountId: null },
     { word: "Parakeet", cloudId: null, accountId: null },
   ]);
   assert.deepEqual(db.getDictionaryEntriesByWords([]), []);

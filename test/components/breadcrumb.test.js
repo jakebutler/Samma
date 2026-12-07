@@ -29,7 +29,7 @@ async function renderBreadcrumb(t, props) {
   });
   installBrowserGlobals(t);
   const container = installInteractiveDom(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-breadcrumb-test-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-breadcrumb-test-" });
   const { Breadcrumb } = await vite.ssrLoadModule("/components/ui/Breadcrumb.tsx");
   root = createRoot(container);
   await React.act(async () => root.render(React.createElement(Breadcrumb, props)));

@@ -60,10 +60,10 @@ test("provenance survives the parse → re-serialize round trip too", async () =
 test("an unknown provenance value does not crash the parser", async () => {
   const { parseTranscriptSegments } = await load();
   const stored = JSON.stringify([
-    { text: "odd", source: "system", timestamp: 10, transcriptionSource: "openwhispr" },
+    { text: "odd", source: "system", timestamp: 10, transcriptionSource: "samma" },
   ]);
   const parsed = parseTranscriptSegments(stored);
-  assert.equal(parsed[0].transcriptionSource, "openwhispr");
+  assert.equal(parsed[0].transcriptionSource, "samma");
 });
 
 test("local fallback tagging keeps every other field intact", async () => {

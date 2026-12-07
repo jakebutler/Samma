@@ -44,7 +44,7 @@ async function loadAssistant(t, db, activeWorkspaceId) {
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-assistant-scope-lag-",
+    cachePrefix: "samma-assistant-scope-lag-",
     mockModules: { "/SyncService.js": "export const syncService = { debouncedPush() {} };" },
   });
   const { resolveAssistantScopeSpaceIds, resolveAssistantNoteScope } = await vite.ssrLoadModule(

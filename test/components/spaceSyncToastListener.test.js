@@ -27,7 +27,7 @@ test("retired device-only migration events do not announce a backup policy chang
   });
   const container = installHookDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-private-retention-toast-",
+    cachePrefix: "samma-private-retention-toast-",
     noExternal: ["react-i18next"],
     mockModules: {
       "react-i18next":

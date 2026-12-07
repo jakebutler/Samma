@@ -14,7 +14,7 @@ const FIELDS = {
 
 async function loadFields(t) {
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-email-fields-test-",
+    cachePrefix: "samma-email-fields-test-",
     noExternal: ["react-i18next"],
     mockModules: {
       "react-i18next": `export const useTranslation = () => ({

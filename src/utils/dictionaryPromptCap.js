@@ -65,13 +65,13 @@ export function sharedDictionaryPromptChars(limit) {
   return limit <= WHISPER_PROMPT_CHARS ? Math.min(limit, WHISPER_DECODER_PROMPT_CHARS) : limit;
 }
 
-// OpenWhispr Cloud's Gemini route keeps the first 100 terms of the prompt
-// (openwhispr-api lib/providers/gemini.ts), and the prompt opens with shared
+// Samma Cloud's Gemini route keeps the first 100 terms of the prompt
+// (samma-api lib/providers/gemini.ts), and the prompt opens with shared
 // words, so shared words must stop before the total reaches it.
 export const PROMPT_HEAD_TERMS = 100;
 
 // The terms a provider splits a prompt entry into (dictionaryTerms in
-// dictionaryKeywords and openwhispr-api): a personal entry may hold commas.
+// dictionaryKeywords and samma-api): a personal entry may hold commas.
 const termCount = (word) => word.split(/[,\r\n]+/).filter((term) => term.trim()).length || 1;
 
 // Picks the dictionary words a prompt keeps from priority tiers (personal,

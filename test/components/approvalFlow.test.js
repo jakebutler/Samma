@@ -75,7 +75,7 @@ async function mountApprovalTurn(t, { replies = [SENT] } = {}) {
   });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-approval-flow-test-",
+    cachePrefix: "samma-approval-flow-test-",
     mockModules: {
       // toolOutcome.ts localizes tool-step text through the app's i18n
       // module, which would initialize react-i18next; keep keys as labels.

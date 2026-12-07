@@ -114,7 +114,7 @@ function createProductHelp({ fetch, now = Date.now }) {
       await rpc(1, "initialize", {
         protocolVersion: "2024-11-05",
         capabilities: {},
-        clientInfo: { name: "openwhispr-help", version: "1" },
+        clientInfo: { name: "samma-help", version: "1" },
       });
       await rpc(null, "notifications/initialized", {});
       // Read complete curated pages, not broad search snippets that can rank another
@@ -124,7 +124,7 @@ function createProductHelp({ fetch, now = Date.now }) {
       let totalText = 0;
       for (const [index, path] of paths.entries()) {
         const result = await rpc(2 + index, "tools/call", {
-          name: "query_docs_filesystem_open_whispr",
+          name: "query_docs_filesystem_open_samma",
           arguments: { command: `cat ${path}.mdx` },
         });
         const rawText = (result.content || [])
@@ -178,7 +178,7 @@ function remoteHelpPolicyState(snapshot, appVersion) {
   return (policy.minAppVersion && compareAppVersions(appVersion, policy.minAppVersion) < 0) ||
     policy.features.agentEnabled === false ||
     policy.features.webSearchEnabled !== true ||
-    !policy.llm.allowedModes.some((mode) => mode === "openwhispr" || mode === "providers")
+    !policy.llm.allowedModes.some((mode) => mode === "samma" || mode === "providers")
     ? "blocked"
     : "allowed";
 }

@@ -54,7 +54,7 @@ test("the agent window's chat switcher leaves out chats about another workspace'
     ],
   };
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-agent-modal-chat-switcher-test-",
+    cachePrefix: "samma-agent-modal-chat-switcher-test-",
     mockModules: MENU_MOCK,
   });
   const { AgentModal } = await vite.ssrLoadModule("/components/agent/AgentModal.tsx");

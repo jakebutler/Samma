@@ -13,7 +13,7 @@ interface UseWorkspaceResult {
 }
 
 /**
- * Workspaces are gone in the Gransper hard fork. Every consumer keeps its shape:
+ * Workspaces are gone in the Samma hard fork. Every consumer keeps its shape:
  * an empty list, no active workspace, and nothing to refresh.
  */
 export function useWorkspace(): UseWorkspaceResult {

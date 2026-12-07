@@ -1,6 +1,6 @@
 # Transcription Evaluation Harness
 
-Repeatable, offline-capable evaluation of Gransper's transcription and diarization
+Repeatable, offline-capable evaluation of Samma's transcription and diarization
 quality. The harness reports **WER** (word error rate) and **DER** (diarization
 error rate) over three sources of truth:
 
@@ -214,7 +214,7 @@ loader emits the same gold transcript JSON as the AMI/ICSI suites.
   and the AMI + ICSI paths through download → hash verification → extraction →
   reference parsing → self-scoring + noise scoring.
 - **Deferred (needs macOS/darwin app resources or the real model stack):**
-  running whisper.cpp/sherpa-onnx inside Gransper against this harness and
+  running whisper.cpp/sherpa-onnx inside Samma against this harness and
   scoring genuine app output. The `--hypothesis-dir` flag is the wiring point;
   app-side export of hypothesis transcripts is app work, not harness work.
 
@@ -245,5 +245,5 @@ wired into the harness yet.
 Notes: all four permit CI-time download and in-repo reference derivation as
 this harness uses them (audio gitignored, only derived evaluation scores
 committed). AliMeeting is Mandarin, so it needs a Mandarin-capable model
-configuration before it is useful for Gransper's English-focused round-2
+configuration before it is useful for Samma's English-focused round-2
 benchmarks; DiPCo is far-field English and the natural next addition.

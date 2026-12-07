@@ -10,7 +10,7 @@
 
 **Tech stack:** Next.js/React, TypeScript, Zod, TanStack Query, existing UI components and Playwright mocked-API tests.
 
-**Spec:** [Approved local models](../specs/2026-11-02-local-model-allow-list-design.md). Paths are relative to `OpenWhispr/openwhispr-admin`. Verified base: `b06de60423e8508a874bbcd3969cd9b5a2dbc7f1`; the local primary checkout has unrelated changes and must not be used as the source of current behavior.
+**Spec:** [Approved local models](../specs/2026-11-02-local-model-allow-list-design.md). Paths are relative to `Samma/samma-admin`. Verified base: `b06de60423e8508a874bbcd3969cd9b5a2dbc7f1`; the local primary checkout has unrelated changes and must not be used as the source of current behavior.
 
 ## Global constraints
 

@@ -1,6 +1,6 @@
 # Insertion verification matrix — live M1 session
 
-Manual checklist for verifying dictation insertion across the apps Gransper v1
+Manual checklist for verifying dictation insertion across the apps Samma v1
 commits to (Build Spec, Pillar 3). Everything here needs the real target
 machine — CI sandboxes cannot exercise the macOS paste paths.
 

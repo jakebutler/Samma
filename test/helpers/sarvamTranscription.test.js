@@ -38,7 +38,7 @@ for (const model of ["saaras:v4", "saaras:v3"]) {
       model,
       language: "hi",
       sarvamMode: model === "saaras:v3" ? "translate" : undefined,
-      keyterms: ["OpenWhispr"],
+      keyterms: ["Samma"],
       fetchImpl: async (url, { headers, body, redirect }) => {
         calls++;
         assert.equal(url, "https://api.sarvam.ai/speech-to-text");
@@ -47,7 +47,7 @@ for (const model of ["saaras:v4", "saaras:v3"]) {
         assert.equal(body.get("language_code"), "hi-IN");
         assert.equal(body.get("model"), model);
         assert.equal(body.get("mode"), model === "saaras:v3" ? "translate" : "codemix");
-        assert.equal(body.get("keyterms"), model === "saaras:v4" ? '["OpenWhispr"]' : null);
+        assert.equal(body.get("keyterms"), model === "saaras:v4" ? '["Samma"]' : null);
         assert.equal(body.get("file").type, "audio/wav");
         return ok("नमस्ते");
       },

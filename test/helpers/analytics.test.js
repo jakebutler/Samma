@@ -40,7 +40,7 @@ test("analytics counts raw whitespace-delimited spoken words", () => {
 test("analytics segments Chinese and Japanese speech without requiring spaces", () => {
   assert.equal(countSpokenWords("今天我们测试语音输入"), 5);
   assert.equal(countSpokenWords("今日は良い天気です"), 5);
-  assert.equal(countSpokenWords("OpenWhisprで音声入力を試します"), 7);
+  assert.equal(countSpokenWords("Sammaで音声入力を試します"), 7);
 });
 
 // The same fixture is asserted against the API's countAnalyticsWords and the
@@ -52,7 +52,7 @@ test("analytics counts the word fixture the API and the mobile app share", () =>
     ["我今天很高兴", 4],
     ["東京タワーに行きました。", 5],
     ["안녕하세요 반갑습니다", 2],
-    ["OpenWhispr 很好用", 3],
+    ["Samma 很好用", 3],
     ["   ", 0],
   ]) {
     assert.equal(countSpokenWords(text), words, text);
@@ -63,10 +63,10 @@ test("analytics resolves local, cloud, and BYOK modes", () => {
   assert.equal(resolveAnalyticsMode({ useLocalWhisper: true }, "local-whisper"), "local");
   assert.equal(
     resolveAnalyticsMode(
-      { transcriptionMode: "openwhispr", cloudTranscriptionMode: "openwhispr" },
-      "openwhispr"
+      { transcriptionMode: "samma", cloudTranscriptionMode: "samma" },
+      "samma"
     ),
-    "openwhispr_cloud"
+    "samma_cloud"
   );
   assert.equal(resolveAnalyticsMode({ transcriptionMode: "providers" }, "openai"), "byok");
 });
@@ -74,20 +74,20 @@ test("analytics resolves local, cloud, and BYOK modes", () => {
 test("analytics credits a fallback to the provider that actually ran", () => {
   // Local whisper failed and the user's OpenAI key transcribed instead.
   assert.equal(resolveAnalyticsMode({ useLocalWhisper: true }, "openai-fallback"), "byok");
-  // A streaming provider name cannot tell BYOK from OpenWhispr Cloud, so the
+  // A streaming provider name cannot tell BYOK from Samma Cloud, so the
   // selected settings still decide.
   assert.equal(
     resolveAnalyticsMode(
-      { transcriptionMode: "openwhispr", cloudTranscriptionMode: "openwhispr" },
+      { transcriptionMode: "samma", cloudTranscriptionMode: "samma" },
       "deepgram-streaming"
     ),
-    "openwhispr_cloud"
+    "samma_cloud"
   );
 });
 
 test("historical analytics do not guess an ambiguous provider mode", () => {
   assert.equal(inferHistoricalAnalyticsMode("local-whisper"), "local");
-  assert.equal(inferHistoricalAnalyticsMode("openwhispr"), "openwhispr_cloud");
+  assert.equal(inferHistoricalAnalyticsMode("samma"), "samma_cloud");
   assert.equal(inferHistoricalAnalyticsMode("deepgram-streaming"), "unknown");
 });
 

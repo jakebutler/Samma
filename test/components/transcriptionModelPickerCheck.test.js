@@ -930,18 +930,18 @@ test("a provider the tab can't use is named, not replaced", async (t) => {
     );
   });
   for (const context of ["meeting", "upload"]) {
-    await t.test(`${context} left on OpenWhispr Cloud by onboarding`, async (t) => {
+    await t.test(`${context} left on Samma Cloud by onboarding`, async (t) => {
       const { panel, saves } = await scopePicker(t, context, {
-        provider: "openwhispr",
+        provider: "samma",
         settings: dictating("groq", "whisper-large-v3-turbo", {
-          [`${context}CloudTranscriptionProvider`]: "openwhispr",
+          [`${context}CloudTranscriptionProvider`]: "samma",
         }),
       });
       assert.deepEqual(saves, []);
-      assert.deepEqual(savedPair(panel, context), ["openwhispr", ""]);
+      assert.deepEqual(savedPair(panel, context), ["samma", ""]);
       assert.equal(
         unavailableNotice(panel),
-        'transcription.providerUnavailable {"provider":"settingsPage.transcription.modes.openwhispr"}'
+        'transcription.providerUnavailable {"provider":"settingsPage.transcription.modes.samma"}'
       );
     });
   }

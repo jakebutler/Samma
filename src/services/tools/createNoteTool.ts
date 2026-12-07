@@ -14,7 +14,7 @@ function namesPrivate(spaceName: string): boolean {
 }
 
 /**
- * The Private space the turn's scope can read. Workspaces are gone in the Gransper hard fork;
+ * The Private space the turn's scope can read. Workspaces are gone in the Samma hard fork;
  * the scope is main's Private alone.
  */
 async function activePrivateSpaceId(scopeSpaceIds: ReadonlySet<number>): Promise<number | null> {

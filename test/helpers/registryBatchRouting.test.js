@@ -102,7 +102,7 @@ test("Gemini batch routes honor model retirements after a catalog update", async
 
 test("dictation honors a new Gemini batch selection and retains streaming fallbacks", async (t) => {
   const { createManager, setSettings, vite } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-registry-batch-routing-",
+    cachePrefix: "samma-registry-batch-routing-",
     settingsKey: "__registryBatchRoutingSettings",
   });
   const store = await vite.ssrLoadModule("/models/registryData.js");

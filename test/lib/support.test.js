@@ -15,8 +15,8 @@ test("engines name public providers and models but never private endpoints", asy
     "providers · openai · gpt-4o-mini-transcribe"
   );
   assert.equal(
-    describeEngine({ mode: "openwhispr", provider: "openwhispr", model: "" }),
-    "openwhispr"
+    describeEngine({ mode: "samma", provider: "samma", model: "" }),
+    "samma"
   );
   for (const mode of ["self-hosted", "enterprise"]) {
     assert.equal(describeEngine({ mode, provider: "acme-internal", model: "secret-model" }), mode);

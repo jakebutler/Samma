@@ -6,7 +6,7 @@ const { createRendererServer, installBrowserGlobals } = require("../lib/renderer
 // step cap, screenshots for later steps, and the cloud loop's interim text.
 async function loadReasoningService(t, { electronAPI = {} } = {}) {
   installBrowserGlobals(t, { window: { electronAPI } });
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-agent-turns-rs-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-agent-turns-rs-" });
   const reasoningService = (await vite.ssrLoadModule("/services/ReasoningService.ts")).default;
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
   usePolicyStore.setState({ status: "unmanaged", appVersion: "1.10.0", policy: null });

@@ -7,13 +7,7 @@ const { isCanonicalAppVersion } = require("./appVersion");
 const { registryData: modelRegistryData } = require("../models/registryData.js");
 
 const POLICY_SCOPES = ["transcription", "llm"];
-const TRANSCRIPTION_MODES = new Set([
-  "openwhispr",
-  "providers",
-  "local",
-  "self-hosted",
-  "enterprise",
-]);
+const TRANSCRIPTION_MODES = new Set(["samma", "providers", "local", "self-hosted", "enterprise"]);
 const LLM_MODES = TRANSCRIPTION_MODES;
 // Enterprise clouds with a managed transcription implementation (Azure only for now).
 const TRANSCRIPTION_ENTERPRISE_PROVIDERS = new Set(["azure", "openai-compatible"]);

@@ -12,7 +12,7 @@ function requestMarker(config) {
   const marker = match[1];
   assert.match(
     marker,
-    /^__OPENWHISPR_SELECTION_COMPLETE_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:__)?$/
+    /^__SAMMA_SELECTION_COMPLETE_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:__)?$/
   );
   assert.equal(config.requireCompleteOutput, true);
   return marker;
@@ -22,7 +22,7 @@ function requestMarker(config) {
 // nonce, builds the real request and invokes the real strict response parser.
 test("selection edits validate the nonce or complete Cloud screenshot JSON", async (t) => {
   const { createManager } = await loadAudioManager(t, {
-    cachePrefix: "openwhispr-selection-marker-test-",
+    cachePrefix: "samma-selection-marker-test-",
     settingsKey: "__selectionMarkerSettings",
   });
   function managerFor(response, spokenInstruction = instruction) {
@@ -86,7 +86,7 @@ test("selection edits validate the nonce or complete Cloud screenshot JSON", asy
 
   const runCloud = (manager, screenContext = { data: "img", mediaType: "image/jpeg" }) =>
     manager.processAgentCommand(instruction, "synthetic-model", "Assistant", {
-      provider: "openwhispr",
+      provider: "samma",
       systemPrompt: "Synthetic editing prompt",
       textOnlySystemPrompt: "Synthetic editing prompt",
       selectionEditReachable: true,
@@ -117,11 +117,11 @@ test("selection edits validate the nonce or complete Cloud screenshot JSON", asy
     ["unfinished JSON string", '{"replacement":"Only the first paragraph'],
     ["missing closing brace", '{"replacement":"Only the first paragraph"'],
     ["JSON with trailing prose", '{"replacement":"edited"} explanation'],
-    ["question marker missing underscores", '{"replacement":"__OPENWHISPR_SELECTION_QUESTION"}'],
+    ["question marker missing underscores", '{"replacement":"__SAMMA_SELECTION_QUESTION"}'],
     [
       "question marker followed by clarification",
       JSON.stringify({
-        replacement: "__OPENWHISPR_SELECTION_QUESTION__\nWhat change should I make?",
+        replacement: "__SAMMA_SELECTION_QUESTION__\nWhat change should I make?",
       }),
     ],
   ]) {
@@ -132,13 +132,13 @@ test("selection edits validate the nonce or complete Cloud screenshot JSON", asy
     });
   }
   await t.test("Cloud preserves a literal question marker mentioned in document text", async () => {
-    const literalMarker = "The document mentions __OPENWHISPR_SELECTION_QUESTION__ in passing.";
+    const literalMarker = "The document mentions __SAMMA_SELECTION_QUESTION__ in passing.";
     const manager = cloudManagerFor(JSON.stringify({ replacement: literalMarker }));
     assert.equal(await runCloud(manager), literalMarker);
     assert.deepEqual(manager.pendingSelectionEdit, { sessionId: "synthetic-selection" });
   });
   await t.test("a Cloud JSON question verdict goes to the panel", async () => {
-    const manager = cloudManagerFor('{"replacement":"__OPENWHISPR_SELECTION_QUESTION__"}');
+    const manager = cloudManagerFor('{"replacement":"__SAMMA_SELECTION_QUESTION__"}');
     assert.equal(await runCloud(manager), instruction);
     assert.ok(!manager.pendingSelectionEdit);
     assert.equal(manager.pendingAssistantConversation.selectedContext.text, selectedText);

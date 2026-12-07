@@ -78,7 +78,7 @@ function createCloudApiRequestHandler({
     let requestSent = false;
     try {
       const apiUrl = getApiUrl();
-      if (!apiUrl) throw new Error("OpenWhispr API URL not configured");
+      if (!apiUrl) throw new Error("Samma API URL not configured");
 
       if (typeof opts?.path !== "string" || !opts.path.startsWith("/")) {
         return { success: false, error: "Invalid API path" };
@@ -101,8 +101,8 @@ function createCloudApiRequestHandler({
       // v1 using the same exact headers as direct main-process request paths.
       const headers = fence
         ? withPolicyRequestHeaders({ Authorization: fence.authorization }, getAppVersion())
-        : { "x-openwhispr-version": getAppVersion() };
-      headers["x-openwhispr-source"] = "desktop";
+        : { "x-samma-version": getAppVersion() };
+      headers["x-samma-source"] = "desktop";
       const fetchOptions = {
         method,
         headers,

@@ -1201,7 +1201,7 @@ test("connector tools register only when connectors are available", async () => 
 
 test("the system prompt adds connector rules only when a connector tool is present", async (t) => {
   installBrowserGlobals(t);
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-connector-prompts-test-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-connector-prompts-test-" });
   const [
     { getAgentSystemPrompt },
     { findContactTool },
@@ -1646,7 +1646,7 @@ test("the Gmail email_draft says the user sends it from a card; the compose one 
 test("the prompt never claims email_draft can't send, and forbids claiming a send that didn't happen", async (t) => {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-connector-prompts-gmail-test-",
+    cachePrefix: "samma-connector-prompts-gmail-test-",
   });
   const [{ getAgentSystemPrompt }, { findContactTool }, { createEmailDraftTool }] =
     await Promise.all([
@@ -1666,7 +1666,7 @@ test("the prompt never claims email_draft can't send, and forbids claiming a sen
 test("tool prompt lines come from the tools, and connector rules follow connector tools", async (t) => {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-connector-prompts-lines-test-",
+    cachePrefix: "samma-connector-prompts-lines-test-",
   });
   const { getAgentSystemPrompt } = await vite.ssrLoadModule("/config/prompts.ts");
 

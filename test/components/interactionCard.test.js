@@ -14,7 +14,7 @@ async function mountCard(t, payload, electronAPI = {}) {
   t.after(() => turn.abort());
   const happyWindow = await installHappyDom(t);
   happyWindow.electronAPI = electronAPI;
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-interaction-card-test-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-interaction-card-test-" });
   const store = await vite.ssrLoadModule("/stores/agentInteractionStore.ts");
   const { ToolCallCard } = await vite.ssrLoadModule("/components/chat/ChatMessage.tsx");
   // The real setter saves through IPC; the test only needs what reaches it.

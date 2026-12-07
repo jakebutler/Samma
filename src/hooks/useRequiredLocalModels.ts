@@ -58,10 +58,10 @@ export function useRequiredLocalModels(): RequiredLocalModelsState {
     // background tray) change disk truth without going through this hook.
     const handleModelsChanged = () => void refresh();
     window.addEventListener(LOCAL_MODELS_CHANGED_EVENT, handleModelsChanged);
-    window.addEventListener("openwhispr-models-cleared", handleModelsChanged);
+    window.addEventListener("samma-models-cleared", handleModelsChanged);
     return () => {
       window.removeEventListener(LOCAL_MODELS_CHANGED_EVENT, handleModelsChanged);
-      window.removeEventListener("openwhispr-models-cleared", handleModelsChanged);
+      window.removeEventListener("samma-models-cleared", handleModelsChanged);
     };
   }, [requiredKey, refresh, registryVersion]);
 

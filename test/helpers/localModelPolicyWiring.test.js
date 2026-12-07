@@ -11,7 +11,7 @@ const { withDevicePolicy } = require("./harness/devicePolicy");
 const handlersModulePath = require.resolve("../../src/helpers/ipcHandlers");
 const originalLoad = Module._load;
 const userDataDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "local-model-wiring-"));
-process.env.OPENWHISPR_API_URL = "https://api.openwhispr.test";
+process.env.SAMMA_API_URL = "https://api.openwhispr.test";
 
 // The policy manager keeps its own clock; this moves it past its freshness
 // window and attempt throttle without waiting for them.

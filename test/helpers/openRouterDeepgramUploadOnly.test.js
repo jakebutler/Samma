@@ -43,7 +43,7 @@ test("a remembered Deepgram-via-OpenRouter pick survives in Upload, not dictatio
     },
   });
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-openrouter-deepgram-upload-only-test-",
+    cachePrefix: "samma-openrouter-deepgram-upload-only-test-",
   });
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
   const state = () => useSettingsStore.getState();

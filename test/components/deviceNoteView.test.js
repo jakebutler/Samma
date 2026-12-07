@@ -74,7 +74,7 @@ async function mount(t, getDeviceNote) {
   });
   const container = installInteractiveDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-device-note-view-test-",
+    cachePrefix: "samma-device-note-view-test-",
     mockModules: MOCKS,
   });
   const { DeviceNoteView } = await vite.ssrLoadModule("/components/notes/DeviceNoteView.tsx");

@@ -13,7 +13,7 @@ test("Cloud cleanup sends shared words in sharedDictionary on every dictation ro
   Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
   t.after(() => delete navigator.onLine);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-audio-cloud-shared-dictionary-",
+    cachePrefix: "samma-audio-cloud-shared-dictionary-",
     mockModules: {
       "/utils/logger":
         "export default { debug() {}, info() {}, warn() {}, error() {}, logReasoning() {} };",
@@ -28,8 +28,8 @@ test("Cloud cleanup sends shared words in sharedDictionary on every dictation ro
   const base = {
     isSignedIn: true,
     useCleanupModel: true,
-    cleanupMode: "openwhispr",
-    cleanupCloudMode: "openwhispr",
+    cleanupMode: "samma",
+    cleanupCloudMode: "samma",
     useDictationAgent: false,
     customPrompts: { cleanup: "" },
     preferredLanguage: "en",
@@ -59,7 +59,7 @@ test("Cloud cleanup sends shared words in sharedDictionary on every dictation ro
   const runRoute = async (route) => {
     const manager = createManager();
     if (route === "batch") {
-      await manager.processWithOpenWhisprCloud(new Blob(["synthetic audio"]));
+      await manager.processWithSammaCloud(new Blob(["synthetic audio"]));
       return;
     }
     if (route === "streaming") {
@@ -75,7 +75,7 @@ test("Cloud cleanup sends shared words in sharedDictionary on every dictation ro
           awaitsFinalTranscript: true,
           stop: async () => ({ success: true }),
         }),
-        getStreamingProviderName: () => "openwhispr",
+        getStreamingProviderName: () => "samma",
         shouldUseStreaming: () => false,
         onTranscriptionComplete: () => {},
       });

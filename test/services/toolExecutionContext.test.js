@@ -286,7 +286,7 @@ test("a scope without handlers ignores its notices", async () => {
 test("the cloud tool loop passes each call's id to executeToolCall", async (t) => {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-tool-context-cloud-test-",
+    cachePrefix: "samma-tool-context-cloud-test-",
   });
   const reasoningService = (await vite.ssrLoadModule("/services/ReasoningService.ts")).default;
   t.after(() => reasoningService.destroy());

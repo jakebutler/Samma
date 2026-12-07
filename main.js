@@ -1,6 +1,7 @@
 // Chromium picks the display backend before JS runs, so appendSwitch is too
 // late — the flag has to come from a relaunch.
 const { createHotkeyRepeatGate } = require("./src/helpers/hotkeyRepeatGate");
+const { migrateLegacyUserData } = require("./src/helpers/userDataMigration");
 
 const {
   app,
@@ -33,9 +34,9 @@ try {
 
 const VALID_CHANNELS = new Set(["development", "staging", "production"]);
 const DEFAULT_OAUTH_PROTOCOL_BY_CHANNEL = {
-  development: "gransper-dev",
-  staging: "gransper-staging",
-  production: "gransper",
+  development: "samma-dev",
+  staging: "samma-staging",
+  production: "samma",
 };
 const DEFAULT_AUTH_BRIDGE_PORT = 5199;
 
@@ -56,7 +57,7 @@ function inferDefaultChannel() {
 }
 
 function resolveAppChannel() {
-  const rawChannel = (process.env.OPENWHISPR_CHANNEL || process.env.VITE_OPENWHISPR_CHANNEL || "")
+  const rawChannel = (process.env.SAMMA_CHANNEL || process.env.VITE_SAMMA_CHANNEL || "")
     .trim()
     .toLowerCase();
 
@@ -68,15 +69,32 @@ function resolveAppChannel() {
 }
 
 const APP_CHANNEL = resolveAppChannel();
-process.env.OPENWHISPR_CHANNEL = APP_CHANNEL;
+process.env.SAMMA_CHANNEL = APP_CHANNEL;
 
 function configureChannelUserDataPath() {
+  const appData = app.getPath("appData");
+  const targetDirName =
+    APP_CHANNEL === "production" ? "Samma" : `Samma-${APP_CHANNEL}`;
+  const targetDir = path.join(appData, targetDirName);
+  // Runs before anything reads userData (settings, dictionaries, model lists,
+  // the .env below). The legacy dir is copied, never moved, and stays as
+  // backup so complete-uninstall.sh can still clear it.
+  const migratedFrom = migrateLegacyUserData({
+    appData,
+    targetDir,
+    channel: APP_CHANNEL,
+  });
+  if (migratedFrom) {
+    console.warn(
+      `[Startup] Migrated legacy profile ${path.basename(migratedFrom)} -> ${targetDirName}`
+    );
+  }
+
   if (APP_CHANNEL === "production") {
     return;
   }
 
-  const isolatedPath = path.join(app.getPath("appData"), `Gransper-${APP_CHANNEL}`);
-  app.setPath("userData", isolatedPath);
+  app.setPath("userData", targetDir);
 }
 
 configureChannelUserDataPath();
@@ -89,7 +107,7 @@ require("dotenv").config({
 });
 
 function getOAuthProtocol() {
-  const fromEnv = (process.env.VITE_OPENWHISPR_PROTOCOL || process.env.OPENWHISPR_PROTOCOL || "")
+  const fromEnv = (process.env.VITE_SAMMA_PROTOCOL || process.env.SAMMA_PROTOCOL || "")
     .trim()
     .toLowerCase();
 
@@ -116,7 +134,7 @@ function getProtocolAppArgs() {
 }
 
 // Register custom protocol for OAuth callbacks.
-function registerOpenWhisprProtocol() {
+function registerSammaProtocol() {
   const protocol = OAUTH_PROTOCOL;
   if (app.isDefaultProtocolClient(protocol)) return true;
   const appArgs = getProtocolAppArgs();
@@ -127,7 +145,7 @@ function registerOpenWhisprProtocol() {
   return app.setAsDefaultProtocolClient(protocol);
 }
 
-const protocolRegistered = registerOpenWhisprProtocol();
+const protocolRegistered = registerSammaProtocol();
 if (!protocolRegistered) {
   console.warn(`[Auth] Failed to register ${OAUTH_PROTOCOL}:// protocol handler`);
 }
@@ -136,7 +154,7 @@ const gotSingleInstanceLock = app.requestSingleInstanceLock();
 
 if (!gotSingleInstanceLock) {
   console.warn(
-    "[Startup] Could not acquire the single-instance lock; another Gransper instance may already be running. Exiting."
+    "[Startup] Could not acquire the single-instance lock; another Samma instance may already be running. Exiting."
   );
   app.exit(0);
 }
@@ -144,8 +162,8 @@ if (!gotSingleInstanceLock) {
 const isLiveWindow = (window) => window && !window.isDestroyed();
 
 // Ensure macOS menus use the proper casing for the app name
-if (process.platform === "darwin" && app.getName() !== "Gransper") {
-  app.setName("Gransper");
+if (process.platform === "darwin" && app.getName() !== "Samma") {
+  app.setName("Samma");
 }
 
 // Add global error handling for uncaught exceptions
@@ -218,7 +236,7 @@ const { createManagedMeetingPolicy } = require("./src/helpers/managedMeetingPoli
 const { createManagedDevicePolicy } = require("./src/helpers/managedDevicePolicy");
 const { createMeetingAuditLog } = require("./src/helpers/meetingAuditLog");
 const { installManagedNetworkGuard } = require("./src/helpers/devicePolicyNetwork");
-const { applyOpenWhisprOriginHeader } = require("./src/helpers/sessionHeaders");
+const { applySammaOriginHeader } = require("./src/helpers/sessionHeaders");
 const { i18nMain, changeLanguage } = require("./src/helpers/i18nMain");
 const sidecarRegistry = require("./src/helpers/sidecarRegistry");
 const { reapStaleSidecars } = require("./src/helpers/sidecarReaper");
@@ -262,7 +280,7 @@ const WHISPER_WAKE_REWARM_DELAY_MS = 3000;
 let wakeRewarmTimer = null;
 
 function parseAuthBridgePort() {
-  const raw = (process.env.OPENWHISPR_AUTH_BRIDGE_PORT || "").trim();
+  const raw = (process.env.SAMMA_AUTH_BRIDGE_PORT || "").trim();
   if (!raw) return DEFAULT_AUTH_BRIDGE_PORT;
 
   const parsed = Number(raw);
@@ -965,8 +983,8 @@ async function confirmAccountSwitch({ currentEmail, incomingEmail }) {
     defaultId: 0,
     cancelId: 0,
     noLink: true,
-    title: "Switch Gransper account?",
-    message: "Replace your current Gransper session?",
+    title: "Switch Samma account?",
+    message: "Replace your current Samma session?",
     detail,
   };
   const { response } = parent
@@ -1153,13 +1171,13 @@ function startAuthBridgeServer() {
 
     if (!result.accepted) {
       res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("Sign-in request was not initiated by Gransper or was declined");
+      res.end("Sign-in request was not initiated by Samma or was declined");
       return;
     }
 
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     res.end(
-      "<html><body><h3>Gransper sign-in complete.</h3><p>You can close this tab.</p></body></html>"
+      "<html><body><h3>Samma sign-in complete.</h3><p>You can close this tab.</p></body></html>"
     );
   });
 
@@ -1294,7 +1312,7 @@ async function startApp() {
   void updateManager.refreshPolicy();
   ipcHandlers.loadLocalModelPolicy();
 
-  applyOpenWhisprOriginHeader(session.defaultSession);
+  applySammaOriginHeader(session.defaultSession);
 
   await windowManager.setActivationModeCache(environmentManager.getActivationMode());
   windowManager.setFloatingIconAutoHide(environmentManager.getFloatingIconAutoHide());

@@ -63,7 +63,7 @@ function createBridge(models = MODELS, snapshot = { success: true, managed: fals
 }
 
 function audioFile() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-cli-transcribe-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "samma-cli-transcribe-"));
   const file = path.join(dir, "memo.wav");
   fs.writeFileSync(file, "RIFF....WAVE");
   return { dir, file };
@@ -97,7 +97,7 @@ test("with Local off, the CLI refuses a transcription and lists no local models"
   const { bridge, calls } = createBridge(MODELS, {
     success: true,
     managed: true,
-    policy: managedPolicy({ transcription: { allowedModes: ["openwhispr"] } }),
+    policy: managedPolicy({ transcription: { allowedModes: ["samma"] } }),
   });
   const { file } = audioFile();
 

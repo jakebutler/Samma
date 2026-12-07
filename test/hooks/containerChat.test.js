@@ -49,7 +49,7 @@ async function renderContainerChat(t) {
   installBrowserGlobals(t);
   const container = installHookDom(t);
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-container-chat-test-",
+    cachePrefix: "samma-container-chat-test-",
     mockModules: MOCKS,
   });
   const { useContainerChat } = await vite.ssrLoadModule("/hooks/useContainerChat.ts");

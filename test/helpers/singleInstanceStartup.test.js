@@ -21,7 +21,7 @@ function runStartup({ lockAvailable, hidden }) {
       events.push(["protocol"]);
       return true;
     },
-    getName: () => "Gransper",
+    getName: () => "Samma",
     requestSingleInstanceLock: () => {
       events.push(["lock"]);
       return lockAvailable;
@@ -39,6 +39,7 @@ function runStartup({ lockAvailable, hidden }) {
     tls: { getCACertificates: () => [] },
     dotenv: { config: () => ({}) },
     "./src/helpers/hotkeyRepeatGate": { createHotkeyRepeatGate() {} },
+    "./src/helpers/userDataMigration": { migrateLegacyUserData: () => undefined },
   };
   const context = {
     require: (name) => {
@@ -53,9 +54,9 @@ function runStartup({ lockAvailable, hidden }) {
     __filename: mainPath,
     process: {
       platform: "darwin",
-      execPath: "/fixture/open-whispr",
-      argv: ["/fixture/open-whispr", ...(hidden ? ["--hidden"] : []), "fixture-private-arg"],
-      env: { OPENWHISPR_CHANNEL: "production" },
+      execPath: "/fixture/samma",
+      argv: ["/fixture/samma", ...(hidden ? ["--hidden"] : []), "fixture-private-arg"],
+      env: { SAMMA_CHANNEL: "production" },
       on() {},
     },
     console: {

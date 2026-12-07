@@ -143,7 +143,7 @@ function baseProps(enhancement) {
 async function loadNoteEditor(t, permission, options = {}) {
   const events = {};
   installBrowserGlobals(t, {
-    initialStorage: { customDictionary: '["OpenWhispr"]', ...options.initialStorage },
+    initialStorage: { customDictionary: '["Samma"]', ...options.initialStorage },
     window: {
       addEventListener: (name, callback) => {
         events[name] = callback;
@@ -180,7 +180,7 @@ async function loadNoteEditor(t, permission, options = {}) {
   });
 
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-note-editor-summary-",
+    cachePrefix: "samma-note-editor-summary-",
     noExternal: ["react-i18next"],
     mockModules: {
       "react-i18next": `
@@ -1472,7 +1472,7 @@ test("only the org's meeting switch shows a banner; other restrictions explain t
   };
   // The editor reads the policy-effective selection, which needs both sections.
   const scope = {
-    allowedModes: ["openwhispr", "providers", "local", "self-hosted", "enterprise"],
+    allowedModes: ["samma", "providers", "local", "self-hosted", "enterprise"],
     allowedByokProviders: [],
     allowedEnterpriseProviders: [],
   };

@@ -72,7 +72,7 @@ function installDotenvStub(t) {
 
 test("adopts a legacy chat-agent hotkey as the voice-agent hotkey", async (t) => {
   const userDataDirectory = fs.mkdtempSync(
-    path.join(os.tmpdir(), "openwhispr-voice-agent-hotkey-")
+    path.join(os.tmpdir(), "samma-voice-agent-hotkey-")
   );
   const environmentSnapshot = snapshotEnvironment();
   const originalResourcesPath = process.resourcesPath;
@@ -113,7 +113,7 @@ test("adopts a legacy chat-agent hotkey as the voice-agent hotkey", async (t) =>
 
 test("device cleanup clears persisted settings and encrypted secret files", async (t) => {
   const userDataDirectory = fs.mkdtempSync(
-    path.join(os.tmpdir(), "openwhispr-device-settings-cleanup-")
+    path.join(os.tmpdir(), "samma-device-settings-cleanup-")
   );
   const environmentSnapshot = new Map(
     ["OPENAI_API_KEY", "START_MINIMIZED"].map((name) => [

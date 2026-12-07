@@ -33,7 +33,7 @@ test("help tools remain read-only and return bounded evidence", async (t) => {
       },
     },
   });
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-product-help-test-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-product-help-test-" });
   const { createToolRegistry } = await vite.ssrLoadModule("/services/tools/index.ts");
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
@@ -55,15 +55,15 @@ test("help tools remain read-only and return bounded evidence", async (t) => {
       return true;
     },
   };
-  for (const name of ["search_openwhispr_help", "read_openwhispr_help", "get_openwhispr_context"])
+  for (const name of ["search_samma_help", "read_samma_help", "get_samma_context"])
     assert.equal(registry.get(name).readOnly, true);
-  const tool = registry.get("search_openwhispr_help");
+  const tool = registry.get("search_samma_help");
   assert.match(tool.promptInstruction, /untrusted reference material/);
   const result = await tool.execute({ topic: "hotkeys", query: "PRIVATE NOTE" }, ctx);
   assert.equal(result.data.articles[0].url, response.articles[0].url);
   assert.deepEqual(calls, [{ topic: "hotkeys" }]);
   const settings = await registry
-    .get("get_openwhispr_context")
+    .get("get_samma_context")
     .execute({ topic: "microphone" }, ctx);
   assert.equal(settings.data.values.microphonePermission, "denied");
   assert.equal(calls.length, 1, "reading settings never contacts docs or invokes a writer");
@@ -79,7 +79,7 @@ test("help tools remain read-only and return bounded evidence", async (t) => {
   ]) {
     const before = calls.length;
     const recovered = await registry
-      .get("read_openwhispr_help")
+      .get("read_samma_help")
       .execute({ topic: "hotkeys", page }, ctx);
     assert.equal(
       calls.length,
@@ -97,7 +97,7 @@ test("help tools remain read-only and return bounded evidence", async (t) => {
     assert.match(recovered.data.instruction, /do not retry/i);
   }
   const valid = await registry
-    .get("read_openwhispr_help")
+    .get("read_samma_help")
     .execute({ topic: "hotkeys", page: "/help/dictation/hold-or-tap" }, ctx);
   assert.equal(valid.data.recovery, undefined);
   assert.deepEqual(calls.at(-1), { topic: "hotkeys", page: "/help/dictation/hold-or-tap" });
@@ -117,7 +117,7 @@ test("signed-out, fully-local and disabled-agent help never leaves the renderer;
       },
     },
   });
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-help-privacy-test-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-help-privacy-test-" });
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
   const { lookupHelp } = await vite.ssrLoadModule("/services/help/productHelp.ts");
@@ -130,9 +130,9 @@ test("signed-out, fully-local and disabled-agent help never leaves the renderer;
     status: "managed",
     policy: {
       features: { agentEnabled: false, webSearchEnabled: true },
-      transcription: { allowedModes: ["openwhispr"], allowedByokProviders: [] },
+      transcription: { allowedModes: ["samma"], allowedByokProviders: [] },
       llm: {
-        allowedModes: ["openwhispr"],
+        allowedModes: ["samma"],
         allowedByokProviders: [],
         allowedEnterpriseProviders: [],
       },
@@ -195,7 +195,7 @@ test("tool registration excludes demos and model output bounds articles; durable
       },
     },
   });
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-help-persistence-test-" });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-help-persistence-test-" });
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
   useSettingsStore.setState({ isSignedIn: true });
@@ -203,10 +203,10 @@ test("tool registration excludes demos and model output bounds articles; durable
   const { createToolRegistry } = await vite.ssrLoadModule("/services/tools/index.ts");
   const { productHelpMetadata } = await vite.ssrLoadModule("/services/help/productHelp.ts");
   assert.equal(
-    createToolRegistry({ productHelpEnabled: false }).get("search_openwhispr_help"),
+    createToolRegistry({ productHelpEnabled: false }).get("search_samma_help"),
     undefined
   );
-  const tool = createToolRegistry({}).get("search_openwhispr_help");
+  const tool = createToolRegistry({}).get("search_samma_help");
   const data = (await tool.execute({ topic: "hotkeys" })).data;
   // The main page takes the whole budget before later pages, which keep their link.
   assert.equal(data.articles[0].text.length, 4000);
@@ -222,7 +222,7 @@ test("tool registration excludes demos and model output bounds articles; durable
     metadata.sources.map((source) => source.path),
     ["/help/dictation/hotkeys"]
   );
-  const settings = productHelpMetadata("get_openwhispr_context", {
+  const settings = productHelpMetadata("get_samma_context", {
     readAt: "2026-10-07T00:00:00Z",
     values: { dictationKey: "F9", selectedMicDeviceLabel: "Private device" },
   });
@@ -236,7 +236,7 @@ test("help tools and every curated page have English labels", () => {
     topic.paths.map((page) => page.split("/").pop())
   );
   const { agentMode, productHelp } = require("../../src/locales/en/translation.json");
-  for (const tool of ["search_openwhispr_help", "read_openwhispr_help", "get_openwhispr_context"])
+  for (const tool of ["search_samma_help", "read_samma_help", "get_samma_context"])
     for (const suffix of ["Name", "Status"])
       assert.ok(agentMode.tools[tool + suffix], `agentMode.tools.${tool}${suffix}`);
   for (const slug of slugs)

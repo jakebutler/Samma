@@ -29,7 +29,7 @@ async function fixture(t) {
     },
   };
   const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-note-store-open-note-",
+    cachePrefix: "samma-note-store-open-note-",
     mockModules: {
       "/services/SyncService.js": "export const syncService = { setNoteOpen() {} };",
       "/services/WorkspacesService": "export const WorkspacesService = { list: async () => [] };",
