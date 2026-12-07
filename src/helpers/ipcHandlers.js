@@ -17564,7 +17564,14 @@ class IPCHandlers {
   // this session's rows in the note; every failure path reports back so the
   // renderer keeps the local transcript and tags its provenance.
   _runPremiumBatchTranscription({ plan, sessionId, noteId, win, diarizationSessionId }) {
-    if (!plan || noteId == null) return;
+    if (!plan) return;
+    if (noteId == null) {
+      // The batch can never run without a note to attach its result to, so
+      // the PCM copy captureMeetingDiarizationState made for the plan would
+      // outlive every cleanup below — unlink it here instead of leaking it.
+      if (plan.pcmPath) fs.unlink(plan.pcmPath, () => {});
+      return;
+    }
     const provider = plan.provider;
     const send = (payload) => {
       if (win && !win.isDestroyed()) {
@@ -17589,6 +17596,9 @@ class IPCHandlers {
         : this.environmentManager.getElevenlabsKey();
     if (!apiKey) {
       debugLogger.info("Premium batch skipped: no key saved for provider", { provider });
+      // No job will ever run, so this path owns the PCM copy's cleanup —
+      // the IIFE's finally below is the only other unlinks it.
+      fs.unlink(plan.pcmPath, () => {});
       // Matches the engine's PROVIDER_ERROR_CODES.KEY_MISSING so the renderer
       // sees one code for a missing key from either path.
       send({ ok: false, code: "API_KEY_MISSING", message: "No API key saved for this provider" });
