@@ -40,7 +40,6 @@ const { dictionaryWordKey } = require("../utils/dictionaryWordKey");
 const tokenStore = require("./tokenStore");
 const oauthDeepLinkGuard = require("./oauthDeepLinkGuard");
 const accountScopeBinding = require("./accountScopeBinding");
-const affiliateLinks = require("./affiliateLinks");
 const { createNoteFilesSync } = require("./noteFilesSync");
 const { registerProductHelpIpc, remoteHelpPolicyState } = require("./productHelp");
 const { captureAuthFence, createCloudApiRequestHandler } = require("./cloudApiRequest");
@@ -4162,7 +4161,6 @@ class IPCHandlers {
         ...state,
         binding: accountScopeBinding.read(),
       });
-      affiliateLinks.setAccountScope(accountId, state.generation);
       const accountChanged = this.databaseManager.activeAccountId !== accountId;
       // Every window asks again whenever its auth state moves, so most calls repeat the scope
       // this process last applied. A repeat changes nothing below: the claims only find rows
@@ -6547,8 +6545,6 @@ class IPCHandlers {
           "globe-preference-state.json",
           ".system-audio-permission",
           "account-scope-binding.json",
-          "affiliate-candidate.json",
-          "affiliate-candidate.json.tmp",
           "installed-models.json",
           "model-registry.json",
           "model-registry.json.backup",
@@ -14607,17 +14603,6 @@ class IPCHandlers {
       }
       return handleCloudApiRequest(opts);
     });
-    ipcMain.handle("affiliate-get-candidate", () => ({
-      config: affiliateLinks.configuration(),
-      candidate: affiliateLinks.candidateForCurrentAccount(),
-      generation: tokenStore.getState().generation,
-    }));
-    ipcMain.handle("affiliate-save-candidate", (_event, input) =>
-      affiliateLinks.saveCandidate(input)
-    );
-    ipcMain.handle("affiliate-resolve-link", (_event, link, generation) =>
-      affiliateLinks.resolveLink(link, generation)
-    );
 
     ipcMain.handle("get-stt-config", () => {
       // Local-mode STT config. Upstream fetched this from Samma Cloud

@@ -66,9 +66,6 @@ const electronStub = {
 Module._load = function loadWithMocks(request, parent, isMain) {
   if (request === "electron") return electronStub;
   if (request === "electron-updater") return { autoUpdater };
-  if (parent?.filename.endsWith("/affiliateLinks.js") && request === "./tokenStore") {
-    return { getState: () => ({ generation: 0 }) };
-  }
   if (parent?.filename === handlersModulePath) {
     // Keep every cleanup target inside this harness's temporary userData.
     if (request === "os") return { ...os, homedir: () => userDataDirectory };

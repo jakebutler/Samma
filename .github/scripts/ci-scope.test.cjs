@@ -5,38 +5,12 @@ const { classifyPaths, diffBase } = require("./ci-scope.cjs");
 test("desktop source and dependency changes only select desktop", () => {
   assert.deepEqual(classifyPaths(["src/main.ts", "package-lock.json", ".nvmrc"]), {
     desktop: true,
-    mobile: false,
     build: true,
     registry: false,
   });
 });
 
-test("mobile source, dependencies, docs and workflow only select mobile", () => {
-  for (const path of [
-    "samma-mobile/app/index.tsx",
-    "samma-mobile/package-lock.json",
-    "samma-mobile/README.md",
-    ".github/workflows/mobile-ci.yml",
-  ]) {
-    assert.deepEqual(classifyPaths([path]), {
-      desktop: false,
-      mobile: true,
-      build: false,
-      registry: false,
-    });
-  }
-});
-
-test("mixed changes and cross-app renames select both", () => {
-  assert.deepEqual(classifyPaths(["src/old.ts", "samma-mobile/src/new.ts"]), {
-    desktop: true,
-    mobile: true,
-    build: true,
-    registry: false,
-  });
-});
-
-test("shared CI configuration selects both", () => {
+test("shared CI configuration selects everything", () => {
   for (const path of [
     ".github/workflows/ci-changes.yml",
     ".github/workflows/codeql.yml",
@@ -46,7 +20,6 @@ test("shared CI configuration selects both", () => {
   ]) {
     assert.deepEqual(classifyPaths([path]), {
       desktop: true,
-      mobile: true,
       build: true,
       registry: true,
     });
@@ -58,14 +31,13 @@ test("desktop docs do not require packaging", () => {
     classifyPaths(["README.md", "docs/setup.md", "LICENSE", ".github/ISSUE_TEMPLATE/bug.yml"]),
     {
       desktop: true,
-      mobile: false,
       build: false,
       registry: false,
     }
   );
 });
 
-test("desktop workflows do not select mobile", () => {
+test("desktop workflows do not require packaging twice", () => {
   assert.deepEqual(
     classifyPaths([
       ".github/workflows/build-and-notarize.yml",
@@ -73,7 +45,6 @@ test("desktop workflows do not select mobile", () => {
     ]),
     {
       desktop: true,
-      mobile: false,
       build: true,
       registry: false,
     }
@@ -83,13 +54,11 @@ test("desktop workflows do not select mobile", () => {
 test("registry changes select the registry and the desktop checks that bundle it", () => {
   assert.deepEqual(classifyPaths(["model-registry/registry/whisper.json"]), {
     desktop: true,
-    mobile: false,
     build: true,
     registry: true,
   });
   assert.deepEqual(classifyPaths(["model-registry/README.md"]), {
     desktop: true,
-    mobile: false,
     build: false,
     registry: true,
   });
@@ -102,7 +71,6 @@ test("registry workflows select only the registry", () => {
   ]) {
     assert.deepEqual(classifyPaths([path]), {
       desktop: false,
-      mobile: false,
       build: false,
       registry: true,
     });
@@ -110,20 +78,18 @@ test("registry workflows select only the registry", () => {
 });
 
 test("handles large diffs and unusual file names without truncation", () => {
-  const paths = Array.from({ length: 500 }, (_, index) => `samma-mobile/src/file-${index}.ts`);
+  const paths = Array.from({ length: 500 }, (_, index) => `src/dir/file-${index}.ts`);
   paths.push("src/file with\na newline.ts");
   assert.deepEqual(classifyPaths(paths), {
     desktop: true,
-    mobile: true,
     build: true,
     registry: false,
   });
 });
 
-test("empty diff selects neither app", () => {
+test("empty diff selects nothing", () => {
   assert.deepEqual(classifyPaths([]), {
     desktop: false,
-    mobile: false,
     build: false,
     registry: false,
   });

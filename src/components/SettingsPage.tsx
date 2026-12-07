@@ -1,4 +1,3 @@
-import CreatorLinkField from "./CreatorLinkField";
 import { useRegistryVersion } from "../hooks/useRegistryVersion";
 import React, { useState, useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
