@@ -110,7 +110,7 @@ class MenuManager {
               label: i18nMain.t("menu.learnMore"),
               click: async () => {
                 const { openExternalUrl } = require("./externalUrlOpener");
-                await openExternalUrl("https://github.com/Samma/samma");
+                await openExternalUrl("https://github.com/OpenWhispr/openwhispr");
               },
             },
           ],

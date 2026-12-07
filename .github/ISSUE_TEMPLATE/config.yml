@@ -4,5 +4,5 @@ contact_links:
     url: https://docs.openwhispr.com
     about: Check the documentation for setup, features, and troubleshooting.
   - name: Security issue
-    url: https://github.com/Samma/samma/security/advisories/new
+    url: https://github.com/OpenWhispr/openwhispr/security/advisories/new
     about: Report vulnerabilities privately, not in a public issue.

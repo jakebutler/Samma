@@ -1,4 +1,4 @@
-// whisper-server stderr, rebuilt line by line from the pinned Samma/whisper.cpp
+// whisper-server stderr, rebuilt line by line from the pinned OpenWhispr/whisper.cpp
 // tag (src/whisper.cpp, ggml/src/ggml-vulkan, ggml/src/ggml-cuda, ggml-backend.cpp,
 // examples/server/server.cpp) and the logs on #1340 and #1606.
 

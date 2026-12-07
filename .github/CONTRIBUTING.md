@@ -12,7 +12,7 @@ along the way.
 ## Filing issues
 
 - Bugs and feature requests:
-  [github.com/Samma/samma/issues](https://github.com/Samma/samma/issues)
+  [github.com/OpenWhispr/openwhispr/issues](https://github.com/OpenWhispr/openwhispr/issues)
 - Please use the existing issue templates (`bug_report`, `feature_request`)
   so we have the info needed to reproduce.
 - For transcription or audio problems, attaching debug logs is a huge
@@ -24,7 +24,7 @@ along the way.
 
 **Please do not open public issues for security vulnerabilities.**
 Follow the process in [`SECURITY.md`](../SECURITY.md): use
-[GitHub's private vulnerability reporting](https://github.com/Samma/samma/security/advisories/new)
+[GitHub's private vulnerability reporting](https://github.com/OpenWhispr/openwhispr/security/advisories/new)
 or email `security@openwhispr.com`.
 
 ## Contributing code
@@ -36,7 +36,7 @@ The short version:
 1. Fork the repo and create a feature branch off `main`.
 2. Make your change, keeping the diff focused.
 3. Run `npm run lint` and `npm run format` before opening a PR.
-4. Open a pull request against `Samma/samma` `main` and fill
+4. Open a pull request against `OpenWhispr/openwhispr` `main` and fill
    in the description so reviewers can see the "why".
 
 ### Local setup
