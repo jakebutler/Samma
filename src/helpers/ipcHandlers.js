@@ -3139,6 +3139,11 @@ class IPCHandlers {
     for (const k of BYOK_API_KEYS) {
       ipcMain.handle(`get-${k.base}-key`, () => this.environmentManager[k.get]());
       ipcMain.handle(`save-${k.base}-key`, saveSecretKey(k.get, k.save, k.storeKey));
+      // Boolean presence probe: lets a renderer ask "is a key saved?" without
+      // the key value ever crossing IPC (build spec: no keys in the renderer
+      // — surfaces that only need presence, like the meeting notification's
+      // premium picker, use this instead of the raw getters above).
+      ipcMain.handle(`has-${k.base}-key`, () => Boolean(this.environmentManager[k.get]()));
     }
 
     // Phase 4c: the premium-usage meter read, cached (5 min TTL) so the
@@ -8706,9 +8711,13 @@ class IPCHandlers {
     // Tutorial hotkeys (build spec Pillar 2; the ⌥⌘S manual-capture default is
     // the spec's suggestion). The toggle chord must reach the renderer when a
     // session is not yet active — starting needs the renderer's mic capture —
-    // but stopping and capturing happen entirely here in main, so those press
-    // actions run directly. Settings-surface integration for remapping comes
-    // with the tutorial settings UI; these are the spec's working defaults.
+    // and it must reach the renderer when one IS active too: only the
+    // renderer's store advances the pill's status machine and only it holds
+    // the session's settings (model, language, whisper model), so a stop
+    // owned by main would stick the pill in "recording" and generate without
+    // the user's settings. The toggle always broadcasts; capture runs in main.
+    // Settings-surface integration for remapping comes with the tutorial
+    // settings UI; these are the spec's working defaults.
     setImmediate(() => {
       const hotkeyManager = this.windowManager?.hotkeyManager;
       if (!hotkeyManager) {
@@ -8723,11 +8732,6 @@ class IPCHandlers {
         void this._captureTutorialShot("manual");
       });
       hotkeyManager.registerSlot("tutorial", "Alt+Command+T", () => {
-        if (this._tutorialSession) {
-          const stopped = this._stopTutorialSession();
-          if (stopped.success) void this._generateTutorial({ record: stopped.record });
-          return;
-        }
         broadcastToWindows("tutorial-toggle-requested", {});
       });
     });
@@ -17565,7 +17569,14 @@ class IPCHandlers {
   // this session's rows in the note; every failure path reports back so the
   // renderer keeps the local transcript and tags its provenance.
   _runPremiumBatchTranscription({ plan, sessionId, noteId, win, diarizationSessionId }) {
-    if (!plan || noteId == null) return;
+    if (!plan) return;
+    if (noteId == null) {
+      // The batch can never run without a note to attach its result to, so
+      // the PCM copy captureMeetingDiarizationState made for the plan would
+      // outlive every cleanup below — unlink it here instead of leaking it.
+      if (plan.pcmPath) fs.unlink(plan.pcmPath, () => {});
+      return;
+    }
     const provider = plan.provider;
     const send = (payload) => {
       if (win && !win.isDestroyed()) {
@@ -17590,6 +17601,9 @@ class IPCHandlers {
         : this.environmentManager.getElevenlabsKey();
     if (!apiKey) {
       debugLogger.info("Premium batch skipped: no key saved for provider", { provider });
+      // No job will ever run, so this path owns the PCM copy's cleanup —
+      // the IIFE's finally below is the only other unlinks it.
+      fs.unlink(plan.pcmPath, () => {});
       // Matches the engine's PROVIDER_ERROR_CODES.KEY_MISSING so the renderer
       // sees one code for a missing key from either path.
       send({ ok: false, code: "API_KEY_MISSING", message: "No API key saved for this provider" });
