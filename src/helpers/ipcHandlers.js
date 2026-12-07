@@ -3139,6 +3139,11 @@ class IPCHandlers {
     for (const k of BYOK_API_KEYS) {
       ipcMain.handle(`get-${k.base}-key`, () => this.environmentManager[k.get]());
       ipcMain.handle(`save-${k.base}-key`, saveSecretKey(k.get, k.save, k.storeKey));
+      // Boolean presence probe: lets a renderer ask "is a key saved?" without
+      // the key value ever crossing IPC (build spec: no keys in the renderer
+      // — surfaces that only need presence, like the meeting notification's
+      // premium picker, use this instead of the raw getters above).
+      ipcMain.handle(`has-${k.base}-key`, () => Boolean(this.environmentManager[k.get]()));
     }
 
     // Phase 4c: the premium-usage meter read, cached (5 min TTL) so the

@@ -3132,6 +3132,8 @@ declare global {
       saveDeepgramKey?: (key: string) => Promise<void>;
       getAssemblyAIKey?: () => Promise<string | null>;
       saveAssemblyAIKey?: (key: string) => Promise<void>;
+      /** Boolean presence probe — never returns the key value. */
+      hasAssemblyAIKey?: () => Promise<boolean>;
       proxyAssemblyAiTranscription?: (data: {
         audioBuffer: ArrayBuffer;
         mimeType?: string;
@@ -3141,6 +3143,8 @@ declare global {
       }) => Promise<ProxyTranscriptionResult & { cleanedText?: string }>;
       getElevenlabsKey?: () => Promise<string | null>;
       saveElevenlabsKey?: (key: string) => Promise<void>;
+      /** Boolean presence probe — never returns the key value. */
+      hasElevenlabsKey?: () => Promise<boolean>;
       proxyElevenlabsTranscription?: (data: {
         audioBuffer: ArrayBuffer;
         model?: string;

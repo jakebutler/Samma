@@ -122,8 +122,14 @@ contextBridge.exposeInMainWorld("electronAPI", {
     (callback) => (_event, payload) => callback(payload)
   ),
   testProviderConnection: (config) => ipcRenderer.invoke("test-provider-connection", config),
-  getPremiumProviderUsage: (provider) =>
-    ipcRenderer.invoke("get-premium-provider-usage", provider),
+  // Premium usage meters: counts only, never key values.
+  getPremiumProviderUsage: (provider) => ipcRenderer.invoke("get-premium-provider-usage", provider),
+
+  // Boolean key-presence probes: true/false only, never key values. Surfaces
+  // that only need to know whether a key is saved (the meeting notification's
+  // premium picker) use these instead of the raw getters in secretKeyApi.
+  hasAssemblyAIKey: () => ipcRenderer.invoke("has-assemblyai-key"),
+  hasElevenlabsKey: () => ipcRenderer.invoke("has-elevenlabs-key"),
   pasteText: (text, options) => ipcRenderer.invoke("paste-text", text, options),
   captureSelectedText: (options) => ipcRenderer.invoke("capture-selected-text", options),
   cancelSelectionEdit: (sessionId) => ipcRenderer.invoke("cancel-selection-edit", sessionId),
@@ -286,7 +292,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
   // Tutorial sessions (build spec Pillar 2): the renderer captures the mic,
   // forwards 16 kHz PCM16 chunks, and triggers manual captures; the main
   // process owns the session clock, the click tap, and generation.
-  tutorialSessionStart: (targetBounds) => ipcRenderer.invoke("tutorial-session-start", { targetBounds }),
+  tutorialSessionStart: (targetBounds) =>
+    ipcRenderer.invoke("tutorial-session-start", { targetBounds }),
   tutorialSessionAudio: (pcmChunk) => ipcRenderer.invoke("tutorial-session-audio", pcmChunk),
   tutorialSessionCapture: (source) => ipcRenderer.invoke("tutorial-session-capture", { source }),
   tutorialSessionStop: () => ipcRenderer.invoke("tutorial-session-stop"),

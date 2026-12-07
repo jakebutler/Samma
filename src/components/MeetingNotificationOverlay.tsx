@@ -135,13 +135,13 @@ export default function MeetingNotificationOverlay(): ReactElement {
     [loadContext]
   );
   useEffect(() => () => feedbackTimers.current.forEach(clearTimeout), []);
-  // Phase 4b: probe key presence once per notification arrival. These getters
-  // return the key string or null; the overlay keeps only whether one exists.
+  // Phase 4b: probe key presence once per notification arrival through the
+  // boolean has-*-key handlers — no key value ever crosses IPC.
   useEffect(() => {
     let stale = false;
     void Promise.all([
-      window.electronAPI?.getAssemblyAIKey?.() ?? Promise.resolve(null),
-      window.electronAPI?.getElevenlabsKey?.() ?? Promise.resolve(null),
+      window.electronAPI?.hasAssemblyAIKey?.() ?? Promise.resolve(false),
+      window.electronAPI?.hasElevenlabsKey?.() ?? Promise.resolve(false),
     ]).then(([assemblyai, elevenlabs]) => {
       if (!stale)
         setKeyPresence({
