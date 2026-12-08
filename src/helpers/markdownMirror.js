@@ -4,6 +4,7 @@ const crypto = require("crypto");
 const debugLogger = require("./debugLogger");
 const { WINDOWS_RESERVED_NAME } = require("./windowsReservedName");
 const { renameWithRetry } = require("./renameWithRetry");
+const { isId } = require("./tutorialDraftStorage");
 
 // Most file systems allow 255 bytes per name; this leaves room for the suffix.
 const MAX_FOLDER_NAME_BYTES = 120;
@@ -36,6 +37,28 @@ const normalizeText = (text) =>
 // A re-save that only changes line endings or adds a BOM isn't an edit.
 const normalizeLineEndings = (text) => text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
 const hashOf = (content) => crypto.createHash("sha256").update(content, "utf8").digest("hex");
+
+// Only the local package resolver authorizes an image. Independently constrain
+// its destination and verify the supplied bytes before touching the mirror.
+function validateTutorialAssets(assets) {
+  if (!Array.isArray(assets)) throw new Error("Missing tutorial asset inventory");
+  const refs = new Set();
+  for (const { ref, bytes, sha256 } of assets) {
+    const match =
+      typeof ref === "string" && /^tutorial-([a-f0-9-]+)-assets\/shot-[0-9]{4,}\.png$/.exec(ref);
+    if (!match || match[0] !== ref || !isId(match[1]) || refs.has(ref))
+      throw new Error("Invalid tutorial asset path");
+    if (!(bytes instanceof Uint8Array) || !bytes.length || hashOf(bytes) !== sha256)
+      throw new Error("Tutorial asset hash mismatch");
+    refs.add(ref);
+  }
+}
+
+function noteBody(note) {
+  return note.note_type === "upload" && !note.enhanced_content?.trim()
+    ? note.content || ""
+    : note.enhanced_content || note.content || "";
+}
 
 // Keep the old serializer for recognizing legacy exports; new metadata uses JSON quoting.
 function legacyYaml(str) {
@@ -121,7 +144,7 @@ class MarkdownMirror {
   }
 
   // { files(basePath, ownerId?), record(basePath, entry), forget(basePath, relPath) },
-  // where an entry is { relPath, ownerId, kind: "note" | "transcript" | "dir", hash }
+  // where an entry is { relPath, ownerId, kind: "note" | "transcript" | "tutorial_asset" | "dir", hash }
   // and ownerId is the note's id, or the folder's for a directory.
   setLedger(ledger) {
     this._ledger = ledger ?? createMemoryLedger();
@@ -352,6 +375,7 @@ class MarkdownMirror {
       this._assertWritableFilePath(filePath);
       const stats = fs.lstatSync(filePath);
       if (stats.isSymbolicLink() || !stats.isFile()) return false;
+      if (entry.kind === "tutorial_asset") return hashOf(fs.readFileSync(filePath)) === entry.hash;
       const text = fs.readFileSync(filePath, "utf-8");
       return hashOf(text) === entry.hash || hashOf(normalizeLineEndings(text)) === entry.hash;
     } catch {
@@ -437,21 +461,31 @@ class MarkdownMirror {
 
   // A file this mirror wrote goes if it still holds what was written; otherwise
   // it's kept aside. Either way it stops being the note's.
-  _releaseRecordedFile(entry) {
+  _releaseRecordedFile(entry, checked = false) {
     const filePath = this._absolutePath(entry.relPath);
     try {
-      if (!fs.existsSync(filePath)) {
+      if (!fs.lstatSync(filePath, { throwIfNoEntry: false })) {
         this._ledger.forget(this._ledgerBasePath, entry.relPath);
-        return;
-      }
-      this._assertWritableFilePath(filePath);
-      if (this._isPristine(entry)) {
+      } else if (this._isPristine(entry)) {
         this._removeFile(filePath);
         this._ledger.forget(this._ledgerBasePath, entry.relPath);
       } else {
+        this._assertWritableFilePath(filePath);
         this._keepAside(filePath);
       }
+      if (entry.kind === "tutorial_asset") {
+        const dir = path.dirname(filePath);
+        this._vacatedDirs.delete(dir);
+        if (
+          fs.existsSync(dir) &&
+          fs.readdirSync(this._resolveExistingFolderPath(dir)).length === 0
+        ) {
+          fs.rmdirSync(dir);
+          this._vacatedDirs.add(path.dirname(dir));
+        }
+      }
     } catch (err) {
+      if (checked) throw err;
       debugLogger.error(
         "Failed to remove a note file",
         { file: filePath, error: err.message },
@@ -541,15 +575,11 @@ class MarkdownMirror {
       const target = this._toLocation(location);
       const dirPath = this._resolveFolderPath(target, { create: true });
       if (!dirPath) return;
-      const body =
-        note.note_type === "upload" && !note.enhanced_content?.trim()
-          ? note.content || ""
-          : note.enhanced_content || note.content || "";
       this._writeNoteFile(
         note.id,
         "note",
         path.join(dirPath, `${note.id}-${this._slugify(note.title)}.md`),
-        `${this._buildFrontmatter(note, target)}\n\n${body}`,
+        `${this._buildFrontmatter(note, target)}\n\n${noteBody(note)}`,
         (_filePath, text) => isUnchangedNoteFile(text, note)
       );
     } catch (err) {
@@ -559,6 +589,201 @@ class MarkdownMirror {
         "note-files"
       );
     }
+  }
+
+  hasTutorialAssets(noteId) {
+    return this._recorded(noteId, "tutorial_asset").length > 0;
+  }
+
+  _assertCurrentBase() {
+    if (!this._baseRealPath || fs.realpathSync.native(this._basePath) !== this._baseRealPath)
+      throw new Error("Tutorial mirror destination changed");
+  }
+
+  // Reserve a missing name exclusively before rename. The empty reservation is
+  // recorded first so a restart on either side of rename can recognize it. An
+  // existing file still requires an ownership record, even for identical bytes.
+  _publishTutorialFile(noteId, { kind, filePath, bytes, hash }, previous, assertCurrent) {
+    this._assertWritableFilePath(filePath);
+    const relPath = this._relPath(filePath);
+    const entry = { relPath, ownerId: noteId, kind, hash };
+    let present = fs.existsSync(filePath);
+    let currentHash = null;
+    if (present) {
+      currentHash = hashOf(fs.readFileSync(filePath));
+      const owned = previous?.hash != null;
+      if (owned && currentHash === hash) {
+        if (previous.hash !== hash || previous.relPath !== relPath)
+          this._ledger.record(this._ledgerBasePath, entry);
+        return;
+      }
+      if (!owned || !this._isPristine(previous)) {
+        if (assertCurrent) throw new Error(`Tutorial mirror destination is occupied: ${filePath}`);
+        this._keepAside(filePath);
+        present = false;
+      }
+    }
+
+    const temp = path.join(path.dirname(filePath), `.samma-${crypto.randomUUID()}.tmp`);
+    const fd = fs.openSync(temp, "wx", 0o600);
+    try {
+      try {
+        fs.writeFileSync(fd, bytes);
+        fs.fsyncSync(fd);
+      } finally {
+        fs.closeSync(fd);
+      }
+      assertCurrent?.();
+      this._assertCurrentBase();
+      this._assertWritableFilePath(filePath);
+      if (!present) {
+        // Reserve the name on the destination volume only after staging succeeds.
+        this._ledger.record(this._ledgerBasePath, { ...entry, hash: hashOf("") });
+        try {
+          fs.closeSync(fs.openSync(filePath, "wx", 0o600));
+        } catch (error) {
+          this._ledger.forget(this._ledgerBasePath, relPath);
+          throw error;
+        }
+      }
+      assertCurrent?.();
+      this._assertCurrentBase();
+      this._assertWritableFilePath(filePath);
+      if (hashOf(fs.readFileSync(filePath)) !== (present ? currentHash : hashOf("")))
+        throw new Error(`Tutorial mirror destination changed: ${filePath}`);
+      renameWithRetry(temp, filePath);
+      this._ledger.record(this._ledgerBasePath, entry);
+    } finally {
+      fs.rmSync(temp, { force: true });
+    }
+  }
+
+  tutorialAssetsInPlace(note, location, assets, entries) {
+    validateTutorialAssets(assets);
+    const recorded = entries.filter((entry) => entry.kind === "tutorial_asset");
+    if (recorded.length !== assets.length) return false;
+    this._assertCurrentBase();
+    const dir = this._resolveFolderPath(location);
+    if (!dir) return false;
+    const notePath = path.join(dir, `${note.id}-${this._slugify(note.title)}.md`);
+    if (!fs.existsSync(notePath)) return false;
+    const content = `${this._buildFrontmatter(note, location)}\n\n${noteBody(note)}`;
+    if (!entries.some((entry) => entry.kind === "note" && entry.hash === hashOf(content)))
+      return false;
+    return assets.every(({ ref, sha256 }) => {
+      const relPath = this._relPath(path.join(dir, ref));
+      const entry = recorded.find((row) => row.relPath === relPath);
+      return entry?.hash === sha256 && this._isPristine(entry);
+    });
+  }
+
+  // Synchronous from placement through read-back. Each rename and ledger update
+  // can be replayed independently. Old locations go only after the new set is
+  // complete, so a conflicting destination never costs the user their old files.
+  writeTutorialFiles(note, location, assets, assertCurrent = null) {
+    validateTutorialAssets(assets);
+    this._assertCurrentBase();
+    const target = this._toLocation(location);
+    const dir = this._resolveFolderPath(target, { create: true });
+    const notePath = path.join(dir, `${note.id}-${this._slugify(note.title)}.md`);
+    const content = `${this._buildFrontmatter(note, target)}\n\n${noteBody(note)}`;
+    const files = [];
+    for (const { ref, bytes, sha256 } of assets) {
+      const [folder, name] = ref.split("/");
+      const assetDir = this._resolveFolderPath(
+        { segments: [...target.segments, folder] },
+        { create: true }
+      );
+      files.push({
+        filePath: path.join(assetDir, name),
+        bytes,
+        hash: sha256,
+        kind: "tutorial_asset",
+      });
+    }
+    files.push({ filePath: notePath, bytes: content, hash: hashOf(content), kind: "note" });
+    // The filesystem may fold case or Unicode. Use its spelling for both the
+    // ledger and later cleanup, including files created by an earlier session.
+    for (const file of files) {
+      this._assertWritableFilePath(file.filePath);
+      if (fs.existsSync(file.filePath)) file.filePath = fs.realpathSync.native(file.filePath);
+    }
+    const owned = () =>
+      new Map(
+        this._ledger
+          .files(this._ledgerBasePath, note.id)
+          .filter(
+            (entry) => entry.ownerId === note.id && ["note", "tutorial_asset"].includes(entry.kind)
+          )
+          .map((entry) => [entry.relPath, entry])
+      );
+    const previous = owned();
+    const destinations = new Set(files.map((file) => file.filePath));
+    // A case-only rename outside Samma can change the native spelling while
+    // the old ledger name still opens that same directory entry. Never delete
+    // the live destination while retiring its previous spelling.
+    const aliases = new Map();
+    for (const entry of previous.values()) {
+      const oldPath = this._absolutePath(entry.relPath);
+      if (destinations.has(oldPath) || !fs.existsSync(oldPath)) continue;
+      this._assertWritableFilePath(oldPath);
+      const actual = fs.realpathSync.native(oldPath);
+      if (destinations.has(actual)) aliases.set(actual, entry);
+    }
+    for (const file of files) {
+      assertCurrent?.();
+      const relPath = this._relPath(file.filePath);
+      const alias = aliases.get(file.filePath);
+      const entry = previous.get(relPath) ?? alias;
+      this._publishTutorialFile(
+        note.id,
+        file,
+        entry?.kind === file.kind ? entry : null,
+        assertCurrent
+      );
+      if (alias) {
+        this._ledger.forget(this._ledgerBasePath, alias.relPath);
+        previous.delete(alias.relPath);
+      }
+      previous.delete(relPath);
+    }
+    const current = owned();
+    for (const { filePath, hash, kind } of files) {
+      const relPath = this._relPath(filePath);
+      const entry = current.get(relPath);
+      if (assertCurrent) this._assertWritableFilePath(filePath);
+      if (
+        entry?.kind !== kind ||
+        entry.hash !== hash ||
+        (assertCurrent && hashOf(fs.readFileSync(filePath)) !== hash)
+      )
+        throw new Error(`Tutorial mirror verification failed: ${filePath}`);
+    }
+    // On POSIX the file fsync does not commit newly created directory entries.
+    // Include their ancestors and do this on replay as well as after a rename.
+    if (assertCurrent && process.platform !== "win32") {
+      const dirs = new Set();
+      for (const { filePath } of files) {
+        for (let dir = path.dirname(filePath); !dirs.has(dir); dir = path.dirname(dir)) {
+          dirs.add(dir);
+          if (dir === this._baseRealPath) break;
+        }
+      }
+      for (const dir of dirs) {
+        const fd = fs.openSync(dir, fs.constants.O_DIRECTORY | fs.constants.O_NOFOLLOW);
+        try {
+          fs.fsyncSync(fd);
+        } finally {
+          fs.closeSync(fd);
+        }
+      }
+    }
+    for (const entry of previous.values()) {
+      assertCurrent?.();
+      this._releaseRecordedFile(entry, Boolean(assertCurrent));
+    }
+    this._assertCurrentBase();
+    return this._displayPath(files.at(-1).filePath);
   }
 
   // The one test of whether a note has a transcript to mirror. It matches
@@ -646,7 +871,7 @@ class MarkdownMirror {
   deleteNote(noteId, note = null, speakerMappings = {}) {
     if (!this._baseRealPath) return;
     try {
-      for (const kind of ["note", "transcript"]) {
+      for (const kind of ["note", "transcript", "tutorial_asset"]) {
         for (const entry of this._recorded(noteId, kind)) this._releaseRecordedFile(entry);
       }
       if (!note) return;

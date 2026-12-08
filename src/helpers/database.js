@@ -2310,19 +2310,45 @@ class DatabaseManager {
       // Every file the note-file mirror wrote, with a hash of what it wrote, so it
       // only ever replaces or removes its own unchanged files. Kept per base path,
       // since the mirror's location can change.
-      this.db.exec(`
-        CREATE TABLE IF NOT EXISTS note_mirror_files (
-          base_path TEXT NOT NULL,
-          rel_path TEXT NOT NULL,
-          owner_id INTEGER,
-          kind TEXT NOT NULL CHECK (kind IN ('note', 'transcript', 'dir')),
-          content_hash TEXT,
-          PRIMARY KEY (base_path, rel_path)
-        )
-      `);
-      this.db.exec(
-        "CREATE INDEX IF NOT EXISTS idx_note_mirror_files_owner ON note_mirror_files(base_path, owner_id)"
-      );
+      this.db.transaction(() => {
+        const schema = this.db
+          .prepare(
+            "SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'note_mirror_files'"
+          )
+          .pluck()
+          .get();
+        const migrate = schema && !schema.includes("'tutorial_asset'");
+        const indexes = migrate
+          ? this.db
+              .prepare(
+                "SELECT sql FROM sqlite_schema WHERE type = 'index' AND tbl_name = 'note_mirror_files' AND sql IS NOT NULL"
+              )
+              .pluck()
+              .all()
+          : [];
+        if (migrate) this.db.exec("ALTER TABLE note_mirror_files RENAME TO old_note_mirror_files");
+        this.db.exec(`
+          CREATE TABLE IF NOT EXISTS note_mirror_files (
+            base_path TEXT NOT NULL,
+            rel_path TEXT NOT NULL,
+            owner_id INTEGER,
+            kind TEXT NOT NULL CHECK (kind IN ('note', 'transcript', 'dir', 'tutorial_asset')),
+            content_hash TEXT,
+            PRIMARY KEY (base_path, rel_path)
+          )
+        `);
+        if (migrate) {
+          this.db.exec(`
+            INSERT INTO note_mirror_files (base_path, rel_path, owner_id, kind, content_hash)
+              SELECT base_path, rel_path, owner_id, kind, content_hash FROM old_note_mirror_files;
+            DROP TABLE old_note_mirror_files;
+          `);
+          for (const index of indexes) this.db.exec(index);
+        }
+        this.db.exec(
+          "CREATE INDEX IF NOT EXISTS idx_note_mirror_files_owner ON note_mirror_files(base_path, owner_id)"
+        );
+      })();
 
       // Local mirror of the workspaces' shared lists. A hides row means the
       // member hid that entry; a visible entry has no row.
