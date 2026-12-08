@@ -37,6 +37,8 @@ npm run dev
 
 Requires Node.js 24+. The desktop application lives at the repository root; `npm run dev` starts it in development mode.
 
+Development agents start with [AGENTS.md](AGENTS.md). The [project handoff](HANDOFF.md) tracks live verification and remaining work.
+
 The list of models the desktop app offers lives in [`model-registry`](model-registry/); see its [`CONTRIBUTING.md`](model-registry/CONTRIBUTING.md) to add or correct a model.
 
 ## Tech stack

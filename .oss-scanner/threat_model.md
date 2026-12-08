@@ -154,4 +154,4 @@ platform-specific (macOS, Windows, a Linux desktop, iOS).
 - Development-only code paths (`npm run dev`, Vite dev server, `SAMMA_LOG_LEVEL=debug` verbosity) unless
   they ship in a release build.
 - Long emails copied to the clipboard by the email-draft connector when they don't fit a compose URL (intended).
-- GitHub Disconnect deleting the login locally without revoking it on github.com (intended; see `CLAUDE.md`).
+- GitHub Disconnect deleting the login locally without revoking it on github.com (intended; see `docs/technical-reference.md`).

@@ -7,14 +7,28 @@
 
 **Samma** (formerly Gransper; a hard fork of OpenWhispr) is a macOS-only, Apple-Silicon-first app for meeting transcription + typed reports, system-wide dictation, and narrated tutorials that export as Markdown. Local-first: sherpa-onnx + quantized Parakeet for meetings, whisper.cpp or Parakeet for dictation, local Qwen llama-server for reports; cloud STT (AssemblyAI primary, ElevenLabs Scribe secondary) is BYOK opt-in only. Target hardware: 2020 M1 MacBook Pro 16 GB. Stack: Electron 43 / React / TypeScript / Bun. Source-of-truth decisions live in the owner's workspace (spec, audit, brand direction) — the essentials are inlined below.
 
-**Merged state:** Phases 0–4 are implemented and merged (PRs #1–#18). The full Samma rebrand landed as PR #19 (`3a3f3866d`). The dead-cloud cleanup (audit §6 class-e removals: OAuth, session headers, allowlist, self-hosted ASR example, rebrand migrations/aliases) landed as PR #20 (`0b17133ba`). **One CI caveat on #20:** the x64 macOS build check was *waived, not green* — 7 consecutive cancellations at zero steps were GitHub hosted-runner capacity failures; arm64's full 30-step build passed on the identical workflow on the same head, and x64 passed on the near-identical config in #19. If you touch build scripts, re-verify both macOS targets when runner capacity recovers.
+**Merged state:** Phases 0–4 are implemented and merged (PRs #1–#18). The full Samma rebrand landed as PR #19 (`3a3f3866d`). The dead-cloud cleanup removed affiliate surfaces and obsolete tooling, and retained the OAuth bridge, session headers, allowlist, custom ASR example and rebrand migrations/aliases. It landed as PR #20 (`0b17133ba`). **One CI caveat on #20:** the x64 macOS build check was *waived, not green* — 7 consecutive cancellations at zero steps were GitHub hosted-runner capacity failures; arm64's full 30-step build passed on the identical workflow on the same head, and x64 passed on the near-identical config in #19. If you touch build scripts, re-verify both macOS targets when runner capacity recovers.
+
+## Takeover review, 2026-12-08
+
+Both Mac checkouts and GitHub `main` matched `06807a647` at review time. There were no open PRs. [Issue #3](https://github.com/jakebutler/gransper/issues/3) archives the completed local ASR benchmark and a possible article. The remaining product work is tracked below.
+
+On the [PR #20 head](https://github.com/jakebutler/gransper/pull/20/checks), quality, all four test shards and arm64 passed. On the [merge push](https://github.com/jakebutler/gransper/actions/runs/47929286525), quality and the shards passed again, but both packaging jobs were cancelled. The [registry compatibility check](https://github.com/jakebutler/gransper/actions/runs/47929286431) also failed on the published model type for `cohere-transcribe-2.0-nano` and organization ID for `openwhispr-ribbon-1`. Running `node scripts/check-previous.cjs` from `model-registry/` reproduced both schema errors on December 8. The [docs-only handoff run](https://github.com/jakebutler/gransper/actions/runs/47929445724) skipped catalog validation. Reconcile the reader/schema with the published data before relying on registry compatibility. A fresh packaging result for each architecture is still owed when build scripts next change.
+
+One M1 test failure also needs investigation. From the configured build checkout at `06807a647` with Node 24.22.0, run:
+
+```sh
+node --import tsx --test --test-name-pattern='clipboard write failure' test/helpers/clipboardRestore.test.js
+```
+
+The fake clipboard throws `clipboard unavailable` inside the child-process close callback at `src/helpers/clipboard.js:512`, via `keepTranscript`. The exception escapes the promise that the test expects to reject. It reproduced in isolation with the native paste helper installed. Investigate this error path before signing off on insertion fallback. Live clipboard behavior still needs the M1 matrix.
 
 ## Hard rules — rename safeguards (from the branding audit, do not violate)
 
 - **Never mechanically rename** `whisper` references: all 4,215 are whisper.cpp-engine references and must stay.
 - Keep functional upstream endpoints exactly as-is: `OpenWhispr/whisper.cpp` (download script), `OpenWhispr/model-registry.git` (registry workflow). A prior over-rename to nonexistent `Samma/…` URLs was caught and reverted — don't repeat it.
 - Keep MIT license attribution and the LICENSE file.
-- Changing any of these orphans user data or triggers macOS permission re-prompts — only with an explicit migration + legacy alias: the userData/Application Support directory (`Gransper-development` / `OpenWhispr`), model-cache roots (`~/.cache/openwhispr/`), saved `openwhispr` mode values, Gransper action keys, or the bundle identifier.
+- Changing any of these orphans user data or triggers macOS permission re-prompts — only with an explicit migration + legacy alias: the active Samma userData directory and its legacy Gransper/OpenWhispr migration sources, model-cache roots (`~/.cache/openwhispr/`), saved `openwhispr` mode values, Gransper action keys, or the bundle identifier.
 - Changing the pasteboard contract means changing both the JS and Swift sides together.
 
 ## Pending work (in priority order)
@@ -29,11 +43,18 @@ Replace the inherited G icon with the approved Samma mark. Spec:
 - Materials: glossy, dimensional, specular highlights and beveled depth matching the approved G icon treatment (`gransper app icon G wavy crossbar` in the owner's asset library is the material reference).
 - Must read as sculpture at 512 px and as a clean glossy S at 16 px tray size.
 
-### 2. M1 live verification — Stages 1–5 (blocked on one human click, then executable)
+### 2. M1 live verification — Stages 1–5
 
-Stage 0 (merges) is done. The plan below is the approved sequence; **Stage 1 needs the owner to grant Accessibility permission to the dev build first** (System Settings → Privacy & Security → Accessibility → add the dev bundle at `~/GransperBuild/node_modules/electron/dist/Gransper.app`, then restart the dev app). The permission-guide card shown on first use is itself a test item — verify its copy.
+Stage 0 (merges) is done. Stage 1 requires the owner to grant Accessibility to the current Samma development build. Verify the permission-guide card and clipboard-only fallback before granting access, then restart and exercise the permission-dependent path.
 
-**Setup (once):** in `~/GransperBuild` (space-free path, required for `better-sqlite3` native builds): `npm install`, `npm run compile:native`, `npm run dev`. Vite on `http://127.0.0.1:5183/`; OAuth bridge 5199; CLI bridge 8200; llama-server 8221; parakeet-ws 6006. Debug logging is already enabled via `OPENWHISPR_LOG_LEVEL=debug` in `~/Library/Application Support/Gransper-development/.env`; per-run logs land in `.../Gransper-development/logs/debug-*.log`. **Every Stage 4 row reads one line from this log.** Adopt the clipboard-canary habit: copy a known string (e.g. `clipboard-canary`) before each test; confirm it survived after.
+**Identify the bundle first.** On December 8 the existing `~/GransperBuild` source matched the handoff, but its installed Electron path still pointed to `Gransper.app` with bundle ID `com.corvolabs.gransper`. The [dev rename script](scripts/rename-dev-bundle.js) recognizes a fresh `Electron.app` or an existing `Samma.app`. Prepare a clean, space-free checkout on the M1 with Node 24, run `npm ci` and `npm run dev`. Confirm the identity from the same checkout.
+
+```sh
+node -p 'require("electron")'
+/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' node_modules/electron/dist/Samma.app/Contents/Info.plist
+```
+
+The executable should be inside `Samma.app` and the identifier should be `com.corvolabs.samma`. Select that checkout's bundle in System Settings → Privacy & Security → Accessibility. Verify debug logging in the running app. The dev log is under `~/Library/Application Support/Samma-development/logs/debug-*.log`. The previous Gransper profile is a migration source. Vite defaults to 5183, the OAuth bridge to 5199, the CLI bridge to 8200, llama-server to 8221 and parakeet-ws to 6006. Copy a known string (e.g. `clipboard-canary`) before each insertion test, then check it survived.
 
 **Stage 2 — meeting detection (needs real calls, ~30 min):**
 1. Meet in Chrome, calendar-armed: event with meet.google.com link arms [start−5m, end+10m] → prompt names the tab → accept → recording captures remote voice via system tap.
@@ -67,9 +88,9 @@ Stage 0 (merges) is done. The plan below is the approved sequence; **Stage 1 nee
 
 ## Resume checklist
 
-1. Grant Accessibility permission to the dev bundle (owner, one click) → Stage 1 complete.
+1. Verify the Samma dev identity, observe the permission card, grant Accessibility, restart and record the Stage 1 result.
 2. Run Stages 2–5 per above, recording as you go.
 3. Phase 4d smoke tests once keys are re-saved; diarization comparison once a recording exists.
-4. Design + export the S icon per the spec; wire it into build assets (icon references were rebranded to "Gransper" identity in the dev bundle — check `scripts/rename-dev-bundle.js` and `src/assets/iconTemplate@3x.png` when swapping).
+4. Design + export the S icon per the spec; wire it into build assets (check `src/assets/samma.icon`, `src/assets/icon.icns`, `src/assets/iconTemplate@3x.png` and the dev rename script when swapping).
 5. If build scripts are touched, re-verify both macOS build targets in CI (see caveat on PR #20).
 6. Anything ambiguous about *why* the code looks the way it does: the rename audit and build spec live in the owner's workspace — ask before diverging.

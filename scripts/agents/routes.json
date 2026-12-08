@@ -1,0 +1,22 @@
+{
+  "plan": {
+    "task": "Scope a change, trace dependencies, or settle an architecture decision",
+    "deliverable": "Decision, affected paths, acceptance criteria and unresolved owner choices",
+    "assignment": null
+  },
+  "implement": {
+    "task": "Make a bounded code, test, asset or documentation change",
+    "deliverable": "Reviewable diff and verification for the affected behavior",
+    "assignment": null
+  },
+  "review": {
+    "task": "Review an exact revision for regressions and missing coverage",
+    "deliverable": "Findings with location, reproduction or reasoning, impact and proposed fix",
+    "assignment": null
+  },
+  "verify": {
+    "task": "Reproduce a defect or verify an implemented change",
+    "deliverable": "Revision, environment, commands, observations and checks still open",
+    "assignment": null
+  }
+}

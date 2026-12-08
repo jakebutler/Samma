@@ -11,7 +11,7 @@ passes, so a guard bug can't mask insertion bugs.
 
 1. Build and launch the app from this branch on the M1.
 2. Enable debug logging (Settings → enable debug logs), then note the log
-   file: `~/Library/Logs/<app>/debug-<timestamp>.log` (the path is printed as
+   file: `~/Library/Application Support/Samma-development/logs/debug-<timestamp>.log` (the path is printed as
    "Debug logging enabled" at startup).
 3. Grant Accessibility permission when prompted. If the permission card
    appears, verify the clipboard-only fallback copy reads as intended — that
