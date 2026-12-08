@@ -36,7 +36,7 @@ async function captureTutorialScreenshot({ filePath, targetBounds = null }) {
     const nearUniform = isNearUniformLuminance(luminanceSamples(source.thumbnail.toBitmap()));
 
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
-    fs.writeFileSync(filePath, source.thumbnail.toPNG());
+    fs.writeFileSync(filePath, source.thumbnail.toPNG(), { mode: 0o600 });
 
     return { filePath, nearUniform };
   } catch (error) {

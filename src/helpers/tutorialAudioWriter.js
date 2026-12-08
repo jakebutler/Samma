@@ -48,13 +48,14 @@ class TutorialAudioWriter {
   }
 
   start() {
-    this._fd = this._fs.openSync(this.filePath, "w");
-    this._fs.writeSync(this._fd, wavHeader(0, this._sampleRate));
+    this._fd = this._fs.openSync(this.filePath, "w", 0o600);
+    this._writeAll(wavHeader(0, this._sampleRate));
   }
 
   append(pcm) {
     if (this._fd === null) throw new Error("Tutorial audio writer not started");
-    this._fs.writeSync(this._fd, pcm);
+    if (pcm.length % 2 !== 0) throw new Error("Tutorial PCM16 chunk must contain whole samples");
+    this._writeAll(pcm);
     this._dataBytes += pcm.length;
   }
 
@@ -62,20 +63,27 @@ class TutorialAudioWriter {
     return this._dataBytes;
   }
 
+  _writeAll(buffer, position = null) {
+    let offset = 0;
+    while (offset < buffer.length) {
+      const written = this._fs.writeSync(
+        this._fd,
+        buffer,
+        offset,
+        buffer.length - offset,
+        position === null ? null : position + offset
+      );
+      if (written <= 0) throw new Error("Tutorial audio write made no progress");
+      offset += written;
+    }
+  }
+
   finalize() {
     if (this._fd === null) return;
-    try {
-      this._fs.writeSync(
-        this._fd,
-        wavHeader(this._dataBytes, this._sampleRate),
-        0,
-        WAV_HEADER_BYTES,
-        0
-      );
-    } finally {
-      this._fs.closeSync(this._fd);
-      this._fd = null;
-    }
+    this._writeAll(wavHeader(this._dataBytes, this._sampleRate), 0);
+    this._fs.fsyncSync(this._fd);
+    this._fs.closeSync(this._fd);
+    this._fd = null;
   }
 }
 

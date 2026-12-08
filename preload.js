@@ -294,14 +294,23 @@ contextBridge.exposeInMainWorld("electronAPI", {
   // process owns the session clock, the click tap, and generation.
   tutorialSessionStart: (targetBounds) =>
     ipcRenderer.invoke("tutorial-session-start", { targetBounds }),
-  tutorialSessionAudio: (pcmChunk) => ipcRenderer.invoke("tutorial-session-audio", pcmChunk),
-  tutorialSessionCapture: (source) => ipcRenderer.invoke("tutorial-session-capture", { source }),
-  tutorialSessionStop: () => ipcRenderer.invoke("tutorial-session-stop"),
+  tutorialSessionAudio: (sessionId, pcmChunk) =>
+    ipcRenderer.invoke("tutorial-session-audio", { sessionId, pcmChunk }),
+  tutorialSessionCapture: (sessionId, source) =>
+    ipcRenderer.invoke("tutorial-session-capture", { sessionId, source }),
+  tutorialSessionStop: (sessionId) => ipcRenderer.invoke("tutorial-session-stop", { sessionId }),
+  tutorialSessionAbortStart: (sessionId) =>
+    ipcRenderer.invoke("tutorial-session-abort-start", { sessionId }),
   tutorialSessionGenerate: (request) => ipcRenderer.invoke("tutorial-session-generate", request),
   onTutorialClickFallback: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on("tutorial-click-fallback", listener);
     return () => ipcRenderer.removeListener("tutorial-click-fallback", listener);
+  },
+  onTutorialCaptureFailed: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("tutorial-capture-failed", listener);
+    return () => ipcRenderer.removeListener("tutorial-capture-failed", listener);
   },
   onTutorialToggleRequested: (callback) => {
     const listener = () => callback();

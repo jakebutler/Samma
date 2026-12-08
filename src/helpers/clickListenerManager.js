@@ -2,8 +2,6 @@ const { spawn } = require("child_process");
 const path = require("node:path");
 const fs = require("node:fs");
 const debugLogger = require("./debugLogger");
-const { captureTutorialScreenshot } = require("./tutorialScreenCapture.js");
-const { recordCaptureEvent } = require("./tutorialSession.js");
 
 // Drives the macos-click-listener native binary for a live tutorial session:
 // spawns it, starts the tap on session start, and turns each `CLICK` line into
@@ -33,7 +31,7 @@ const BINARY_CANDIDATES = [
 function resolveListenerPath() {
   for (const candidate of BINARY_CANDIDATES) {
     try {
-      const resolved = candidate(__dirname);
+      const resolved = candidate(path);
       if (resolved && fs.existsSync(resolved)) return resolved;
     } catch {
       // resourcesPath is undefined outside a packaged app — try the next.
@@ -43,73 +41,66 @@ function resolveListenerPath() {
 }
 
 class ClickListenerManager {
-  constructor() {
+  constructor({ spawnProcess = spawn, resolvePath = resolveListenerPath } = {}) {
+    this._spawn = spawnProcess;
+    this._resolvePath = resolvePath;
     this._child = null;
     this._onFallback = null;
   }
 
-  /**
-   * Starts the tap for a session.
-   * @param {{ session: { startedAt: number, events: Array }, dir: string, targetBounds: object|null, shots: number, onFallback?: (reason: string) => void }} live
-   *   the active session holder the IPC layer keeps — the manager shares its
-   *   shot counter and directory with the manual-capture path.
-   */
-  start(live) {
-    const { session, dir: sessionDir, targetBounds, onFallback } = live;
+  // The capture callback shares main's session allocator and pending set.
+  start({ capture, onFallback }) {
     this.stop();
     this._onFallback = onFallback ?? null;
 
-    const listenerPath = resolveListenerPath();
+    const listenerPath = this._resolvePath();
     if (!listenerPath) {
       debugLogger.warn("Click listener binary not found; manual capture only", {}, "tutorial");
       this._onFallback?.("unavailable");
       return;
     }
 
-    const child = spawn(listenerPath, [], { stdio: ["pipe", "pipe", "pipe"] });
+    const child = this._spawn(listenerPath, [], { stdio: ["pipe", "pipe", "pipe"] });
     this._child = child;
 
     child.stdout.setEncoding("utf8");
-    child.stdout.on("data", async (chunk) => {
-      for (const line of chunk.split("\n")) {
+    let buffered = "";
+    child.stdout.on("data", (chunk) => {
+      if (this._child !== child) return;
+      buffered += chunk;
+      const lines = buffered.split("\n");
+      buffered = lines.pop();
+      for (const line of lines) {
+        if (this._child !== child) return;
         if (line.startsWith("ACCESS denied")) {
-          // The spec's Accessibility fallback: say so, keep the session.
           debugLogger.warn("Click listener has no Accessibility access", {}, "tutorial");
           this._onFallback?.("accessibility");
-          return;
+          continue;
         }
         if (!line.startsWith("CLICK ")) continue;
         const epochMs = Number(line.slice("CLICK ".length));
         if (!Number.isFinite(epochMs)) continue;
-        try {
-          live.shots += 1;
-          const capture = await captureTutorialScreenshot({
-            filePath: path.join(sessionDir, `shot-${String(live.shots).padStart(4, "0")}.png`),
-            targetBounds,
-          });
-          if (!capture) continue;
-          // Stamp from the native event's own epoch time, not receipt time —
-          // the click happened when it happened, not when the pipe drained.
-          recordCaptureEvent(session, {
-            screenshotPath: capture.filePath,
-            source: "click",
-            nearUniform: capture.nearUniform,
-            at: epochMs,
-          });
-        } catch (error) {
-          debugLogger.warn("Click capture failed", { error: error.message }, "tutorial");
-        }
+        // Admit each line immediately; awaiting one screenshot here would
+        // lose later clicks from this same pipe chunk when Stop arrives.
+        void capture(epochMs);
       }
     });
     child.stderr.setEncoding("utf8");
     child.stderr.on("data", (chunk) => {
+      if (this._child !== child) return;
       debugLogger.warn("Click listener stderr", { chunk }, "tutorial");
     });
     child.on("error", (error) => {
+      if (this._child !== child) return;
       debugLogger.warn("Click listener failed to spawn", { error: error.message }, "tutorial");
       this._onFallback?.("unavailable");
     });
 
+    child.on("exit", () => {
+      if (this._child !== child) return;
+      this._child = null;
+      this._onFallback?.("unavailable");
+    });
     child.stdin.write("start\n");
   }
 

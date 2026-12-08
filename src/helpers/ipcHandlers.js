@@ -1141,59 +1141,101 @@ class IPCHandlers {
     if (access.needsRelaunch) return { success: false, reason: "needs_relaunch" };
     if (this._tutorialSession) return { success: false, reason: "active" };
 
-    const sessionDir = path.join(app.getPath("userData"), "tutorial-sessions", crypto.randomUUID());
-    fs.mkdirSync(sessionDir, { recursive: true });
+    const id = crypto.randomUUID();
+    const sessionDir = path.join(app.getPath("userData"), "tutorial-sessions", id);
+    fs.mkdirSync(sessionDir, { recursive: true, mode: 0o700 });
     const session = tutorialSession.startTutorialSession({
+      id,
       audioPath: path.join(sessionDir, "narration.wav"),
     });
-    const live = { session, dir: sessionDir, targetBounds, shots: 0 };
+    const live = { session, dir: sessionDir, targetBounds };
     this._tutorialSession = live;
     (this._clickListenerManager ??= new ClickListenerManager()).start({
-      ...live,
+      capture: (at) => this._captureTutorialShot("click", session.id, at),
       // The spec's Accessibility edge case: fall back to manual-hotkey-only
       // and say so in the UI rather than failing silently.
       onFallback: (reason) => {
+        if (this._tutorialSession !== live || session.state !== "recording") return;
         live.clickFallback = reason;
-        broadcastToWindows("tutorial-click-fallback", { reason });
+        broadcastToWindows("tutorial-click-fallback", { sessionId: session.id, reason });
       },
     });
-    return { success: true, id: session.id, startedAt: session.startedAt };
+    return {
+      success: true,
+      id: session.id,
+      startedAt: session.startedAt,
+      clickFallback: live.clickFallback ?? null,
+    };
   }
 
-  async _captureTutorialShot(source) {
+  async _captureTutorialShot(source, sessionId, at = Date.now()) {
     const live = this._tutorialSession;
-    if (!live) return { success: false, reason: "inactive" };
-    live.shots += 1;
-    const capture = await captureTutorialScreenshot({
-      filePath: path.join(live.dir, `shot-${String(live.shots).padStart(4, "0")}.png`),
-      targetBounds: live.targetBounds,
-    });
-    if (!capture) return { success: false, reason: "capture_failed" };
-    tutorialSession.recordCaptureEvent(live.session, {
-      screenshotPath: capture.filePath,
-      source,
-      nearUniform: capture.nearUniform,
-    });
-    return { success: true, t: Date.now() - live.session.startedAt };
+    if (!live || live.session.id !== sessionId) return { success: false, reason: "inactive" };
+    const result = await tutorialSession.captureSessionScreenshot(
+      live.session,
+      { source, at, targetBounds: live.targetBounds },
+      captureTutorialScreenshot
+    );
+    if (result.reason === "capture_failed" && this._tutorialSession === live) {
+      broadcastToWindows("tutorial-capture-failed", { sessionId, reason: "capture_failed" });
+    }
+    return result;
   }
 
-  _stopTutorialSession() {
+  _appendTutorialAudio(sessionId, pcmChunk) {
     const live = this._tutorialSession;
-    if (!live) return { success: false, reason: "inactive" };
-    this._tutorialSession = null;
-    (this._clickListenerManager ??= new ClickListenerManager()).stop();
+    if (!live || live.session.id !== sessionId) return { success: false, reason: "inactive" };
     try {
-      return {
-        success: true,
-        record: {
-          ...tutorialSession.finishSession(live.session),
-          clickFallback: live.clickFallback ?? null,
-        },
-      };
+      tutorialSession.appendSessionAudio(live.session, pcmChunk);
+      return { success: true };
     } catch (error) {
-      // The writer refused to close, but the captures on disk stand — report
-      // the failure rather than throwing away the session.
-      debugLogger.error("Tutorial session stop failed", error, "tutorial");
+      debugLogger.error("Tutorial audio append failed", error, "tutorial");
+      return { success: false, error: error.message };
+    }
+  }
+
+  _stopTutorialSession(sessionId) {
+    if (this._lastTutorialStop && this._lastTutorialStop.id === sessionId) {
+      return this._lastTutorialStop.promise;
+    }
+    const live = this._tutorialSession;
+    if (!live || live.session.id !== sessionId) {
+      return Promise.resolve({ success: false, reason: "inactive" });
+    }
+    this._clickListenerManager?.stop();
+    const promise = tutorialSession.finishSession(live.session).then(
+      (record) => {
+        if (this._tutorialSession === live) this._tutorialSession = null;
+        return {
+          success: true,
+          record: { ...record, clickFallback: live.clickFallback ?? null },
+          clickFallback: live.clickFallback ?? null,
+        };
+      },
+      (error) => {
+        // Keep the stopped holder and raw files for the recovery layer.
+        debugLogger.error("Tutorial session stop failed", error, "tutorial");
+        return { success: false, error: error.message };
+      }
+    );
+    this._lastTutorialStop = { id: sessionId, promise };
+    return promise;
+  }
+
+  async _abortTutorialSessionStart(sessionId) {
+    const live = this._tutorialSession;
+    if (!live || live.session.id !== sessionId) return { success: false, reason: "inactive" };
+    if (live.session.state !== "recording" || live.session.writer.dataBytes !== 0) {
+      return { success: false, reason: "audio_acquired" };
+    }
+    this._clickListenerManager?.stop();
+    try {
+      await tutorialSession.abortSessionStart(live.session);
+      fs.rmSync(live.dir, { recursive: true, force: true });
+      if (this._tutorialSession === live) this._tutorialSession = null;
+      return { success: true };
+    } catch (error) {
+      debugLogger.error("Tutorial startup abort failed", error, "tutorial");
       return { success: false, error: error.message };
     }
   }
@@ -8686,23 +8728,20 @@ class IPCHandlers {
       this._startTutorialSession(targetBounds ?? null)
     );
 
-    ipcMain.handle("tutorial-session-audio", (_event, pcmChunk) => {
-      const live = this._tutorialSession;
-      if (!live) return { success: false, reason: "inactive" };
-      try {
-        tutorialSession.appendSessionAudio(live.session, pcmChunk);
-        return { success: true };
-      } catch (error) {
-        debugLogger.error("Tutorial audio append failed", error, "tutorial");
-        return { success: false, error: error.message };
-      }
-    });
-
-    ipcMain.handle("tutorial-session-capture", (_event, { source } = {}) =>
-      this._captureTutorialShot(source === "manual" ? "manual" : "click")
+    ipcMain.handle("tutorial-session-audio", (_event, { sessionId, pcmChunk } = {}) =>
+      this._appendTutorialAudio(sessionId, pcmChunk)
     );
 
-    ipcMain.handle("tutorial-session-stop", () => this._stopTutorialSession());
+    ipcMain.handle("tutorial-session-capture", (_event, { sessionId, source } = {}) =>
+      this._captureTutorialShot(source === "manual" ? "manual" : "click", sessionId)
+    );
+
+    ipcMain.handle("tutorial-session-stop", (_event, { sessionId } = {}) =>
+      this._stopTutorialSession(sessionId)
+    );
+    ipcMain.handle("tutorial-session-abort-start", (_event, { sessionId } = {}) =>
+      this._abortTutorialSessionStart(sessionId)
+    );
 
     // Tutorial hotkeys (build spec Pillar 2; the ⌥⌘S manual-capture default is
     // the spec's suggestion). The toggle chord must reach the renderer when a
@@ -8725,7 +8764,7 @@ class IPCHandlers {
         return;
       }
       hotkeyManager.registerSlot("tutorialCapture", "Alt+Command+S", () => {
-        void this._captureTutorialShot("manual");
+        void this._captureTutorialShot("manual", this._tutorialSession?.session.id);
       });
       hotkeyManager.registerSlot("tutorial", "Alt+Command+T", () => {
         broadcastToWindows("tutorial-toggle-requested", {});

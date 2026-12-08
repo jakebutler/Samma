@@ -1,0 +1,274 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const vm = require("node:vm");
+const crypto = require("node:crypto");
+const { EventEmitter } = require("node:events");
+const tutorialSession = require("../../src/helpers/tutorialSession");
+
+function pngPixel(rgb) {
+  const { deflateSync, crc32 } = require("node:zlib");
+  const chunk = (type, data) => {
+    const bytes = Buffer.concat([Buffer.from(type), data]);
+    const size = Buffer.alloc(4);
+    const checksum = Buffer.alloc(4);
+    size.writeUInt32BE(data.length);
+    checksum.writeUInt32BE(crc32(bytes));
+    return Buffer.concat([size, bytes, checksum]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(1, 0);
+  ihdr.writeUInt32BE(1, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  return Buffer.concat([
+    Buffer.from("89504e470d0a1a0a", "hex"),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(Buffer.from([0, ...rgb]))),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+const redPng = pngPixel([255, 0, 0]);
+const bluePng = pngPixel([0, 0, 255]);
+
+function tempRoot(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "samma-t1-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  return root;
+}
+
+function deferred() {
+  let resolve;
+  const promise = new Promise((done) => (resolve = done));
+  return { promise, resolve };
+}
+
+function loadMain(root, captureTutorialScreenshot) {
+  const source = fs.readFileSync(path.join(__dirname, "../../src/helpers/ipcHandlers.js"), "utf8");
+  const start = source.indexOf("  _startTutorialSession(targetBounds)");
+  const end = source.indexOf("  // Batch post-processing:", start);
+  const notifications = [];
+  const listeners = [];
+  class ClickListenerManager {
+    start(options) {
+      this.options = options;
+      listeners.push(options);
+    }
+    stop() {}
+  }
+  const Main = vm.runInNewContext(`(class Main { ${source.slice(start, end)} })`, {
+    app: { getPath: () => root },
+    fs,
+    path,
+    crypto,
+    tutorialSession,
+    captureTutorialScreenshot,
+    ClickListenerManager,
+    screenContextCapture: { getAccessResult: () => ({ granted: true }) },
+    broadcastToWindows: (name, payload) => notifications.push({ name, payload }),
+    debugLogger: { error() {} },
+  });
+  return { main: new Main(), notifications, listeners };
+}
+
+test("real constructor stops a zero-shot recording with a valid 128-byte PCM WAV", async (t) => {
+  const audioPath = path.join(tempRoot(t), "narration.wav");
+  const session = tutorialSession.startTutorialSession({ audioPath });
+  tutorialSession.appendSessionAudio(session, Buffer.alloc(128, 7));
+  const first = tutorialSession.finishSession(session);
+  const duplicate = tutorialSession.finishSession(session);
+  assert.equal(first, duplicate);
+  const record = await first;
+  assert.equal(await duplicate, record);
+  assert.deepEqual(record.events, []);
+  const wav = fs.readFileSync(audioPath);
+  assert.equal(wav.length, 172);
+  assert.equal(wav.readUInt32LE(4), 164);
+  assert.equal(wav.readUInt32LE(40), 128);
+  assert.throws(
+    () => tutorialSession.appendSessionAudio(session, Buffer.alloc(2)),
+    /not recording/
+  );
+});
+
+test("manual + native click share a UUID/sequence, drain at Stop and sort by admission time", async (t) => {
+  const first = deferred();
+  const second = deferred();
+  const writes = [];
+  const { main, listeners } = loadMain(tempRoot(t), async ({ filePath }) => {
+    const index = writes.length;
+    writes.push(filePath);
+    await (index === 0 ? first : second).promise;
+    fs.writeFileSync(filePath, index === 0 ? redPng : bluePng);
+    return { filePath, nearUniform: index === 1 };
+  });
+  assert.equal((await main._stopTutorialSession()).success, false, "missing ID is refused");
+  const start = main._startTutorialSession(null);
+  const live = main._tutorialSession;
+  assert.equal(main._appendTutorialAudio(undefined, Buffer.alloc(2)).success, false);
+  assert.equal((await main._captureTutorialShot("manual")).success, false);
+  assert.equal(path.basename(live.dir), start.id, "one UUID for directory and session");
+  main._appendTutorialAudio(start.id, Buffer.alloc(128));
+  const manual = main._captureTutorialShot("manual", start.id, start.startedAt + 80);
+  const click = listeners[0].capture(start.startedAt + 20);
+  const stopping = main._stopTutorialSession(start.id);
+  assert.equal(main._stopTutorialSession(start.id), stopping, "duplicate Stop joins");
+  assert.equal((await main._captureTutorialShot("manual", start.id)).success, false);
+  let stopped = false;
+  void stopping.then(() => (stopped = true));
+  await Promise.resolve();
+  second.resolve();
+  await click;
+  assert.equal(stopped, false, "Stop waits for the earlier admitted manual shot");
+  first.resolve();
+  await manual;
+  const result = await stopping;
+  assert.equal(result.success, true);
+  assert.equal(await main._stopTutorialSession(start.id), result, "sealed Stop stays stable");
+  assert.deepEqual(
+    result.record.events.map((e) => [e.seq, e.t, e.source]),
+    [
+      [2, 20, "click"],
+      [1, 80, "manual"],
+    ]
+  );
+  assert.equal(result.record.events[0].nearUniform, true);
+  assert.equal(new Set(writes).size, 2);
+  assert.deepEqual(fs.readFileSync(writes[0]), redPng);
+  assert.deepEqual(fs.readFileSync(writes[1]), bluePng);
+  assert.notDeepEqual(fs.readFileSync(writes[0]), fs.readFileSync(writes[1]));
+  assert.equal(fs.readFileSync(result.record.audioPath).readUInt32LE(40), 128);
+
+  const next = main._startTutorialSession(null);
+  assert.equal(main._appendTutorialAudio(start.id, Buffer.alloc(2)).success, false);
+  assert.equal((await listeners[0].capture(Date.now())).success, false, "stale native callback");
+  assert.equal((await main._captureTutorialShot("manual", start.id)).success, false);
+  assert.equal((await main._abortTutorialSessionStart(start.id)).success, false);
+  assert.equal(main._tutorialSession.session.id, next.id);
+  await main._abortTutorialSessionStart(next.id);
+});
+
+test("timestamps tie by admission sequence; failed captures are surfaced without losing audio", async (t) => {
+  const { main, notifications } = loadMain(tempRoot(t), async ({ filePath }) => {
+    if (filePath.endsWith("0002.png")) return null;
+    fs.writeFileSync(filePath, "png");
+    return { filePath };
+  });
+  const { id, startedAt } = main._startTutorialSession(null);
+  const captures = [1, 2, 3].map(() => main._captureTutorialShot("manual", id, startedAt + 10));
+  main._appendTutorialAudio(id, Buffer.alloc(2));
+  await Promise.all(captures);
+  assert.ok(
+    notifications.some((n) => n.name === "tutorial-capture-failed" && n.payload.sessionId === id)
+  );
+  const { record } = await main._stopTutorialSession(id);
+  assert.deepEqual(
+    record.events.map((e) => e.seq),
+    [1, 3]
+  );
+  assert.equal(record.captureFailures[0].seq, 2);
+  assert.equal(fs.statSync(record.audioPath).size, 46);
+});
+
+test("startup abort drains admitted shots and removes only its own audio-free session", async (t) => {
+  const root = tempRoot(t);
+  const shot = deferred();
+  const { main } = loadMain(root, async ({ filePath }) => {
+    await shot.promise;
+    fs.writeFileSync(filePath, "png");
+    return { filePath };
+  });
+  const sibling = path.join(root, "tutorial-sessions", "keep-me");
+  fs.mkdirSync(sibling, { recursive: true });
+  fs.writeFileSync(path.join(sibling, "recording"), "keep");
+  const { id } = main._startTutorialSession(null);
+  const dir = main._tutorialSession.dir;
+  const pending = main._captureTutorialShot("manual", id);
+  const aborting = main._abortTutorialSessionStart(id);
+  assert.equal(main._startTutorialSession(null).reason, "active", "slot held while draining");
+  assert.equal(main._appendTutorialAudio(id, Buffer.alloc(2)).success, false);
+  shot.resolve();
+  await pending;
+  assert.equal((await aborting).success, true);
+  assert.equal(fs.existsSync(dir), false);
+  assert.equal(fs.readFileSync(path.join(sibling, "recording"), "utf8"), "keep");
+  const next = main._startTutorialSession(null);
+  main._appendTutorialAudio(next.id, Buffer.alloc(2));
+  assert.equal((await main._abortTutorialSessionStart(next.id)).reason, "audio_acquired");
+  await main._stopTutorialSession(next.id);
+});
+
+test("native listener preserves fragmented click lines, admits a batch and rejects old child callbacks", (t) => {
+  const sourcePath = path.join(__dirname, "../../src/helpers/clickListenerManager.js");
+  const module = { exports: {} };
+  const localRequire = require("node:module").createRequire(sourcePath);
+  vm.runInNewContext(fs.readFileSync(sourcePath, "utf8"), {
+    module,
+    require: (name) => (name === "./debugLogger" ? { warn() {} } : localRequire(name)),
+    __dirname: path.dirname(sourcePath),
+    process,
+    setTimeout,
+  });
+  const children = [];
+  const binaryPath = path.join(__dirname, "../../resources/bin/macos-click-listener");
+  t.mock.method(fs, "existsSync", (candidate) => candidate === binaryPath);
+  assert.equal(
+    module.exports.resolveListenerPath(),
+    binaryPath,
+    "resolve candidates with the path module"
+  );
+  const { ClickListenerManager } = module.exports;
+  const manager = new ClickListenerManager({
+    resolvePath: () => "/fake/listener",
+    spawnProcess: () => {
+      const child = new EventEmitter();
+      child.stdout = new EventEmitter();
+      child.stderr = new EventEmitter();
+      child.stdout.setEncoding = child.stderr.setEncoding = () => {};
+      child.stdin = { write() {}, end() {} };
+      child.kill = () => {};
+      children.push(child);
+      return child;
+    },
+  });
+  const times = [];
+  const fallback = [];
+  manager.start({ capture: (at) => times.push(at), onFallback: (why) => fallback.push(why) });
+  children[0].stdout.emit("data", "CLICK 12");
+  children[0].stdout.emit("data", "34\nCLICK 1235\nACCESS denied\n");
+  assert.deepEqual(times, [1234, 1235]);
+  assert.deepEqual(fallback, ["accessibility"]);
+  manager.start({ capture: (at) => times.push(at), onFallback: (why) => fallback.push(why) });
+  children[0].stdout.emit("data", "CLICK 9999\nACCESS denied\n");
+  children[0].emit("error", new Error("stale"));
+  children[0].emit("exit", 1);
+  assert.deepEqual(times, [1234, 1235]);
+  assert.deepEqual(fallback, ["accessibility"]);
+  children[1].emit("exit", 1);
+  assert.equal(fallback.at(-1), "unavailable");
+  manager.stop();
+});
+
+test("manual default timestamp is fixed on admission rather than screenshot completion", async (t) => {
+  let now = 1000;
+  t.mock.method(Date, "now", () => now);
+  const session = tutorialSession.startTutorialSession({
+    audioPath: path.join(tempRoot(t), "narration.wav"),
+  });
+  now = 1100;
+  const shot = tutorialSession.captureSessionScreenshot(
+    session,
+    { source: "manual" },
+    async ({ filePath }) => {
+      now = 1900;
+      fs.writeFileSync(filePath, redPng);
+      return { filePath };
+    }
+  );
+  await shot;
+  const record = await tutorialSession.finishSession(session);
+  assert.equal(record.events[0].t, 100);
+  assert.equal(record.endedAt, 1900);
+});

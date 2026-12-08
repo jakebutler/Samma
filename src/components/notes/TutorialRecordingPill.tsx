@@ -21,6 +21,8 @@ const ERROR_KEY: Record<string, string> = {
   needs_relaunch: "notes.tutorialPill.errorNeedsRelaunch",
   start_failed: "notes.tutorialPill.errorStartFailed",
   mic_unavailable: "notes.tutorialPill.errorMicUnavailable",
+  capture_failed: "notes.tutorialPill.errorCaptureFailed",
+  audio_capture_failed: "notes.tutorialPill.errorAudioCaptureFailed",
   stop_failed: "notes.tutorialPill.errorStopFailed",
   generation_failed: "notes.tutorialPill.errorGenerationFailed",
 };

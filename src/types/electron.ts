@@ -1376,7 +1376,9 @@ export interface TutorialSessionRecord {
   startedAt: number;
   endedAt: number;
   audioPath: string;
+  captureFailures?: { seq: number; t: number; source: "click" | "manual" }[];
   events: {
+    seq?: number;
     t: number;
     screenshotPath: string;
     source: "click" | "manual";
@@ -3286,19 +3288,34 @@ declare global {
           width: number;
           height: number;
         } | null
-      ) => Promise<{ success: boolean; id?: string; startedAt?: number; reason?: string }>;
+      ) => Promise<{
+        success: boolean;
+        id?: string;
+        startedAt?: number;
+        reason?: string;
+        clickFallback?: string | null;
+      }>;
       tutorialSessionAudio?: (
+        sessionId: string,
         pcmChunk: ArrayBuffer
       ) => Promise<{ success: boolean; reason?: string; error?: string }>;
-      tutorialSessionCapture?: (source: "click" | "manual") => Promise<{
+      tutorialSessionCapture?: (
+        sessionId: string,
+        source: "click" | "manual"
+      ) => Promise<{
         success: boolean;
         t?: number;
         reason?: string;
       }>;
-      tutorialSessionStop?: () => Promise<{
+      tutorialSessionStop?: (sessionId: string) => Promise<{
         success: boolean;
         record?: TutorialSessionRecord;
         clickFallback?: string | null;
+        reason?: string;
+        error?: string;
+      }>;
+      tutorialSessionAbortStart?: (sessionId: string) => Promise<{
+        success: boolean;
         reason?: string;
         error?: string;
       }>;
@@ -3316,7 +3333,12 @@ declare global {
         error?: string;
         message?: string;
       }>;
-      onTutorialClickFallback?: (callback: (payload: { reason: string }) => void) => () => void;
+      onTutorialClickFallback?: (
+        callback: (payload: { sessionId: string; reason: string }) => void
+      ) => () => void;
+      onTutorialCaptureFailed?: (
+        callback: (payload: { sessionId: string; reason: string }) => void
+      ) => () => void;
       onTutorialToggleRequested?: (callback: () => void) => () => void;
       captureScreenContext?: () => Promise<ScreenContextImage | null>;
       setScreenContextEnabled?: (enabled: boolean) => Promise<{ success: boolean }>;

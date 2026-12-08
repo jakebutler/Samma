@@ -66,3 +66,36 @@ test("appending after finalize is refused, not silently dropped", () => {
   assert.throws(() => writer.append(Buffer.alloc(10)));
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test("short filesystem writes preserve every PCM byte and a finalize sync failure can be retried", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-audio-short-"));
+  const filePath = path.join(dir, "narration.wav");
+  let failSync = true;
+  const writer = new TutorialAudioWriter({
+    filePath,
+    fsModule: {
+      ...fs,
+      writeSync: (fd, buffer, offset, length, position) =>
+        fs.writeSync(fd, buffer, offset, Math.min(length, 7), position),
+      fsyncSync: (fd) => {
+        if (failSync) throw new Error("disk unavailable");
+        fs.fsyncSync(fd);
+      },
+    },
+  });
+  try {
+    writer.start();
+    const pcm = Buffer.alloc(128, 19);
+    writer.append(pcm);
+    assert.throws(() => writer.finalize(), /disk unavailable/);
+    failSync = false;
+    writer.finalize();
+    writer.finalize();
+    const wav = fs.readFileSync(filePath);
+    assert.equal(wav.length, 172);
+    assert.equal(wav.readUInt32LE(40), 128);
+    assert.deepEqual(wav.subarray(44), pcm);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

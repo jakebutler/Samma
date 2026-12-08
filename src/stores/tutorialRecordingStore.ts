@@ -7,7 +7,7 @@ import {
 } from "./settingsStore";
 import { usePolicyStore } from "./policyStore";
 import logger from "../utils/logger";
-import type { TutorialSessionRecord } from "../types/electron";
+import { tutorialPcmWorkletSource } from "../utils/tutorialPcmWorklet";
 
 // Tutorial sessions (build spec Pillar 2). The renderer's job is narrow: run
 // the pre-session screen-recording gate, capture the narration mic as 16 kHz
@@ -34,49 +34,63 @@ interface TutorialRecordingState {
   dismissNotices: () => void;
 }
 
-// Same continuous-posting shape as the dictation worklet (pcm-streaming-
-// processor): fixed-size Int16Array chunks posted as they fill. A 16 kHz
-// AudioContext feeds it, so the chunk PCM is 16 kHz mono — exactly what the
-// main-process WAV writer and whisper.cpp expect.
-function getTutorialWorkletBlobUrl(): string {
-  const code = `
-const BUFFER_SIZE = 4800; // 300 ms of 16 kHz
-class TutorialPcmProcessor extends AudioWorkletProcessor {
-  constructor() {
-    super();
-    this._buffer = new Int16Array(BUFFER_SIZE);
-    this._offset = 0;
-  }
-  process(inputs) {
-    const input = inputs[0]?.[0];
-    if (!input) return true;
-    for (let i = 0; i < input.length; i++) {
-      const s = Math.max(-1, Math.min(1, input[i]));
-      this._buffer[this._offset++] = s < 0 ? s * 0x8000 : s * 0x7fff;
-      if (this._offset >= BUFFER_SIZE) {
-        this.port.postMessage(this._buffer.buffer, [this._buffer.buffer]);
-        this._buffer = new Int16Array(BUFFER_SIZE);
-        this._offset = 0;
-      }
-    }
-    return true;
-  }
-}
-registerProcessor("tutorial-pcm-processor", TutorialPcmProcessor);
-`;
-  return URL.createObjectURL(new Blob([code], { type: "application/javascript" }));
+interface MicCapture {
+  sessionId: string;
+  stream: MediaStream;
+  context: AudioContext | null;
+  node: AudioWorkletNode | null;
+  pendingAudio: Set<Promise<void>>;
+  audioFailed: boolean;
+  flushed: boolean;
+  acknowledgeFlush?: () => void;
 }
 
 let workletUrl: string | null = null;
-let micStream: MediaStream | null = null;
-let audioContext: AudioContext | null = null;
+let micCapture: MicCapture | null = null;
 let cleanupListenersBound = false;
 
-function teardownMicCapture(): void {
-  micStream?.getTracks().forEach((track) => track.stop());
-  micStream = null;
-  void audioContext?.close().catch(() => {});
-  audioContext = null;
+function teardownMicCapture(capture: MicCapture): void {
+  if (micCapture === capture) micCapture = null;
+  if (capture.node) capture.node.port.onmessage = null;
+  capture.node?.disconnect();
+  capture.stream.getTracks().forEach((track) => track.stop());
+  void capture.context?.close().catch(() => {});
+}
+
+async function flushMicCapture(capture: MicCapture): Promise<void> {
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("Tutorial audio flush timed out")), 5000);
+      capture.acknowledgeFlush = () => {
+        clearTimeout(timeout);
+        resolve();
+      };
+      capture.node.port.postMessage({ type: "stop" });
+    });
+  } catch {
+    capture.audioFailed = true;
+  }
+  // Every PCM message sent before the worklet ack has now entered this set.
+  // Main's audio writes are synchronous, but invoke acknowledgements are not.
+  await Promise.all(capture.pendingAudio);
+  teardownMicCapture(capture);
+}
+
+function bindCaptureNotices(): void {
+  if (cleanupListenersBound) return;
+  cleanupListenersBound = true;
+  const api = window.electronAPI;
+  api.onTutorialClickFallback?.((payload) => {
+    const state = useTutorialRecordingStore.getState();
+    if (state.sessionId === payload.sessionId) {
+      useTutorialRecordingStore.setState({ clickFallback: payload.reason });
+    }
+  });
+  api.onTutorialCaptureFailed?.((payload) => {
+    if (useTutorialRecordingStore.getState().sessionId === payload.sessionId) {
+      useTutorialRecordingStore.setState({ error: "capture_failed" });
+    }
+  });
 }
 
 function resolveTutorialSettings(): {
@@ -127,6 +141,7 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
       return false;
     }
 
+    bindCaptureNotices();
     const startResult = await api.tutorialSessionStart?.();
     if (!startResult) {
       set({ status: "idle", error: "start_failed" });
@@ -137,58 +152,99 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
       return false;
     }
 
+    set({
+      sessionId: startResult.id,
+      startedAt: startResult.startedAt,
+      clickFallback: startResult.clickFallback ?? null,
+    });
+    let capture: MicCapture | null = null;
     try {
-      micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      audioContext = new AudioContext({ sampleRate: 16000 });
-      workletUrl ??= getTutorialWorkletBlobUrl();
-      await audioContext.audioWorklet.addModule(workletUrl);
-      const node = new AudioWorkletNode(audioContext, "tutorial-pcm-processor", {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      capture = {
+        sessionId: startResult.id,
+        stream,
+        context: null,
+        node: null,
+        pendingAudio: new Set(),
+        audioFailed: false,
+        flushed: false,
+      };
+      micCapture = capture;
+      const context = new AudioContext({ sampleRate: 16000 });
+      capture.context = context;
+      if (context.state === "suspended") await context.resume();
+      workletUrl ??= URL.createObjectURL(
+        new Blob([tutorialPcmWorkletSource], { type: "application/javascript" })
+      );
+      await context.audioWorklet.addModule(workletUrl);
+      const node = new AudioWorkletNode(context, "tutorial-pcm-processor", {
         channelCount: 1,
         channelCountMode: "explicit",
       });
+      capture.node = node;
+      const ownedCapture = capture;
       node.port.onmessage = (event) => {
-        if (event.data instanceof ArrayBuffer) void api.tutorialSessionAudio?.(event.data);
+        if (micCapture !== ownedCapture || ownedCapture.flushed) return;
+        if (event.data?.type === "flushed") {
+          ownedCapture.flushed = true;
+          ownedCapture.acknowledgeFlush?.();
+          return;
+        }
+        if (!(event.data instanceof ArrayBuffer)) return;
+        const pending = Promise.resolve()
+          .then(() => api.tutorialSessionAudio?.(ownedCapture.sessionId, event.data))
+          .then((result) => {
+            if (!result?.success) ownedCapture.audioFailed = true;
+          })
+          .catch(() => {
+            ownedCapture.audioFailed = true;
+          })
+          .finally(() => ownedCapture.pendingAudio.delete(pending));
+        ownedCapture.pendingAudio.add(pending);
       };
-      audioContext.createMediaStreamSource(micStream).connect(node);
-
-      if (!cleanupListenersBound) {
-        cleanupListenersBound = true;
-        api.onTutorialClickFallback?.((payload) => {
-          useTutorialRecordingStore.setState({ clickFallback: payload.reason });
-        });
-      }
+      // Keep the processor in the rendering graph without playing the mic.
+      const silentGain = context.createGain();
+      silentGain.gain.value = 0;
+      node.connect(silentGain);
+      silentGain.connect(context.destination);
+      context.createMediaStreamSource(stream).connect(node);
 
       set({
         status: "recording",
         sessionId: startResult.id,
         startedAt: startResult.startedAt,
-        clickFallback: null,
         captureCount: 0,
       });
       return true;
     } catch (error) {
       logger.error("Tutorial mic capture failed", { error: (error as Error).message }, "tutorial");
-      teardownMicCapture();
-      await api.tutorialSessionStop?.();
-      set({ status: "idle", error: "mic_unavailable" });
+      if (capture) teardownMicCapture(capture);
+      await api.tutorialSessionAbortStart?.(startResult.id);
+      set({ status: "idle", sessionId: null, startedAt: null, error: "mic_unavailable" });
       return false;
     }
   },
 
   capture: async (source) => {
     if (get().status !== "recording") return;
-    const result = await window.electronAPI.tutorialSessionCapture?.(source);
+    const sessionId = get().sessionId;
+    const result = await window.electronAPI.tutorialSessionCapture?.(sessionId, source);
+    if (get().sessionId !== sessionId) return;
     if (result?.success) {
       set((state) => ({ captureCount: state.captureCount + 1 }));
+    } else {
+      set({ error: "capture_failed" });
     }
   },
 
   stopAndGenerate: async () => {
     if (get().status !== "recording") return;
+    const sessionId = get().sessionId;
+    const capture = micCapture;
     set({ status: "stopping" });
-    teardownMicCapture();
+    if (capture?.sessionId === sessionId) await flushMicCapture(capture);
 
-    const stopResult = await window.electronAPI.tutorialSessionStop?.();
+    const stopResult = await window.electronAPI.tutorialSessionStop?.(sessionId);
     if (!stopResult) {
       set({
         status: "idle",
@@ -205,6 +261,11 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
         startedAt: null,
         error: stopResult.error ?? "stop_failed",
       });
+      return;
+    }
+
+    if (capture?.audioFailed) {
+      set({ status: "idle", sessionId: null, startedAt: null, error: "audio_capture_failed" });
       return;
     }
 

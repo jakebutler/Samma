@@ -4917,6 +4917,8 @@
       "errorNeedsRelaunch": "Restart Samma to finish granting screen recording",
       "errorStartFailed": "Tutorial session could not start",
       "errorMicUnavailable": "Microphone unavailable",
+      "errorCaptureFailed": "A screenshot could not be captured. The rest of your recording is kept.",
+      "errorAudioCaptureFailed": "Some narration could not be saved. The received audio and screenshots are kept.",
       "errorStopFailed": "Tutorial session could not be saved",
       "errorGenerationFailed": "Tutorial generation failed — the session audio is saved"
     },
