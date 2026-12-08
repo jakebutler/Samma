@@ -3,6 +3,7 @@ const { screen, desktopCapturer } = require("electron");
 const debugLogger = require("./debugLogger");
 const { getAccessStatus } = require("./screenContextCapture");
 const { luminanceSamples, isNearUniformLuminance } = require("./tutorialScreenshotStats.js");
+const SCREEN_CAPTURE_TIMEOUT_MS = 15000;
 
 // Tutorial capture variant (build spec Pillar 2): unlike the dictation agent's
 // 1568px JPEG payload, a tutorial screenshot is the artifact itself — full
@@ -19,14 +20,22 @@ const { luminanceSamples, isNearUniformLuminance } = require("./tutorialScreensh
 async function captureTutorialScreenshot({ filePath, targetBounds = null, checkDestination }) {
   if (getAccessStatus() !== "granted") return null;
 
+  let timeout;
   try {
     const display = targetBounds
       ? screen.getDisplayMatching(targetBounds)
       : screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-    const sources = await desktopCapturer.getSources({
-      types: ["screen"],
-      thumbnailSize: { width: display.size.width, height: display.size.height },
-    });
+    // A stalled Electron screen request must release the Stop barrier. Race
+    // only the native read so a late reply can never write into sealed staging.
+    const sources = await Promise.race([
+      desktopCapturer.getSources({
+        types: ["screen"],
+        thumbnailSize: { width: display.size.width, height: display.size.height },
+      }),
+      new Promise((resolve) => {
+        timeout = setTimeout(() => resolve([]), SCREEN_CAPTURE_TIMEOUT_MS);
+      }),
+    ]);
     const source = sources.find((s) => s.display_id === String(display.id)) || sources[0];
     if (!source || source.thumbnail.isEmpty()) return null;
 
@@ -41,6 +50,8 @@ async function captureTutorialScreenshot({ filePath, targetBounds = null, checkD
   } catch {
     debugLogger.warn("Tutorial screenshot capture failed", {}, "tutorial");
     return null;
+  } finally {
+    clearTimeout(timeout);
   }
 }
 

@@ -124,11 +124,20 @@ test("a partial failed append cannot shift later PCM or leave undeclared WAV byt
   writer.start();
   writer.append(Buffer.from([1, 2]));
   failAppend = true;
-  assert.throws(() => writer.append(Buffer.alloc(10)), /ENOSPC/);
+  assert.throws(() => writer.append(Buffer.alloc(10, 99)), /ENOSPC/);
   failAppend = false;
   writer.append(Buffer.from([3, 4]));
+  failAppend = true;
+  assert.throws(() => writer.append(Buffer.alloc(6, 88)), /ENOSPC/);
+  failAppend = false;
   writer.finalize();
   const wav = fs.readFileSync(filePath);
-  assert.equal(wav.readUInt32LE(40), 4);
-  assert.deepEqual([...wav.subarray(44)], [1, 2, 3, 4]);
+  const timeline = Buffer.concat([
+    Buffer.from([1, 2]),
+    Buffer.alloc(10),
+    Buffer.from([3, 4]),
+    Buffer.alloc(6),
+  ]);
+  assert.equal(wav.readUInt32LE(40), timeline.length);
+  assert.deepEqual(wav.subarray(44), timeline);
 });
