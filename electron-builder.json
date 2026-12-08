@@ -173,7 +173,7 @@
   "publish": {
     "provider": "github",
     "owner": "jakebutler",
-    "repo": "gransper",
+    "repo": "Samma",
     "private": false,
     "releaseType": "draft"
   }

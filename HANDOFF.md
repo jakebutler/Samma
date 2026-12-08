@@ -1,6 +1,6 @@
 # HANDOFF — Samma v1, WIP notes for resuming work (Codex handoff, 2026-12-07)
 
-**Repo:** `jakebutler/gransper` · **main at handoff:** `0b17133ba` (everything below is merged into it)
+**Repo:** `jakebutler/Samma` · **main at handoff:** `0b17133ba` (everything below is merged into it)
 **Prepared by:** Obvious agent thread, handing off at the owner's request. All prior commits are attributed to **Jake Butler <butler.jake@gmail.com>** — keep that attribution policy for new commits.
 
 ## Project snapshot
