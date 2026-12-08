@@ -7,6 +7,8 @@ import { PanelResizeHandle } from "../ui/PanelResizeHandle";
 import NoteEditor from "./NoteEditor";
 import { DeviceNoteView } from "./DeviceNoteView";
 import SpacesTree from "./SpacesTree";
+import TutorialDraftsSection from "./TutorialDraftsSection";
+import { observeTutorialDrafts } from "../../stores/tutorialDraftStore";
 import NotesStructureIntroDialog from "./NotesStructureIntroDialog";
 import ActionManagerDialog from "./ActionManagerDialog";
 import AddNotesToFolderDialog from "./AddNotesToFolderDialog";
@@ -205,6 +207,7 @@ export default function PersonalNotesView({
   notesHandOff = false,
   onNotesHandOffDone,
 }: PersonalNotesViewProps) {
+  useEffect(observeTutorialDrafts, []);
   const isMeetingMode = useIsMeetingMode();
   const isNarrowWindow = useIsNarrowWindow();
   const { t } = useTranslation();
@@ -1111,6 +1114,7 @@ export default function PersonalNotesView({
   if (!isOnboardingComplete) {
     return (
       <>
+        <TutorialDraftsSection onOpenSettings={onOpenSettings} />
         <NotesOnboarding onComplete={completeOnboarding} />
         <NotesStructureIntroDialog
           open={showStructureIntro}
@@ -1156,6 +1160,8 @@ export default function PersonalNotesView({
             </button>
           </div>
 
+          {!isSidePanelLayout && <TutorialDraftsSection onOpenSettings={onOpenSettings} />}
+
           <SpacesTree
             onFlushPendingSaves={savePendingNow}
             onDeleteNote={handleDelete}
@@ -1168,6 +1174,7 @@ export default function PersonalNotesView({
       </div>
 
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
+        {isSidePanelLayout && <TutorialDraftsSection onOpenSettings={onOpenSettings} />}
         {viewNoteId != null ? (
           <DeviceNoteView id={viewNoteId} />
         ) : editorNote ? (

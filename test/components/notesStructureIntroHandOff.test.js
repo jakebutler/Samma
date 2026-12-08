@@ -13,6 +13,8 @@ const {
 // until Notes takes over: by then Notes' structure intro is open or holds its own gate.
 
 const MOCKS = {
+  "./TutorialDraftsSection": `export default () => null;`,
+  "/stores/tutorialDraftStore": `export const observeTutorialDrafts = () => () => {};`,
   "/ui/useToast": `
     const toast = () => "1";
     export const useToast = () => ({ toast, dismiss() {} });
