@@ -30,6 +30,22 @@ function loadCapture(t, getSources) {
   return require(modulePath).captureTutorialScreenshot;
 }
 
+test("a pre-start native epoch is recorded at admission even if the system clock moves backward", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-clock-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const session = startTutorialSession({ audioPath: path.join(dir, "narration.wav") });
+  t.mock.method(Date, "now", () => session.startedAt - 1000);
+  const shot = await captureSessionScreenshot(
+    session,
+    { source: "click", at: session.startedAt - 60000 },
+    async () => ({})
+  );
+  const record = await finishSession(session);
+  assert.equal(shot.t, 0);
+  assert.equal(record.events[0].t, 0);
+  assert.equal(record.endedAt, record.startedAt);
+});
+
 test("only a near-uniform Electron bitmap flags the captured screenshot as potentially blank", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-bitmap-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
