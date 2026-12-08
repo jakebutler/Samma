@@ -53,7 +53,7 @@ test("delayed clicks and in-flight manual shots follow recorded PCM across two s
         return frameMs / 1000;
       },
     },
-    clock
+    () => ({ clockMs: clock(), wallMs: Date.now() })
   );
   const { worklet, blocks: pendingAudio } = queuedWorklet(() => frameMs);
   const quantum = new Float32Array(128);
@@ -180,7 +180,7 @@ for (const source of ["manual", "click"]) {
           return (clock - 50_000) / 1000;
         },
       },
-      () => clock
+      () => ({ clockMs: clock, wallMs: Date.now() })
     );
     function record(ms) {
       for (let i = 0; i < ms; i += 4) {
@@ -227,7 +227,7 @@ test("a later clock edit restoring the initial epoch cannot move queued pre-slee
   let clock = 50000;
   let wall = 100000;
   t.mock.method(Date, "now", () => wall);
-  const stamp = createTutorialPcmClock(context, () => clock);
+  const stamp = createTutorialPcmClock(context, () => ({ clockMs: clock, wallMs: Date.now() }));
   // No renderer delivery until after a sleep and a later, separate wall edit.
   context.currentTime = 6;
   clock += 3606000;
@@ -255,7 +255,7 @@ test("a rollback during sleep can hide the pause from the worklet wall and frame
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-hidden-suspend-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const session = startTutorialSession({ audioPath: path.join(root, "narration.wav") });
-  const stamp = createTutorialPcmClock(context, () => clock);
+  const stamp = createTutorialPcmClock(context, () => ({ clockMs: clock, wallMs: Date.now() }));
   const shot = () => captureSessionScreenshot(session, { source: "manual" }, async () => ({}));
   wall += 1500;
   clock += 1500;
@@ -295,7 +295,7 @@ for (const editMs of [-2000, 2000, 6000]) {
         return frame / 1000;
       },
     };
-    const stamp = createTutorialPcmClock(context, () => clock);
+    const stamp = createTutorialPcmClock(context, () => ({ clockMs: clock, wallMs: Date.now() }));
     const { worklet, blocks } = queuedWorklet(() => frame);
     const quantum = new Float32Array(64);
     function recordUntil(end) {
@@ -391,11 +391,13 @@ for (const delaySide of ["request", "reply"]) {
     };
     let initial = true;
     const stamp = createTutorialPcmClock(context, () => {
-      if (!initial) return clockOrigin + frameMs;
+      if (!initial) return { clockMs: clockOrigin + frameMs, wallMs: Date.now() };
       initial = false;
-      const before = clockOrigin + frameMs;
+      const before = { clockMs: clockOrigin + frameMs, wallMs: Date.now() };
       frameMs += 300;
-      return delaySide === "request" ? clockOrigin + frameMs : before;
+      return delaySide === "request"
+        ? { clockMs: clockOrigin + frameMs, wallMs: Date.now() }
+        : before;
     });
     const firstFrame = frameMs;
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-delayed-clock-"));
@@ -423,3 +425,93 @@ for (const delaySide of ["request", "reply"]) {
     );
   });
 }
+
+for (const delayMs of [24, 300]) {
+  for (const delaySide of ["request", "reply", "both"]) {
+    test(`PCM keeps its clock under sustained ${delayMs} ms ${delaySide} latency`, async (t) => {
+      let frame = 0;
+      const wallOrigin = 100_000;
+      const clockOrigin = 50_000;
+      t.mock.method(Date, "now", () => wallOrigin + frame);
+      t.mock.method(captureClock, "nowMs", () => clockOrigin + frame);
+      const context = {
+        get currentTime() {
+          return frame / 1000;
+        },
+      };
+      const readClock = () => {
+        const request = delaySide === "request" ? delayMs : delaySide === "both" ? delayMs / 3 : 0;
+        frame += request;
+        const sample = { clockMs: captureClock.nowMs(), wallMs: Date.now() };
+        frame += delayMs - request;
+        return sample;
+      };
+      const stamp = createTutorialPcmClock(context, readClock);
+      const firstFrame = frame;
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-clock-latency-"));
+      t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+      const session = startTutorialSession({ audioPath: path.join(root, "narration.wav") });
+      const { worklet, blocks } = queuedWorklet(() => frame);
+      const shots = [1200, 3200, 4700];
+      const quantum = new Float32Array(64);
+      while (frame - firstFrame < 6000) {
+        worklet.process([[quantum]]);
+        frame += 4;
+        if (shots.includes(frame - firstFrame)) {
+          await captureSessionScreenshot(session, { source: "manual" }, async () => ({}));
+        }
+      }
+      worklet.port.onmessage({ data: { type: "stop" } });
+      assert.equal(blocks.pop().type, "flushed");
+      // Drain the captured PCM while the context clock continues. Every IPC
+      // sample incurs latency, including any retries and each queued block.
+      const stamped = blocks.map(stamp);
+      for (const block of stamped) appendSessionAudio(session, block);
+      const { events } = await finishSession(session);
+      assert.deepEqual(
+        events.map((event) => event.t),
+        shots
+      );
+      assert.deepEqual(
+        stamped.map((b) => b.clockMs),
+        blocks.map((b) => clockOrigin + b.frameMs)
+      );
+      assert.equal(fs.readFileSync(session.audioPath).readUInt32LE(40), 6000 * 32);
+    });
+  }
+}
+
+test("two inconsistent clock samples preserve the PCM and a later block can re-anchor", (t) => {
+  let frame = 0;
+  let wall = 100_000;
+  let clock = 50_000;
+  let split = false;
+  let reads = 0;
+  t.mock.method(Date, "now", () => wall);
+  const context = {
+    get currentTime() {
+      return frame / 1000;
+    },
+  };
+  const stamp = createTutorialPcmClock(context, () => {
+    reads++;
+    const sample = { clockMs: clock, wallMs: wall };
+    if (split) {
+      frame += 4;
+      wall += 1004;
+      clock += 1004;
+    }
+    return sample;
+  });
+  const pcm = new ArrayBuffer(128);
+  split = true;
+  assert.deepEqual(stamp({ pcm, capturedAtMs: wall, frameMs: frame }), {
+    pcm,
+    capturedAtMs: 100_000,
+  });
+  assert.equal(reads, 3, "one initial read and two attempts for the ambiguous block");
+  split = false;
+  const next = stamp({ pcm, capturedAtMs: wall, frameMs: frame });
+  assert.equal(next.clockMs, clock);
+  assert.equal(next.pcm, pcm);
+});

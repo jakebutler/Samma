@@ -206,8 +206,10 @@ test("a sandboxed preload reads the same monotonic clock as main capture", () =>
     },
   });
   const clock = require("../../src/helpers/tutorialCaptureClock");
+  const beforeWall = Date.now();
   const before = clock.nowMs();
-  const stamp = api.tutorialCaptureClockMs();
+  const { clockMs: stamp, wallMs } = api.tutorialCaptureClockSample();
+  assert.ok(Number.isSafeInteger(wallMs) && beforeWall <= wallMs && wallMs <= Date.now());
   const after = clock.nowMs();
   assert.ok(Number.isSafeInteger(stamp) && before <= stamp && stamp <= after);
 });
@@ -224,8 +226,8 @@ test("Linux capture IPC and screenshot admission count suspend time", async (t) 
   t.mock.method(process.hrtime, "bigint", () => 12340000000n);
   const sample = () => {
     const event = {};
-    eventHandlers.get("tutorial-capture-clock-ms")(event);
-    return event.returnValue;
+    eventHandlers.get("tutorial-capture-clock-sample")(event);
+    return event.returnValue.clockMs;
   };
   const session = tutorial.startTutorialSession({ audioPath: path.join(dir, "narration.wav") });
   const start = sample();

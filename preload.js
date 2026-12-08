@@ -296,7 +296,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
     ipcRenderer.invoke("tutorial-session-start", { targetBounds }),
   tutorialCaptureBegin: (sessionId) => ipcRenderer.invoke("tutorial-capture-begin", { sessionId }),
   tutorialCaptureEnd: (sessionId) => ipcRenderer.invoke("tutorial-capture-end", { sessionId }),
-  tutorialCaptureClockMs: () => ipcRenderer.sendSync("tutorial-capture-clock-ms"),
+  tutorialCaptureClockSample: () => ipcRenderer.sendSync("tutorial-capture-clock-sample"),
   tutorialSessionAudio: (sessionId, pcmChunk) =>
     ipcRenderer.invoke("tutorial-session-audio", { sessionId, pcmChunk }),
   tutorialSessionCapture: (sessionId, source) =>

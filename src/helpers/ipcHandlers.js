@@ -8761,8 +8761,8 @@ class IPCHandlers {
     // reason instead of failing silently.
     // Sandboxed preloads lack Node's hrtime. Sample the same monotonic clock as
     // screenshot admission while the renderer observes the worklet frame clock.
-    ipcMain.on("tutorial-capture-clock-ms", (event) => {
-      event.returnValue = tutorialCaptureClock.nowMs();
+    ipcMain.on("tutorial-capture-clock-sample", (event) => {
+      event.returnValue = { clockMs: tutorialCaptureClock.nowMs(), wallMs: Date.now() };
     });
     ipcMain.handle("tutorial-session-start", (_event, { targetBounds } = {}) =>
       this._startTutorialSession(targetBounds ?? null)
