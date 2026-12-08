@@ -4,12 +4,18 @@ import type { TutorialCode, TutorialDraftSummary } from "../types/electron";
 interface DraftListState {
   drafts: TutorialDraftSummary[] | null;
   error: TutorialCode | null;
+  scopeVersion: number;
+  requestedDraftId: string | null;
+  pendingDraftIds: string[];
   refresh: () => Promise<void>;
 }
 let requestVersion = 0;
 export const useTutorialDraftStore = create<DraftListState>((set) => ({
   drafts: null,
   error: null,
+  scopeVersion: 0,
+  requestedDraftId: null,
+  pendingDraftIds: [],
   refresh: async () => {
     const version = ++requestVersion;
     const result = await window.electronAPI.tutorialDraftList().catch(() => null);
@@ -25,7 +31,13 @@ export function observeTutorialDrafts() {
   const refresh = () => void useTutorialDraftStore.getState().refresh();
   const offChanged = window.electronAPI.onTutorialDraftsChanged(refresh);
   const clearAndRefresh = () => {
-    useTutorialDraftStore.setState({ drafts: null, error: null });
+    useTutorialDraftStore.setState((state) => ({
+      drafts: null,
+      error: null,
+      requestedDraftId: null,
+      pendingDraftIds: [],
+      scopeVersion: state.scopeVersion + 1,
+    }));
     refresh();
   };
   const offScope = window.electronAPI.onDatabaseAccountScopeChanged?.(clearAndRefresh);
@@ -36,6 +48,12 @@ export function observeTutorialDrafts() {
     offScope?.();
     offAuth?.();
     requestVersion++;
-    useTutorialDraftStore.setState({ drafts: null, error: null });
+    useTutorialDraftStore.setState((state) => ({
+      drafts: null,
+      error: null,
+      requestedDraftId: null,
+      pendingDraftIds: [],
+      scopeVersion: state.scopeVersion + 1,
+    }));
   };
 }

@@ -17,6 +17,8 @@ const {
 // is the active view. The dialog is a stub that records its open state.
 
 const MOCKS = {
+  "./TutorialDraftsSection": `export default () => null;`,
+  "/stores/tutorialDraftStore": `export const observeTutorialDrafts = () => () => {};`,
   "/ui/useToast": `
     const toast = () => "1";
     export const useToast = () => ({ toast, dismiss() {} });

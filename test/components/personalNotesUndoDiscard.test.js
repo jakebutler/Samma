@@ -23,6 +23,8 @@ const NOTE = {
 };
 
 const MOCKS = {
+  "./TutorialDraftsSection": `export default () => null;`,
+  "/stores/tutorialDraftStore": `export const observeTutorialDrafts = () => () => {};`,
   "/ui/useToast": `
     const toast = () => "1";
     export const useToast = () => ({ toast, dismiss() {} });

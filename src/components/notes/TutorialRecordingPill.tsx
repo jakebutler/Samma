@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTutorialDraftStore } from "../../stores/tutorialDraftStore";
 import { TutorialDiscardDialog } from "./TutorialDiscardDialog";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -37,7 +38,7 @@ const CLICK_FALLBACK_KEY: Record<string, string> = {
   unavailable: "notes.tutorialPill.clickFallbackUnavailable",
 };
 
-export default function TutorialRecordingPill() {
+export default function TutorialRecordingPill({ onViewDraft }: { onViewDraft?: () => void }) {
   const { t } = useTranslation();
   const status = useTutorialRecordingStore((s) => s.status);
   const error = useTutorialRecordingStore((s) => s.error);
@@ -150,7 +151,21 @@ export default function TutorialRecordingPill() {
 
         {hasNotice && status !== "saveFailed" && (
           <div className="flex items-center gap-2">
-            {savedDraftId && <span role="status">{t("notes.tutorialPill.saved")}</span>}
+            {savedDraftId && (
+              <>
+                <span role="status">{t("notes.tutorialPill.saved")}</span>
+                <button
+                  type="button"
+                  className="text-xs text-primary focus-visible:ring-2 focus-visible:ring-ring rounded-md px-2 py-1"
+                  onClick={() => {
+                    useTutorialDraftStore.setState({ requestedDraftId: savedDraftId });
+                    onViewDraft?.();
+                  }}
+                >
+                  {t("notes.tutorialDrafts.viewDraft")}
+                </button>
+              </>
+            )}
             {errorText && (
               <span className="text-xs font-medium text-red-600 dark:text-red-400 whitespace-nowrap">
                 {errorText}
