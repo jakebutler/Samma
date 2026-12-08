@@ -25,9 +25,20 @@ export const useTutorialDraftStore = create<DraftListState>((set) => ({
   },
 }));
 
-// Bind in the Notes recovery section's mount effect. Scope transitions clear
-// the old list synchronously, even when a previous IPC response arrives late.
+// Notes and the recording pill share the same scoped subscription.
+let observers = 0;
+let unsubscribe: (() => void) | undefined;
 export function observeTutorialDrafts() {
+  if (observers++ === 0) unsubscribe = subscribeToDrafts();
+  return () => {
+    if (--observers === 0) {
+      unsubscribe?.();
+      unsubscribe = undefined;
+    }
+  };
+}
+
+function subscribeToDrafts() {
   const refresh = () => void useTutorialDraftStore.getState().refresh();
   const offChanged = window.electronAPI.onTutorialDraftsChanged(refresh);
   const clearAndRefresh = () => {
@@ -51,7 +62,6 @@ export function observeTutorialDrafts() {
     useTutorialDraftStore.setState((state) => ({
       drafts: null,
       error: null,
-      requestedDraftId: null,
       pendingDraftIds: [],
       scopeVersion: state.scopeVersion + 1,
     }));

@@ -6,7 +6,7 @@ const UpdateHttpExecutor = require("./helpers/updateHttpExecutor");
 const isUpdaterSupported = process.platform !== "linux" || Boolean(process.env.APPIMAGE);
 
 class UpdateManager {
-  constructor({ getPolicy = null } = {}) {
+  constructor({ getPolicy = null, isTutorialCaptureActive = () => false } = {}) {
     this.updateAvailable = false;
     this.updateDownloaded = false;
     this.lastUpdateInfo = null;
@@ -22,6 +22,7 @@ class UpdateManager {
     // null until the renderer syncs the preference, so nothing downloads unasked.
     this.autoUpdatesEnabled = null;
     this.getPolicy = getPolicy;
+    this.isTutorialCaptureActive = isTutorialCaptureActive;
     // Whether new activity has the current credential's verdict.
     this.policyReady = getPolicy === null;
     // Its lookup failed with nothing held, so only a retry can resolve it.
@@ -380,6 +381,13 @@ class UpdateManager {
   }
 
   _quitAndInstall() {
+    if (this.isTutorialCaptureActive()) {
+      return {
+        success: false,
+        code: "TUTORIAL_RECORDING_ACTIVE",
+        message: "Finish saving your tutorial recording before restarting to install the update.",
+      };
+    }
     if (this.isInstalling) {
       return {
         success: false,

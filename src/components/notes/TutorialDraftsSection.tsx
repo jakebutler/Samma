@@ -103,6 +103,7 @@ export function TutorialDraftRow({
     } catch {
       failure = action === "discard" ? "discard_failed" : "note_save_failed";
     } finally {
+      if (isCurrent()) await useTutorialDraftStore.getState().refresh();
       if (isCurrent()) {
         useTutorialDraftStore.setState((state) => ({
           pendingDraftIds: state.pendingDraftIds.filter((id) => id !== draft.id),
@@ -111,7 +112,6 @@ export function TutorialDraftRow({
           setError(failure);
           locked.current = false;
         }
-        void useTutorialDraftStore.getState().refresh();
       }
     }
   };
@@ -122,10 +122,16 @@ export function TutorialDraftRow({
       ? t(`notes.tutorialDrafts.phases.${draft.phase}`)
       : draft.noteId !== null
         ? t("notes.tutorialDrafts.exportPending")
-        : draft.phase !== "ready" || draft.recordingInterrupted
-          ? t("notes.tutorialDrafts.interrupted")
-          : t("notes.tutorialDrafts.saved");
+        : draft.recordingInterrupted
+          ? t("notes.tutorialDrafts.recordingInterrupted")
+          : draft.phase !== "ready"
+            ? t("notes.tutorialDrafts.interrupted")
+            : t("notes.tutorialDrafts.saved");
   const seconds = Math.max(0, Math.round(draft.durationMs / 1000));
+  const started = new Intl.DateTimeFormat(i18n.language, {
+    dateStyle: "medium",
+    timeStyle: "medium",
+  }).format(draft.startedAtMs);
   const duration = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
     .map((value, index) =>
       value > 0 || index === 2
@@ -159,16 +165,11 @@ export function TutorialDraftRow({
       ref={row}
       tabIndex={-1}
       className="border-b border-border px-3 py-3 space-y-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-      aria-label={draft.title}
+      aria-label={`${draft.title}, ${started}`}
     >
       <p className="text-sm font-medium break-words">{draft.title}</p>
       <p className="text-xs text-muted-foreground">
-        <time dateTime={new Date(draft.startedAtMs).toISOString()}>
-          {new Intl.DateTimeFormat(i18n.language, {
-            dateStyle: "medium",
-            timeStyle: "short",
-          }).format(draft.startedAtMs)}
-        </time>
+        <time dateTime={new Date(draft.startedAtMs).toISOString()}>{started}</time>
         <br />
         {duration} · {size}
       </p>
@@ -231,7 +232,7 @@ export default function TutorialDraftsSection({
 }) {
   const { t } = useTranslation();
   const { drafts, error, scopeVersion } = useTutorialDraftStore();
-  if (drafts?.length === 0 && !error) return null;
+  if (!drafts?.length && !error) return null;
   return (
     <section
       aria-label={t("notes.tutorialDrafts.title")}
@@ -253,11 +254,6 @@ export default function TutorialDraftsSection({
             {t("notes.tutorialDrafts.retry")}
           </button>
         </div>
-      )}
-      {drafts === null && !error && (
-        <p role="status" className="px-3 py-2 text-xs">
-          {t("common.loading")}
-        </p>
       )}
       <ul>
         {drafts?.map((draft) => (

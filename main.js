@@ -568,6 +568,7 @@ function initializeCoreManagers() {
   windowManager.meetingDetectionEngine = meetingDetectionEngine;
   calendarReminderScheduler.meetingDetectionEngine = meetingDetectionEngine;
   updateManager = new UpdateManager({
+    isTutorialCaptureActive: () => Boolean(ipcHandlers?.tutorialRecorder?.live),
     getPolicy: (options) => ipcHandlers?.getUpdatePolicy?.(options) ?? { success: false },
   });
   updateManager.setWindowManager(windowManager);

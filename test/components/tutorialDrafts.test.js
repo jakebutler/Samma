@@ -387,6 +387,28 @@ test("recording pill View draft navigates and focuses its recovery row; dismissa
   assert.equal(browser.document.activeElement, rows()[0]);
 });
 
+test("the pill tracks writing, offers View draft on failure and disappears after publication", async () => {
+  summaries = [{ ...writerFailed, busy: true, failure: null, actions: [] }];
+  recorder.setState({
+    status: "idle",
+    savedDraftId: writerFailed.id,
+    narrationIncomplete: false,
+    screenshotsIncomplete: false,
+    error: null,
+  });
+  await mount(Pill);
+  assert.match(browser.document.body.textContent, /Writing tutorial/);
+  assert.equal(button("View draft"), undefined);
+  summaries = [writerFailed];
+  await ui().act(() => callbacks.changed());
+  assert.match(browser.document.body.textContent, /writing model is unavailable/);
+  assert.ok(button("View draft"));
+  summaries = [];
+  await ui().act(() => callbacks.changed());
+  assert.equal(button("View draft"), undefined);
+  assert.equal(browser.document.querySelector('[aria-label="Dismiss"]'), null);
+});
+
 test("writer override confirms only this draft and a Settings round trip needs an explicit retry", async () => {
   summaries = [writerFailed];
   const original = settings.getState().localLlmModel;

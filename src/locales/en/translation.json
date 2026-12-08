@@ -5256,6 +5256,7 @@
       "working": "Working…",
       "exportPending": "Note saved. Export pending",
       "interrupted": "Generation interrupted",
+      "recordingInterrupted": "Recording interrupted",
       "saved": "Recording saved",
       "phases": {
         "ready": "Recording saved",
@@ -5264,7 +5265,7 @@
         "exporting": "Saving tutorial and Markdown…"
       },
       "errors": {
-        "busy": "Another tutorial is being processed. Try again when it finishes.",
+        "busy": "Processing is busy. Try again in a moment.",
         "not_found": "This recording is no longer available in this account.",
         "invalid_request": "This action is unavailable. Refresh the draft and try again.",
         "stop_save_failed": "Recording could not be saved.",

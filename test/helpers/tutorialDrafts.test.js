@@ -286,6 +286,22 @@ test("Cmd+Q waits for renderer tail and durable Stop, serializes requests, leave
   assert.equal(generation, 0);
 });
 
+test("Cmd+Q seals received media when the live renderer never answers", async (t) => {
+  const h = setup(t);
+  const id = h.start();
+  await h.listener.options.capture(h.recorder.live.session.startedAt - 60_000);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const quitting = h.recorder.prepareQuit();
+  t.mock.timers.tick(10_000);
+  assert.equal((await quitting).success, true);
+  const draft = h.make().storage.manifest(id);
+  assert.equal(draft.audioBytes, 76);
+  assert.equal(draft.events.length, 1);
+  assert.ok(draft.events[0].tMs >= 0);
+  assert.equal(draft.recordingInterrupted, true);
+  assert.equal(h.recorder.live, null);
+});
+
 test("quit seal failure cancels quit; a reattached owner may abandon only that unsealed session; failed deletion is retryable", async (t) => {
   const h = setup(t);
   const keep = await h.seal();

@@ -6190,11 +6190,12 @@ class IPCHandlers {
       // Once Squirrel.Mac holds a downloaded update it installs it on this quit regardless
       // of any flag, so the updater owns that restart instead of racing app.relaunch().
       if (this.updateManager.hasStagedUpdate()) {
-        const { success } = await this.updateManager.restartIntoStagedUpdate().catch((error) => {
+        const result = await this.updateManager.restartIntoStagedUpdate().catch((error) => {
           debugLogger.error("Restart into staged update failed", { error: error.message });
           return { success: false };
         });
-        if (success) return;
+        if (result.code === "TUTORIAL_RECORDING_ACTIVE") return result;
+        if (result.success) return;
       }
       this.updateManager.deferInstallOnQuit();
       const { launcherPath, args } = getRelaunchOptions({

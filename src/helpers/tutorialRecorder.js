@@ -168,7 +168,9 @@ class TutorialRecorder {
     if (live.pending) return live.pending;
     const id = live.session.id;
     live.finalSettings ??= settings;
-    live.reason ??= reason;
+    if (live.reason === "quit" && live.state === "saveFailed" && reason === "explicit")
+      live.reason = "explicit";
+    else live.reason ??= reason;
     this.endCapture(live);
     live.state = "stopping";
     live.pending = sessionApi
@@ -290,7 +292,13 @@ class TutorialRecorder {
         result = await this.lost(live);
       else {
         live.quitWait ??= new Promise((resolve) => {
-          live.quitDone = resolve;
+          // The window can remain alive while its renderer is unresponsive.
+          // Keep the received PCM and mark the draft interrupted in that case.
+          const timer = setTimeout(() => void this.lost(live), 10_000);
+          live.quitDone = (result) => {
+            clearTimeout(timer);
+            resolve(result);
+          };
         });
         if (!live.quitRequested) {
           live.quitRequested = true;

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useTutorialDraftStore } from "../../stores/tutorialDraftStore";
+import { observeTutorialDrafts, useTutorialDraftStore } from "../../stores/tutorialDraftStore";
 import { TutorialDiscardDialog } from "./TutorialDiscardDialog";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -50,23 +50,25 @@ export default function TutorialRecordingPill({ onViewDraft }: { onViewDraft?: (
 
   const ownsCapture = useTutorialRecordingStore((s) => s.ownsCapture);
   const savedDraftId = useTutorialRecordingStore((s) => s.savedDraftId);
+  const savedDraft = useTutorialDraftStore((s) => s.drafts?.find((d) => d.id === savedDraftId));
   const sessionId = useTutorialRecordingStore((s) => s.sessionId);
   const abandon = useTutorialRecordingStore((s) => s.abandon);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   useEffect(() => {
     if (isControlPanelWindow()) bindTutorialRecorder();
   }, []);
+  useEffect(() => {
+    if (savedDraftId && isControlPanelWindow()) return observeTutorialDrafts();
+  }, [savedDraftId]);
   const isIdle = status === "idle";
   const hasNotice = Boolean(
-    error || clickFallback || savedDraftId || narrationIncomplete || screenshotsIncomplete
+    error || clickFallback || savedDraft || narrationIncomplete || screenshotsIncomplete
   );
   if (isIdle && !hasNotice) return null;
   if (!isControlPanelWindow()) return null;
 
   const busy = !isIdle;
-  // Known reasons translate; anything else from main renders as-is so a new
-  // reason can never surface as a blank notice.
-  const errorText = error ? (ERROR_KEY[error] ? t(ERROR_KEY[error]) : error) : null;
+  const errorText = error ? t(ERROR_KEY[error] ?? "notes.tutorialPill.errorStartFailed") : null;
   const fallbackText = clickFallback
     ? CLICK_FALLBACK_KEY[clickFallback]
       ? t(CLICK_FALLBACK_KEY[clickFallback])
@@ -99,22 +101,30 @@ export default function TutorialRecordingPill({ onViewDraft }: { onViewDraft?: (
                 className="w-2 h-2 rounded-full bg-red-500 motion-safe:animate-pulse"
                 aria-hidden="true"
               />
-            ) : (
+            ) : status !== "saveFailed" ? (
               <Loader2
                 aria-hidden="true"
                 size={14}
                 className="shrink-0 animate-spin text-foreground/60"
               />
-            )}
+            ) : null}
             <span className="text-xs font-medium text-foreground/80 whitespace-nowrap">
               {t(STATUS_KEY[status] ?? STATUS_KEY.recording)}
             </span>
             {status === "saveFailed" && (
               <>
-                <button type="button" onClick={() => void stopAndGenerate()}>
+                <button
+                  className="rounded-md px-2 py-1 text-xs text-primary hover:bg-primary/10 focus-visible:ring-2"
+                  type="button"
+                  onClick={() => void stopAndGenerate()}
+                >
                   {t("notes.tutorialPill.retrySave")}
                 </button>
-                <button type="button" onClick={() => setConfirmId(sessionId)}>
+                <button
+                  className="rounded-md px-2 py-1 text-xs hover:bg-foreground/10 focus-visible:ring-2"
+                  type="button"
+                  onClick={() => setConfirmId(sessionId)}
+                >
                   {t("notes.tutorialPill.discard")}
                 </button>
                 {confirmId && confirmId === sessionId && (
@@ -151,19 +161,27 @@ export default function TutorialRecordingPill({ onViewDraft }: { onViewDraft?: (
 
         {hasNotice && status !== "saveFailed" && (
           <div className="flex items-center gap-2">
-            {savedDraftId && (
+            {savedDraft && (
               <>
-                <span role="status">{t("notes.tutorialPill.saved")}</span>
-                <button
-                  type="button"
-                  className="text-xs text-primary focus-visible:ring-2 focus-visible:ring-ring rounded-md px-2 py-1"
-                  onClick={() => {
-                    useTutorialDraftStore.setState({ requestedDraftId: savedDraftId });
-                    onViewDraft?.();
-                  }}
-                >
-                  {t("notes.tutorialDrafts.viewDraft")}
-                </button>
+                <span role="status">
+                  {savedDraft.busy
+                    ? t(`notes.tutorialDrafts.phases.${savedDraft.phase}`)
+                    : savedDraft.failure
+                      ? t(`notes.tutorialDrafts.errors.${savedDraft.failure.code}`)
+                      : t("notes.tutorialPill.saved")}
+                </span>
+                {!savedDraft.busy && (
+                  <button
+                    type="button"
+                    className="text-xs text-primary focus-visible:ring-2 focus-visible:ring-ring rounded-md px-2 py-1"
+                    onClick={() => {
+                      useTutorialDraftStore.setState({ requestedDraftId: savedDraftId });
+                      onViewDraft?.();
+                    }}
+                  >
+                    {t("notes.tutorialDrafts.viewDraft")}
+                  </button>
+                )}
               </>
             )}
             {errorText && (
