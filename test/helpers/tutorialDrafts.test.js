@@ -177,6 +177,29 @@ test("partial and malformed siblings stay untouched; missing or linked originals
   assert.equal((await fresh.discard({ draftId: good })).success, false);
 });
 
+test("unreadable per-draft files preserve other rows while publication lookup failures fail the list", async (t) => {
+  const h = setup(t);
+  const good = await h.seal();
+  const unreadable = await h.seal();
+  const stat = fs.lstatSync;
+  const fault = t.mock.method(fs, "lstatSync", (file, ...args) => {
+    if (file === path.join(h.root, unreadable, "output.json"))
+      throw Object.assign(new Error("permission denied"), { code: "EACCES" });
+    return stat(file, ...args);
+  });
+  assert.deepEqual(
+    h.drafts.list().drafts.map((row) => row.id),
+    [good]
+  );
+  assert.ok(h.diagnostics.some(([id, code]) => id === unreadable && code === "unreadable_draft"));
+  fault.mock.restore();
+  assert.equal(h.drafts.list().drafts.length, 2);
+  t.mock.method(h.drafts, "lookupPublication", () => {
+    throw Error("unavailable");
+  });
+  assert.deepEqual(h.drafts.list(), { success: false, code: "note_save_failed", stage: "save" });
+});
+
 test("failed Stop, including after rename, cannot expose the recording before its sync; retry keeps snapshot and schedules once", async (t) => {
   let attempts = 0;
   const h = setup(t, {
@@ -372,6 +395,45 @@ test("duplicates join a single generation slot; mismatched actions are busy and 
     "transcribing"
   );
   assert.ok(!fs.existsSync(path.join(h.root, id, "output.json")));
+});
+
+test("publication waiting on a rotated bearer is cancelled by another owner or sign-out, including a quick return", async (t) => {
+  for (const nextOwner of ["owner-B", null]) {
+    let owner = "owner-A";
+    const inModel = Promise.withResolvers();
+    const finish = Promise.withResolvers();
+    const h = setup(t, {
+      getOwner: () => owner,
+      isRotating: (expected) => owner === undefined && expected === "owner-A",
+      async generate(ctx) {
+        inModel.resolve();
+        await finish.promise;
+        ctx.checkpointTranscript(transcript);
+        ctx.checkpointOutput(output);
+      },
+    });
+    const publish = t.mock.fn();
+    h.drafts.publish = publish;
+    const id = await h.seal();
+    const result = h.drafts.run({ draftId: id, mode: "retry" });
+    await inModel.promise;
+    owner = undefined;
+    finish.resolve();
+    await turn();
+    assert.equal(publish.mock.callCount(), 0);
+    owner = nextOwner;
+    h.recorder.scopeChanged();
+    assert.deepEqual(h.drafts.list().drafts, []);
+    assert.deepEqual(await h.drafts.run({ draftId: id, mode: "retry" }), {
+      success: false,
+      code: "not_found",
+    });
+    owner = "owner-A";
+    h.recorder.scopeChanged();
+    assert.deepEqual(await result, { success: false, code: "not_found" });
+    assert.equal(publish.mock.callCount(), 0);
+    assert.equal(h.drafts.list().drafts[0].hasTranscript, true);
+  }
 });
 
 test("writer checkpoints survive restart and durable output skips inference on retry with missing raw narration", async (t) => {

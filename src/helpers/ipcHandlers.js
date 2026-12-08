@@ -1231,7 +1231,26 @@ class IPCHandlers {
     const provenGuest =
       this._authTokenHeld === false && typeof this.databaseManager.activeAccountId !== "string";
     this._authTokenHeld = Boolean(token);
+    // Only one bearer replacement directly following an established account
+    // may carry its admitted tutorial work until the next binding is known.
+    // A guest, a sign-out or an intervening unbound bearer breaks that chain.
+    const previousTutorialScope = this._tutorialScope;
+    this._tutorialRotationOwner =
+      token &&
+      previousTutorialScope?.generation === generation - 1 &&
+      typeof previousTutorialScope.accountId === "string" &&
+      previousTutorialScope.accountId === this.databaseManager.activeAccountId
+        ? previousTutorialScope.accountId
+        : undefined;
+    this._tutorialScope = { generation, accountId: undefined };
     if (token) {
+      if (
+        !this._tutorialRotationOwner &&
+        (this.databaseManager.activeAccountId === null ||
+          this.tutorialRecorder?.live ||
+          this.tutorialDrafts?.operations.size)
+      )
+        this.tutorialRecorder?.scopeChanged();
       this._localModelPolicy?.invalidate();
       this._audioFeaturePolicy?.invalidate();
     } else {
@@ -1248,7 +1267,7 @@ class IPCHandlers {
       const scopeChanged = this.databaseManager.activeAccountId !== null;
       this._noteFilesSync?.flushSync();
       this.databaseManager.setActiveAccountId(null);
-      if (scopeChanged) this.tutorialRecorder?.scopeChanged();
+      if (scopeChanged || !provenGuest) this.tutorialRecorder?.scopeChanged();
       this.databaseManager.ensureAccountDefaultFolders();
       this._flushAccountRepairMirrors();
       if (scopeChanged) this._noteFilesSync?.accountChanged();
@@ -4029,6 +4048,7 @@ class IPCHandlers {
         this._activeAccountSessionStartGeneration = tokenStore.getState().generation;
         this._noteFilesSync?.flushSync();
       }
+      const previousTutorialOwner = this.tutorialDrafts?.getOwner();
       this.databaseManager.setActiveAccountId(accountId);
       this.databaseManager.claimSignedOutLocalRows();
       this.databaseManager.claimLegacyRowsOfOnlyAccount();
@@ -4050,8 +4070,17 @@ class IPCHandlers {
         accountScopeBinding.persist(accountId, state.token);
         scopedAccountByGeneration.set(state.generation, accountId);
       } else accountScopeBinding.clear();
-      this._tutorialScope = { generation: state.generation, accountId };
-      if (accountChanged) this.tutorialRecorder?.scopeChanged();
+      // Refresh from main's bearer-fingerprinted binding, including when a
+      // best-effort persist failed or the DB account has just moved.
+      const hadPendingRotation = typeof this._tutorialRotationOwner === "string";
+      this._tutorialScope = undefined;
+      this._tutorialRotationOwner = undefined;
+      if (
+        accountChanged ||
+        hadPendingRotation ||
+        previousTutorialOwner !== this.tutorialDrafts?.getOwner()
+      )
+        this.tutorialRecorder?.scopeChanged();
       else void this.tutorialDrafts?.recover();
       // After the scope moved: the verdict this fetches is stamped with the
       // account and cached under the binding, so neither may still be the old one.
@@ -8548,6 +8577,11 @@ class IPCHandlers {
         }
         return this._tutorialScope.accountId === owner ? owner : undefined;
       },
+      isRotating: (owner) =>
+        typeof owner === "string" &&
+        this._tutorialRotationOwner === owner &&
+        this.databaseManager.activeAccountId === owner &&
+        !this.tutorialPublication?.unavailable(owner),
       lookupPublication: (id, owner) => this.databaseManager.lookupTutorialPublication(id, owner),
       claimedOwner: (id) => this.databaseManager.tutorialBinding(id)?.owner_account_id,
       publish: (ctx) => this.tutorialPublication.publish(ctx),
@@ -8565,7 +8599,6 @@ class IPCHandlers {
     const drafts = this.tutorialDrafts;
     const recorder = (this.tutorialRecorder = new TutorialRecorder({
       drafts,
-      getCaptureOwner: () => this.databaseManager.activeAccountId,
       access: () => screenContextCapture.getAccessResult(),
       listener: new ClickListenerManager(),
       capture: captureTutorialScreenshot,

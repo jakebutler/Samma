@@ -29,6 +29,7 @@ class TutorialPublication {
       if (error instanceof TutorialError) throw error;
       fail("export_failed", "export");
     }
+    await ctx.waitForOwner();
     ctx.assertCurrent();
     let noteId = first.noteId;
     if (first.state === "absent") {
@@ -50,12 +51,13 @@ class TutorialPublication {
     };
     guard();
     try {
-      await this.mirror().publishTutorialChecked(noteId, guard);
+      await this.mirror().publishTutorialChecked(noteId, guard, ctx.waitForOwner);
     } catch (error) {
       guard();
       if (error instanceof TutorialError) throw error;
       fail("export_failed", "export");
     }
+    await ctx.waitForOwner();
     guard();
     return { noteId, resultKind: inventory.resultKind };
   }
@@ -85,6 +87,9 @@ class TutorialPublication {
     if (candidate?.note_type !== "tutorial") return [];
     const owner = this.db.activeAccountId;
     const ids = new Set(this.db.tutorialPackageIds(candidate.id, owner));
+    // A shared note can be visible here while its local package belongs to
+    // another account. Only a complete inventory can retire existing PNGs.
+    if (this.db.hasOtherTutorialOwner(candidate.id, owner)) fail("export_failed", "export");
     if (!ids.size) return [];
     const note = this.scopedNote(candidate.id, owner);
     // A temporarily unavailable account must not look like a saved edit

@@ -161,6 +161,7 @@ class TutorialPackages {
         // Admit scope changes and erasure between screenshots. The eraser
         // drains this operation before touching its staging directory.
         await new Promise((resolve) => setImmediate(resolve));
+        await ctx.waitForOwner();
         assertCurrent();
         if (!shotName.test(file)) badPackage();
         const bytes = readFile(inputPath(file));

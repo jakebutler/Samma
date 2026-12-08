@@ -6,20 +6,20 @@ const { ok } = require("./tutorialDrafts");
 
 const failure = (code) => ({ success: false, code });
 class TutorialRecorder {
-  constructor({ drafts, getCaptureOwner = drafts.getOwner, access, listener, capture, notify }) {
-    Object.assign(this, { drafts, getCaptureOwner, access, listener, capture, notify });
+  constructor({ drafts, access, listener, capture, notify }) {
+    Object.assign(this, { drafts, access, listener, capture, notify });
     this.sealed = new Map();
     this.live = null;
     this.quitting = false;
   }
   start(settings, sender) {
     if (!snapshot(settings)) return failure("invalid_request");
+    const owner = this.drafts.getOwner();
+    if (owner === undefined) return failure("not_found");
     if (this.live || this.quitting) return failure("busy");
     const access = this.access();
     if (!access.granted) return failure("screen_recording");
     if (access.needsRelaunch) return failure("needs_relaunch");
-    const owner = this.drafts.getOwner();
-    if (owner === undefined) return failure("not_found");
     if (this.drafts.isPaused(owner)) return failure("busy");
     const id = randomUUID();
     let dir;
@@ -61,13 +61,18 @@ class TutorialRecorder {
       return failure("start_failed");
     }
   }
-  current(id, sender) {
+  current(id, sender, draining = false) {
     const live = this.live;
     if (!live || live.session.id !== id || (sender && live.sender !== sender)) return null;
     const owner = this.drafts.getOwner();
     // Let the *existing microphone sender* drain during bearer renewal. All
     // discovery and draft access still require a validated account binding.
-    if (owner === undefined && sender === live.sender && this.getCaptureOwner() === live.owner)
+    if (
+      draining &&
+      !live.scopeDeparted &&
+      sender === live.sender &&
+      this.drafts.isRotating(live.owner)
+    )
       return live;
     return owner === live.owner ? live : null;
   }
@@ -92,7 +97,7 @@ class TutorialRecorder {
     this.listener.stop();
   }
   end(id, sender) {
-    const live = this.current(id, sender);
+    const live = this.current(id, sender, true);
     if (!live || live.state !== "recording") return failure("not_found");
     this.endCapture(live);
     return ok();
@@ -121,7 +126,7 @@ class TutorialRecorder {
     return ok({ t: result.t });
   }
   audio(id, pcm, sender) {
-    const live = this.current(id, sender);
+    const live = this.current(id, sender, true);
     if (!live || live.state !== "recording") return failure("not_found");
     if (!(pcm instanceof ArrayBuffer || Buffer.isBuffer(pcm))) return failure("invalid_request");
     try {
@@ -154,15 +159,17 @@ class TutorialRecorder {
     if (!isId(id) || !snapshot(settings)) return failure("invalid_request");
     if (this.sealed.get(id) === this.drafts.getOwner() && this.sealed.has(id))
       return ok({ draftId: id });
-    const live = this.current(id, sender) ?? this.current(id);
-    if (!live || (live.sender !== sender && live.state !== "saveFailed" && !live.pending))
+    const live = this.current(id, sender, true) ?? this.current(id);
+    if (
+      !live ||
+      (this.drafts.getOwner() === undefined && live.state !== "recording") ||
+      (live.sender !== sender && live.state !== "saveFailed" && !live.pending)
+    )
       return failure("not_found");
     if (!["recording", "stopping", "saveFailed"].includes(live.state)) return failure("busy");
-    live.reply ??= this.seal(live, settings, this.quitting ? "quit" : "explicit").then((result) => {
-      if (!result.success) live.reply = null;
-      return this.drafts.getOwner() === live.owner ? result : failure("not_found");
-    });
-    return live.reply;
+    // Admission above belongs to this invocation. Its receipt only confirms
+    // the supplied session ID reached disk. Every subsequent call checks scope again.
+    return this.seal(live, settings, this.quitting ? "quit" : "explicit");
   }
   seal(live, settings, reason) {
     if (live.pending) return live.pending;
@@ -182,15 +189,6 @@ class TutorialRecorder {
           live.finalSettings,
           live.reason === "interrupted"
         );
-        this.sealed.set(id, live.owner);
-        this.release(live);
-        if (
-          !this.quitting &&
-          !live.scopeDeparted &&
-          live.reason === "explicit" &&
-          live.owner === this.drafts.getOwner()
-        )
-          void this.drafts.run({ draftId: id, mode: "retry" });
         return ok({ draftId: id });
       })
       .catch(() => {
@@ -199,6 +197,12 @@ class TutorialRecorder {
         return failure("stop_save_failed");
       })
       .then((result) => {
+        if (result.success) {
+          this.sealed.set(id, live.owner);
+          this.release(live);
+          if (!this.quitting && !live.scopeDeparted && live.reason === "explicit")
+            void this.drafts.runForOwner({ draftId: id, mode: "retry" }, live.owner);
+        }
         live.quitDone?.(result);
         this.drafts.changed();
         return result;
