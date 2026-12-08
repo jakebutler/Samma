@@ -729,3 +729,30 @@ test("Stop and its first generation survive bearer renewal while new requests st
   assert.equal(drafts.storage.manifest(oldId).recordingInterrupted, true);
   assert.equal(generate.mock.callCount(), 1);
 });
+
+test("only the allocating renderer can cancel empty mic setup during token renewal", async (t) => {
+  tokenState = { token: "mic-start", generation: 110 };
+  await setScope("mic-owner", 110);
+  const recorder = fakeThis.tutorialRecorder;
+  t.mock.method(recorder, "access", () => ({ granted: true }));
+  const sender = new EventEmitter();
+  const other = new EventEmitter();
+  const settings = { whisperModel: "base", writerModel: null, language: null };
+  const call = (channel, payload, from = sender) =>
+    handlers.get(channel)({ sender: from }, payload);
+  const { id } = await call("tutorial-session-start", { settings });
+  assert.ok(id);
+  handleAuthTokenChange({ token: "renewed-mic-start", generation: 111 });
+  assert.equal((await call("tutorial-capture-begin", { sessionId: id })).code, "not_found");
+  assert.equal(
+    (await call("tutorial-session-abort-start", { sessionId: id }, other)).success,
+    false
+  );
+  assert.equal((await call("tutorial-session-abort-start", { sessionId: id })).success, true);
+  await setScope("mic-owner", 111);
+  assert.equal((await call("tutorial-session-status")).state, "idle");
+  assert.deepEqual((await call("tutorial-draft-list")).drafts, []);
+  const next = await call("tutorial-session-start", { settings });
+  assert.equal(next.success, true);
+  assert.equal((await call("tutorial-session-abort-start", { sessionId: next.id })).success, true);
+});

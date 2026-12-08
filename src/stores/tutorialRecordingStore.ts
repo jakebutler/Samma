@@ -1,10 +1,5 @@
 import { create } from "zustand";
-import {
-  getSettings,
-  selectPolicyEffectiveSettings,
-  selectResolvedNoteFormatting,
-} from "./settingsStore";
-import { usePolicyStore } from "./policyStore";
+import { getSettings, selectResolvedNoteFormatting, useSettingsStore } from "./settingsStore";
 import logger from "../utils/logger";
 import { tutorialPcmWorkletSource } from "../utils/tutorialPcmWorklet";
 
@@ -162,15 +157,20 @@ export function bindTutorialRecorder(): void {
 
 function resolveTutorialSettings(): TutorialSettings {
   const settings = getSettings();
-  const effective = selectPolicyEffectiveSettings(settings, usePolicyStore.getState());
-  const writer = selectResolvedNoteFormatting(effective);
+  // A configured but forbidden local writer is recoverable. Main checks its
+  // policy lease before inference; null would silently publish the basic note.
+  const configured = selectResolvedNoteFormatting(useSettingsStore.getState());
+  const writer =
+    configured.mode === "local" && configured.model
+      ? configured
+      : selectResolvedNoteFormatting(settings);
   return {
     writerModel: writer.mode === "local" ? writer.model || null : null,
     language:
       settings.preferredLanguage && settings.preferredLanguage !== "auto"
         ? settings.preferredLanguage
         : null,
-    whisperModel: effective.whisperModel || null,
+    whisperModel: settings.whisperModel || null,
   };
 }
 

@@ -210,7 +210,9 @@ class TutorialRecorder {
     return live.pending;
   }
   async abortStart(id, sender) {
-    const live = this.current(id, sender);
+    // The sender that allocated this empty session must be able to release
+    // it if Begin is refused while its account binding is being renewed.
+    const live = this.current(id, sender, true);
     if (
       !live ||
       live.pending ||

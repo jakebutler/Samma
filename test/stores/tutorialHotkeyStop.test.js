@@ -50,7 +50,7 @@ async function loadStore(t, electronAPI) {
   });
   const store = await vite.ssrLoadModule("/stores/tutorialRecordingStore.ts");
   const settings = await vite.ssrLoadModule("/stores/settingsStore.ts");
-  return { store, settings };
+  return { store, settings, vite };
 }
 
 async function startRecording(t) {
@@ -68,6 +68,28 @@ async function startRecording(t) {
   assert.equal(store.useTutorialRecordingStore.getState().status, "recording");
   return { store, calls };
 }
+
+test("a policy-denied local writer stays in both recording snapshots for recovery", async (t) => {
+  const { managedPolicy } = require("../helpers/harness/policyFixtures");
+  const { api, calls } = createElectronAPI();
+  const { store, settings, vite } = await loadStore(t, api);
+  const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
+  const writerModel = "qwen3.5-0.8b-q4_k_m";
+  settings.useSettingsStore.setState({
+    noteFormattingMode: "local",
+    noteFormattingModel: writerModel,
+    whisperModel: "base",
+  });
+  usePolicyStore.setState({
+    status: "managed",
+    appVersion: "1.12.3",
+    policy: managedPolicy({ llm: { allowedModes: ["local"], allowedLocalModels: [] } }),
+  });
+  assert.equal(await store.useTutorialRecordingStore.getState().start(), true);
+  await store.useTutorialRecordingStore.getState().stopAndGenerate();
+  assert.equal(calls.startsWith[0].writerModel, writerModel);
+  assert.equal(calls.settings[0].writerModel, writerModel);
+});
 
 test("a hotkey toggle sends the same durable Stop and settings as the pill", async (t) => {
   const { store, calls } = await startRecording(t);
