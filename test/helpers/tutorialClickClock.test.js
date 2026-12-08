@@ -55,7 +55,8 @@ test(
 var clock = ClickClock(wall: 1000, uptime: 100, continuous: 200, wake: 90)
 func check(_ event: Double, _ uptime: Double, _ wallMs: Int64, _ clockMs: Int64) {
     let stamp = clock.timestamp(eventUptime: event, uptime: uptime)
-    precondition(stamp.wallMs == wallMs && stamp.clockMs == clockMs)
+    precondition(stamp.wallMs == wallMs && stamp.clockMs == clockMs,
+                 "event=\\(event) uptime=\\(uptime): expected (\\(wallMs), \\(clockMs)), got (\\(stamp.wallMs), \\(stamp.clockMs))")
 }
 check(108, 110, 1008000, 208000)
 clock.observeWake(110, wall: 4612, uptime: 112, continuous: 3812)

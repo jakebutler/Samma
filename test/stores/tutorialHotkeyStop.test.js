@@ -150,6 +150,10 @@ test("Stop flushes real worklet tail and waits for audio IPC acknowledgements be
   const ack = deferred();
   const { api, calls } = createElectronAPI();
   const audioIds = [];
+  const audioChunks = [];
+  const frameClockOrigin = 85_000;
+  let frameMs = 0;
+  api.tutorialCaptureClockMs = () => frameClockOrigin + frameMs;
   let session;
   let record;
   api.tutorialSessionStart = async () => {
@@ -158,6 +162,7 @@ test("Stop flushes real worklet tail and waits for audio IPC acknowledgements be
   };
   api.tutorialSessionAudio = async (sessionId, pcm) => {
     audioIds.push(sessionId);
+    audioChunks.push(pcm);
     sessionHelpers.appendSessionAudio(session, pcm);
     await ack.promise;
     return { success: true };
@@ -171,12 +176,16 @@ test("Stop flushes real worklet tail and waits for audio IPC acknowledgements be
   const { store } = await loadStore(t, api);
   const nodes = [];
   globalThis.AudioWorkletNode = class {
-    constructor() {
+    constructor(context) {
+      this.context = context;
       this.port = { onmessage: null };
       let Processor;
       const port = this.port;
       vm.runInNewContext(tutorialPcmWorkletSource, {
-        currentTime: 0,
+        get currentTime() {
+          return context.currentTime;
+        },
+        Date,
         AudioWorkletProcessor: class {
           constructor() {
             this.port = {
@@ -196,17 +205,29 @@ test("Stop flushes real worklet tail and waits for audio IPC acknowledgements be
     }
     disconnect() {}
   };
+  const wallOrigin = Date.now();
+  t.mock.method(Date, "now", () => wallOrigin + frameMs);
   await store.useTutorialRecordingStore.getState().start();
   assert.ok(nodes[0].destination, "worklet remains in the silent rendering graph");
   const oldId = session.id;
   const oldCallback = nodes[0].port.onmessage;
   nodes[0].processor.process([[new Float32Array(4800).fill(0.5)]]);
+  frameMs = 300;
+  nodes[0].context.currentTime = frameMs / 1000;
   nodes[0].processor.process([[new Float32Array(64).fill(-0.5)]]);
   const stopping = store.useTutorialRecordingStore.getState().stopAndGenerate();
   await store.useTutorialRecordingStore.getState().stopAndGenerate();
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(calls.stops, 0, "main Stop waits for audio IPC writes to acknowledge");
   assert.deepEqual(audioIds, [oldId, oldId]);
+  assert.deepEqual(
+    audioChunks.map(({ pcm, ...metadata }) => [pcm.byteLength, metadata]),
+    [
+      [9600, { capturedAtMs: wallOrigin, clockMs: frameClockOrigin }],
+      [128, { capturedAtMs: wallOrigin + 300, clockMs: frameClockOrigin + 300 }],
+    ],
+    "the store sends each block and final tail with main's clock and strips the worklet frame time"
+  );
   ack.resolve();
   await stopping;
   assert.equal(calls.stops, 1);

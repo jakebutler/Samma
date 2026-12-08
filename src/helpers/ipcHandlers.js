@@ -8758,6 +8758,11 @@ class IPCHandlers {
     // mid-session grant is invisible to desktopCapturer until relaunch, so
     // starting now would record a session of blank frames. Refuse with the
     // reason instead of failing silently.
+    // Sandboxed preloads lack Node's hrtime. Sample the same monotonic clock as
+    // screenshot admission while the renderer observes the worklet frame clock.
+    ipcMain.on("tutorial-capture-clock-ms", (event) => {
+      event.returnValue = Number(process.hrtime.bigint() / 1000000n);
+    });
     ipcMain.handle("tutorial-session-start", (_event, { targetBounds } = {}) =>
       this._startTutorialSession(targetBounds ?? null)
     );
