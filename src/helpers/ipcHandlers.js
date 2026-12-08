@@ -321,6 +321,7 @@ const { downsample24kTo16k, pcm16ToWav } = require("../utils/audioUtils");
 const postMigrationDetector = require("./postMigrationDetector");
 const screenContextCapture = require("./screenContextCapture");
 const tutorialAssets = require("./tutorialAssets.js");
+const tutorialCaptureClock = require("./tutorialCaptureClock");
 const tutorialSession = require("./tutorialSession.js");
 const { ClickListenerManager } = require("./clickListenerManager.js");
 const { captureTutorialScreenshot } = require("./tutorialScreenCapture.js");
@@ -8761,7 +8762,7 @@ class IPCHandlers {
     // Sandboxed preloads lack Node's hrtime. Sample the same monotonic clock as
     // screenshot admission while the renderer observes the worklet frame clock.
     ipcMain.on("tutorial-capture-clock-ms", (event) => {
-      event.returnValue = Number(process.hrtime.bigint() / 1000000n);
+      event.returnValue = tutorialCaptureClock.nowMs();
     });
     ipcMain.handle("tutorial-session-start", (_event, { targetBounds } = {}) =>
       this._startTutorialSession(targetBounds ?? null)

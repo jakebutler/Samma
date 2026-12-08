@@ -205,10 +205,45 @@ test("a sandboxed preload reads the same monotonic clock as main capture", () =>
       };
     },
   });
-  const before = Number(process.hrtime.bigint() / 1000000n);
+  const clock = require("../../src/helpers/tutorialCaptureClock");
+  const before = clock.nowMs();
   const stamp = api.tutorialCaptureClockMs();
-  const after = Number(process.hrtime.bigint() / 1000000n);
+  const after = clock.nowMs();
   assert.ok(Number.isSafeInteger(stamp) && before <= stamp && stamp <= after);
+});
+
+test("Linux capture IPC and screenshot admission count suspend time", async (t) => {
+  const tutorial = require("../../src/helpers/tutorialSession");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-linux-clock-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const platform = Object.getOwnPropertyDescriptor(process, "platform");
+  Object.defineProperty(process, "platform", { value: "linux" });
+  t.after(() => Object.defineProperty(process, "platform", platform));
+  let uptime = 12.34;
+  t.mock.method(os, "uptime", () => uptime);
+  t.mock.method(process.hrtime, "bigint", () => 12340000000n);
+  const sample = () => {
+    const event = {};
+    eventHandlers.get("tutorial-capture-clock-ms")(event);
+    return event.returnValue;
+  };
+  const session = tutorial.startTutorialSession({ audioPath: path.join(dir, "narration.wav") });
+  const start = sample();
+  uptime += 60; // The machine slept for a minute. CLOCK_MONOTONIC stood still.
+  const wake = sample();
+  tutorial.appendSessionAudio(session, {
+    pcm: Buffer.alloc(3200),
+    capturedAtMs: Date.now(),
+    clockMs: wake,
+  });
+  uptime += 0.05;
+  await tutorial.captureSessionScreenshot(session, { source: "manual" }, async () => ({}));
+  const { events } = await tutorial.finishSession(session);
+  assert.equal(wake - start, 60_000);
+  assert.deepEqual(
+    events.map(({ clockMs, t }) => [clockMs, t]),
+    [[wake + 50, 50]]
+  );
 });
 
 const getScope = () => handlers.get("get-active-account-scope")();
