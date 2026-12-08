@@ -41,7 +41,9 @@ async function captureTutorialScreenshot({ filePath, targetBounds = null, checkD
 
     // DRM-blocked windows come through as near-uniform frames; flag them here
     // so the generator can warn instead of the model guessing at black art.
-    const nearUniform = isNearUniformLuminance(luminanceSamples(source.thumbnail.toBitmap()));
+    const { width, height } = source.thumbnail.getSize(1);
+    const data = source.thumbnail.toBitmap({ scaleFactor: 1 });
+    const nearUniform = isNearUniformLuminance(luminanceSamples({ data, width, height }));
 
     checkDestination?.();
     fs.writeFileSync(filePath, source.thumbnail.toPNG(), { mode: 0o600, flag: "wx" });

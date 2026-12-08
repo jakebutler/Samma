@@ -10,12 +10,9 @@ const {
   finishSession,
 } = require("../../src/helpers/tutorialSession");
 
-test("a stalled screen read releases Stop and its late reply cannot write a PNG", async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-stalled-shot-"));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const read = Promise.withResolvers();
+function loadCapture(t, getSources) {
   const electron = {
-    desktopCapturer: { getSources: () => read.promise },
+    desktopCapturer: { getSources },
     screen: {
       getCursorScreenPoint: () => ({ x: 0, y: 0 }),
       getDisplayNearestPoint: () => ({ id: 1, size: { width: 2, height: 2 } }),
@@ -28,7 +25,32 @@ test("a stalled screen read releases Stop and its late reply cannot write a PNG"
     if (name === "./debugLogger") return { warn() {} };
     return load.call(this, name, ...args);
   });
-  const { captureTutorialScreenshot } = require("../../src/helpers/tutorialScreenCapture");
+  const modulePath = require.resolve("../../src/helpers/tutorialScreenCapture");
+  delete require.cache[modulePath];
+  return require(modulePath).captureTutorialScreenshot;
+}
+
+test("only a near-uniform Electron bitmap flags the captured screenshot as potentially blank", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-bitmap-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const data = Buffer.alloc(16);
+  const thumbnail = {
+    getSize: () => ({ width: 2, height: 2 }),
+    toBitmap: () => data,
+    toPNG: () => Buffer.from("sample PNG"),
+    isEmpty: () => false,
+  };
+  const capture = loadCapture(t, async () => [{ display_id: "1", thumbnail }]);
+  assert.equal((await capture({ filePath: path.join(dir, "blank.png") })).nearUniform, true);
+  data.fill(255, 0, 4);
+  assert.equal((await capture({ filePath: path.join(dir, "content.png") })).nearUniform, false);
+});
+
+test("a stalled screen read releases Stop and its late reply cannot write a PNG", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-stalled-shot-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const read = Promise.withResolvers();
+  const captureTutorialScreenshot = loadCapture(t, () => read.promise);
   const session = startTutorialSession({ audioPath: path.join(dir, "narration.wav") });
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const shot = captureSessionScreenshot(session, { source: "manual" }, captureTutorialScreenshot);
@@ -45,6 +67,7 @@ test("a stalled screen read releases Stop and its late reply cannot write a PNG"
       display_id: "1",
       get thumbnail() {
         readThumbnail = true;
+        throw Error("late screen read");
       },
     },
   ]);
