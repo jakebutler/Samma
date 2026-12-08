@@ -320,18 +320,11 @@ const {
 const { downsample24kTo16k, pcm16ToWav } = require("../utils/audioUtils");
 const postMigrationDetector = require("./postMigrationDetector");
 const screenContextCapture = require("./screenContextCapture");
-const tutorialAssets = require("./tutorialAssets.js");
-const tutorialSession = require("./tutorialSession.js");
+const { TutorialDrafts } = require("./tutorialDrafts");
+const { TutorialRecorder } = require("./tutorialRecorder");
+const { registerTutorialIpc } = require("./tutorialIpc");
 const { ClickListenerManager } = require("./clickListenerManager.js");
 const { captureTutorialScreenshot } = require("./tutorialScreenCapture.js");
-const markdownMirror = require("./markdownMirror.js");
-const { alignScreenshotsToSegments } = require("./tutorialAlignment.js");
-const {
-  buildTutorialMaterial,
-  TUTORIAL_TEMPLATE_CONTEXT,
-  TUTORIAL_SECTIONS,
-} = require("./tutorialPrompt.js");
-const { compileTemplatePrompt } = require("./templatePrompts.js");
 const { classifyToneAppCategory } = require("./toneAppCategories");
 const {
   DEFAULT_EXPECTED_SPEAKER_COUNT,
@@ -1130,263 +1123,6 @@ class IPCHandlers {
     }
   }
 
-  // ── Tutorial session methods (build spec Pillar 2) ──
-  // The IPC handlers and the hotkey slots both run these; they own the single
-  // live session and the click listener, so an IPC-driven and a hotkey-driven
-  // session behave identically.
-
-  _startTutorialSession(targetBounds) {
-    const access = screenContextCapture.getAccessResult();
-    if (!access.granted) return { success: false, reason: "screen_recording" };
-    if (access.needsRelaunch) return { success: false, reason: "needs_relaunch" };
-    if (this._tutorialSession) return { success: false, reason: "active" };
-
-    const id = crypto.randomUUID();
-    const sessionDir = path.join(app.getPath("userData"), "tutorial-sessions", id);
-    let session;
-    let created = false;
-    try {
-      fs.mkdirSync(path.dirname(sessionDir), { recursive: true, mode: 0o700 });
-      fs.mkdirSync(sessionDir, { mode: 0o700 });
-      created = true;
-      session = tutorialSession.startTutorialSession({
-        id,
-        audioPath: path.join(sessionDir, "narration.wav"),
-      });
-    } catch {
-      if (created) fs.rmSync(sessionDir, { recursive: true, force: true });
-      return { success: false, reason: "start_failed" };
-    }
-    const live = { session, dir: sessionDir, targetBounds };
-    this._tutorialSession = live;
-    return { success: true, id, startedAt: session.startedAt };
-  }
-
-  _beginTutorialCapture(sessionId) {
-    const live = this._tutorialSession;
-    if (!live || live.session.id !== sessionId || live.captureReady) {
-      return { success: false, reason: "inactive" };
-    }
-    const { session } = live;
-    // The microphone graph is ready. Exclude permission dialogs and setup
-    // from the time base used to align screenshots with narration samples.
-    session.startedAt = Date.now();
-    live.captureReady = true;
-    (this._clickListenerManager ??= new ClickListenerManager()).start({
-      capture: (at) => this._captureTutorialShot("click", session.id, at),
-      // The spec's Accessibility edge case: fall back to manual-hotkey-only
-      // and say so in the UI rather than failing silently.
-      onFallback: (reason) => {
-        if (this._tutorialSession !== live || session.state !== "recording") return;
-        live.clickFallback = reason;
-        broadcastToWindows("tutorial-click-fallback", { sessionId: session.id, reason });
-      },
-    });
-    return {
-      success: true,
-      id: session.id,
-      startedAt: session.startedAt,
-      clickFallback: live.clickFallback ?? null,
-    };
-  }
-
-  _endTutorialCapture(sessionId) {
-    const live = this._tutorialSession;
-    if (!live || live.session.id !== sessionId) return { success: false, reason: "inactive" };
-    live.captureEndedAt ??= Date.now();
-    this._clickListenerManager?.stop();
-    return { success: true };
-  }
-
-  async _captureTutorialShot(source, sessionId, at = Date.now()) {
-    const live = this._tutorialSession;
-    if (!live?.captureReady || live.session.id !== sessionId || live.captureEndedAt != null) {
-      return { success: false, reason: "inactive" };
-    }
-    const result = await tutorialSession.captureSessionScreenshot(
-      live.session,
-      { source, at, targetBounds: live.targetBounds },
-      captureTutorialScreenshot
-    );
-    if (result.reason === "capture_failed" && this._tutorialSession === live) {
-      broadcastToWindows("tutorial-capture-failed", { sessionId, reason: "capture_failed" });
-    }
-    return result;
-  }
-
-  _appendTutorialAudio(sessionId, pcmChunk) {
-    const live = this._tutorialSession;
-    if (!live || live.session.id !== sessionId) return { success: false, reason: "inactive" };
-    try {
-      tutorialSession.appendSessionAudio(live.session, pcmChunk);
-      return { success: true };
-    } catch (error) {
-      debugLogger.error("Tutorial audio append failed", error, "tutorial");
-      return { success: false, error: error.message };
-    }
-  }
-
-  _stopTutorialSession(sessionId) {
-    if (this._lastTutorialStop && this._lastTutorialStop.id === sessionId) {
-      return this._lastTutorialStop.promise;
-    }
-    const live = this._tutorialSession;
-    if (!live || live.session.id !== sessionId) {
-      return Promise.resolve({ success: false, reason: "inactive" });
-    }
-    this._endTutorialCapture(sessionId);
-    const promise = tutorialSession.finishSession(live.session, live.captureEndedAt).then(
-      (record) => {
-        if (this._tutorialSession === live) this._tutorialSession = null;
-        return {
-          success: true,
-          record: { ...record, clickFallback: live.clickFallback ?? null },
-          clickFallback: live.clickFallback ?? null,
-        };
-      },
-      (error) => {
-        this._lastTutorialStop = null;
-        debugLogger.error("Tutorial session stop failed", error, "tutorial");
-        return { success: false, error: "stop_failed" };
-      }
-    );
-    this._lastTutorialStop = { id: sessionId, promise };
-    return promise;
-  }
-
-  async _abortTutorialSessionStart(sessionId) {
-    const live = this._tutorialSession;
-    if (!live || live.session.id !== sessionId) return { success: false, reason: "inactive" };
-    if (live.session.state !== "recording") return { success: false, reason: "inactive" };
-    if (live.session.writer.dataBytes !== 0) {
-      return { success: false, reason: "audio_acquired" };
-    }
-    this._clickListenerManager?.stop();
-    try {
-      await tutorialSession.abortSessionStart(live.session);
-      fs.rmSync(live.dir, { recursive: true, force: true });
-      return { success: true };
-    } catch (error) {
-      debugLogger.error("Tutorial startup abort failed", error, "tutorial");
-      return { success: false, error: "start_failed" };
-    } finally {
-      if (this._tutorialSession === live) this._tutorialSession = null;
-    }
-  }
-
-  // Batch post-processing: transcribe the narration locally with segment
-  // timing, align the captured screenshots, assemble the tutorial Markdown,
-  // and save it as a note typed "tutorial" (the mirror places it under
-  // tutorials/, and the screenshot files move into <title>-assets/ beside
-  // it). Local-only by default; cloud rewrite rides the note view's
-  // existing enhancement action afterwards.
-  async _generateTutorial({ record, title, modelId, language, whisperModel } = {}) {
-    try {
-      if (!record?.audioPath || !Array.isArray(record.events)) {
-        return { success: false, error: "invalid_session" };
-      }
-      const audioBuffer = fs.readFileSync(record.audioPath);
-      // Segment timing is the whole point here (build-order step 2): the
-      // alignment rules consume it, so this call always asks for segments.
-      const transcription = await this.whisperManager.transcribeLocalWhisper(audioBuffer, {
-        model: whisperModel,
-        language,
-        withSegments: true,
-        ...this._resolveWhisperVadOptions("noteRecording"),
-      });
-      if (!transcription.success) {
-        return { success: false, error: "transcription_failed", message: transcription.message };
-      }
-
-      const noteTitle = String(title || "").trim() || "Tutorial";
-      const segments = (transcription.segments ?? []).map((segment) => ({
-        ...segment,
-        text: segment.text.trim(),
-      }));
-      const aligned = alignScreenshotsToSegments(
-        segments,
-        tutorialSession.collapsedEvents(record.events)
-      );
-
-      // Move the staged screenshots into their final home and rewrite each
-      // event to the relative ref the Markdown will carry.
-      const mirrorBase = markdownMirror.getBasePath();
-      const assetsDir = path.join(
-        mirrorBase,
-        tutorialAssets.TUTORIALS_ROOT,
-        tutorialAssets.assetsDirName(noteTitle)
-      );
-      const withRefs = (screenshot) => {
-        const fileName = path.basename(screenshot.screenshotPath);
-        fs.mkdirSync(assetsDir, { recursive: true });
-        fs.renameSync(screenshot.screenshotPath, path.join(assetsDir, fileName));
-        return {
-          ...screenshot,
-          ref: tutorialAssets.relativeAssetRef(noteTitle, fileName),
-        };
-      };
-      const steps = aligned.steps.map((step) => ({
-        ...step,
-        screenshots: step.screenshots.map(withRefs),
-      }));
-      const unattached = aligned.unattached.map(withRefs);
-
-      const material = buildTutorialMaterial({ steps, unattached });
-      let content = material;
-
-      // The local LLM rewrite (Pillar 2): without a model the aligned
-      // material itself is the tutorial — the transcript with screenshots
-      // in place.
-      if (modelId) {
-        const localReasoningBridge = require("../services/localReasoningBridge").default;
-        const systemPrompt = compileTemplatePrompt(
-          {
-            prompt: TUTORIAL_TEMPLATE_CONTEXT,
-            sections: TUTORIAL_SECTIONS,
-            translation_key: "tutorial",
-          },
-          { hasPlainTranscript: true }
-        );
-        content = await localReasoningBridge.processText(material, modelId, {
-          systemPrompt,
-          temperature: 0.3,
-          requireCompleteOutput: true,
-        });
-      }
-
-      const durationMs = record.endedAt - record.startedAt;
-      const result = this.databaseManager.saveNote(
-        noteTitle,
-        content,
-        "tutorial",
-        null,
-        durationMs,
-        null,
-        null,
-        transcription.text
-      );
-      if (!result?.success) {
-        return { success: false, error: "save_failed" };
-      }
-      setImmediate(() => {
-        broadcastToWindows("note-added", result.note);
-        this._asyncMirrorWrite(result.note);
-      });
-      // The staged session directory held only the audio and screenshots,
-      // both now moved or mirrored — remove it.
-      fs.rmSync(path.dirname(record.audioPath), { recursive: true, force: true });
-      return {
-        success: true,
-        noteId: result.note.id,
-        stepCount: steps.length,
-        unattachedCount: unattached.length,
-      };
-    } catch (error) {
-      debugLogger.error("Tutorial generation failed", error, "tutorial");
-      return { success: false, error: error.message };
-    }
-  }
-
   _initLocalModelPolicy(localLlmManager) {
     this._authTokenHeld = Boolean(tokenStore.get());
     const { createLocalModelPolicyGate } = require("./localModelPolicyGate");
@@ -1510,6 +1246,7 @@ class IPCHandlers {
       const scopeChanged = this.databaseManager.activeAccountId !== null;
       this._noteFilesSync?.flushSync();
       this.databaseManager.setActiveAccountId(null);
+      if (scopeChanged) this.tutorialRecorder?.scopeChanged();
       this.databaseManager.ensureAccountDefaultFolders();
       this._flushAccountRepairMirrors();
       if (scopeChanged) this._noteFilesSync?.accountChanged();
@@ -4310,6 +4047,9 @@ class IPCHandlers {
         accountScopeBinding.persist(accountId, state.token);
         scopedAccountByGeneration.set(state.generation, accountId);
       } else accountScopeBinding.clear();
+      this._tutorialScope = { generation: state.generation, accountId };
+      if (accountChanged) this.tutorialRecorder?.scopeChanged();
+      else void this.tutorialDrafts?.recover();
       // After the scope moved: the verdict this fetches is stamped with the
       // account and cached under the binding, so neither may still be the old one.
       if (scopeChanged) {
@@ -8746,53 +8486,41 @@ class IPCHandlers {
       return screenContextCapture.getAccessResult();
     });
 
-    // ── Tutorial sessions (build spec Pillar 2) ──
-    // One session at a time. The raw session always lands first: narration
-    // audio writes through to disk as it records, screenshots write through
-    // at capture, so a crash never loses captures. Generation is a separate
-    // batch step after stop. The hotkey slots below reuse the same methods
-    // these handlers wrap, so a hotkey-driven session and an IPC-driven one
-    // behave identically.
+    this.tutorialDrafts = new TutorialDrafts({
+      root: path.join(app.getPath("userData"), "tutorial-sessions"),
+      getOwner: () => {
+        const owner = this.databaseManager.activeAccountId;
+        const { token, generation } = tokenStore.getState();
+        if (!token) return owner === null ? null : undefined;
+        // Boot may restore a validated account. A new bearer must establish its
+        // own binding before it can read guest or previous-account recordings.
+        if (this._tutorialScope?.generation !== generation) {
+          const accountId = accountScopeBinding.resolveBootAccountScope({
+            token,
+            binding: accountScopeBinding.read(),
+          });
+          this._tutorialScope = { generation, accountId: accountId ?? undefined };
+        }
+        return this._tutorialScope.accountId === owner ? owner : undefined;
+      },
+      showDirectory: (dir) => shell.openPath(dir),
+      changed: () => broadcastToWindows("tutorial-drafts-changed"),
+      diagnose: (id, code) => debugLogger.warn("Tutorial draft storage", { id, code }, "tutorial"),
+    });
+    const drafts = this.tutorialDrafts;
+    const recorder = (this.tutorialRecorder = new TutorialRecorder({
+      drafts,
+      getCaptureOwner: () => this.databaseManager.activeAccountId,
+      access: () => screenContextCapture.getAccessResult(),
+      listener: new ClickListenerManager(),
+      capture: captureTutorialScreenshot,
+      notify: broadcastToWindows,
+    }));
+    drafts.recover();
+    registerTutorialIpc(ipcMain, recorder, drafts);
 
-    // The pre-session permission gate is the Phase 3 acceptance item: a
-    // mid-session grant is invisible to desktopCapturer until relaunch, so
-    // starting now would record a session of blank frames. Refuse with the
-    // reason instead of failing silently.
-    ipcMain.handle("tutorial-session-start", (_event, { targetBounds } = {}) =>
-      this._startTutorialSession(targetBounds ?? null)
-    );
-
-    ipcMain.handle("tutorial-capture-begin", (_event, { sessionId }) =>
-      this._beginTutorialCapture(sessionId)
-    );
-    ipcMain.handle("tutorial-capture-end", (_event, { sessionId }) =>
-      this._endTutorialCapture(sessionId)
-    );
-    ipcMain.handle("tutorial-session-audio", (_event, { sessionId, pcmChunk } = {}) =>
-      this._appendTutorialAudio(sessionId, pcmChunk)
-    );
-
-    ipcMain.handle("tutorial-session-capture", (_event, { sessionId, source } = {}) =>
-      this._captureTutorialShot(source === "manual" ? "manual" : "click", sessionId)
-    );
-
-    ipcMain.handle("tutorial-session-stop", (_event, { sessionId } = {}) =>
-      this._stopTutorialSession(sessionId)
-    );
-    ipcMain.handle("tutorial-session-abort-start", (_event, { sessionId } = {}) =>
-      this._abortTutorialSessionStart(sessionId)
-    );
-
-    // Tutorial hotkeys (build spec Pillar 2; the ⌥⌘S manual-capture default is
-    // the spec's suggestion). The toggle chord must reach the renderer when a
-    // session is not yet active — starting needs the renderer's mic capture —
-    // and it must reach the renderer when one IS active too: only the
-    // renderer's store advances the pill's status machine and only it holds
-    // the session's settings (model, language, whisper model), so a stop
-    // owned by main would stick the pill in "recording" and generate without
-    // the user's settings. The toggle always broadcasts; capture runs in main.
-    // Settings-surface integration for remapping comes with the tutorial
-    // settings UI; these are the spec's working defaults.
+    // Toggle goes to the renderer that holds the mic; manual screenshots
+    // enter the same main-owned admission clock and allocator as clicks.
     setImmediate(() => {
       const hotkeyManager = this.windowManager?.hotkeyManager;
       if (!hotkeyManager) {
@@ -8804,22 +8532,12 @@ class IPCHandlers {
         return;
       }
       hotkeyManager.registerSlot("tutorialCapture", "Alt+Command+S", () => {
-        void this._captureTutorialShot("manual", this._tutorialSession?.session.id);
+        void recorder.shot(recorder.live?.session.id, "manual");
       });
       hotkeyManager.registerSlot("tutorial", "Alt+Command+T", () => {
         broadcastToWindows("tutorial-toggle-requested", {});
       });
     });
-
-    // Batch post-processing: transcribe the narration locally with segment
-    // timing, align the captured screenshots, assemble the tutorial Markdown,
-    // and save it as a note typed "tutorial" (the mirror places it under
-    // tutorials/, and the screenshot files move into <title>-assets/ beside
-    // it). Local-only by default; cloud rewrite rides the note view's
-    // existing enhancement action afterwards.
-    ipcMain.handle("tutorial-session-generate", (_event, request = {}) =>
-      this._generateTutorial(request)
-    );
 
     // Preserve the renderer setting while app-wide content protection is
     // temporarily disabled for screen recording.

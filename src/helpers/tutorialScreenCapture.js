@@ -1,5 +1,4 @@
 const fs = require("node:fs");
-const path = require("node:path");
 const { screen, desktopCapturer } = require("electron");
 const debugLogger = require("./debugLogger");
 const { getAccessStatus } = require("./screenContextCapture");
@@ -17,7 +16,7 @@ const { luminanceSamples, isNearUniformLuminance } = require("./tutorialScreensh
  * @returns {Promise<{ filePath: string, nearUniform: boolean } | null>} null on any
  *   failure — a failed screenshot must never end the session.
  */
-async function captureTutorialScreenshot({ filePath, targetBounds = null }) {
+async function captureTutorialScreenshot({ filePath, targetBounds = null, checkDestination }) {
   if (getAccessStatus() !== "granted") return null;
 
   try {
@@ -35,12 +34,12 @@ async function captureTutorialScreenshot({ filePath, targetBounds = null }) {
     // so the generator can warn instead of the model guessing at black art.
     const nearUniform = isNearUniformLuminance(luminanceSamples(source.thumbnail.toBitmap()));
 
-    fs.mkdirSync(path.dirname(filePath), { recursive: true });
-    fs.writeFileSync(filePath, source.thumbnail.toPNG(), { mode: 0o600 });
+    checkDestination?.();
+    fs.writeFileSync(filePath, source.thumbnail.toPNG(), { mode: 0o600, flag: "wx" });
 
     return { filePath, nearUniform };
-  } catch (error) {
-    debugLogger.warn("Tutorial screenshot capture failed", { error: error.message }, "tutorial");
+  } catch {
+    debugLogger.warn("Tutorial screenshot capture failed", {}, "tutorial");
     return null;
   }
 }

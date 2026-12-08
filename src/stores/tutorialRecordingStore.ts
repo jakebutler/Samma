@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import {
   getSettings,
-  selectIsCloudNoteFormattingMode,
   selectPolicyEffectiveSettings,
   selectResolvedNoteFormatting,
 } from "./settingsStore";
@@ -9,18 +8,16 @@ import { usePolicyStore } from "./policyStore";
 import logger from "../utils/logger";
 import { tutorialPcmWorkletSource } from "../utils/tutorialPcmWorklet";
 
-// Tutorial sessions (build spec Pillar 2). The renderer's job is narrow: run
-// the pre-session screen-recording gate, capture the narration mic as 16 kHz
-// PCM16 chunks and forward them to main (main owns the WAV, the session
-// clock, the click tap, and generation), and own stop+generate — from the
-// pill and from the tutorial hotkey alike, so the status machine and the
-// generation settings always live in one place.
+import type { TutorialSettings } from "../types/electron";
 
-type TutorialStatus = "idle" | "starting" | "recording" | "stopping" | "saveFailed" | "generating";
+type TutorialStatus = "idle" | "starting" | "recording" | "stopping" | "saveFailed";
 
 interface TutorialRecordingState {
   status: TutorialStatus;
   sessionId: string | null;
+  savedDraftId: string | null;
+  ownsCapture: boolean;
+  abandon: (confirmedSessionId: string) => Promise<void>;
   startedAt: number | null;
   // Why click capture is not available this session ("accessibility",
   // "unavailable") — the spec's say-so fallback, surfaced in the UI.
@@ -50,6 +47,41 @@ interface MicCapture {
 let workletUrl: string | null = null;
 let micCapture: MicCapture | null = null;
 let cleanupListenersBound = false;
+let stopSettings: TutorialSettings | null = null;
+let scopeVersion = 0;
+let quitFlushId: string | null = null;
+let refreshVersion = 0;
+let localStopId: string | null = null;
+let knownAccount: string | null | undefined;
+const idle = {
+  status: "idle" as const,
+  sessionId: null,
+  startedAt: null,
+  ownsCapture: false,
+  clickFallback: null,
+};
+
+async function refreshRecorder(): Promise<void> {
+  const version = ++refreshVersion;
+  const result = await window.electronAPI.tutorialSessionStatus?.().catch(() => null);
+  if (!result?.success || version !== refreshVersion) return;
+  const state = useTutorialRecordingStore.getState();
+  if (localStopId) return;
+  if (result.state === "idle") {
+    if (state.status === "starting" && !state.sessionId) return;
+    if (micCapture) teardownMicCapture(micCapture);
+    useTutorialRecordingStore.setState(idle);
+    return;
+  }
+  useTutorialRecordingStore.setState({
+    status: result.state === "aborting" ? "stopping" : result.state,
+    sessionId: result.sessionId,
+    startedAt: result.startedAt,
+    clickFallback: result.clickFallback,
+    ownsCapture: result.ownsCapture,
+    ...(result.canRetrySave && { error: "stop_failed" }),
+  });
+}
 
 function teardownMicCapture(capture: MicCapture): void {
   if (micCapture === capture) micCapture = null;
@@ -78,10 +110,43 @@ async function flushMicCapture(capture: MicCapture): Promise<void> {
   teardownMicCapture(capture);
 }
 
-function bindCaptureNotices(): void {
+export function bindTutorialRecorder(): void {
   if (cleanupListenersBound) return;
   cleanupListenersBound = true;
   const api = window.electronAPI;
+  api.onTutorialDraftsChanged?.(() => void refreshRecorder());
+  api.onTutorialFlushRequested?.(({ sessionId }) => {
+    const state = useTutorialRecordingStore.getState();
+    if (state.sessionId !== sessionId) return;
+    if (state.status === "starting") quitFlushId = sessionId;
+    else void state.stopAndGenerate();
+  });
+  api.onDatabaseAccountScopeChanged?.(({ accountId }) => {
+    if (knownAccount === accountId) return;
+    knownAccount = accountId;
+    scopeVersion++;
+    localStopId = null;
+    quitFlushId = null;
+    refreshVersion++;
+    stopSettings = null;
+    if (micCapture) teardownMicCapture(micCapture);
+    useTutorialRecordingStore.setState({
+      ...idle,
+      savedDraftId: null,
+      error: null,
+      captureCount: 0,
+      narrationIncomplete: false,
+      screenshotsIncomplete: false,
+    });
+    void refreshRecorder();
+  });
+  void api
+    .getDatabaseAccountScope?.()
+    .then((scope) => {
+      if (knownAccount === undefined) knownAccount = scope.accountId;
+    })
+    .catch(() => {});
+  void refreshRecorder();
   api.onTutorialClickFallback?.((payload) => {
     const state = useTutorialRecordingStore.getState();
     if (state.sessionId === payload.sessionId) {
@@ -95,30 +160,23 @@ function bindCaptureNotices(): void {
   });
 }
 
-function resolveTutorialSettings(): {
-  modelId: string | null;
-  language?: string;
-  whisperModel?: string;
-} {
+function resolveTutorialSettings(): TutorialSettings {
   const settings = getSettings();
   const effective = selectPolicyEffectiveSettings(settings, usePolicyStore.getState());
-  const cloudMode = selectIsCloudNoteFormattingMode(effective);
-  const modelId = cloudMode ? null : selectResolvedNoteFormatting(effective).model;
+  const writer = selectResolvedNoteFormatting(effective);
   return {
-    modelId: modelId || null,
+    writerModel: writer.mode === "local" ? writer.model || null : null,
     language:
       settings.preferredLanguage && settings.preferredLanguage !== "auto"
         ? settings.preferredLanguage
-        : undefined,
-    whisperModel: settings.whisperModel || undefined,
+        : null,
+    whisperModel: effective.whisperModel || null,
   };
 }
 
 export const useTutorialRecordingStore = create<TutorialRecordingState>((set, get) => ({
-  status: "idle",
-  sessionId: null,
-  startedAt: null,
-  clickFallback: null,
+  ...idle,
+  savedDraftId: null,
   captureCount: 0,
   narrationIncomplete: false,
   screenshotsIncomplete: false,
@@ -126,9 +184,14 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
 
   start: async () => {
     if (get().status !== "idle") return false;
+    bindTutorialRecorder();
+    const version = scopeVersion;
+    refreshVersion++;
+    stopSettings = null;
     set({
       status: "starting",
       error: null,
+      savedDraftId: null,
       narrationIncomplete: false,
       screenshotsIncomplete: false,
     });
@@ -150,18 +213,22 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
       return false;
     }
 
-    bindCaptureNotices();
-    const startResult = await api.tutorialSessionStart?.().catch(() => undefined);
+    if (version !== scopeVersion) return false;
+    const startResult = await api
+      .tutorialSessionStart?.(resolveTutorialSettings())
+      .catch(() => undefined);
+    if (version !== scopeVersion) return false;
     if (!startResult) {
       set({ status: "idle", error: "start_failed" });
       return false;
     }
-    if (!startResult.success) {
-      set({ status: "idle", error: startResult.reason });
+    if (startResult.success === false) {
+      set({ status: "idle", error: startResult.code === "busy" ? "active" : startResult.code });
       return false;
     }
 
     set({
+      ownsCapture: true,
       sessionId: startResult.id,
       startedAt: startResult.startedAt,
       clickFallback: startResult.clickFallback ?? null,
@@ -169,6 +236,10 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
     let capture: MicCapture | null = null;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (version !== scopeVersion) {
+        stream.getTracks().forEach((track) => track.stop());
+        return false;
+      }
       capture = {
         sessionId: startResult.id,
         stream,
@@ -218,7 +289,8 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
       silentGain.connect(context.destination);
       const source = context.createMediaStreamSource(stream);
       const ready = await api.tutorialCaptureBegin(startResult.id);
-      if (!ready.success) throw new Error("Tutorial capture unavailable");
+      if (version !== scopeVersion || !ready.success)
+        throw new Error("Tutorial capture unavailable");
       source.connect(node);
 
       set({
@@ -228,10 +300,15 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
         clickFallback: ready.clickFallback ?? get().clickFallback,
         captureCount: 0,
       });
+      if (quitFlushId === startResult.id) {
+        quitFlushId = null;
+        await get().stopAndGenerate();
+      }
       return true;
-    } catch (error) {
-      logger.error("Tutorial mic capture failed", { error: (error as Error).message }, "tutorial");
+    } catch {
+      logger.error("Tutorial mic capture failed", { code: "mic_unavailable" }, "tutorial");
       if (capture) teardownMicCapture(capture);
+      if (version !== scopeVersion) return false;
       await api.tutorialSessionAbortStart?.(startResult.id).catch(() => undefined);
       set({ status: "idle", sessionId: null, startedAt: null, error: "mic_unavailable" });
       return false;
@@ -253,7 +330,11 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
   stopAndGenerate: async () => {
     if (get().status !== "recording" && get().status !== "saveFailed") return;
     const sessionId = get().sessionId;
+    if (!sessionId || (get().status === "recording" && !get().ownsCapture)) return;
+    const version = scopeVersion;
     const capture = micCapture;
+    localStopId = sessionId;
+    stopSettings ??= resolveTutorialSettings();
     set({ status: "stopping", error: get().error === "stop_failed" ? null : get().error });
     if (capture?.sessionId === sessionId) {
       await Promise.all([
@@ -264,44 +345,38 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
     }
 
     const stopResult = await window.electronAPI
-      .tutorialSessionStop?.(sessionId)
+      .tutorialSessionStop?.(sessionId, stopSettings)
       .catch(() => undefined);
+    if (version !== scopeVersion) return;
+    localStopId = null;
+    refreshVersion++;
     if (!stopResult?.success) {
       set({ status: "saveFailed", error: "stop_failed" });
       return;
     }
 
-    set({ status: "generating", clickFallback: stopResult.clickFallback ?? null });
-    const generateResult = await window.electronAPI.tutorialSessionGenerate?.({
-      record: stopResult.record,
-      ...resolveTutorialSettings(),
-    });
-    if (!generateResult) {
-      set({ status: "idle", sessionId: null, startedAt: null, error: "generation_failed" });
-      return;
-    }
-    if (!generateResult.success) {
-      logger.error(
-        "Tutorial generation failed",
-        { error: generateResult.error, message: generateResult.message },
-        "tutorial"
-      );
-      set({
-        status: "idle",
-        sessionId: null,
-        startedAt: null,
-        error: generateResult.error ?? "generation_failed",
-      });
-      return;
-    }
-    set({ status: "idle", sessionId: null, startedAt: null });
+    stopSettings = null;
+    set({ ...idle, savedDraftId: stopResult.draftId });
   },
 
-  // The tutorial hotkey always reaches the renderer (both start and stop run
-  // through the pill's own paths): the mic lives here, the pill's status
-  // machine only advances from this store's actions, and only this store
-  // holds the session's generation settings — a stop owned by main would
-  // stick the pill in "recording" and generate without the user's settings.
+  abandon: async (confirmedSessionId) => {
+    if (get().status !== "saveFailed" || get().sessionId !== confirmedSessionId) return;
+    localStopId = confirmedSessionId;
+    set({ status: "stopping" });
+    const result = await window.electronAPI
+      .tutorialSessionAbandon({ sessionId: confirmedSessionId })
+      .catch(() => null);
+    if (get().sessionId !== confirmedSessionId) return;
+    localStopId = null;
+    refreshVersion++;
+    if (!result?.success) {
+      set({ status: "saveFailed", error: "discard_failed" });
+      return;
+    }
+    stopSettings = null;
+    set({ ...idle, error: null, savedDraftId: null });
+  },
+
   handleToggleRequested: async () => {
     if (get().status === "idle") {
       await get().start();
@@ -316,6 +391,7 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
     set({
       error: null,
       clickFallback: null,
+      savedDraftId: null,
       narrationIncomplete: false,
       screenshotsIncomplete: false,
     }),

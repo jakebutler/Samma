@@ -1,7 +1,12 @@
+import { useEffect, useState } from "react";
+import { TutorialDiscardDialog } from "./TutorialDiscardDialog";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Loader2, Square, X } from "../icons";
-import { useTutorialRecordingStore } from "../../stores/tutorialRecordingStore";
+import {
+  bindTutorialRecorder,
+  useTutorialRecordingStore,
+} from "../../stores/tutorialRecordingStore";
 import { cn } from "../lib/utils";
 import { isControlPanelWindow } from "../../utils/windowContext";
 
@@ -42,8 +47,18 @@ export default function TutorialRecordingPill() {
   const stopAndGenerate = useTutorialRecordingStore((s) => s.stopAndGenerate);
   const dismissNotices = useTutorialRecordingStore((s) => s.dismissNotices);
 
+  const ownsCapture = useTutorialRecordingStore((s) => s.ownsCapture);
+  const savedDraftId = useTutorialRecordingStore((s) => s.savedDraftId);
+  const sessionId = useTutorialRecordingStore((s) => s.sessionId);
+  const abandon = useTutorialRecordingStore((s) => s.abandon);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  useEffect(() => {
+    if (isControlPanelWindow()) bindTutorialRecorder();
+  }, []);
   const isIdle = status === "idle";
-  const hasNotice = Boolean(error || clickFallback || narrationIncomplete || screenshotsIncomplete);
+  const hasNotice = Boolean(
+    error || clickFallback || savedDraftId || narrationIncomplete || screenshotsIncomplete
+  );
   if (isIdle && !hasNotice) return null;
   if (!isControlPanelWindow()) return null;
 
@@ -94,11 +109,27 @@ export default function TutorialRecordingPill() {
               {t(STATUS_KEY[status] ?? STATUS_KEY.recording)}
             </span>
             {status === "saveFailed" && (
-              <button type="button" onClick={() => void stopAndGenerate()}>
-                {t("notes.tutorialPill.retrySave")}
-              </button>
+              <>
+                <button type="button" onClick={() => void stopAndGenerate()}>
+                  {t("notes.tutorialPill.retrySave")}
+                </button>
+                <button type="button" onClick={() => setConfirmId(sessionId)}>
+                  {t("notes.tutorialPill.discard")}
+                </button>
+                {confirmId && confirmId === sessionId && (
+                  <TutorialDiscardDialog
+                    id={confirmId}
+                    unsaved
+                    onClose={() => setConfirmId(null)}
+                    onDiscard={(id) => void abandon(id)}
+                  />
+                )}
+                {error === "discard_failed" && (
+                  <span role="alert">{t("notes.tutorialPill.discardFailed")}</span>
+                )}
+              </>
             )}
-            {status === "recording" && (
+            {status === "recording" && ownsCapture && (
               <button
                 type="button"
                 onClick={() => void stopAndGenerate()}
@@ -119,6 +150,7 @@ export default function TutorialRecordingPill() {
 
         {hasNotice && status !== "saveFailed" && (
           <div className="flex items-center gap-2">
+            {savedDraftId && <span role="status">{t("notes.tutorialPill.saved")}</span>}
             {errorText && (
               <span className="text-xs font-medium text-red-600 dark:text-red-400 whitespace-nowrap">
                 {errorText}

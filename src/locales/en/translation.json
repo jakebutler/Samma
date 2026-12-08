@@ -4907,7 +4907,7 @@
     "tutorialPill": {
       "starting": "Starting tutorial…",
       "recording": "Recording tutorial",
-      "stopping": "Finishing up…",
+      "stopping": "Saving recording…",
       "generating": "Generating tutorial…",
       "stop": "Stop and generate",
       "dismiss": "Dismiss",
@@ -4921,7 +4921,15 @@
       "errorAudioCaptureFailed": "Some narration could not be captured. The tutorial will use the audio that was received.",
       "alreadyActive": "A tutorial recording is already open.",
       "retrySave": "Retry save",
-      "errorStopFailed": "Tutorial session could not be saved",
+      "errorStopFailed": "Recording could not be saved",
+      "saved": "Recording saved",
+      "keep": "Keep recording",
+      "discard": "Discard recording",
+      "confirmDiscard": "Discard this recording?",
+      "discardMedia": "This removes the saved narration and screenshots for this draft.",
+      "discardKeepNote": "This removes the saved narration and screenshots for this draft. Your saved note is kept.",
+      "confirmAbandon": "Discard the unsaved recording?",
+      "discardFailed": "Recording could not be discarded",
       "errorGenerationFailed": "Tutorial generation failed — the session audio is saved"
     },
     "empty": {

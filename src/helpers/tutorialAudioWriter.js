@@ -48,7 +48,7 @@ class TutorialAudioWriter {
   }
 
   start() {
-    this._fd = this._fs.openSync(this.filePath, "w", 0o600);
+    this._fd = this._fs.openSync(this.filePath, "wx", 0o600);
     try {
       this._writeAll(wavHeader(0, this._sampleRate));
     } catch (error) {

@@ -125,11 +125,6 @@ class WindowManager {
     this._pendingMeetingNoteNavigation = null;
     this._pendingNoteNavigation = null;
     this._pendingSettingsSection = null;
-
-    app.on("before-quit", () => {
-      this.isQuitting = true;
-      this.hotkeyManager.unregisterAll();
-    });
   }
 
   async createMainWindow() {
