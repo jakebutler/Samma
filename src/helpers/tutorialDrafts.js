@@ -463,6 +463,15 @@ class TutorialDrafts {
           ? { stage: e.stage, code: e.code }
           : { stage: "save", code: "note_save_failed" };
       update({ failure });
+      // Keep the stable checkpoint code. The run receipt and local diagnostic
+      // distinguish a full context from a writer that hit its output allowance.
+      if (
+        failure.code === "writing_failed" &&
+        ["writer_context_limit", "writer_output_limit"].includes(e.reason)
+      ) {
+        this.diagnose(manifest.id, e.reason);
+        return { success: false, ...failure, reason: e.reason };
+      }
       return { success: false, ...failure };
     }
   }

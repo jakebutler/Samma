@@ -387,8 +387,11 @@ test("cancellation after context metadata prevents tokenization and inference", 
 test("tutorial writer uses the local bridge and checkpoints only a verified complete Markdown answer", async (t) => {
   const { createTutorialGeneration } = require("../../src/helpers/tutorialGeneration");
   let finishReason = null;
-  const { bridge, modelManager, modelId, requests } = await setupChain(t, () =>
-    completion(finishReason, "Press Export.")
+  const material = "Open Settings. ".repeat(1800);
+  let promptTokens = 8000;
+  const answer = "Press Export. ".repeat(850).trim();
+  const { bridge, modelManager, modelId, requests, serverManager } = await setupChain(t, () =>
+    completion(finishReason, promptTokens === 15000 ? "Press Export." : answer)
   );
   const { createLocalModelPolicyGate } = require("../../src/helpers/localModelPolicyGate");
   const policy = createLocalModelPolicyGate({
@@ -397,6 +400,14 @@ test("tutorial writer uses the local bridge and checkpoints only a verified comp
     getAppVersion: () => "1.12.3",
   });
   modelManager.localModelPolicy = policy;
+  let ceiling = 32768;
+  modelManager.contextCeiling = async () => ({ ceiling });
+  serverManager.contextSize = 16384;
+  serverManager.start = async (_, { contextSize }) => {
+    serverManager.contextSize = contextSize;
+  };
+  serverManager.usableContextSize = async () => serverManager.contextSize;
+  serverManager.countPromptTokens = async () => promptTokens;
   const { generate } = createTutorialGeneration({ models: modelManager, writer: bridge, policy });
   const outputs = [];
   const ctx = {
@@ -406,7 +417,7 @@ test("tutorial writer uses the local bridge and checkpoints only a verified comp
       phase: "writing",
       settings: { writerModel: modelId },
     },
-    transcript: { basicMarkdown: "Click on the Export button." },
+    transcript: { basicMarkdown: material },
     signal: new AbortController().signal,
     assertCurrent() {},
     checkpointOutput(output) {
@@ -417,8 +428,27 @@ test("tutorial writer uses the local bridge and checkpoints only a verified comp
   assert.deepEqual(outputs, []);
   finishReason = "stop";
   await generate(ctx);
-  assert.deepEqual(outputs, [{ resultKind: "rewritten", markdown: "Press Export.", images: [] }]);
+  assert.deepEqual(outputs, [{ resultKind: "rewritten", markdown: answer, images: [] }]);
   assert.equal(requests.length, 2);
   assert.deepEqual(requests[0].response_format, { type: "text" });
   assert.equal(requests[0].messages[1].content, ctx.transcript.basicMarkdown);
+  assert.ok(requests[0].max_tokens > 2048);
+  assert.equal(serverManager.contextSize, 32768);
+
+  // The measured prompt leaves less than the requested answer allowance.
+  // A short, finished rewrite can still fit. A clipped rewrite cannot commit.
+  ceiling = serverManager.contextSize = 16384;
+  promptTokens = 15000;
+  finishReason = "length";
+  await assert.rejects(generate(ctx), { code: "writing_failed", reason: "writer_context_limit" });
+  assert.equal(requests.at(-1).max_tokens, 16384 - promptTokens);
+  assert.equal(outputs.length, 1);
+  finishReason = "stop";
+  await generate(ctx);
+  assert.equal(outputs.length, 2);
+
+  promptTokens = 16384;
+  await assert.rejects(generate(ctx), { code: "writing_failed", reason: "writer_context_limit" });
+  assert.equal(requests.length, 4, "a full context refuses before completion is requested");
+  assert.equal(outputs.length, 2);
 });

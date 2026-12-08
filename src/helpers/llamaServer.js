@@ -1,4 +1,9 @@
 const {
+  asResidentServer,
+  markTutorialServer,
+  allowServerStdio,
+} = require("./tutorialInferenceScope");
+const {
   runLocalModelOperation,
   assertLocalModelOperation,
   localModelOperationSignal,
@@ -711,7 +716,7 @@ class LlamaServerManager {
       assertLocalModelOperation(this);
       let child;
       try {
-        child = spawn(binaryPath, args, {
+        child = asResidentServer(spawn, binaryPath, args, {
           stdio: ["ignore", "pipe", "pipe"],
           windowsHide: true,
           cwd: getSafeTempDir(),
@@ -740,10 +745,12 @@ class LlamaServerManager {
       startupSignal?.addEventListener("abort", onAbort, { once: true });
 
       child.stdout.on("data", (data) => {
+        if (!allowServerStdio(child)) return;
         debugLogger.debug("llama-server stdout", { data: data.toString().trim() });
       });
 
       child.stderr.on("data", (data) => {
+        if (!allowServerStdio(child)) return;
         stderrBuffer += data.toString();
         debugLogger.debug("llama-server stderr", { data: data.toString().trim() });
       });
@@ -885,7 +892,7 @@ class LlamaServerManager {
   startHealthCheck() {
     this.stopHealthCheck();
     this.healthCheckFailures = 0;
-    this.healthCheckInterval = setInterval(async () => {
+    const check = async () => {
       try {
         if (!this.process) {
           this.stopHealthCheck();
@@ -905,7 +912,8 @@ class LlamaServerManager {
       } catch (err) {
         debugLogger.error("Health check error", { error: err.message });
       }
-    }, HEALTH_CHECK_INTERVAL_MS);
+    };
+    this.healthCheckInterval = asResidentServer(setInterval, check, HEALTH_CHECK_INTERVAL_MS);
   }
 
   stopHealthCheck() {
@@ -947,7 +955,7 @@ class LlamaServerManager {
       (this.dictationModelPath && this.dictationModelPath === this.modelPath)
     )
       return;
-    const timer = setTimeout(async () => {
+    const onIdle = async () => {
       // Streaming chat talks to the port directly, so only the server knows
       // whether an answer that outlived the timeout is still being generated.
       const busy = await this._slotsBusy();
@@ -961,7 +969,8 @@ class LlamaServerManager {
         model: this.modelPath ? path.basename(this.modelPath) : null,
       });
       this.stop();
-    }, IDLE_TIMEOUT_MS);
+    };
+    const timer = asResidentServer(setTimeout, onIdle, IDLE_TIMEOUT_MS);
     // Freeing an idle server is housekeeping; it must never hold the process open.
     timer.unref();
     this.idleTimer = timer;
@@ -1011,6 +1020,7 @@ class LlamaServerManager {
    */
   _requestJson(path, body = null, timeoutMs = PREFLIGHT_TIMEOUT_MS, onTimeout = null) {
     return new Promise((resolve) => {
+      if (body !== null) markTutorialServer(this.process);
       const payload = body === null ? null : JSON.stringify(body);
       const req = http.request(
         {
@@ -1111,6 +1121,7 @@ class LlamaServerManager {
 
     this.clearIdleTimer();
 
+    markTutorialServer(this.process);
     const requestBody = {
       messages,
       temperature: options.temperature ?? 0.7,
