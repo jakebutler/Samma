@@ -2722,9 +2722,9 @@ class DatabaseManager {
           .pragma("table_info(tutorial_publications)")
           .some((c) => c.name === "capture_warning")
       ) {
-        this.db.exec(
-          "ALTER TABLE tutorial_publications ADD COLUMN capture_warning INTEGER NOT NULL DEFAULT 0"
-        );
+        // NULL identifies bindings created before warning receipts existed.
+        // New bindings record 0 or 1; dismissal records 0 permanently.
+        this.db.exec("ALTER TABLE tutorial_publications ADD COLUMN capture_warning INTEGER");
       }
       this.db.exec(
         "CREATE INDEX IF NOT EXISTS idx_tutorial_capture_warning ON tutorial_publications(owner_account_id) WHERE capture_warning = 1"
@@ -5882,6 +5882,15 @@ class DatabaseManager {
         )
         .run(id, owner).changes > 0
     );
+  }
+
+  restoreLegacyTutorialCaptureWarning(id, owner) {
+    if (owner === undefined || owner !== this.activeAccountId) tutorialFail("not_found");
+    this.db
+      .prepare(
+        "UPDATE tutorial_publications SET capture_warning = 1 WHERE draft_id = ? AND owner_account_id IS ? AND capture_warning IS NULL"
+      )
+      .run(id, owner);
   }
 
   lookupTutorialPublication(id, owner) {

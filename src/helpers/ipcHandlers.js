@@ -8584,6 +8584,8 @@ class IPCHandlers {
         !this.tutorialPublication?.unavailable(owner),
       lookupPublication: (id, owner) => this.databaseManager.lookupTutorialPublication(id, owner),
       claimedOwner: (id) => this.databaseManager.tutorialBinding(id)?.owner_account_id,
+      restoreLegacyCaptureWarning: (id, owner) =>
+        this.databaseManager.restoreLegacyTutorialCaptureWarning(id, owner),
       publish: (ctx) => this.tutorialPublication.publish(ctx),
       hasVerifiedPackage: (manifest, output) =>
         this.tutorialPublication.hasVerifiedPackage(manifest, output),

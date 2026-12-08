@@ -36,6 +36,7 @@ function fixture(t, owner = "A") {
       getOwner: () => (service?.unavailable(db.activeAccountId) ? undefined : db.activeAccountId),
       lookupPublication: (id, o) => db.lookupTutorialPublication(id, o),
       claimedOwner: (id) => db.tutorialBinding(id)?.owner_account_id,
+      restoreLegacyCaptureWarning: (id, owner) => db.restoreLegacyTutorialCaptureWarning(id, owner),
       settled: () => service.reconcile(),
       hasVerifiedPackage: (m, o) => service.hasVerifiedPackage(m, o),
       publish: (ctx) => service.publish(ctx),
@@ -357,6 +358,46 @@ test("same-package content conflicts, bad hashes, and linked private paths fail 
   fs.symlinkSync(ext, file);
   assert.equal(h.drafts.readImage({ noteId, fileName: a.refs[0] }).success, false);
   assert.equal((await h.drafts.reveal({ noteId })).success, false);
+});
+
+test("an upgraded export retry recovers an owner's legacy warning without reviving a dismissal", async (t) => {
+  const h = fixture(t);
+  if (!h) return;
+  const draft = h.prepare();
+  const manifest = h.drafts.storage.manifest(draft.id);
+  h.drafts.storage.putManifest({ ...manifest, screenshotsIncomplete: true });
+  h.mirror.publishTutorialChecked = () => {
+    throw Error("mirror unavailable");
+  };
+  assert.equal((await h.run(draft)).code, "export_failed");
+  // Reopen the three-column binding schema with the note already committed.
+  h.db.db.exec(
+    "DROP INDEX idx_tutorial_capture_warning; ALTER TABLE tutorial_publications DROP COLUMN capture_warning"
+  );
+  h.restart("B");
+  assert.equal(h.db.pendingTutorialCaptureWarning("B"), null);
+  assert.equal((await h.run(draft)).code, "not_found");
+  h.scope("A");
+  assert.equal((await h.run(draft)).success, true);
+  assert.equal(h.db.pendingTutorialCaptureWarning("A"), draft.id);
+  assert.equal(h.count(), 1);
+  assert.equal(fs.existsSync(draft.dir), false);
+  assert.equal(h.db.dismissTutorialCaptureWarning(draft.id, "A"), true);
+
+  const dismissed = h.prepare();
+  h.drafts.storage.putManifest({
+    ...h.drafts.storage.manifest(dismissed.id),
+    screenshotsIncomplete: true,
+  });
+  h.mirror.publishTutorialChecked = () => {
+    throw Error("mirror unavailable");
+  };
+  assert.equal((await h.run(dismissed)).code, "export_failed");
+  assert.equal(h.db.dismissTutorialCaptureWarning(dismissed.id, "A"), true);
+  h.restart();
+  assert.equal((await h.run(dismissed)).success, true);
+  assert.equal(h.db.pendingTutorialCaptureWarning("A"), null);
+  assert.equal(h.count(), 2);
 });
 
 test("guest claim transfers only published recordings, and a team move and private fork keep the same numeric binding", async (t) => {

@@ -55,6 +55,7 @@ class TutorialDrafts {
     getOwner,
     isRotating = () => false,
     claimedOwner,
+    restoreLegacyCaptureWarning,
     settled,
     lookupPublication = () => ({ state: "absent" }),
     generate,
@@ -73,6 +74,7 @@ class TutorialDrafts {
       getOwner,
       isRotating,
       claimedOwner,
+      restoreLegacyCaptureWarning,
       settled,
       lookupPublication,
       generate,
@@ -263,7 +265,7 @@ class TutorialDrafts {
         try {
           const manifest = this.manifest(id);
           if (manifest.ownerAccountId !== this.getOwner()) continue;
-          if (manifest.phase === "completed") this.storage.retire(manifest);
+          if (manifest.phase === "completed") this.retire(manifest);
           if (manifest.phase === "discarded")
             pending.push(
               Promise.resolve(this.discard({ draftId: id })).then((result) => {
@@ -490,7 +492,7 @@ class TutorialDrafts {
         failure: null,
       });
       try {
-        this.storage.retire(manifest);
+        this.retire(manifest);
       } catch {
         this.diagnose(manifest.id, "cleanup_pending");
       }
@@ -519,8 +521,15 @@ class TutorialDrafts {
     if (binding.state === "absent" && manifest.noteId === null)
       await this.discardUnpublished?.(manifest.id, manifest.ownerAccountId, guard);
     guard();
-    this.storage.retire(manifest);
+    this.retire(manifest);
     this.discarded.set(manifest.id, manifest.ownerAccountId);
+  }
+  retire(manifest) {
+    // A surviving draft may be the last evidence of a missed screenshot on
+    // upgrade. Resolve the old binding before removing that evidence.
+    if (manifest.screenshotsIncomplete === true)
+      this.restoreLegacyCaptureWarning?.(manifest.id, manifest.ownerAccountId);
+    this.storage.retire(manifest);
   }
   discard(request) {
     try {
