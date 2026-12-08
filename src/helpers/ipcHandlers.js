@@ -320,6 +320,7 @@ const {
 const { downsample24kTo16k, pcm16ToWav } = require("../utils/audioUtils");
 const postMigrationDetector = require("./postMigrationDetector");
 const screenContextCapture = require("./screenContextCapture");
+const { createTutorialGeneration } = require("./tutorialGeneration");
 const { TutorialDrafts } = require("./tutorialDrafts");
 const { TutorialRecorder } = require("./tutorialRecorder");
 const { registerTutorialIpc } = require("./tutorialIpc");
@@ -8487,6 +8488,13 @@ class IPCHandlers {
     });
 
     this.tutorialDrafts = new TutorialDrafts({
+      ...createTutorialGeneration({
+        whisper: this.whisperManager,
+        writer: require("../services/localReasoningBridge").default,
+        models: require("./modelManagerBridge").default,
+        policy: this._localModelPolicy,
+        vadOptions: () => this._resolveWhisperVadOptions("noteRecording"),
+      }),
       root: path.join(app.getPath("userData"), "tutorial-sessions"),
       getOwner: () => {
         const owner = this.databaseManager.activeAccountId;

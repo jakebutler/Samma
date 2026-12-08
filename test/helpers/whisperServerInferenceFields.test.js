@@ -155,3 +155,26 @@ test("local Whisper auto-detects cloud-only preferences and keeps its own langua
   }
   assert.deepEqual(languages, [null, null, "bn", "mt", "haw"]);
 });
+
+test("a tutorial never posts its WAV if the shared Whisper transport switches to LAN or another model", async (t) => {
+  const { withTutorialInference } = require("../../src/helpers/tutorialInferenceScope");
+  const { server, port, getBody } = await startCapturingServer();
+  t.after(() => server.close());
+  const manager = createManager(port);
+  const requestedModel = manager.modelPath;
+  await withTutorialInference(requestedModel, async () => {
+    manager.isRemote = true;
+    await assert.rejects(manager.transcribe(Buffer.from("synthetic")), {
+      code: "LOCAL_MODEL_BUSY",
+    });
+    manager.isRemote = false;
+    manager.modelPath = "/tmp/another.bin";
+    await assert.rejects(manager.transcribe(Buffer.from("synthetic")), {
+      code: "LOCAL_MODEL_BUSY",
+    });
+    assert.equal(getBody(), null);
+    manager.modelPath = requestedModel;
+    await manager.transcribe(Buffer.from("synthetic"), { responseFormat: "verbose_json" });
+    assert.equal(fieldValue(getBody(), "response_format"), "verbose_json");
+  });
+});

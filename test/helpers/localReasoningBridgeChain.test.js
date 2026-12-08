@@ -383,3 +383,42 @@ test("cancellation after context metadata prevents tokenization and inference", 
   assert.equal(requests.length, 0);
   assert.equal(bridge.isProcessing, false);
 });
+
+test("tutorial writer uses the local bridge and checkpoints only a verified complete Markdown answer", async (t) => {
+  const { createTutorialGeneration } = require("../../src/helpers/tutorialGeneration");
+  let finishReason = null;
+  const { bridge, modelManager, modelId, requests } = await setupChain(t, () =>
+    completion(finishReason, "Press Export.")
+  );
+  const { createLocalModelPolicyGate } = require("../../src/helpers/localModelPolicyGate");
+  const policy = createLocalModelPolicyGate({
+    getPolicy: async () => ({ success: true, managed: false }),
+    getIdentity: () => 1,
+    getAppVersion: () => "1.12.3",
+  });
+  modelManager.localModelPolicy = policy;
+  const { generate } = createTutorialGeneration({ models: modelManager, writer: bridge, policy });
+  const outputs = [];
+  const ctx = {
+    manifest: {
+      id: "00000000-0000-4000-8000-000000000001",
+      events: [],
+      phase: "writing",
+      settings: { writerModel: modelId },
+    },
+    transcript: { basicMarkdown: "Click on the Export button." },
+    signal: new AbortController().signal,
+    assertCurrent() {},
+    checkpointOutput(output) {
+      outputs.push(output);
+    },
+  };
+  await assert.rejects(generate(ctx), { code: "writing_failed", stage: "write" });
+  assert.deepEqual(outputs, []);
+  finishReason = "stop";
+  await generate(ctx);
+  assert.deepEqual(outputs, [{ resultKind: "rewritten", markdown: "Press Export.", images: [] }]);
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests[0].response_format, { type: "text" });
+  assert.equal(requests[0].messages[1].content, ctx.transcript.basicMarkdown);
+});
