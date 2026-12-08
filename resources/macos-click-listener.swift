@@ -76,6 +76,12 @@ emit("ACCESS \(accessGranted ? "granted" : "denied")")
 // closure cannot reference the constant its own creation initializes.
 var tapPort: CFMachPort?
 
+func addTapToMainRunLoop(_ tap: CFMachPort) -> Bool {
+    guard let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0) else { return false }
+    CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+    return CFRunLoopContainsSource(CFRunLoopGetMain(), source, .defaultMode)
+}
+
 func setTapEnabled(_ enabled: Bool) {
     guard let tapPort else { return }
     CGEvent.tapEnable(tap: tapPort, enable: enabled)
@@ -116,7 +122,11 @@ if accessGranted {
         userInfo: nil
     )
 
-    if tapPort == nil {
+    if let tap = tapPort, addTapToMainRunLoop(tap) {
+        setTapEnabled(false) // stdin's start command begins admission.
+    } else {
+        if let tap = tapPort { CFMachPortInvalidate(tap) }
+        tapPort = nil
         emit("TAP failed")
     }
 }

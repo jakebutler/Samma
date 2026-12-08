@@ -77,6 +77,10 @@ class ClickListenerManager {
           this._onFallback?.("accessibility");
           continue;
         }
+        if (line === "TAP failed") {
+          this._onFallback?.("unavailable");
+          continue;
+        }
         if (!line.startsWith("CLICK ")) continue;
         const epochMs = Number(line.slice("CLICK ".length));
         if (!Number.isFinite(epochMs)) continue;

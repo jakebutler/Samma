@@ -258,6 +258,8 @@ test("native listener preserves fragmented click lines, admits a batch and rejec
   children[0].emit("exit", 1);
   assert.deepEqual(times, [1234, 1235]);
   assert.deepEqual(fallback, ["accessibility"]);
+  children[1].stdout.emit("data", "TAP failed\n");
+  assert.deepEqual(fallback, ["accessibility", "unavailable"]);
   children[1].emit("exit", 1);
   assert.equal(fallback.at(-1), "unavailable");
   manager.stop();
