@@ -419,6 +419,7 @@ test("tutorial writer uses the local bridge and checkpoints only a verified comp
     },
     transcript: { basicMarkdown: material },
     signal: new AbortController().signal,
+    waitForOwner: t.mock.fn(async () => {}),
     assertCurrent() {},
     checkpointOutput(output) {
       outputs.push(output);
@@ -450,5 +451,6 @@ test("tutorial writer uses the local bridge and checkpoints only a verified comp
   promptTokens = 16384;
   await assert.rejects(generate(ctx), { code: "writing_failed", reason: "writer_context_limit" });
   assert.equal(requests.length, 4, "a full context refuses before completion is requested");
+  assert.equal(ctx.waitForOwner.mock.callCount(), 5, "every writer attempt waits for its owner");
   assert.equal(outputs.length, 2);
 });
