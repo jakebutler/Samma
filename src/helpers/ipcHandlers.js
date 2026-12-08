@@ -8620,6 +8620,11 @@ class IPCHandlers {
     });
     this.tutorialPublication.start();
     drafts.recover();
+    // Sandboxed preloads lack Node's hrtime. Sample the same monotonic clock as
+    // screenshot admission while the renderer observes the worklet frame clock.
+    ipcMain.on("tutorial-capture-clock-ms", (event) => {
+      event.returnValue = Number(process.hrtime.bigint() / 1000000n);
+    });
     registerTutorialIpc(ipcMain, recorder, drafts);
 
     // Toggle goes to the renderer that holds the mic; manual screenshots

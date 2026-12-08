@@ -195,6 +195,31 @@ test.after(async () => {
   }
 });
 
+test("a sandboxed preload reads the same monotonic clock as main capture", () => {
+  let api;
+  require("node:vm").runInNewContext(fs.readFileSync(require.resolve("../../preload"), "utf8"), {
+    process: { sandboxed: true },
+    require: (name) => {
+      assert.equal(name, "electron");
+      return {
+        contextBridge: { exposeInMainWorld: (_name, exposed) => (api = exposed) },
+        ipcRenderer: {
+          sendSync(channel) {
+            if (channel === "model-registry-initial") return undefined;
+            const event = {};
+            eventHandlers.get(channel)(event);
+            return event.returnValue;
+          },
+        },
+      };
+    },
+  });
+  const before = Number(process.hrtime.bigint() / 1000000n);
+  const stamp = api.tutorialCaptureClockMs();
+  const after = Number(process.hrtime.bigint() / 1000000n);
+  assert.ok(Number.isSafeInteger(stamp) && before <= stamp && stamp <= after);
+});
+
 const getScope = () => handlers.get("get-active-account-scope")();
 const setScope = (accountId, generation) =>
   handlers.get("set-active-account-scope")({}, accountId, generation);
