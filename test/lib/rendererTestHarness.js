@@ -314,6 +314,7 @@ function installMicCaptureGlobals(t) {
   class FakeAudioContext {
     constructor() {
       this.state = "running";
+      this.currentTime = 0;
       this.audioWorklet = { addModule: async () => {} };
       this.destination = {};
     }

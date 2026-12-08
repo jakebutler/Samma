@@ -1173,7 +1173,7 @@ class IPCHandlers {
     session.startedAt = Date.now();
     live.captureReady = true;
     (this._clickListenerManager ??= new ClickListenerManager()).start({
-      capture: (at) => this._captureTutorialShot("click", session.id, at),
+      capture: (at, clockMs) => this._captureTutorialShot("click", session.id, at, clockMs),
       // The spec's Accessibility edge case: fall back to manual-hotkey-only
       // and say so in the UI rather than failing silently.
       onFallback: (reason) => {
@@ -1198,14 +1198,14 @@ class IPCHandlers {
     return { success: true };
   }
 
-  async _captureTutorialShot(source, sessionId, at = Date.now()) {
+  async _captureTutorialShot(source, sessionId, at, clockMs) {
     const live = this._tutorialSession;
     if (!live?.captureReady || live.session.id !== sessionId || live.captureEndedAt != null) {
       return { success: false, reason: "inactive" };
     }
     const result = await tutorialSession.captureSessionScreenshot(
       live.session,
-      { source, at, targetBounds: live.targetBounds },
+      { source, at, clockMs, targetBounds: live.targetBounds },
       captureTutorialScreenshot
     );
     if (result.reason === "capture_failed" && this._tutorialSession === live) {

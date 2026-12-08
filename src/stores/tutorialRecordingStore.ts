@@ -7,7 +7,7 @@ import {
 } from "./settingsStore";
 import { usePolicyStore } from "./policyStore";
 import logger from "../utils/logger";
-import { tutorialPcmWorkletSource } from "../utils/tutorialPcmWorklet";
+import { createTutorialPcmClock, tutorialPcmWorkletSource } from "../utils/tutorialPcmWorklet";
 
 // Tutorial sessions (build spec Pillar 2). The renderer's job is narrow: run
 // the pre-session screen-recording gate, capture the narration mic as 16 kHz
@@ -192,6 +192,7 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
       });
       capture.node = node;
       const ownedCapture = capture;
+      const stamp = createTutorialPcmClock(context, api.tutorialCaptureClockMs);
       node.port.onmessage = (event) => {
         if (micCapture !== ownedCapture || ownedCapture.flushed) return;
         if (event.data?.type === "flushed") {
@@ -200,8 +201,9 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
           return;
         }
         if (!(event.data instanceof ArrayBuffer || event.data?.pcm instanceof ArrayBuffer)) return;
+        const chunk = Number.isFinite(event.data.frameMs) ? stamp(event.data) : event.data;
         const pending = Promise.resolve()
-          .then(() => api.tutorialSessionAudio?.(ownedCapture.sessionId, event.data))
+          .then(() => api.tutorialSessionAudio?.(ownedCapture.sessionId, chunk))
           .then((result) => {
             if (!result?.success) ownedCapture.audioFailed = true;
           })

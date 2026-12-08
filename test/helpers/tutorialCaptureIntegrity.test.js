@@ -236,16 +236,28 @@ test("native listener preserves fragmented click lines, admits a batch and rejec
   });
   const times = [];
   const fallback = [];
-  manager.start({ capture: (at) => times.push(at), onFallback: (why) => fallback.push(why) });
+  manager.start({
+    capture: (at, clockMs) => times.push([at, clockMs]),
+    onFallback: (why) => fallback.push(why),
+  });
   children[0].stdout.emit("data", "CLICK 12");
-  children[0].stdout.emit("data", "34\nCLICK 1235\nACCESS denied\n");
-  assert.deepEqual(times, [1234, 1235]);
+  children[0].stdout.emit("data", "34 501\nCLICK 1235\nACCESS denied\n");
+  assert.deepEqual(times, [
+    [1234, 501],
+    [1235, undefined],
+  ]);
   assert.deepEqual(fallback, ["accessibility"]);
-  manager.start({ capture: (at) => times.push(at), onFallback: (why) => fallback.push(why) });
+  manager.start({
+    capture: (at, clockMs) => times.push([at, clockMs]),
+    onFallback: (why) => fallback.push(why),
+  });
   children[0].stdout.emit("data", "CLICK 9999\nACCESS denied\n");
   children[0].emit("error", new Error("stale"));
   children[0].emit("exit", 1);
-  assert.deepEqual(times, [1234, 1235]);
+  assert.deepEqual(times, [
+    [1234, 501],
+    [1235, undefined],
+  ]);
   assert.deepEqual(fallback, ["accessibility"]);
   children[1].stdout.emit("data", "TAP failed\n");
   assert.deepEqual(fallback, ["accessibility", "unavailable"]);
@@ -331,4 +343,43 @@ test("failed startup cleanup releases the slot and retains only its own residual
   const next = main._startTutorialSession(null);
   assert.equal(next.success, true);
   await main._abortTutorialSessionStart(next.id);
+});
+
+test("stopped T1 record keeps a no-audio boundary in monotonic capture order across rollback", async (t) => {
+  let wall = 100_000;
+  let clock = 50_000;
+  t.mock.method(Date, "now", () => wall);
+  t.mock.method(process.hrtime, "bigint", () => BigInt(clock) * 1000000n);
+  const { main, listeners } = loadMain(tempRoot(t), async ({ filePath }) => {
+    fs.writeFileSync(filePath, redPng);
+    return {};
+  });
+  const { id } = main._startTutorialSession(null);
+  main._beginTutorialCapture(id);
+  main._appendTutorialAudio(id, { pcm: Buffer.alloc(32000), capturedAtMs: wall, clockMs: clock });
+  wall += 1250;
+  clock += 1250;
+  const early = [wall, clock];
+  wall -= 1500; // below session start, even though this capture is later
+  clock += 1000;
+  await listeners[0].capture(wall, clock);
+  await listeners[0].capture(...early); // delayed native line
+  clock += 100;
+  wall += 100;
+  await listeners[0].capture(wall, clock);
+  await main._captureTutorialShot("manual", id);
+  const { record } = await main._stopTutorialSession(id);
+  assert.deepEqual(
+    record.events.map((e) => [e.seq, e.t, e.capturedAtMs, e.clockMs]),
+    [
+      [2, 1000, 101250, 51250],
+      [1, 1000, 99750, 52250],
+      [3, 1000, 99850, 52350],
+      [4, 1000, 99850, 52350],
+    ]
+  );
+  assert.deepEqual(
+    tutorialSession.collapsedEvents(record.events).map((e) => e.seq),
+    [2, 3, 4]
+  );
 });

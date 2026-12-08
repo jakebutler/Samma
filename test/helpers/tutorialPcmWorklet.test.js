@@ -7,6 +7,7 @@ test("worklet posts its exact partial PCM block before flush ack, then rejects f
   const posted = [];
   let Processor;
   vm.runInNewContext(tutorialPcmWorkletSource, {
+    currentTime: 0,
     AudioWorkletProcessor: class {
       constructor() {
         this.port = { postMessage: (message) => posted.push(message) };

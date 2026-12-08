@@ -11,7 +11,10 @@ const {
   collapsedEvents,
   finishSession,
 } = require("../../src/helpers/tutorialSession");
-const { tutorialPcmWorkletSource } = require("../../src/utils/tutorialPcmWorklet.ts");
+const {
+  createTutorialPcmClock,
+  tutorialPcmWorkletSource,
+} = require("../../src/utils/tutorialPcmWorklet.ts");
 const { alignScreenshotsToSegments } = require("../../src/helpers/tutorialAlignment");
 
 test("delayed clicks and in-flight manual shots follow recorded PCM across two suspends", async (t) => {
@@ -21,10 +24,24 @@ test("delayed clicks and in-flight manual shots follow recorded PCM across two s
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const session = startTutorialSession({ audioPath: path.join(root, "narration.wav") });
   const start = now;
+  const clock = () => now - start + 50_000;
+  t.mock.method(process.hrtime, "bigint", () => BigInt(clock()) * 1000000n);
+  let frameMs = 0;
+  const stamp = createTutorialPcmClock(
+    {
+      get currentTime() {
+        return frameMs / 1000;
+      },
+    },
+    clock
+  );
   const pendingAudio = [];
   let Processor;
   vm.runInNewContext(tutorialPcmWorkletSource, {
     Date,
+    get currentTime() {
+      return frameMs / 1000;
+    },
     Int16Array,
     AudioWorkletProcessor: class {
       constructor() {
@@ -38,18 +55,23 @@ test("delayed clicks and in-flight manual shots follow recorded PCM across two s
   function record(ms) {
     for (let elapsed = 0; elapsed < ms; elapsed += 8) {
       worklet.process([[quantum]]);
+      frameMs += 8;
       now += 8;
     }
   }
   function drain() {
-    for (const block of pendingAudio.splice(0)) appendSessionAudio(session, block);
+    for (const block of pendingAudio.splice(0)) appendSessionAudio(session, stamp(block));
   }
   function shot(source, at, gate) {
-    return captureSessionScreenshot(session, { source, at }, async ({ filePath }) => {
-      await gate;
-      fs.writeFileSync(filePath, "fixture");
-      return {};
-    });
+    return captureSessionScreenshot(
+      session,
+      { source, at, clockMs: at === undefined ? undefined : at - start + 50_000 },
+      async ({ filePath }) => {
+        await gate;
+        fs.writeFileSync(filePath, "fixture");
+        return {};
+      }
+    );
   }
   record(800);
   await shot("manual"); // ordinary timing, mid-block
@@ -135,4 +157,135 @@ test("timestamp-free PCM uses block receipt, preserving capture order at a share
   );
   const segment = { start: 3000, end: 6000, text: "After." };
   assert.deepEqual(alignScreenshotsToSegments([segment], events).steps[0].screenshots, events);
+});
+
+for (const source of ["manual", "click"]) {
+  test(`${source} shots at repeated wall epochs retain their own PCM positions`, async (t) => {
+    let wall = 100_000;
+    let clock = 50_000;
+    t.mock.method(Date, "now", () => wall);
+    t.mock.method(process.hrtime, "bigint", () => BigInt(clock) * 1000000n);
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-rollback-"));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const session = startTutorialSession({ audioPath: path.join(root, "narration.wav") });
+    const blocks = [];
+    let Processor;
+    vm.runInNewContext(tutorialPcmWorkletSource, {
+      Date,
+      Int16Array,
+      get currentTime() {
+        return (clock - 50_000) / 1000;
+      },
+      AudioWorkletProcessor: class {
+        constructor() {
+          this.port = { postMessage: (m) => blocks.push(m) };
+        }
+      },
+      registerProcessor: (_, processor) => (Processor = processor),
+    });
+    const worklet = new Processor();
+    const stamp = createTutorialPcmClock(
+      {
+        get currentTime() {
+          return (clock - 50_000) / 1000;
+        },
+      },
+      () => clock
+    );
+    function record(ms) {
+      for (let i = 0; i < ms; i += 4) {
+        worklet.process([[new Float32Array(64)]]);
+        wall += 4;
+        clock += 4;
+      }
+    }
+    const shot = (at, clockMs) =>
+      captureSessionScreenshot(session, { source, at, clockMs }, async () => ({}));
+    record(1500);
+    const before = [wall, clock];
+    if (source === "manual") await shot();
+    record(1500);
+    wall -= 2000;
+    record(500);
+    await shot(...(source === "click" ? [wall, clock] : []));
+    if (source === "click") await shot(...before); // queued before rollback, delivered after
+    record(100);
+    await shot(...(source === "click" ? [wall, clock] : []));
+    record(2400);
+    worklet.port.onmessage({ data: { type: "stop" } });
+    assert.equal(blocks.pop().type, "flushed");
+    for (const block of blocks) appendSessionAudio(session, stamp(block));
+    const { events } = await finishSession(session);
+    assert.equal(fs.readFileSync(session.audioPath).readUInt32LE(40), 6000 * 32);
+    assert.deepEqual(
+      events.map((e) => e.t),
+      [1500, 3500, 3600]
+    );
+    assert.deepEqual(
+      events.map((e) => e.capturedAtMs),
+      [101500, 101500, 101600]
+    );
+    assert.deepEqual(
+      collapsedEvents(events).map((e) => e.t),
+      source === "click" ? [1500, 3600] : [1500, 3500, 3600]
+    );
+  });
+}
+
+test("a later clock edit restoring the initial epoch cannot move queued pre-sleep audio", (t) => {
+  const context = { currentTime: 0 };
+  let clock = 50000;
+  let wall = 100000;
+  t.mock.method(Date, "now", () => wall);
+  const stamp = createTutorialPcmClock(context, () => clock);
+  // No renderer delivery until after a sleep and a later, separate wall edit.
+  context.currentTime = 6;
+  clock += 3606000;
+  wall += 6000;
+  const starts = [
+    [0, 100000],
+    [1500, 101500],
+    [3000, 3703000],
+    [4500, 104500],
+  ];
+  assert.deepEqual(
+    starts.map(
+      ([frameMs, capturedAtMs]) => stamp({ frameMs, capturedAtMs, pcm: new ArrayBuffer(0) }).clockMs
+    ),
+    [50000, 51500, 3653000, 3654500]
+  );
+});
+
+test("a rollback during sleep can hide the pause from the worklet wall and frame clocks", async (t) => {
+  let wall = 100000;
+  let clock = 50000;
+  const context = { currentTime: 0 };
+  t.mock.method(Date, "now", () => wall);
+  t.mock.method(process.hrtime, "bigint", () => BigInt(clock) * 1000000n);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-hidden-suspend-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const session = startTutorialSession({ audioPath: path.join(root, "narration.wav") });
+  const stamp = createTutorialPcmClock(context, () => clock);
+  const shot = () => captureSessionScreenshot(session, { source: "manual" }, async () => ({}));
+  wall += 1500;
+  clock += 1500;
+  await shot();
+  // The wall is set back by exactly the time asleep, midway through queued PCM.
+  clock += 3600000 + 2000;
+  wall += 2000;
+  await shot();
+  clock += 2500;
+  wall += 2500;
+  context.currentTime = 6;
+  for (let frameMs = 0; frameMs < 6000; frameMs += 300) {
+    appendSessionAudio(
+      session,
+      stamp({ frameMs, capturedAtMs: 100000 + frameMs, pcm: Buffer.alloc(300 * 32) })
+    );
+  }
+  const record = await finishSession(session);
+  assert.deepEqual(
+    record.events.map((e) => e.t),
+    [1500, 3500]
+  );
 });

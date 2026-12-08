@@ -3299,9 +3299,12 @@ declare global {
         sessionId: string
       ) => Promise<{ success: boolean; startedAt?: number; clickFallback?: string | null }>;
       tutorialCaptureEnd: (sessionId: string) => Promise<{ success: boolean }>;
+      tutorialCaptureClockMs: () => number;
       tutorialSessionAudio?: (
         sessionId: string,
-        pcmChunk: ArrayBuffer | { pcm: ArrayBuffer; capturedAtMs: number }
+        pcmChunk:
+          | ArrayBuffer
+          | { pcm: ArrayBuffer; capturedAtMs: number; clockMs?: number; resumeDelayMs?: number }
       ) => Promise<{ success: boolean; reason?: string; error?: string }>;
       tutorialSessionCapture?: (
         sessionId: string,
