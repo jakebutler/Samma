@@ -293,6 +293,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   tutorialSessionStart: (settings) => ipcRenderer.invoke("tutorial-session-start", { settings }),
   tutorialCaptureBegin: (sessionId) => ipcRenderer.invoke("tutorial-capture-begin", { sessionId }),
   tutorialCaptureEnd: (sessionId) => ipcRenderer.invoke("tutorial-capture-end", { sessionId }),
+  tutorialCaptureClockMs: () => Number(process.hrtime.bigint() / 1000000n),
   tutorialSessionAudio: (sessionId, pcmChunk) =>
     ipcRenderer.invoke("tutorial-session-audio", { sessionId, pcmChunk }),
   tutorialSessionCapture: (sessionId, source) =>

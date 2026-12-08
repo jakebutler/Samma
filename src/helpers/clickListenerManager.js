@@ -82,11 +82,18 @@ class ClickListenerManager {
           continue;
         }
         if (!line.startsWith("CLICK ")) continue;
-        const epochMs = Number(line.slice("CLICK ".length));
-        if (!Number.isFinite(epochMs)) continue;
+        const match = /^CLICK (\d+)(?: (\d+))?$/.exec(line);
+        if (!match) continue;
+        const epochMs = Number(match[1]);
+        const clockMs = match[2] === undefined ? undefined : Number(match[2]);
+        if (
+          !Number.isSafeInteger(epochMs) ||
+          (clockMs !== undefined && !Number.isSafeInteger(clockMs))
+        )
+          continue;
         // Admit each line immediately; awaiting one screenshot here would
         // lose later clicks from this same pipe chunk when Stop arrives.
-        void capture(epochMs);
+        void capture(epochMs, clockMs);
       }
     });
     child.stderr.setEncoding("utf8");

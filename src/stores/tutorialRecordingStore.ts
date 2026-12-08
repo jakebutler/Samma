@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { getSettings, selectResolvedNoteFormatting, useSettingsStore } from "./settingsStore";
 import logger from "../utils/logger";
-import { tutorialPcmWorkletSource } from "../utils/tutorialPcmWorklet";
+import { createTutorialPcmClock, tutorialPcmWorkletSource } from "../utils/tutorialPcmWorklet";
 
 import type { TutorialSettings } from "../types/electron";
 
@@ -273,6 +273,7 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
       });
       capture.node = node;
       const ownedCapture = capture;
+      const stamp = createTutorialPcmClock(context, api.tutorialCaptureClockMs);
       node.port.onmessage = (event) => {
         if (micCapture !== ownedCapture || ownedCapture.flushed) return;
         if (event.data?.type === "flushed") {
@@ -281,8 +282,9 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
           return;
         }
         if (!(event.data instanceof ArrayBuffer || event.data?.pcm instanceof ArrayBuffer)) return;
+        const chunk = Number.isFinite(event.data.frameMs) ? stamp(event.data) : event.data;
         const pending = Promise.resolve()
-          .then(() => api.tutorialSessionAudio?.(ownedCapture.sessionId, event.data))
+          .then(() => api.tutorialSessionAudio?.(ownedCapture.sessionId, chunk))
           .then((result) => {
             if (!result?.success) ownedCapture.audioFailed = true;
           })

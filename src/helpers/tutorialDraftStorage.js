@@ -83,6 +83,7 @@ function validManifest(manifest, id) {
       seen.has(e.seq) ||
       !integer(e.tMs) ||
       (e.capturedAtMs !== undefined && !integer(e.capturedAtMs)) ||
+      (e.clockMs !== undefined && !integer(e.clockMs)) ||
       e.file !== `shot-${String(e.seq).padStart(4, "0")}.png` ||
       !["click", "manual"].includes(e.source) ||
       typeof e.nearUniform !== "boolean" ||
@@ -317,6 +318,7 @@ class TutorialDraftStorage {
         seq: e.seq,
         tMs: e.t,
         capturedAtMs: e.capturedAtMs,
+        clockMs: e.clockMs,
         file,
         source: e.source,
         nearUniform: !!e.nearUniform,

@@ -1,58 +1,69 @@
 // Tutorial click listener (build spec Pillar 2): a CGEventTap on left mouse
-// clicks that reports each click's epoch-millisecond timestamp to stdout, one
-// `CLICK <ms>` line per click. Built on the globe-listener pattern — a session
+// clicks that reports the wall and continuous milliseconds to stdout, one
+// `CLICK <wallMs> <clockMs>` line per click. Built on the globe-listener pattern — a session
 // event tap fed from stdin commands, events as stdout lines — but listen-only:
 // it never suppresses or modifies any event, and it reports its Accessibility
 // access state up front so tutorial mode can fall back to manual-hotkey-only
 // and say so in the UI instead of failing silently.
 //
 // stdin protocol: "start\n" enables the tap, "stop\n" disables it, EOF exits.
-// stdout protocol: "ACCESS granted|denied" once at launch, then `CLICK <ms>`
+// stdout protocol: "ACCESS granted|denied" once at launch, then `CLICK <wallMs> <clockMs>`
 // per click while enabled.
 
 import AppKit
 import CoreGraphics
 import Foundation
 
-// A mouse-up can sit in the event queue over sleep. Quartz uptime excludes
-// that sleep; wall time includes it. Keep the wall-to-uptime offset from each
-// awake period and select it using the event timestamp, not its delivery time.
+// Quartz timestamps count awake time. Main and the renderer use libuv's Mac
+// clock (mach_continuous_time). Keep both offsets for delayed pre-wake events.
 struct ClickClock {
-    private var wakes: [(uptime: Double, previousOffset: Double)] = []
-    private var awakeOffset: Double
-    private var lastWake: Double
+    private typealias Offsets = (wall: Double, continuous: Double)
+    private var wakes: [(uptime: Double, previous: Offsets)] = []
+    private var offsets: Offsets
+    private var lastWake: Double?
 
-    init(wall: Double, uptime: Double) {
-        awakeOffset = wall - uptime
-        lastWake = wall
+    init(wall: Double, uptime: Double, continuous: Double, wake: Double?) {
+        offsets = (wall - uptime, continuous - uptime)
+        lastWake = wake
     }
 
-    mutating func observeWake(_ wake: Double?, wall: Double, uptime: Double) {
-        guard let wake, wake <= wall else { return }
-        let offset = wall - uptime
-        if wake > lastWake {
-            wakes.append((uptime: wake - offset, previousOffset: awakeOffset))
+    mutating func observeWake(_ wake: Double?, wall: Double, uptime: Double, continuous: Double) {
+        if let wake, wake != lastWake {
+            wakes.append((uptime: wake, previous: offsets))
             lastWake = wake
         }
-        awakeOffset = offset
+        offsets = (wall - uptime, continuous - uptime)
     }
 
-    func epochMs(eventUptime: Double, wall: Double, uptime: Double) -> Int64 {
+    func timestamp(eventUptime: Double, uptime: Double) -> (wallMs: Int64, clockMs: Int64) {
         let eventTime = min(eventUptime, uptime)
-        let offset = wakes.first { eventTime < $0.uptime }?.previousOffset ?? (wall - uptime)
-        return Int64((eventTime + offset) * 1000)
+        let origin = wakes.first { eventTime < $0.uptime }?.previous ?? offsets
+        return (Int64((eventTime + origin.wall) * 1000), Int64((eventTime + origin.continuous) * 1000))
     }
 }
 
+let timebase: mach_timebase_info_data_t = {
+    var info = mach_timebase_info_data_t()
+    mach_timebase_info(&info)
+    return info
+}()
+
+func seconds(_ ticks: UInt64) -> Double {
+    return Double(ticks) * Double(timebase.numer) / Double(timebase.denom) / 1e9
+}
+
+// The wake boundary is in mach_absolute_time ticks, the same awake clock as
+// the Quartz event. A wall-clock edit cannot move this boundary.
 func lastSystemWake() -> Double? {
-    var wake = timeval()
-    var size = MemoryLayout<timeval>.size
-    guard sysctlbyname("kern.waketime", &wake, &size, nil, 0) == 0 else { return nil }
-    return Double(wake.tv_sec) + Double(wake.tv_usec) / 1_000_000
+    var wake: UInt64 = 0
+    var size = MemoryLayout.size(ofValue: wake)
+    guard sysctlbyname("kern.wake_abs_time", &wake, &size, nil, 0) == 0 else { return nil }
+    return seconds(wake)
 }
 
 var clickClock = ClickClock(wall: Date().timeIntervalSince1970,
-                           uptime: Double(DispatchTime.now().uptimeNanoseconds) / 1e9)
+                           uptime: Double(DispatchTime.now().uptimeNanoseconds) / 1e9,
+                           continuous: seconds(mach_continuous_time()), wake: lastSystemWake())
 
 // Record wake boundaries even if the user does not click between sleeps.
 // The event callback also checks the kernel's last wake in case it runs first.
@@ -60,7 +71,7 @@ let wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
     forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
 ) { _ in
     clickClock.observeWake(lastSystemWake(), wall: Date().timeIntervalSince1970,
-                           uptime: Double(DispatchTime.now().uptimeNanoseconds) / 1e9)
+                           uptime: Double(DispatchTime.now().uptimeNanoseconds) / 1e9, continuous: seconds(mach_continuous_time()))
 }
 
 func emit(_ line: String) {
@@ -112,10 +123,9 @@ if accessGranted {
                 let wake = lastSystemWake()
                 let wall = Date().timeIntervalSince1970
                 let uptime = Double(DispatchTime.now().uptimeNanoseconds) / 1e9
-                clickClock.observeWake(wake, wall: wall, uptime: uptime)
-                let epochMs = clickClock.epochMs(eventUptime: Double(event.timestamp) / 1e9,
-                                                 wall: wall, uptime: uptime)
-                emit("CLICK \(epochMs)")
+                clickClock.observeWake(wake, wall: wall, uptime: uptime, continuous: seconds(mach_continuous_time()))
+                let stamp = clickClock.timestamp(eventUptime: Double(event.timestamp) / 1e9, uptime: uptime)
+                emit("CLICK \(stamp.wallMs) \(stamp.clockMs)")
             }
             return Unmanaged.passUnretained(event)
         },

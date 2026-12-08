@@ -82,7 +82,7 @@ class TutorialRecorder {
     live.session.startedAt = Date.now();
     live.state = "recording";
     this.listener.start({
-      capture: (at) => this.shot(id, "click", at),
+      capture: (at, clockMs) => this.shot(id, "click", at, undefined, clockMs),
       onFallback: (reason) => {
         // Listener health belongs to this session even while its bearer is
         // being renewed. Only a bound account may receive the notification.
@@ -105,7 +105,7 @@ class TutorialRecorder {
     this.endCapture(live);
     return ok();
   }
-  async shot(id, source, at = Date.now(), sender) {
+  async shot(id, source, at, sender, clockMs) {
     const live = this.live;
     if (!live || live.session.id !== id || live.state !== "recording" || live.endedAt !== undefined)
       return failure("not_found");
@@ -118,7 +118,7 @@ class TutorialRecorder {
     }
     const result = await sessionApi.captureSessionScreenshot(
       live.session,
-      { source, at },
+      { source, at, clockMs },
       (options) =>
         this.capture({
           ...options,

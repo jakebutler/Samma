@@ -45,25 +45,35 @@ test(
     );
     const clock = source.slice(
       source.indexOf("struct ClickClock {"),
-      source.indexOf("func lastSystemWake")
+      source.indexOf("let timebase:")
     );
     // Exercise the production conversion without posting clicks or sleeping the Mac.
     const result = spawnSync("xcrun", ["swift", "-"], {
       input:
         clock +
         `
-var clock = ClickClock(wall: 1000, uptime: 100)
-precondition(clock.epochMs(eventUptime: 108, wall: 1010, uptime: 110) == 1008000)
-// Sleep at uptime 110, wake 1 hour later, deliver a pre-sleep mouse-up.
-clock.observeWake(4610, wall: 4612, uptime: 112)
-precondition(clock.epochMs(eventUptime: 109, wall: 4612, uptime: 112) == 1009000)
-precondition(clock.epochMs(eventUptime: 111, wall: 4612, uptime: 112) == 4611000)
-// A duplicate wake notification and another sleep preserve both older periods.
-clock.observeWake(4610, wall: 4613, uptime: 113)
-clock.observeWake(6500, wall: 6502, uptime: 202)
-precondition(clock.epochMs(eventUptime: 109, wall: 6502, uptime: 202) == 1009000)
-precondition(clock.epochMs(eventUptime: 199, wall: 6502, uptime: 202) == 4699000)
-precondition(clock.epochMs(eventUptime: 201, wall: 6502, uptime: 202) == 6501000)
+var clock = ClickClock(wall: 1000, uptime: 100, continuous: 200, wake: 90)
+func check(_ event: Double, _ uptime: Double, _ wallMs: Int64, _ clockMs: Int64) {
+    let stamp = clock.timestamp(eventUptime: event, uptime: uptime)
+    precondition(stamp.wallMs == wallMs && stamp.clockMs == clockMs)
+}
+check(108, 110, 1008000, 208000)
+clock.observeWake(110, wall: 4612, uptime: 112, continuous: 3812)
+check(109, 112, 1009000, 209000)
+check(111, 112, 4611000, 3811000)
+clock.observeWake(110, wall: 4613, uptime: 113, continuous: 3813)
+clock.observeWake(200, wall: 6502, uptime: 202, continuous: 5702)
+check(109, 202, 1009000, 209000)
+check(199, 202, 4699000, 3899000)
+check(201, 202, 6501000, 5701000)
+// Roll back to exactly the wall epoch of an earlier click.
+clock.observeWake(200, wall: 6501, uptime: 203, continuous: 5703)
+check(203, 203, 6501000, 5703000)
+check(109, 203, 1009000, 209000)
+// A subsequent real wake may have a smaller wall epoch than the previous wake.
+clock.observeWake(208, wall: 6002, uptime: 210, continuous: 5900)
+check(203, 210, 6501000, 5703000)
+check(209, 210, 6001000, 5899000)
 `,
       encoding: "utf8",
       timeout: 60000,

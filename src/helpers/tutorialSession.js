@@ -25,13 +25,17 @@ function startTutorialSession({ audioPath, id = randomUUID() }) {
 const PCM_BYTES_PER_MS = (SAMPLE_RATE * Int16Array.BYTES_PER_ELEMENT) / 1000;
 const isBinary = (value) => value instanceof ArrayBuffer || Buffer.isBuffer(value);
 
+const isClock = (ms) => Number.isFinite(ms) && ms >= 0 && ms <= Number.MAX_SAFE_INTEGER;
+const captureClockMs = () => Number(process.hrtime.bigint() / 1000000n);
+
 function isSessionAudio(chunk) {
   return (
     isBinary(chunk) ||
     (isBinary(chunk?.pcm) &&
-      Number.isFinite(chunk.capturedAtMs) &&
-      chunk.capturedAtMs >= 0 &&
-      chunk.capturedAtMs <= Number.MAX_SAFE_INTEGER)
+      isClock(chunk.capturedAtMs) &&
+      (chunk.clockMs === undefined || isClock(chunk.clockMs)) &&
+      (chunk.resumeDelayMs === undefined ||
+        (isClock(chunk.clockMs) && isClock(chunk.resumeDelayMs))))
   );
 }
 
@@ -43,7 +47,9 @@ function appendSessionAudio(session, chunk) {
   // Older senders provide only PCM. For those, receipt is the best available
   // estimate of the end of the block. Worklet timestamps survive IPC backlog.
   const start =
-    chunk.capturedAtMs ?? Math.max(session.startedAt, Date.now() - pcm.length / PCM_BYTES_PER_MS);
+    chunk.clockMs ??
+    chunk.capturedAtMs ??
+    Math.max(session.startedAt, Date.now() - pcm.length / PCM_BYTES_PER_MS);
   try {
     session.writer.append(pcm);
   } finally {
@@ -52,8 +58,23 @@ function appendSessionAudio(session, chunk) {
       const previous = session.audioIntervals.at(-1);
       const expected = previous && previous.start + (offset - previous.offset);
       const tolerance = chunk.capturedAtMs === undefined ? 32 : 0;
-      if (!previous || Math.abs(start - expected) > tolerance)
-        session.audioIntervals.push({ start, offset });
+      const monotonic = chunk.clockMs !== undefined;
+      const { resumeDelayMs, capturedAtMs } = chunk;
+      if (resumeDelayMs !== undefined) session.hasHiddenPause = true;
+      if (
+        !previous ||
+        previous.monotonic !== monotonic ||
+        Math.abs(start - expected) > tolerance ||
+        previous.resumeDelayMs !== resumeDelayMs ||
+        (resumeDelayMs !== undefined && capturedAtMs - offset !== previous.wall - previous.offset)
+      )
+        session.audioIntervals.push({
+          start,
+          offset,
+          monotonic,
+          wall: capturedAtMs,
+          resumeDelayMs,
+        });
     }
   }
 }
@@ -61,37 +82,61 @@ function appendSessionAudio(session, chunk) {
 // Each interval starts at a known WAV offset. Between intervals no samples
 // were recorded. Resolve against the final intervals after draining, since a
 // worklet tail or even an entire pre-sleep block can reach main after a shot.
-function recordingOffset(session, epoch) {
+function recordingOffset(session, event) {
   const intervals = session.audioIntervals;
   let end = session.writer.dataBytes / PCM_BYTES_PER_MS;
+  let fallback;
   for (let i = intervals.length - 1; i >= 0; i--) {
-    const { start, offset } = intervals[i];
-    if (epoch >= start) return Math.round(Math.min(end, offset + epoch - start));
+    const { start, offset, monotonic, wall, resumeDelayMs } = intervals[i];
+    const elapsed = (monotonic ? event.clockMs : event.capturedAtMs) - start;
+    const span = end - offset;
+    // When a wall edit exactly cancels a graph pause, the render position
+    // still advances with the wall clock. The shot's two timestamps identify
+    // its position inside the range allowed by the monotonic observations.
+    if (resumeDelayMs !== undefined) {
+      const wallElapsed = event.capturedAtMs - wall;
+      const pauseBeforeShot = elapsed - wallElapsed;
+      if (
+        wallElapsed >= 0 &&
+        wallElapsed <= span &&
+        pauseBeforeShot >= -32 &&
+        pauseBeforeShot <= resumeDelayMs + 32
+      )
+        return Math.round(offset + wallElapsed);
+    }
+    if (elapsed >= 0 && fallback === undefined) {
+      fallback = Math.round(offset + Math.min(span, elapsed));
+      if (!session.hasHiddenPause || (resumeDelayMs === undefined && elapsed <= span))
+        return fallback;
+    }
     end = offset;
   }
-  return 0;
+  return fallback ?? 0;
 }
 
-function recordCaptureEvent(session, { screenshotPath, source, nearUniform, at, seq }) {
+function recordCaptureEvent(session, { screenshotPath, source, nearUniform, at, clockMs, seq }) {
   const epoch = Number.isFinite(at) ? at : Date.now();
   session.events.push({
     ...(seq === undefined ? {} : { seq }),
     capturedAtMs: epoch,
+    clockMs,
     screenshotPath,
     source,
     ...(nearUniform ? { nearUniform: true } : {}),
   });
 }
 
-function captureSessionScreenshot(session, { source, at = Date.now(), targetBounds }, capture) {
+function captureSessionScreenshot(session, { source, at, clockMs, targetBounds }, capture) {
   if (session.state !== "recording") {
     return Promise.resolve({ success: false, reason: "inactive" });
   }
-  // An old native clock or a wall-clock adjustment must not make this
-  // recording unsealable. Fall back to admission time for invalid epochs.
-  if (!Number.isSafeInteger(at) || at < session.startedAt) {
-    at = Math.max(Date.now(), session.startedAt);
-  }
+  const now = Date.now();
+  // A legacy listener supplies only a wall epoch. Current native releases
+  // supply the original event clock even when its callback crosses a wake.
+  if (at === undefined) at = now;
+  else if (!Number.isSafeInteger(at) || at < 0 || (clockMs === undefined && at < session.startedAt))
+    at = Math.max(now, session.startedAt);
+  clockMs ??= Math.max(0, captureClockMs() + at - now);
   const seq = ++session.nextShot;
   const filePath = path.join(
     path.dirname(session.audioPath),
@@ -106,15 +151,16 @@ function captureSessionScreenshot(session, { source, at = Date.now(), targetBoun
       recordCaptureEvent(session, {
         seq,
         at,
+        clockMs,
         screenshotPath: filePath,
         source,
         nearUniform: shot.nearUniform,
       });
       // The live receipt reports elapsed wall time. A final PCM position is
       // only available after pending worklet blocks have reached main.
-      return { success: true, t: at - session.startedAt, seq };
+      return { success: true, t: Math.max(0, at - session.startedAt), seq };
     } catch {
-      session.captureFailures.push({ seq, capturedAtMs: at, source });
+      session.captureFailures.push({ seq, capturedAtMs: at, clockMs, source });
       return { success: false, reason: "capture_failed" };
     } finally {
       session.pendingCaptures.delete(pending);
@@ -144,10 +190,10 @@ function finishSession(session, endedAt = Date.now()) {
       endedAt: session.endedAt,
       audioPath: session.audioPath,
       events: session.events
-        .map((e) => ({ ...e, t: recordingOffset(session, e.capturedAtMs) }))
+        .map((e) => ({ ...e, t: recordingOffset(session, e) }))
         .sort((a, b) => a.t - b.t || compareCaptureOrder(a, b)),
       captureFailures: session.captureFailures
-        .map((e) => ({ ...e, t: recordingOffset(session, e.capturedAtMs) }))
+        .map((e) => ({ ...e, t: recordingOffset(session, e) }))
         .sort((a, b) => a.seq - b.seq),
     };
   })().catch((error) => {

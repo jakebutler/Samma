@@ -16,6 +16,7 @@ function createElectronAPI() {
   const api = {
     checkScreenRecordingAccess: async () => ({ granted: true, needsRelaunch: false }),
     requestScreenRecordingAccess: async () => ({ granted: true, needsRelaunch: false }),
+    tutorialCaptureClockMs: () => Number(process.hrtime.bigint() / 1000000n),
     tutorialSessionStart: async (settings) => {
       calls.startsWith.push(settings);
       calls.starts += 1;
@@ -193,6 +194,7 @@ test("Stop flushes real worklet tail and waits for audio IPC acknowledgements be
       let Processor;
       const port = this.port;
       vm.runInNewContext(tutorialPcmWorkletSource, {
+        currentTime: 0,
         AudioWorkletProcessor: class {
           constructor() {
             this.port = {

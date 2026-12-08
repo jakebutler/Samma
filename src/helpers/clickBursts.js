@@ -7,9 +7,11 @@
 
 export const DEFAULT_BURST_WINDOW_MS = 800;
 
-// Several wall instants can map to one WAV offset at a recording gap. Order
-// those shots by capture epoch, then by admission sequence for identical epochs.
+// New captures retain the sleep-inclusive monotonic instant. Older manifests
+// used the wall epoch to order shots at a shared WAV boundary.
 export function compareCaptureOrder(a, b) {
+  if (a.clockMs !== undefined && b.clockMs !== undefined)
+    return a.clockMs - b.clockMs || (a.seq ?? 0) - (b.seq ?? 0);
   return (a.capturedAtMs ?? 0) - (b.capturedAtMs ?? 0) || (a.seq ?? 0) - (b.seq ?? 0);
 }
 
@@ -26,8 +28,11 @@ export function collapseClickBursts(events, { burstWindowMs = DEFAULT_BURST_WIND
       event.source !== "manual" &&
       previous &&
       previous.source !== "manual" &&
-      Math.abs((event.capturedAtMs ?? event.t) - (previous.capturedAtMs ?? previous.t)) <=
-        burstWindowMs;
+      event.t - previous.t <= burstWindowMs &&
+      (event.clockMs !== undefined && previous.clockMs !== undefined
+        ? event.clockMs - previous.clockMs <= burstWindowMs
+        : Math.abs((event.capturedAtMs ?? event.t) - (previous.capturedAtMs ?? previous.t)) <=
+          burstWindowMs);
     // The last frame of a burst shows the state the user stopped on.
     if (continuesBurst) collapsed[collapsed.length - 1] = event;
     else collapsed.push(event);
