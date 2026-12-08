@@ -26,18 +26,6 @@ emit("ACCESS \(accessGranted ? "granted" : "denied")")
 // closure cannot reference the constant its own creation initializes.
 var tapPort: CFMachPort?
 
-// CGEvent.timestamp counts nanoseconds since boot; kern.boottime anchors that
-// counter to the wall clock so CLICK lines carry epoch milliseconds.
-let bootEpochMs: Int64 = {
-    var bootTime = timeval()
-    var size = MemoryLayout<timeval>.stride
-    var mib: [Int32] = [CTL_KERN, KERN_BOOTTIME]
-    if sysctl(&mib, 2, &bootTime, &size, nil, 0) != 0 {
-        return 0
-    }
-    return Int64(bootTime.tv_sec) * 1000 + Int64(bootTime.tv_usec) / 1000
-}()
-
 func setTapEnabled(_ enabled: Bool) {
     guard let tapPort else { return }
     CGEvent.tapEnable(tap: tapPort, enable: enabled)
@@ -65,10 +53,11 @@ if accessGranted {
             // A click is the release: drags hold the button down through the
             // whole gesture; the burst window in main collapses what remains.
             if type == .leftMouseUp {
-                // CGEvent.timestamp is nanoseconds since boot (CGEventTimestamp
-                // is UInt64, not a Date); anchor it to the wall clock once so
-                // the JS side keeps its epoch-milliseconds contract.
-                let epochMs = bootEpochMs + Int64(Double(event.timestamp) / 1_000_000)
+                // Both event time and Dispatch uptime pause during sleep. Subtract
+                // the event's age from the current wall clock on every callback.
+                let now = DispatchTime.now().uptimeNanoseconds
+                let age = now >= event.timestamp ? now - event.timestamp : 0
+                let epochMs = Int64(Date().timeIntervalSince1970 * 1000) - Int64(age / 1_000_000)
                 emit("CLICK \(epochMs)")
             }
             return Unmanaged.passUnretained(event)

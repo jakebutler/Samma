@@ -41,6 +41,11 @@ function captureSessionScreenshot(session, { source, at = Date.now(), targetBoun
   if (session.state !== "recording") {
     return Promise.resolve({ success: false, reason: "inactive" });
   }
+  // An old native clock or a wall-clock adjustment must not make this
+  // recording unsealable. Fall back to admission time for invalid epochs.
+  if (!Number.isSafeInteger(at) || at < session.startedAt) {
+    at = Math.max(Date.now(), session.startedAt);
+  }
   const seq = ++session.nextShot;
   const filePath = path.join(
     path.dirname(session.audioPath),
@@ -80,7 +85,7 @@ function finishSession(session, endedAt = Date.now()) {
   if (session.state !== "recording" && session.state !== "stopping")
     return Promise.reject(new Error("Inactive tutorial session"));
   session.state = "stopping";
-  session.endedAt ??= endedAt;
+  session.endedAt ??= Math.max(session.startedAt, endedAt);
   session.finishPromise = (async () => {
     await Promise.all(session.pendingCaptures);
     session.writer.finalize();
