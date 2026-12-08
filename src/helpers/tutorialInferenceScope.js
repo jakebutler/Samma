@@ -1,24 +1,34 @@
 const { AsyncLocalStorage } = require("node:async_hooks");
 
-// Whisper and llama serve other features concurrently. Keep private request
-// diagnostics and the requested Whisper endpoint attached across async retries.
 const requests = new AsyncLocalStorage();
-let active = 0;
+const privateProcesses = new WeakSet();
 
-async function withTutorialInference(whisperModelPath, work) {
-  active++;
-  try {
-    return await requests.run({ whisperModelPath }, work);
-  } finally {
-    active--;
-  }
+function withTutorialInference(whisperModelPath, work) {
+  return requests.run({ whisperModelPath }, work);
 }
 
-function suppressInferenceLog(message) {
-  // A resident server's stdio callback can belong to an earlier request.
-  return (
-    !!requests.getStore() || (active > 0 && /^(whisper|llama)-server std(out|err)$/.test(message))
-  );
+function suppressInferenceLog() {
+  return !!requests.getStore();
+}
+
+// Child handles and maintenance timers belong to the resident server. Their
+// callbacks can run long after the launching request has released its lease.
+function asResidentServer(work, ...args) {
+  const { withoutLocalModelOperation } = require("./localModelPolicyGate");
+  return requests.run(undefined, withoutLocalModelOperation, work, ...args);
+}
+
+// Native pipes do not tag requests. Even after HTTP cancellation, a decoder
+// can still print private output. Drop raw bytes from the first private POST
+// until this particular child exits, including bytes used in crash diagnostics.
+function markTutorialServer(child) {
+  if (!requests.getStore()) return;
+  if (!child) throw Object.assign(new Error("Local server changed"), { code: "LOCAL_MODEL_BUSY" });
+  privateProcesses.add(child);
+}
+
+function allowServerStdio(child) {
+  return !!child && !privateProcesses.has(child);
 }
 
 function assertTutorialEndpoint(server) {
@@ -32,4 +42,11 @@ function assertTutorialEndpoint(server) {
     throw Object.assign(new Error("Whisper endpoint changed"), { code: "LOCAL_MODEL_BUSY" });
 }
 
-module.exports = { withTutorialInference, suppressInferenceLog, assertTutorialEndpoint };
+module.exports = {
+  withTutorialInference,
+  suppressInferenceLog,
+  asResidentServer,
+  markTutorialServer,
+  allowServerStdio,
+  assertTutorialEndpoint,
+};

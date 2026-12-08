@@ -192,7 +192,7 @@ class DebugLogger {
 
   write(level, message, meta, scope, source) {
     const normalized = normalizeLevel(level) || "info";
-    if (!this.shouldLog(normalized) || suppressInferenceLog(message)) return;
+    if (!this.shouldLog(normalized) || suppressInferenceLog()) return;
 
     // Try to initialize file logging if pending and app is ready
     if (this.fileLoggingPending && !this.fileLoggingEnabled) {

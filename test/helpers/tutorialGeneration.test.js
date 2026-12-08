@@ -63,6 +63,7 @@ function fixture(t) {
     const service = new TutorialDrafts({
       root,
       getOwner: () => owner,
+      diagnose: hooks.diagnose,
       lookupPublication: (id) =>
         notes.has(id) ? { state: "live", noteId: notes.get(id).noteId } : { state: "absent" },
       publish: (ctx) => {
@@ -97,6 +98,7 @@ function fixture(t) {
         models: { isModelDownloaded: (id) => installed("write", id) },
         policy: {
           authorize(scope, id) {
+            hooks.authorize?.(scope, id);
             if (hooks.deny?.(scope, id)) throw coded("POLICY_MODEL_BLOCKED");
             const controller = new AbortController();
             const lease = { scope, id, signal: controller.signal, controller };
@@ -294,17 +296,6 @@ test("missing and denied models, runtime error and silence expose stage-specific
       "busy",
       "write",
     ],
-    [
-      "incomplete",
-      {
-        write: () => {
-          throw coded("OUTPUT_TRUNCATED");
-        },
-      },
-      {},
-      "writing_failed",
-      "write",
-    ],
     ["empty writer", { write: () => "" }, {}, "writing_failed", "write"],
   ])
     await t.test(name, async (t) => {
@@ -331,6 +322,74 @@ test("missing and denied models, runtime error and silence expose stage-specific
         assert.equal((await fresh.run(id, "basic")).code, "invalid_request");
       assert.equal(h.notes.size, 0);
     });
+});
+
+test("writer limits keep the transcript and expose a safe reason and basic recovery", async (t) => {
+  for (const [code, reason] of [
+    ["CONTEXT_TOO_LARGE", "writer_context_limit"],
+    ["OUTPUT_TRUNCATED", "writer_output_limit"],
+  ]) {
+    const h = fixture(t);
+    const id = h.seal();
+    const diagnostics = [];
+    const first = h.open({
+      write: () => {
+        throw coded(code);
+      },
+      diagnose: (...args) => diagnostics.push(args),
+    });
+    assert.deepEqual(await first.run(id), { ...failed("writing_failed", "write"), reason });
+    assert.deepEqual(diagnostics, [[id, reason]]);
+    const fresh = h.open({ installed: () => assert.fail("unexpected inference on basic save") });
+    const [row] = fresh.service.list().drafts;
+    assert.deepEqual(row.actions, ["retry", "saveBasic", "discard"]);
+    assert.equal(fs.existsSync(path.join(h.root, id, "output.json")), false);
+    assert.equal((await fresh.run(id, "basic")).resultKind, "basic");
+    assert.equal(h.notes.get(id).transcript.text, narration.text);
+  }
+});
+
+test("unresolved policy refuses inference and picker changes until a retry is authorized", async (t) => {
+  for (const [stage, scope] of [
+    ["transcribe", "transcription"],
+    ["write", "llm"],
+  ]) {
+    const h = fixture(t);
+    const id = h.seal();
+    let unresolved = true;
+    const first = h.open({
+      authorize(s) {
+        if (unresolved && s === scope) throw coded("POLICY_UNRESOLVABLE");
+      },
+    });
+    assert.deepEqual(await first.run(id), failed("busy", stage));
+    assert.equal(first.calls.stt.length, Number(stage === "write"));
+    assert.equal(first.calls.write.length, 0);
+    assert.deepEqual(first.service.list().drafts[0].failure, { stage, code: "busy" });
+    unresolved = false;
+    assert.equal((await first.run(id)).resultKind, "rewritten");
+    assert.equal(first.calls.stt.length, 1);
+
+    const missing = h.seal();
+    const picker = h.open({
+      installed: (_, id) => id !== (stage === "write" ? "writer" : "base"),
+      authorize(s) {
+        if (s === scope) throw coded("POLICY_UNRESOLVABLE");
+      },
+    });
+    assert.equal(
+      (await picker.run(missing)).code,
+      stage === "write" ? "writer_model_missing" : "transcription_model_missing"
+    );
+    const settings = picker.service.storage.manifest(missing).settings;
+    assert.deepEqual(
+      await picker.run(missing, "retry", { stage, modelId: "replacement" }),
+      failed("busy", stage)
+    );
+    assert.deepEqual(picker.service.storage.manifest(missing).settings, settings);
+    assert.equal(picker.calls.stt.length, Number(stage === "write"));
+    assert.equal(picker.calls.write.length, 0);
+  }
 });
 
 test("picker checks installation and policy before persisting an override; writer replacement reuses STT", async (t) => {
@@ -516,9 +575,9 @@ test("tutorial inference guards the actual Whisper destination and suppresses en
       assert.throws(() => assertTutorialEndpoint({ ...local, ...change }), {
         code: "LOCAL_MODEL_BUSY",
       });
-    assert.ok(suppressInferenceLog("LOCAL_BRIDGE_SUCCESS"));
+    assert.ok(suppressInferenceLog());
   });
-  assert.equal(suppressInferenceLog("LOCAL_BRIDGE_SUCCESS"), false);
+  assert.equal(suppressInferenceLog(), false);
   assert.doesNotThrow(() => assertTutorialEndpoint({ isRemote: true }));
 });
 

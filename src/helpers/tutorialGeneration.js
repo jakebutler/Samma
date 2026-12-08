@@ -5,6 +5,7 @@ const { isLocalModelPolicyRefusal } = require("./localModelPolicyGate");
 const { withTutorialInference } = require("./tutorialInferenceScope");
 const { tutorialShots, basicMarkdown, rewrittenImages } = require("./tutorialContent");
 const { getWhisperLanguageHint } = require("../utils/languageSupport.ts");
+const { estimateTokens } = require("./llamaContextPolicy");
 const { stripThinkingTags } = require("./stripThinking");
 const { compileTemplatePrompt } = require("./templatePrompts");
 const { TUTORIAL_TEMPLATE_CONTEXT, TUTORIAL_SECTIONS } = require("./tutorialPrompt");
@@ -101,7 +102,8 @@ function createTutorialGeneration({ whisper, writer, models, policy, vadOptions 
       const installed =
         stage === "write" ? await models.isModelDownloaded(id) : whisper.isModelDownloaded(id);
       if (!installed) missingModel(stage);
-    } catch {
+    } catch (error) {
+      if (isLocalModelPolicyRefusal(error)) throw error;
       missingModel(stage);
     }
     signal.throwIfAborted();
@@ -132,12 +134,18 @@ function createTutorialGeneration({ whisper, writer, models, policy, vadOptions 
     } catch (error) {
       ctx.assertCurrent();
       if (error instanceof TutorialError) throw error;
+      if (["POLICY_UNRESOLVABLE", "LOCAL_MODEL_BUSY"].includes(error?.code)) fail("busy", stage);
       if (
         isLocalModelPolicyRefusal(error) ||
         ["MODEL_NOT_FOUND", "MODEL_NOT_DOWNLOADED"].includes(error?.code)
       )
         missingModel(stage);
-      if (error?.code === "LOCAL_MODEL_BUSY") fail("busy", stage);
+      if (stage === "write" && ["CONTEXT_TOO_LARGE", "OUTPUT_TRUNCATED"].includes(error?.code)) {
+        const failure = new TutorialError("writing_failed", stage);
+        failure.reason =
+          error.code === "CONTEXT_TOO_LARGE" ? "writer_context_limit" : "writer_output_limit";
+        throw failure;
+      }
       fail(stage === "write" ? "writing_failed" : "transcription_failed", stage);
     }
   }
@@ -146,7 +154,8 @@ function createTutorialGeneration({ whisper, writer, models, policy, vadOptions 
     async validateModel({ stage, modelId }, _manifest, signal) {
       try {
         return await withModel(stage, modelId, signal, () => true);
-      } catch {
+      } catch (error) {
+        if (error?.code === "POLICY_UNRESOLVABLE" && !signal.aborted) fail("busy", stage);
         // TutorialDrafts checks scope after validation, before saving the override.
         return false;
       }
@@ -198,6 +207,10 @@ function createTutorialGeneration({ whisper, writer, models, policy, vadOptions 
               requestId,
               systemPrompt,
               temperature: 0.3,
+              // Allow a material-length rewrite plus room for headings and steps.
+              // The model manager fits this reservation to the local context.
+              maxTokens: Math.max(2048, Math.ceil(estimateTokens(material) * 1.5)),
+              refuseClippedByWindow: true,
               requireCompleteOutput: true,
               // The explicit response format also requires finish_reason "stop"
               // and an actual answer in message.content at the llama boundary.

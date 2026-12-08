@@ -348,6 +348,7 @@ function bindLocalModelDownload(owner, abort) {
 
 module.exports = {
   createLocalModelPolicyGate,
+  withoutLocalModelOperation: (work, ...args) => operationContext.run(undefined, work, ...args),
   LOCAL_POLICY_CODES,
   isLocalModelPolicyRefusal,
   policyError,

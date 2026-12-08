@@ -1390,7 +1390,13 @@ export type TutorialCode =
   | "audio_capture_failed"
   | "capture_failed";
 export type TutorialResult<T = object> =
-  ({ success: true } & T) | { success: false; code: TutorialCode; stage?: TutorialStage };
+  | ({ success: true } & T)
+  | {
+      success: false;
+      code: TutorialCode;
+      stage?: TutorialStage;
+      reason?: "writer_context_limit" | "writer_output_limit";
+    };
 export interface TutorialSettings {
   whisperModel: string | null;
   writerModel: string | null;

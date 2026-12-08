@@ -8560,7 +8560,7 @@ class IPCHandlers {
       readImage: (request) => this.tutorialPublication.readImage(request),
       showDirectory: (dir) => shell.openPath(dir),
       changed: () => broadcastToWindows("tutorial-drafts-changed"),
-      diagnose: (id, code) => debugLogger.warn("Tutorial draft storage", { id, code }, "tutorial"),
+      diagnose: (id, code) => debugLogger.warn("Tutorial draft", { id, code }, "tutorial"),
     });
     const drafts = this.tutorialDrafts;
     const recorder = (this.tutorialRecorder = new TutorialRecorder({
