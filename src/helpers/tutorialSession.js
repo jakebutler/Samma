@@ -13,6 +13,7 @@ function startTutorialSession({ audioPath, id = randomUUID() }) {
     events: [],
     audioIntervals: [],
     captureFailures: [],
+    legacyClockByEpoch: new Map(),
     nextShot: 0,
     pendingCaptures: new Set(),
     state: "recording",
@@ -66,7 +67,7 @@ function appendSessionAudio(session, chunk) {
         previous.monotonic !== monotonic ||
         Math.abs(start - expected) > tolerance ||
         previous.resumeDelayMs !== resumeDelayMs ||
-        (resumeDelayMs !== undefined && capturedAtMs - offset !== previous.wall - previous.offset)
+        (monotonic && capturedAtMs - offset !== previous.wall - previous.offset)
       )
         session.audioIntervals.push({
           start,
@@ -79,12 +80,30 @@ function appendSessionAudio(session, chunk) {
   }
 }
 
+// A queued wake and a wall-clock edit can occur together. When the shot's
+// wall epoch falls in just one recorded sample interval it identifies the WAV
+// position directly. Repeated epochs still require the monotonic clock.
+function uniqueWallOffset(intervals, duration, epoch) {
+  let match;
+  for (let i = 0; i < intervals.length; i++) {
+    const interval = intervals[i];
+    const elapsed = epoch - interval.wall;
+    const span = (intervals[i + 1]?.offset ?? duration) - interval.offset;
+    if (!interval.monotonic || elapsed < 0 || elapsed > span) continue;
+    const offset = Math.round(interval.offset + elapsed);
+    if (match !== undefined && match !== offset) return undefined;
+    match = offset;
+  }
+  return match;
+}
+
 // Each interval starts at a known WAV offset. Between intervals no samples
 // were recorded. Resolve against the final intervals after draining, since a
 // worklet tail or even an entire pre-sleep block can reach main after a shot.
 function recordingOffset(session, event) {
   const intervals = session.audioIntervals;
-  let end = session.writer.dataBytes / PCM_BYTES_PER_MS;
+  const duration = session.writer.dataBytes / PCM_BYTES_PER_MS;
+  let end = duration;
   let fallback;
   for (let i = intervals.length - 1; i >= 0; i--) {
     const { start, offset, monotonic, wall, resumeDelayMs } = intervals[i];
@@ -110,6 +129,12 @@ function recordingOffset(session, event) {
         return fallback;
     }
     end = offset;
+  }
+  // A wall advance during sleep can overstate the inferred monotonic gap.
+  // Use a unique sample position only after checking the paired clocks.
+  if (session.hasHiddenPause) {
+    const match = uniqueWallOffset(intervals, duration, event.capturedAtMs);
+    if (match !== undefined) return match;
   }
   return fallback ?? 0;
 }
@@ -143,12 +168,11 @@ function captureSessionScreenshot(session, { source, at, clockMs, targetBounds }
   )
     at = Math.max(now, session.startedAt);
   if (clockMs === undefined) {
-    // These clocks tick at different millisecond boundaries. Keep the same
-    // projection across rounding jitter so equal legacy epochs tie by seq.
-    const origin = captureClockMs() - now;
-    if (session.legacyClockOrigin === undefined || Math.abs(origin - session.legacyClockOrigin) > 1)
-      session.legacyClockOrigin = origin;
-    clockMs = Math.max(0, at + session.legacyClockOrigin);
+    // Wall-only events have no independent ordering within one epoch. Receipt
+    // jitter must never move a later admission ahead of its tied predecessor.
+    const estimate = captureClockMs() + at - now;
+    clockMs = Math.max(session.legacyClockByEpoch.get(at) ?? 0, estimate);
+    session.legacyClockByEpoch.set(at, clockMs);
   }
   const seq = ++session.nextShot;
   const filePath = path.join(
