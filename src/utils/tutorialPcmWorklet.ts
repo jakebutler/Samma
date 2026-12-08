@@ -33,15 +33,15 @@ export function createTutorialPcmClock(
       clockMs += atDeliveryOrigin ? gap : Math.min(gap, Math.max(0, discontinuity));
     }
     previous = { frameMs: block.frameMs, wallMs: block.capturedAtMs, clockMs };
-    // A wall edit can cancel the entire sleep while both endpoints are queued.
-    // The block then has the same wall/frame origin on either side. Preserve
-    // the range so the shot's own pair of clocks can place it.
-    const hiddenPause = gap > 32 && Math.abs(discontinuity) <= 32 && atDeliveryOrigin;
+    // With several wakes queued, a wall edit can hide part of any pause.
+    // Keep the unassigned time through each run until the delivery clock
+    // accounts for it. A shot's own clock pair can then locate its frame.
+    const resumeDelayMs = after - clockMs;
     return {
       pcm: block.pcm,
       capturedAtMs: block.capturedAtMs,
       clockMs,
-      ...(hiddenPause && { resumeDelayMs: gap }),
+      ...(resumeDelayMs > 32 && { resumeDelayMs }),
     };
   };
 }
