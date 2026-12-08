@@ -5,11 +5,23 @@ export function createTutorialPcmClock(
   context: Pick<AudioContext, "currentTime">,
   now: () => number
 ) {
-  const observe = () => ({
-    frameMs: context.currentTime * 1000,
-    wallMs: Date.now(),
-    clockMs: now(),
-  });
+  function sample() {
+    const start = performance.now();
+    const firstFrame = context.currentTime * 1000;
+    const clockMs = now();
+    const lastFrame = context.currentTime * 1000;
+    const duration = Math.max(performance.now() - start, lastFrame - firstFrame);
+    const frameMs = (firstFrame + lastFrame) / 2;
+    return { frameMs, wallMs: Date.now() - (lastFrame - frameMs), clockMs, duration };
+  }
+  function observe() {
+    const first = sample();
+    // Main samples somewhere inside the IPC round trip. If that bracket is
+    // wide, take one more measurement and use the tighter one.
+    if (first.duration <= 32) return first;
+    const second = sample();
+    return second.duration < first.duration ? second : first;
+  }
   let previous = observe();
   return (block: { pcm: ArrayBuffer; capturedAtMs: number; frameMs: number }) => {
     const current = observe();
@@ -28,7 +40,8 @@ export function createTutorialPcmClock(
     const gap = Math.max(0, after - before);
     const discontinuity = wallAdvance - frameAdvance;
     const atDeliveryOrigin = Math.abs(remainingWall - remainingFrames) <= 32;
-    let clockMs = before;
+    // A later, tighter observation can correct an overestimated IPC anchor.
+    let clockMs = Math.min(before, after);
     if (Math.abs(discontinuity) > 32 || gap <= 32) {
       clockMs += atDeliveryOrigin ? gap : Math.min(gap, Math.max(0, discontinuity));
     }

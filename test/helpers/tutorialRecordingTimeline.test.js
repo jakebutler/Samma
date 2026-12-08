@@ -279,55 +279,57 @@ test("a rollback during sleep can hide the pause from the worklet wall and frame
   );
 });
 
-test("queued PCM places shots on both wakes when a rollback shortens the first wall gap", async (t) => {
-  let frame = 0;
-  let wall = 100_000;
-  let clock = 50_000;
-  t.mock.method(Date, "now", () => wall);
-  t.mock.method(process.hrtime, "bigint", () => BigInt(clock) * 1000000n);
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-queued-wakes-"));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const session = startTutorialSession({ audioPath: path.join(root, "narration.wav") });
-  const context = {
-    get currentTime() {
-      return frame / 1000;
-    },
-  };
-  const stamp = createTutorialPcmClock(context, () => clock);
-  const { worklet, blocks } = queuedWorklet(() => frame);
-  const quantum = new Float32Array(64);
-  function recordUntil(end) {
-    while (frame < end) {
-      worklet.process([[quantum]]);
-      frame += 4;
-      wall += 4;
-      clock += 4;
+for (const editMs of [-2000, 2000, 6000]) {
+  test(`queued PCM places shots on both wakes across a ${editMs} ms wall edit`, async (t) => {
+    let frame = 0;
+    let wall = 100_000;
+    let clock = 50_000;
+    t.mock.method(Date, "now", () => wall);
+    t.mock.method(process.hrtime, "bigint", () => BigInt(clock) * 1000000n);
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-queued-wakes-"));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const session = startTutorialSession({ audioPath: path.join(root, "narration.wav") });
+    const context = {
+      get currentTime() {
+        return frame / 1000;
+      },
+    };
+    const stamp = createTutorialPcmClock(context, () => clock);
+    const { worklet, blocks } = queuedWorklet(() => frame);
+    const quantum = new Float32Array(64);
+    function recordUntil(end) {
+      while (frame < end) {
+        worklet.process([[quantum]]);
+        frame += 4;
+        wall += 4;
+        clock += 4;
+      }
     }
-  }
-  const shot = () => captureSessionScreenshot(session, { source: "manual" }, async () => ({}));
-  recordUntil(1500);
-  await shot();
-  recordUntil(3000);
-  clock += 60_000;
-  wall += 60_000 - 2000;
-  recordUntil(3500);
-  await shot();
-  recordUntil(4500);
-  clock += 5000;
-  wall += 5000;
-  recordUntil(5000);
-  await shot();
-  recordUntil(6000);
-  worklet.port.onmessage({ data: { type: "stop" } });
-  assert.equal(blocks.pop().type, "flushed");
-  for (const block of blocks) appendSessionAudio(session, stamp(block));
-  const { events } = await finishSession(session);
-  assert.equal(fs.readFileSync(session.audioPath).readUInt32LE(40), 6000 * 32);
-  assert.deepEqual(
-    events.map((e) => e.t),
-    [1500, 3500, 5000]
-  );
-});
+    const shot = () => captureSessionScreenshot(session, { source: "manual" }, async () => ({}));
+    recordUntil(1500);
+    await shot();
+    recordUntil(3000);
+    clock += 60_000;
+    wall += 60_000 + editMs;
+    recordUntil(3500);
+    await shot();
+    recordUntil(4500);
+    clock += 5000;
+    wall += 5000;
+    recordUntil(5000);
+    await shot();
+    recordUntil(6000);
+    worklet.port.onmessage({ data: { type: "stop" } });
+    assert.equal(blocks.pop().type, "flushed");
+    for (const block of blocks) appendSessionAudio(session, stamp(block));
+    const { events } = await finishSession(session);
+    assert.equal(fs.readFileSync(session.audioPath).readUInt32LE(40), 6000 * 32);
+    assert.deepEqual(
+      events.map((e) => e.t),
+      [1500, 3500, 5000]
+    );
+  });
+}
 
 for (const legacy of [true, false]) {
   test(`${legacy ? "legacy" : "native"} clicks at equal wall and WAV times keep the last burst frame`, async (t) => {
@@ -343,8 +345,10 @@ for (const legacy of [true, false]) {
       capturedAtMs: wall,
       clockMs: clock,
     });
+    // A previous wall-only click seeds the projection before the two tied shots.
+    await captureSessionScreenshot(session, { source: "click", at: wall }, async () => ({}));
     wall += 1200;
-    clock += 1200;
+    clock += 1199;
     const at = wall - 10;
     const shot = (nativeClock) =>
       captureSessionScreenshot(
@@ -358,16 +362,63 @@ for (const legacy of [true, false]) {
     const { events } = await finishSession(session);
     assert.deepEqual(
       events.map((e) => e.t),
-      [1000, 1000]
+      [0, 1000, 1000]
     );
-    const order = legacy ? [1, 2] : [2, 1];
+    const order = legacy ? [1, 2, 3] : [1, 3, 2];
     assert.deepEqual(
       events.map((e) => e.seq),
       order
     );
     assert.deepEqual(
       collapsedEvents(events).map((e) => e.seq),
-      [order[1]]
+      [1, order[2]]
+    );
+  });
+}
+
+for (const delaySide of ["request", "reply"]) {
+  test(`a slow initial clock ${delaySide} preserves offsets in an uninterrupted WAV`, async (t) => {
+    const wallOrigin = 100_000;
+    const clockOrigin = 50_000;
+    let frameMs = 0;
+    t.mock.method(Date, "now", () => wallOrigin + frameMs);
+    t.mock.method(process.hrtime, "bigint", () => BigInt(clockOrigin + frameMs) * 1000000n);
+    const context = {
+      get currentTime() {
+        return frameMs / 1000;
+      },
+    };
+    let initial = true;
+    const stamp = createTutorialPcmClock(context, () => {
+      if (!initial) return clockOrigin + frameMs;
+      initial = false;
+      const before = clockOrigin + frameMs;
+      frameMs += 300;
+      return delaySide === "request" ? clockOrigin + frameMs : before;
+    });
+    const firstFrame = frameMs;
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-delayed-clock-"));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const session = startTutorialSession({ audioPath: path.join(root, "narration.wav") });
+    const shots = [1200, 3200, 4700];
+    for (let offset = 0; offset < 6000; offset += 100) {
+      const blockFrame = frameMs;
+      frameMs += 100;
+      appendSessionAudio(
+        session,
+        stamp({
+          frameMs: blockFrame,
+          capturedAtMs: wallOrigin + blockFrame,
+          pcm: Buffer.alloc(100 * 32),
+        })
+      );
+      if (shots.includes(frameMs - firstFrame)) {
+        await captureSessionScreenshot(session, { source: "manual" }, async () => ({}));
+      }
+    }
+    assert.deepEqual(
+      (await finishSession(session)).events.map((e) => e.t),
+      shots
     );
   });
 }
