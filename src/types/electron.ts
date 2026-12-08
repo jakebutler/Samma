@@ -3337,8 +3337,8 @@ declare global {
         sessionId: string
       ) => Promise<TutorialResult<{ startedAt: number; clickFallback: string | null }>>;
       tutorialCaptureEnd: (sessionId: string) => Promise<TutorialResult>;
-      /** System monotonic milliseconds, including time asleep, in the main capture clock domain. */
-      tutorialCaptureClockMs: () => number;
+      /** Main samples the sleep-inclusive capture clock and the wall epoch together, in milliseconds. */
+      tutorialCaptureClockSample: () => { clockMs: number; wallMs: number };
       tutorialSessionAudio: (
         sessionId: string,
         pcmChunk:
@@ -3350,7 +3350,7 @@ declare global {
             } & (
               | { clockMs?: never; resumeDelayMs?: never }
               | {
-                  /** Same sleep-inclusive monotonic milliseconds as tutorialCaptureClockMs(). */
+                  /** Same sleep-inclusive monotonic milliseconds as the main clock sample. */
                   clockMs: number;
                   /** Duration in milliseconds of an unresolved pause before this block. */
                   resumeDelayMs?: number;

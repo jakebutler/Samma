@@ -273,7 +273,7 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
       });
       capture.node = node;
       const ownedCapture = capture;
-      const stamp = createTutorialPcmClock(context, api.tutorialCaptureClockMs);
+      const stamp = createTutorialPcmClock(context, api.tutorialCaptureClockSample);
       node.port.onmessage = (event) => {
         if (micCapture !== ownedCapture || ownedCapture.flushed) return;
         if (event.data?.type === "flushed") {

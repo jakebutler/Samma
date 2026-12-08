@@ -3,28 +3,37 @@
 // renderer can also read the system monotonic clock, which includes Mac sleep.
 export function createTutorialPcmClock(
   context: Pick<AudioContext, "currentTime">,
-  now: () => number
+  readClock: () => { clockMs: number; wallMs: number }
 ) {
   function sample() {
-    const start = performance.now();
     const firstFrame = context.currentTime * 1000;
-    const clockMs = now();
+    const firstWall = Date.now();
+    const { clockMs, wallMs } = readClock();
+    const lastWall = Date.now();
     const lastFrame = context.currentTime * 1000;
-    const duration = Math.max(performance.now() - start, lastFrame - firstFrame);
-    const frameMs = (firstFrame + lastFrame) / 2;
-    return { frameMs, wallMs: Date.now() - (lastFrame - frameMs), clockMs, duration };
+    if (firstFrame === lastFrame) return { clockMs, wallMs, frameMs: firstFrame };
+    // Main timestamps its own sample. Locate it inside the audio-frame bracket
+    // even when the request and reply took different amounts of time.
+    if (
+      wallMs < firstWall ||
+      wallMs > lastWall ||
+      Math.abs(lastFrame - firstFrame - (lastWall - firstWall)) > 32
+    )
+      return null;
+    const frameMs = Math.max(firstFrame, Math.min(lastFrame, lastFrame - (lastWall - wallMs)));
+    return { clockMs, wallMs, frameMs };
   }
-  function observe() {
-    const first = sample();
-    // Main samples somewhere inside the IPC round trip. If that bracket is
-    // wide, take one more measurement and use the tighter one.
-    if (first.duration <= 32) return first;
-    const second = sample();
-    return second.duration < first.duration ? second : first;
-  }
-  let previous: { frameMs: number; wallMs: number; clockMs: number } = observe();
+  // A sleep or wall adjustment during IPC can make the two clocks disagree.
+  // Retry once. If both observations straddle a discontinuity, the worklet
+  // still supplies the original first-sample wall time and all of the PCM.
+  const observe = () => sample() ?? sample();
+  let previous = observe();
   return (block: { pcm: ArrayBuffer; capturedAtMs: number; frameMs: number }) => {
     const current = observe();
+    previous ??= current;
+    if (!current || !previous || block.frameMs < previous.frameMs) {
+      return { pcm: block.pcm, capturedAtMs: block.capturedAtMs };
+    }
     // The graph rendered the frames on each side of this block. Only time in
     // which the graph stopped can fall between these two projections. During
     // uninterrupted rendering they coincide, even if the wall clock changed.
@@ -40,7 +49,7 @@ export function createTutorialPcmClock(
     const gap = Math.max(0, after - before);
     const discontinuity = wallAdvance - frameAdvance;
     const atDeliveryOrigin = Math.abs(remainingWall - remainingFrames) <= 32;
-    // A later, tighter observation can correct an overestimated IPC anchor.
+    // Allow a later observation to correct frame-clock rounding.
     let clockMs = Math.min(before, after);
     if (Math.abs(discontinuity) > 32 || gap <= 32) {
       clockMs += atDeliveryOrigin ? gap : Math.min(gap, Math.max(0, discontinuity));

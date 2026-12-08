@@ -16,7 +16,10 @@ function createElectronAPI() {
   const api = {
     checkScreenRecordingAccess: async () => ({ granted: true, needsRelaunch: false }),
     requestScreenRecordingAccess: async () => ({ granted: true, needsRelaunch: false }),
-    tutorialCaptureClockMs: () => Number(process.hrtime.bigint() / 1000000n),
+    tutorialCaptureClockSample: () => ({
+      clockMs: Number(process.hrtime.bigint() / 1000000n),
+      wallMs: Date.now(),
+    }),
     tutorialSessionStart: async (settings) => {
       calls.startsWith.push(settings);
       calls.starts += 1;
@@ -170,7 +173,10 @@ test("Stop flushes real worklet tail and waits for audio IPC acknowledgements be
   const audioChunks = [];
   const frameClockOrigin = 85_000;
   let frameMs = 0;
-  api.tutorialCaptureClockMs = () => frameClockOrigin + frameMs;
+  api.tutorialCaptureClockSample = () => ({
+    clockMs: frameClockOrigin + frameMs,
+    wallMs: Date.now(),
+  });
   let session;
   let record;
   api.tutorialSessionStart = async () => {
