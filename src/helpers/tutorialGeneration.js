@@ -128,6 +128,7 @@ function createTutorialGeneration({ whisper, writer, models, policy, vadOptions 
 
   async function infer(ctx, stage, id, operation) {
     try {
+      await ctx.waitForOwner();
       return await withModel(stage, id, ctx.signal, operation);
     } catch (error) {
       ctx.assertCurrent();

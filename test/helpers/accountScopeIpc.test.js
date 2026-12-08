@@ -1,6 +1,7 @@
 const { withDevicePolicy } = require("./harness/devicePolicy");
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { EventEmitter } = require("node:events");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -349,6 +350,7 @@ test("a scope main already applied is taken again without claims, broadcasts or 
   // The first pass of this process runs everything, legacy claims included.
   assert.deepEqual(work, FULL_PASS);
   assert.deepEqual(broadcasts, [
+    ["tutorial-drafts-changed", undefined],
     ["active-account-scope-changed", { accountId: "repeat-account", authGeneration: 50 }],
   ]);
 
@@ -368,6 +370,7 @@ test("a scope main already applied is taken again without claims, broadcasts or 
   await setScope("repeat-account", 51);
   assert.deepEqual(work, FULL_PASS);
   assert.deepEqual(broadcasts, [
+    ["tutorial-drafts-changed", undefined],
     ["active-account-scope-changed", { accountId: "repeat-account", authGeneration: 51 }],
   ]);
 });
@@ -611,4 +614,118 @@ test("local sign-out restores guest updater readiness without a server or render
   assert.equal((await manager.getUpdateStatus()).policyReady, true);
   assert.equal((await manager.getUpdateStatus()).updateMode, "user_choice");
   assert.deepEqual(requests, []);
+});
+
+test("Stop and its first generation survive bearer renewal while new requests stay scoped", async (t) => {
+  tokenState = { token: "recording-token", generation: 100 };
+  await setScope("recording-owner", 100);
+  const recorder = fakeThis.tutorialRecorder;
+  const drafts = fakeThis.tutorialDrafts;
+  const shot = Promise.withResolvers();
+  const transcribing = Promise.withResolvers();
+  const speech = Promise.withResolvers();
+  const sender = new EventEmitter();
+  const other = new EventEmitter();
+  const settings = { whisperModel: "base", writerModel: null, language: null };
+  const call = (channel, payload, from = sender) =>
+    handlers.get(channel)({ sender: from }, payload);
+  const absent = { success: false, code: "not_found" };
+  let publications = 0;
+  t.mock.method(recorder, "access", () => ({ granted: true }));
+  t.mock.method(recorder.listener, "start", () => {});
+  t.mock.method(recorder.listener, "stop", () => {});
+  t.mock.method(recorder, "capture", async ({ filePath }) => {
+    await shot.promise;
+    fs.writeFileSync(filePath, "synthetic pixels");
+    return { filePath };
+  });
+  t.mock.method(drafts, "lookupPublication", () =>
+    publications ? { state: "live", noteId: 37 } : { state: "absent" }
+  );
+  const generate = t.mock.method(drafts, "generate", async (ctx) => {
+    transcribing.resolve();
+    await speech.promise;
+    ctx.checkpointTranscript({ text: "A", segments: [], basicMarkdown: "A" });
+    ctx.checkpointOutput({ markdown: "A", images: [], resultKind: "basic" });
+  });
+  t.mock.method(drafts, "publish", (ctx) => {
+    assert.equal(drafts.getOwner(), "recording-owner");
+    ctx.assertCurrent();
+    publications++;
+    return { noteId: 37, resultKind: "basic" };
+  });
+
+  const { id } = await call("tutorial-session-start", { settings });
+  const session = { sessionId: id };
+  const run = { draftId: id, mode: "retry" };
+  assert.equal((await call("tutorial-capture-begin", session)).success, true);
+  await call("tutorial-session-audio", { ...session, pcmChunk: Buffer.alloc(10) });
+  const capture = call("tutorial-session-capture", { ...session, source: "manual" });
+  const stop = call("tutorial-session-stop", { ...session, settings });
+  handleAuthTokenChange({ token: "rotated-recording-token", generation: 101 });
+  assert.deepEqual(await call("tutorial-session-status"), absent);
+  assert.deepEqual(await call("tutorial-session-stop", { ...session, settings }, other), absent);
+  shot.resolve();
+  assert.equal((await capture).success, true);
+  assert.deepEqual(await stop, { success: true, draftId: id });
+  assert.equal(drafts.storage.manifest(id).audioBytes, 54);
+  assert.equal(drafts.storage.manifest(id).events.length, 1);
+  assert.deepEqual(await call("tutorial-session-stop", { ...session, settings }), absent);
+  assert.deepEqual(await call("tutorial-draft-list"), absent);
+  assert.deepEqual(await call("tutorial-draft-run", run), absent);
+  assert.deepEqual(await call("tutorial-draft-discard", { draftId: id }), absent);
+  assert.equal(generate.mock.callCount(), 0);
+  assert.deepEqual(
+    await call("tutorial-draft-run", { ...run, ownerAccountId: "recording-owner" }),
+    { success: false, code: "invalid_request" }
+  );
+
+  broadcasts.length = 0;
+  await setScope("recording-owner", 101);
+  assert.ok(broadcasts.some(([name]) => name === "tutorial-drafts-changed"));
+  await transcribing.promise;
+  const joined = call("tutorial-draft-run", run);
+  handleAuthTokenChange({ token: "rotated-during-generation", generation: 102 });
+  speech.resolve();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(publications, 0);
+  assert.equal(drafts.storage.manifest(id).ownerAccountId, "recording-owner");
+  assert.deepEqual(await call("tutorial-draft-run", run), absent);
+  assert.equal((await setScope("recording-owner", 101)).success, false);
+  assert.equal(publications, 0);
+  await setScope("recording-owner", 102);
+  assert.deepEqual(await joined, { success: true, noteId: 37, resultKind: "basic" });
+  assert.equal(generate.mock.callCount(), 1);
+  assert.equal(publications, 1);
+
+  handleAuthTokenChange({ token: "other-token", generation: 103 });
+  await setScope("another-owner", 103);
+  assert.deepEqual(await call("tutorial-session-stop", { ...session, settings }), absent);
+  handleAuthTokenChange({ token: null, generation: 104 });
+  assert.deepEqual(await call("tutorial-session-stop", { ...session, settings }), absent);
+
+  const record = async () => {
+    const { id } = await call("tutorial-session-start", { settings });
+    await call("tutorial-capture-begin", { sessionId: id });
+    return id;
+  };
+  const guestId = await record();
+  handleAuthTokenChange({ token: "unbound", generation: 105 });
+  assert.deepEqual(
+    await call("tutorial-session-audio", { sessionId: guestId, pcmChunk: Buffer.alloc(8) }),
+    absent
+  );
+  await recorder.live.pending;
+  assert.equal(drafts.storage.manifest(guestId).ownerAccountId, null);
+  assert.equal(drafts.storage.manifest(guestId).recordingInterrupted, true);
+
+  await setScope("recording-owner", 105);
+  const oldId = await record();
+  handleAuthTokenChange({ token: "first-unbound", generation: 106 });
+  handleAuthTokenChange({ token: "second-unbound", generation: 107 });
+  assert.deepEqual(await call("tutorial-session-stop", { sessionId: oldId, settings }), absent);
+  await recorder.live.pending;
+  await setScope("recording-owner", 107);
+  assert.equal(drafts.storage.manifest(oldId).recordingInterrupted, true);
+  assert.equal(generate.mock.callCount(), 1);
 });

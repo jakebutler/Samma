@@ -1,3 +1,4 @@
+const { EventEmitter, once } = require("node:events");
 const fs = require("node:fs");
 const path = require("node:path");
 const {
@@ -52,6 +53,7 @@ class TutorialDrafts {
   constructor({
     root,
     getOwner,
+    isRotating = () => false,
     claimedOwner,
     settled,
     lookupPublication = () => ({ state: "absent" }),
@@ -69,6 +71,7 @@ class TutorialDrafts {
     this.storage = new TutorialDraftStorage(root);
     Object.assign(this, {
       getOwner,
+      isRotating,
       claimedOwner,
       settled,
       lookupPublication,
@@ -93,19 +96,23 @@ class TutorialDrafts {
     };
     this.pauses = new Set();
     this.operations = new Map();
+    this.scopeEvents = new EventEmitter();
     this.unsealed = new Set();
     this.discarded = new Map();
     this.generationId = null;
   }
   manifest(id) {
     const manifest = this.storage.manifest(id);
+    return this.resolveClaim(manifest);
+  }
+  resolveClaim(manifest) {
     if (manifest.ownerAccountId === null && this.claimedOwner) {
-      manifest.ownerAccountId = this.claimedOwner(id) ?? null;
+      manifest.ownerAccountId = this.claimedOwner(manifest.id) ?? null;
     }
     return manifest;
   }
   owned(id, owner) {
-    if (this.unsealed.has(id)) fail("not_found");
+    if (owner === undefined || this.unsealed.has(id)) fail("not_found");
     let manifest;
     try {
       manifest = this.manifest(id);
@@ -124,8 +131,7 @@ class TutorialDrafts {
       return binding;
     fail("note_save_failed", "save");
   }
-  progress(manifest) {
-    const binding = this.binding(manifest);
+  progress(manifest, binding = this.binding(manifest)) {
     const transcript = this.storage.artifact(manifest, "transcript.json");
     const output = this.storage.artifact(manifest, "output.json");
     // Reconcile transient file/deletion verdicts from current inputs and DB.
@@ -218,11 +224,12 @@ class TutorialDrafts {
         if (this.unsealed.has(id)) continue;
         let manifest;
         try {
-          manifest = this.manifest(id);
+          manifest = this.storage.manifest(id);
         } catch (e) {
           if (e.code !== "ENOENT") this.diagnose(id, "invalid_manifest");
           continue;
         }
+        this.resolveClaim(manifest);
         if (
           manifest.ownerAccountId !== owner ||
           manifest.phase === "completed" ||
@@ -230,8 +237,12 @@ class TutorialDrafts {
         )
           continue;
         // A failed DB read must not masquerade as an absent row or empty list.
-        const progress = this.progress(manifest);
-        drafts.push(this.summary(manifest, progress));
+        const binding = this.binding(manifest);
+        try {
+          drafts.push(this.summary(manifest, this.progress(manifest, binding)));
+        } catch {
+          this.diagnose(id, "unreadable_draft");
+        }
       }
       drafts.sort((a, b) => b.stoppedAtMs - a.stoppedAtMs || a.id.localeCompare(b.id));
       return ok({ drafts });
@@ -270,8 +281,21 @@ class TutorialDrafts {
   scopeChanged() {
     const owner = this.getOwner();
     for (const op of this.operations.values()) if (op.owner !== owner) op.controller.abort();
+    this.scopeEvents.emit("change");
     this.recover();
     this.changed();
+  }
+  // An admitted operation keeps its slot through renewal. Account departure
+  // and erasure abort the signal even if the original owner later returns.
+  async waitForOwner(owner, signal) {
+    while (!signal.aborted && this.isRotating(owner)) {
+      try {
+        await once(this.scopeEvents, "change", { signal });
+      } catch {
+        fail("not_found");
+      }
+    }
+    if (signal.aborted || this.getOwner() !== owner) fail("not_found");
   }
   isPaused(owner) {
     return [...this.pauses].some((pause) => pause.owner === undefined || pause.owner === owner);
@@ -310,17 +334,18 @@ class TutorialDrafts {
     }
     if (generation && this.generationId) return { success: false, code: "busy" };
     const controller = new AbortController();
-    const guard = () => {
+    const guard = (allowRotation = generation) => {
       if (
         this.operations.get(id)?.controller !== controller ||
         controller.signal.aborted ||
-        this.getOwner() !== owner
+        (this.getOwner() !== owner && !(allowRotation && this.isRotating(owner)))
       )
         fail("not_found");
     };
     if (generation) this.generationId = id;
     const promise = Promise.resolve()
-      .then(() => {
+      .then(async () => {
+        await this.waitForOwner(owner, controller.signal);
         guard();
         return work(guard, controller.signal);
       })
@@ -336,10 +361,17 @@ class TutorialDrafts {
     return promise;
   }
   run(request) {
+    return this.runForOwner(request);
+  }
+  // An explicit Stop already admitted under this owner can finish sealing
+  // during rotation. Its first attempt waits in the same lock as a Retry.
+  runForOwner(request, ownerAtStop) {
     try {
       if (!validRun(request)) fail("invalid_request");
       const { draftId: id, mode, override } = request;
-      const owner = this.getOwner();
+      const current = this.getOwner();
+      const owner = ownerAtStop === undefined ? current : ownerAtStop;
+      if (current !== owner && !this.isRotating(owner)) fail("not_found");
       const manifest = this.owned(id, owner);
       if (manifest.phase === "discarded") fail("not_found");
       return this.lock(
@@ -370,6 +402,7 @@ class TutorialDrafts {
       if (!actions.includes(override.stage === "write" ? "chooseWriter" : "chooseTranscriber"))
         fail("invalid_request");
       const allowed = await this.validateModel?.(override, manifest, signal);
+      await this.waitForOwner(manifest.ownerAccountId, signal);
       guard();
       if (allowed !== true)
         fail(
@@ -390,6 +423,7 @@ class TutorialDrafts {
       mode,
       signal,
       assertCurrent: guard,
+      waitForOwner: () => this.waitForOwner(manifest.ownerAccountId, signal),
       inputPath: (file) => {
         guard();
         if (file !== manifest.audioFile && !manifest.events.some((e) => e.file === file))
@@ -431,6 +465,7 @@ class TutorialDrafts {
         guard();
         if (!ctx.output) fail("note_save_failed", "save");
       }
+      await ctx.waitForOwner();
       update({ phase: "exporting", publicationStarted: true, failure: null });
       ctx.binding = this.binding(manifest);
       if (
@@ -439,7 +474,10 @@ class TutorialDrafts {
       )
         fail("note_deleted", "save");
       if (!this.publish) fail("note_save_failed", "save");
-      const result = await this.publish(ctx);
+      // A completed inference may checkpoint privately during renewal.
+      // Publication and its callbacks require the currently bound owner.
+      const result = await this.publish({ ...ctx, assertCurrent: () => guard(false) });
+      await ctx.waitForOwner();
       guard();
       const live = this.binding(manifest);
       if (live.state !== "live" || live.noteId !== result?.noteId || !kind(result?.resultKind))

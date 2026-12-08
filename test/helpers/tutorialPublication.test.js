@@ -8,6 +8,7 @@ const { getUserDataDir } = require("./harness/electronStub");
 const DatabaseManager = require("../../src/helpers/database");
 const { TutorialDrafts } = require("../../src/helpers/tutorialDrafts");
 const { TutorialPublication } = require("../../src/helpers/tutorialPublication");
+const { createNoteFilesSync } = require("../../src/helpers/noteFilesSync");
 const { imageRefs } = require("../../src/helpers/tutorialPackages");
 
 const turns = () => new Promise((done) => setImmediate(done));
@@ -391,7 +392,7 @@ test("guest claim transfers only published recordings, and a team move and priva
   assert.equal(h.db.updateNote(noteId, { space_id: team, folder_id: null }).success, true);
   h.scope("B");
   assert.ok(h.db.getNote(noteId));
-  assert.deepEqual(h.service.getTutorialAssets(h.db.getNote(noteId)), []);
+  assert.throws(() => h.service.getTutorialAssets(h.db.getNote(noteId)), { code: "export_failed" });
   assert.equal(h.service.readImage({ noteId, fileName: a.refs[0] }).code, "not_found");
   h.scope("A");
   h.db.db.prepare("DELETE FROM space_accounts WHERE space_id=? AND account_id='B'").run(team);
@@ -403,6 +404,49 @@ test("guest claim transfers only published recordings, and a team move and priva
   h.restart();
   assert.deepEqual(h.service.readImage({ noteId, fileName: a.refs[0] }).bytes, black);
   assert.equal(h.db.tutorialBinding(a.id).note_id, noteId);
+});
+
+test("a shared-space reconcile preserves another owner's local PNGs and mirrors an unbound tutorial as text", async (t) => {
+  const h = fixture(t);
+  if (!h) return;
+  const a = h.prepare();
+  const { noteId } = await h.run(a);
+  h.db.bindDefaultPrivateSpace("w");
+  const teamId = h.db.db
+    .prepare(
+      "INSERT INTO spaces(client_space_id,kind,name,workspace_id) VALUES (?, 'team','Team','w')"
+    )
+    .run(randomUUID()).lastInsertRowid;
+  const grant = h.db.db.prepare("INSERT INTO space_accounts(space_id,account_id) VALUES (?,?)");
+  for (const owner of ["A", "B"]) grant.run(teamId, owner);
+  assert.equal(h.db.updateNote(noteId, { space_id: teamId, folder_id: null }).success, true);
+  const mirror = createNoteFilesSync({
+    getDatabase: () => h.db,
+    getSpeakerMappings: () => ({}),
+    getTutorialAssets: (note) => h.service.getTutorialAssets(note),
+  });
+  const base = path.join(h.userData, "mirror");
+  t.after(() => mirror.disable());
+  await mirror.enable(base);
+  const ledger = () => h.db.getMirrorFiles(fs.realpathSync(base), noteId);
+  const before = ledger();
+  const png = path.join(base, before.find((row) => row.kind === "tutorial_asset").relPath);
+  h.scope("B");
+  assert.ok(h.db.getNote(noteId));
+  const remote = h.db.saveNote("Text-only tutorial", a.content, "tutorial").note;
+  await mirror.rebuild();
+  assert.deepEqual(ledger(), before);
+  assert.deepEqual(fs.readFileSync(png), black);
+  assert.deepEqual(h.service.readImage({ noteId, fileName: a.refs[0] }), {
+    success: false,
+    code: "not_found",
+  });
+  assert.ok(fs.readFileSync(mirror.notePath(remote.id), "utf8").includes(a.content));
+  assert.deepEqual(
+    h.db.getMirrorFiles(fs.realpathSync(base), remote.id).map((row) => row.kind),
+    ["note"]
+  );
+  assert.equal(h.drafts.canReveal({ noteId: remote.id }).canReveal, false);
 });
 
 test("startup merge transfers equivalent bindings, keeps detached edits and resolves multiple inventories in Markdown order", async (t) => {
@@ -603,6 +647,47 @@ test("scope change during private staging drains the obsolete attempt before ins
   assert.deepEqual(h.drafts.list().drafts, []);
   h.restart("A");
   assert.equal((await h.run(a)).success, true);
+});
+
+test("rotation during package staging and checked mirroring waits for the bound owner at each destination", async (t) => {
+  const h = fixture(t);
+  if (!h) return;
+  const a = h.prepare([black, white]);
+  let rotating = false;
+  t.mock.method(h.drafts, "getOwner", () => (rotating ? undefined : "A"));
+  t.mock.method(h.drafts, "isRotating", (owner) => rotating && owner === "A");
+  const sync = createNoteFilesSync({
+    getDatabase: () => h.db,
+    getSpeakerMappings: () => ({}),
+    getTutorialAssets: (note) => h.service.getTutorialAssets(note),
+  });
+  const base = path.join(h.userData, "mirror");
+  t.after(() => sync.disable());
+  await sync.enable(base);
+  const inMirror = Promise.withResolvers();
+  h.mirror.publishTutorialChecked = (...args) => {
+    rotating = true;
+    inMirror.resolve();
+    return sync.publishTutorialChecked(...args);
+  };
+  const run = h.run(a);
+  await turns();
+  rotating = true;
+  await turns();
+  assert.equal(h.count(), 0);
+  assert.equal(fs.existsSync(a.package), false);
+  rotating = false;
+  h.drafts.scopeChanged();
+  await inMirror.promise;
+  const [id] = h.added;
+  assert.equal(h.count(), 1);
+  assert.deepEqual(h.db.getMirrorFiles(fs.realpathSync(base), id), []);
+  rotating = false;
+  h.drafts.scopeChanged();
+  assert.deepEqual(await run, { success: true, noteId: id, resultKind: "basic" });
+  const dir = path.dirname(sync.notePath(id));
+  for (const [i, ref] of a.refs.entries())
+    assert.deepEqual(fs.readFileSync(path.join(dir, ref)), a.shots[i]);
 });
 
 test("deletion cleanup never treats an incomplete database or another transaction's rollback as a missing note", async (t) => {

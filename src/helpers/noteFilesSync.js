@@ -569,9 +569,9 @@ function createNoteFilesSync({
   // Both callbacks are synchronous main-process checks. Disabled returns null.
   // Enabled returns the verified Markdown path or rejects, even when an
   // ordinary background save would have logged the error and continued.
-  const publishTutorialChecked = async (noteId, assertCurrent) => {
+  const publishTutorialChecked = async (noteId, assertCurrent, waitForOwner) => {
     // Let a setting/scope change in this turn settle before choosing a base.
-    await Promise.resolve();
+    await waitForOwner?.();
     assertCurrent();
     if (!enabled) return null;
     const recovering = pendingInitialization;
@@ -605,7 +605,7 @@ function createNoteFilesSync({
       // Leave the request pending until checked publication succeeds. A full
       // rebuild can now catch up other notes edited during the outage.
       await retryInitialization();
-      return publishTutorialChecked(noteId, assertCurrent);
+      return publishTutorialChecked(noteId, assertCurrent, waitForOwner);
     }
     return file;
   };

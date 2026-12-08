@@ -5896,6 +5896,14 @@ class DatabaseManager {
       .immediate();
   }
 
+  hasOtherTutorialOwner(noteId, owner) {
+    return !!this.db
+      .prepare(
+        "SELECT 1 FROM tutorial_publications WHERE note_id = ? AND owner_account_id IS NOT ? LIMIT 1"
+      )
+      .get(noteId, owner);
+  }
+
   tutorialPackageIds(noteId, owner) {
     return this.db
       .prepare(
