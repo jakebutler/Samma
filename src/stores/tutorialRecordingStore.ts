@@ -73,6 +73,9 @@ async function refreshRecorder(): Promise<void> {
     sessionId: result.sessionId,
     startedAt: result.startedAt,
     clickFallback: result.clickFallback,
+    screenshotsIncomplete:
+      !!result.screenshotsIncomplete ||
+      (state.sessionId === result.sessionId && state.screenshotsIncomplete),
     ownsCapture: result.ownsCapture,
     ...(result.canRetrySave && { error: "stop_failed" }),
   });

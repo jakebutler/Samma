@@ -756,3 +756,69 @@ test("only the allocating renderer can cancel empty mic setup during token renew
   assert.equal(next.success, true);
   assert.equal((await call("tutorial-session-abort-start", { sessionId: next.id })).success, true);
 });
+
+test("capture warnings during bearer renewal belong only to the original recording", async (t) => {
+  tokenState = { token: "shots-bound", generation: 120 };
+  await setScope("shots-owner", 120);
+  const recorder = fakeThis.tutorialRecorder;
+  const drafts = fakeThis.tutorialDrafts;
+  const sender = new EventEmitter();
+  const other = new EventEmitter();
+  const settings = { whisperModel: "base", writerModel: null, language: null };
+  const call = (channel, payload, from = sender) =>
+    handlers.get(channel)({ sender: from }, payload);
+  let listener;
+  t.mock.method(drafts, "lookupPublication", () => ({ state: "absent" }));
+  t.mock.method(recorder, "access", () => ({ granted: true }));
+  t.mock.method(recorder.listener, "start", (callbacks) => {
+    listener = callbacks;
+  });
+  t.mock.method(recorder.listener, "stop", () => {});
+  const capture = t.mock.method(recorder, "capture", async ({ filePath }) => {
+    fs.writeFileSync(filePath, "synthetic frame");
+    return { filePath };
+  });
+  const notify = t.mock.method(recorder, "notify", () => {});
+  const { id } = await call("tutorial-session-start", { settings });
+  const request = { sessionId: id, source: "manual" };
+  await call("tutorial-capture-begin", { sessionId: id });
+  await call("tutorial-session-audio", { sessionId: id, pcmChunk: Buffer.alloc(64) });
+  handleAuthTokenChange({ token: "shots-pending", generation: 121 });
+  const absent = { success: false, code: "not_found" };
+  assert.deepEqual(await call("tutorial-session-capture", request, other), absent);
+  await setScope("shots-owner", 121);
+  assert.equal(!!(await call("tutorial-session-status")).screenshotsIncomplete, false);
+
+  handleAuthTokenChange({ token: "shots-pending-again", generation: 122 });
+  assert.deepEqual(await listener.capture(Date.now()), absent);
+  assert.deepEqual(await recorder.shot(id, "manual"), absent); // main's manual hotkey
+  listener.onFallback("unavailable");
+  assert.deepEqual(await call("tutorial-session-status"), absent);
+  assert.equal(capture.mock.callCount(), 0);
+  assert.equal(notify.mock.callCount(), 0);
+  await setScope("shots-owner", 122);
+  const status = await call("tutorial-session-status");
+  assert.equal(status.clickFallback, "unavailable");
+  assert.equal(status.screenshotsIncomplete, true);
+  assert.equal((await call("tutorial-session-capture", request)).success, true);
+
+  handleAuthTokenChange({ token: "shots-switching", generation: 123 });
+  await setScope("different-shots-owner", 123);
+  await recorder.live?.pending;
+  listener.onFallback("accessibility");
+  assert.equal((await listener.capture(Date.now())).success, false);
+  assert.equal((await call("tutorial-session-status")).state, "idle");
+  assert.deepEqual((await call("tutorial-draft-list")).drafts, []);
+  assert.equal(notify.mock.callCount(), 0);
+  const manifest = drafts.storage.manifest(id);
+  assert.equal(manifest.ownerAccountId, "shots-owner");
+  assert.equal(manifest.screenshotsIncomplete, true);
+  assert.equal(manifest.events.length, 1);
+  handleAuthTokenChange({ token: "shots-returning", generation: 124 });
+  await setScope("shots-owner", 124);
+  assert.equal(
+    (await call("tutorial-draft-list")).drafts.find((draft) => draft.id === id)
+      .screenshotsIncomplete,
+    true
+  );
+});

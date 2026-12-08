@@ -395,7 +395,8 @@ test("a fresh renderer attaches to a failed seal and confirms abandon against th
     sessionId: "held",
     startedAt: 100,
     canRetrySave: true,
-    clickFallback: null,
+    clickFallback: "unavailable",
+    screenshotsIncomplete: true,
     ownsCapture: false,
   });
   api.tutorialSessionAbandon = async (r) => {
@@ -407,6 +408,8 @@ test("a fresh renderer attaches to a failed seal and confirms abandon against th
   await new Promise((done) => setImmediate(done));
   const get = store.useTutorialRecordingStore.getState;
   assert.equal(get().status, "saveFailed");
+  assert.equal(get().clickFallback, "unavailable");
+  assert.equal(get().screenshotsIncomplete, true);
   await get().abandon("old");
   assert.deepEqual(calls, []);
   await get().abandon("held");

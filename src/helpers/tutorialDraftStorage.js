@@ -63,6 +63,8 @@ function validManifest(manifest, id) {
     integer(manifest.audioBytes) &&
     manifest.audioBytes >= 44 &&
     Array.isArray(manifest.events) &&
+    (manifest.screenshotsIncomplete === undefined ||
+      typeof manifest.screenshotsIncomplete === "boolean") &&
     snapshot(manifest.settings) &&
     phases.includes(manifest.phase) &&
     (manifest.failure === null ||
@@ -337,6 +339,7 @@ class TutorialDraftStorage {
       noteId: null,
       resultKind: null,
       recordingInterrupted: interrupted,
+      ...(record.screenshotsIncomplete && { screenshotsIncomplete: true }),
     });
   }
   bytes(id) {

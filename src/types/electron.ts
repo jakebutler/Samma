@@ -1415,6 +1415,7 @@ export interface TutorialDraftSummary {
   phase: "ready" | "transcribing" | "writing" | "exporting";
   failure: { stage: TutorialStage; code: TutorialCode } | null;
   recordingInterrupted: boolean;
+  screenshotsIncomplete: boolean;
   hasTranscript: boolean;
   noteId: number | null;
   busy: boolean;
@@ -1433,6 +1434,7 @@ export type TutorialSessionStatus =
       startedAt: number;
       canRetrySave: boolean;
       clickFallback: string | null;
+      screenshotsIncomplete: boolean;
       ownsCapture: boolean;
     };
 

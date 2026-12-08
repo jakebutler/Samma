@@ -17,9 +17,9 @@ function registerTutorialIpc(ipcMain, recorder, drafts) {
   captureHandler("tutorial-session-audio", ["sessionId", "pcmChunk"], (r, sender) =>
     recorder.audio(r.sessionId, r.pcmChunk, sender)
   );
-  captureHandler("tutorial-session-capture", ["sessionId", "source"], (r) =>
+  captureHandler("tutorial-session-capture", ["sessionId", "source"], (r, sender) =>
     r.source === "manual"
-      ? recorder.shot(r.sessionId, "manual")
+      ? recorder.shot(r.sessionId, "manual", undefined, sender)
       : { success: false, code: "invalid_request" }
   );
   captureHandler("tutorial-session-stop", ["sessionId", "settings"], (r, sender) =>

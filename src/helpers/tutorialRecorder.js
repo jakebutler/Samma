@@ -84,9 +84,12 @@ class TutorialRecorder {
     this.listener.start({
       capture: (at) => this.shot(id, "click", at),
       onFallback: (reason) => {
-        if (this.current(id) !== live || live.endedAt !== undefined) return;
+        // Listener health belongs to this session even while its bearer is
+        // being renewed. Only a bound account may receive the notification.
+        if (this.live !== live || live.endedAt !== undefined) return;
         live.clickFallback = reason;
-        this.notify("tutorial-click-fallback", { sessionId: id, reason });
+        if (this.current(id) === live)
+          this.notify("tutorial-click-fallback", { sessionId: id, reason });
       },
     });
     this.drafts.changed();
@@ -102,10 +105,17 @@ class TutorialRecorder {
     this.endCapture(live);
     return ok();
   }
-  async shot(id, source, at = Date.now()) {
-    const live = this.current(id);
-    if (!live || live.state !== "recording" || live.endedAt !== undefined)
+  async shot(id, source, at = Date.now(), sender) {
+    const live = this.live;
+    if (!live || live.session.id !== id || live.state !== "recording" || live.endedAt !== undefined)
       return failure("not_found");
+    if (!this.current(id)) {
+      // Keep a warning for native clicks, the global hotkey and the original
+      // recorder window. Do not read the display until ownership is confirmed.
+      if ((!sender || sender === live.sender) && this.drafts.isRotating(live.owner))
+        live.screenshotsIncomplete = true;
+      return failure("not_found");
+    }
     const result = await sessionApi.captureSessionScreenshot(
       live.session,
       { source, at },
@@ -148,6 +158,8 @@ class TutorialRecorder {
       startedAt: live.session.startedAt,
       canRetrySave: live.state === "saveFailed",
       clickFallback: live.clickFallback ?? null,
+      screenshotsIncomplete:
+        !!live.screenshotsIncomplete || live.session.captureFailures.length > 0,
     });
   }
   release(live) {
@@ -184,7 +196,11 @@ class TutorialRecorder {
       .finishSession(live.session, live.endedAt)
       .then((record) => {
         this.drafts.storage.seal(
-          record,
+          {
+            ...record,
+            screenshotsIncomplete:
+              !!live.screenshotsIncomplete || record.captureFailures.length > 0,
+          },
           live.owner,
           live.finalSettings,
           live.reason === "interrupted"

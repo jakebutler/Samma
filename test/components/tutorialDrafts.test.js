@@ -164,6 +164,7 @@ const deferred = () => {
 };
 
 test("Notes product entry shows independent drafts above Private with zero completed notes, also before onboarding", async () => {
+  summaries[1].screenshotsIncomplete = true;
   await mount(View);
   assert.equal(rows().length, 2);
   assert.ok(
@@ -172,6 +173,8 @@ test("Notes product entry shows independent drafts above Private with zero compl
   assert.ok(rows()[0].querySelector("time").dateTime.includes("2026-12-08"));
   assert.match(rows()[0].textContent, /1 min.*5 sec.*1.5 kB/);
   assert.match(rows()[1].textContent, /writing model is unavailable/);
+  assert.match(rows()[1].textContent, /screenshot could not be captured/);
+  assert.doesNotMatch(rows()[0].textContent, /screenshot could not be captured/);
   browser.__onboarded = false;
   await mount(View);
   assert.equal(rows().length, 2);

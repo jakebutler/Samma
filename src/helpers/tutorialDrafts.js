@@ -210,6 +210,7 @@ class TutorialDrafts {
       failure,
       hasTranscript: !!transcript,
       recordingInterrupted: manifest.recordingInterrupted === true,
+      screenshotsIncomplete: manifest.screenshotsIncomplete === true,
       noteId: binding.state === "live" ? binding.noteId : null,
       busy,
       actions: this.actions(manifest, progress, busy),
