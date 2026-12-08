@@ -17,6 +17,25 @@ const {
 } = require("../../src/utils/tutorialPcmWorklet.ts");
 const { alignScreenshotsToSegments } = require("../../src/helpers/tutorialAlignment");
 
+function queuedWorklet(frameTime) {
+  const blocks = [];
+  let Processor;
+  vm.runInNewContext(tutorialPcmWorkletSource, {
+    Date,
+    Int16Array,
+    get currentTime() {
+      return frameTime() / 1000;
+    },
+    AudioWorkletProcessor: class {
+      constructor() {
+        this.port = { postMessage: (block) => blocks.push(block) };
+      }
+    },
+    registerProcessor: (_, processor) => (Processor = processor),
+  });
+  return { worklet: new Processor(), blocks };
+}
+
 test("delayed clicks and in-flight manual shots follow recorded PCM across two suspends", async (t) => {
   let now = Date.UTC(2026, 11, 8);
   t.mock.method(Date, "now", () => now);
@@ -35,22 +54,7 @@ test("delayed clicks and in-flight manual shots follow recorded PCM across two s
     },
     clock
   );
-  const pendingAudio = [];
-  let Processor;
-  vm.runInNewContext(tutorialPcmWorkletSource, {
-    Date,
-    get currentTime() {
-      return frameMs / 1000;
-    },
-    Int16Array,
-    AudioWorkletProcessor: class {
-      constructor() {
-        this.port = { postMessage: (data) => pendingAudio.push(data) };
-      }
-    },
-    registerProcessor: (_, implementation) => (Processor = implementation),
-  });
-  const worklet = new Processor();
+  const { worklet, blocks: pendingAudio } = queuedWorklet(() => frameMs);
   const quantum = new Float32Array(128);
   function record(ms) {
     for (let elapsed = 0; elapsed < ms; elapsed += 8) {
@@ -168,22 +172,7 @@ for (const source of ["manual", "click"]) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-rollback-"));
     t.after(() => fs.rmSync(root, { recursive: true, force: true }));
     const session = startTutorialSession({ audioPath: path.join(root, "narration.wav") });
-    const blocks = [];
-    let Processor;
-    vm.runInNewContext(tutorialPcmWorkletSource, {
-      Date,
-      Int16Array,
-      get currentTime() {
-        return (clock - 50_000) / 1000;
-      },
-      AudioWorkletProcessor: class {
-        constructor() {
-          this.port = { postMessage: (m) => blocks.push(m) };
-        }
-      },
-      registerProcessor: (_, processor) => (Processor = processor),
-    });
-    const worklet = new Processor();
+    const { worklet, blocks } = queuedWorklet(() => clock - 50_000);
     const stamp = createTutorialPcmClock(
       {
         get currentTime() {
@@ -289,3 +278,96 @@ test("a rollback during sleep can hide the pause from the worklet wall and frame
     [1500, 3500]
   );
 });
+
+test("queued PCM places shots on both wakes when a rollback shortens the first wall gap", async (t) => {
+  let frame = 0;
+  let wall = 100_000;
+  let clock = 50_000;
+  t.mock.method(Date, "now", () => wall);
+  t.mock.method(process.hrtime, "bigint", () => BigInt(clock) * 1000000n);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-queued-wakes-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const session = startTutorialSession({ audioPath: path.join(root, "narration.wav") });
+  const context = {
+    get currentTime() {
+      return frame / 1000;
+    },
+  };
+  const stamp = createTutorialPcmClock(context, () => clock);
+  const { worklet, blocks } = queuedWorklet(() => frame);
+  const quantum = new Float32Array(64);
+  function recordUntil(end) {
+    while (frame < end) {
+      worklet.process([[quantum]]);
+      frame += 4;
+      wall += 4;
+      clock += 4;
+    }
+  }
+  const shot = () => captureSessionScreenshot(session, { source: "manual" }, async () => ({}));
+  recordUntil(1500);
+  await shot();
+  recordUntil(3000);
+  clock += 60_000;
+  wall += 60_000 - 2000;
+  recordUntil(3500);
+  await shot();
+  recordUntil(4500);
+  clock += 5000;
+  wall += 5000;
+  recordUntil(5000);
+  await shot();
+  recordUntil(6000);
+  worklet.port.onmessage({ data: { type: "stop" } });
+  assert.equal(blocks.pop().type, "flushed");
+  for (const block of blocks) appendSessionAudio(session, stamp(block));
+  const { events } = await finishSession(session);
+  assert.equal(fs.readFileSync(session.audioPath).readUInt32LE(40), 6000 * 32);
+  assert.deepEqual(
+    events.map((e) => e.t),
+    [1500, 3500, 5000]
+  );
+});
+
+for (const legacy of [true, false]) {
+  test(`${legacy ? "legacy" : "native"} clicks at equal wall and WAV times keep the last burst frame`, async (t) => {
+    let wall = 100_000;
+    let clock = 50_000;
+    t.mock.method(Date, "now", () => wall);
+    t.mock.method(process.hrtime, "bigint", () => BigInt(clock) * 1000000n);
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-click-tie-"));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const session = startTutorialSession({ audioPath: path.join(root, "narration.wav") });
+    appendSessionAudio(session, {
+      pcm: Buffer.alloc(1000 * 32),
+      capturedAtMs: wall,
+      clockMs: clock,
+    });
+    wall += 1200;
+    clock += 1200;
+    const at = wall - 10;
+    const shot = (nativeClock) =>
+      captureSessionScreenshot(
+        session,
+        { source: "click", at, clockMs: legacy ? undefined : nativeClock },
+        async () => ({})
+      );
+    await shot(clock - 10);
+    wall += 1; // Wall ticked between callbacks within the same monotonic millisecond.
+    await shot(clock - 11); // The native listener can identify an earlier event delivered later.
+    const { events } = await finishSession(session);
+    assert.deepEqual(
+      events.map((e) => e.t),
+      [1000, 1000]
+    );
+    const order = legacy ? [1, 2] : [2, 1];
+    assert.deepEqual(
+      events.map((e) => e.seq),
+      order
+    );
+    assert.deepEqual(
+      collapsedEvents(events).map((e) => e.seq),
+      [order[1]]
+    );
+  });
+}

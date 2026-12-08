@@ -90,9 +90,9 @@ function recordingOffset(session, event) {
     const { start, offset, monotonic, wall, resumeDelayMs } = intervals[i];
     const elapsed = (monotonic ? event.clockMs : event.capturedAtMs) - start;
     const span = end - offset;
-    // When a wall edit exactly cancels a graph pause, the render position
-    // still advances with the wall clock. The shot's two timestamps identify
-    // its position inside the range allowed by the monotonic observations.
+    // Within each continuous run the wall and WAV advance together. Check
+    // the shot's wall position against the possible monotonic time for that
+    // frame when queued wakes leave part of a pause unaccounted for.
     if (resumeDelayMs !== undefined) {
       const wallElapsed = event.capturedAtMs - wall;
       const pauseBeforeShot = elapsed - wallElapsed;
@@ -133,10 +133,23 @@ function captureSessionScreenshot(session, { source, at, clockMs, targetBounds }
   const now = Date.now();
   // A legacy listener supplies only a wall epoch. Current native releases
   // supply the original event clock even when its callback crosses a wake.
-  if (at === undefined) at = now;
-  else if (!Number.isSafeInteger(at) || at < 0 || (clockMs === undefined && at < session.startedAt))
+  if (at === undefined) {
+    at = now;
+    clockMs ??= captureClockMs();
+  } else if (
+    !Number.isSafeInteger(at) ||
+    at < 0 ||
+    (clockMs === undefined && at < session.startedAt)
+  )
     at = Math.max(now, session.startedAt);
-  clockMs ??= Math.max(0, captureClockMs() + at - now);
+  if (clockMs === undefined) {
+    // These clocks tick at different millisecond boundaries. Keep the same
+    // projection across rounding jitter so equal legacy epochs tie by seq.
+    const origin = captureClockMs() - now;
+    if (session.legacyClockOrigin === undefined || Math.abs(origin - session.legacyClockOrigin) > 1)
+      session.legacyClockOrigin = origin;
+    clockMs = Math.max(0, at + session.legacyClockOrigin);
+  }
   const seq = ++session.nextShot;
   const filePath = path.join(
     path.dirname(session.audioPath),
