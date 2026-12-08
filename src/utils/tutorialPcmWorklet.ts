@@ -22,7 +22,7 @@ export function createTutorialPcmClock(
     const second = sample();
     return second.duration < first.duration ? second : first;
   }
-  let previous = observe();
+  let previous: { frameMs: number; wallMs: number; clockMs: number } = observe();
   return (block: { pcm: ArrayBuffer; capturedAtMs: number; frameMs: number }) => {
     const current = observe();
     // The graph rendered the frames on each side of this block. Only time in
