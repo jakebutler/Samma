@@ -140,8 +140,8 @@ jobs:
       - name: Compile macos-fast-paste binary
         run: npm run compile:fast-paste -- --arch ${{ matrix.arch }}
 
-      - name: Test macOS copy and paste keyboard layouts
-        run: node --test test/helpers/macosPasteLayout.test.js
+      - name: Test macOS keyboard layouts and tutorial click timestamps
+        run: node --test test/helpers/macosPasteLayout.test.js test/helpers/tutorialClickClock.test.js
 
       - name: Compile macos-media-remote binary
         run: npm run compile:media-remote -- --arch ${{ matrix.arch }}

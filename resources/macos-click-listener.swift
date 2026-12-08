@@ -10,8 +10,58 @@
 // stdout protocol: "ACCESS granted|denied" once at launch, then `CLICK <ms>`
 // per click while enabled.
 
+import AppKit
 import CoreGraphics
 import Foundation
+
+// A mouse-up can sit in the event queue over sleep. Quartz uptime excludes
+// that sleep; wall time includes it. Keep the wall-to-uptime offset from each
+// awake period and select it using the event timestamp, not its delivery time.
+struct ClickClock {
+    private var wakes: [(uptime: Double, previousOffset: Double)] = []
+    private var awakeOffset: Double
+    private var lastWake: Double
+
+    init(wall: Double, uptime: Double) {
+        awakeOffset = wall - uptime
+        lastWake = wall
+    }
+
+    mutating func observeWake(_ wake: Double?, wall: Double, uptime: Double) {
+        guard let wake, wake <= wall else { return }
+        let offset = wall - uptime
+        if wake > lastWake {
+            wakes.append((uptime: wake - offset, previousOffset: awakeOffset))
+            lastWake = wake
+        }
+        awakeOffset = offset
+    }
+
+    func epochMs(eventUptime: Double, wall: Double, uptime: Double) -> Int64 {
+        let eventTime = min(eventUptime, uptime)
+        let offset = wakes.first { eventTime < $0.uptime }?.previousOffset ?? (wall - uptime)
+        return Int64((eventTime + offset) * 1000)
+    }
+}
+
+func lastSystemWake() -> Double? {
+    var wake = timeval()
+    var size = MemoryLayout<timeval>.size
+    guard sysctlbyname("kern.waketime", &wake, &size, nil, 0) == 0 else { return nil }
+    return Double(wake.tv_sec) + Double(wake.tv_usec) / 1_000_000
+}
+
+var clickClock = ClickClock(wall: Date().timeIntervalSince1970,
+                           uptime: Double(DispatchTime.now().uptimeNanoseconds) / 1e9)
+
+// Record wake boundaries even if the user does not click between sleeps.
+// The event callback also checks the kernel's last wake in case it runs first.
+let wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+    forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+) { _ in
+    clickClock.observeWake(lastSystemWake(), wall: Date().timeIntervalSince1970,
+                           uptime: Double(DispatchTime.now().uptimeNanoseconds) / 1e9)
+}
 
 func emit(_ line: String) {
     print(line)
@@ -53,11 +103,12 @@ if accessGranted {
             // A click is the release: drags hold the button down through the
             // whole gesture; the burst window in main collapses what remains.
             if type == .leftMouseUp {
-                // Both event time and Dispatch uptime pause during sleep. Subtract
-                // the event's age from the current wall clock on every callback.
-                let now = DispatchTime.now().uptimeNanoseconds
-                let age = now >= event.timestamp ? now - event.timestamp : 0
-                let epochMs = Int64(Date().timeIntervalSince1970 * 1000) - Int64(age / 1_000_000)
+                let wake = lastSystemWake()
+                let wall = Date().timeIntervalSince1970
+                let uptime = Double(DispatchTime.now().uptimeNanoseconds) / 1e9
+                clickClock.observeWake(wake, wall: wall, uptime: uptime)
+                let epochMs = clickClock.epochMs(eventUptime: Double(event.timestamp) / 1e9,
+                                                 wall: wall, uptime: uptime)
                 emit("CLICK \(epochMs)")
             }
             return Unmanaged.passUnretained(event)
