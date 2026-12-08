@@ -1,3 +1,5 @@
+import { compareCaptureOrder } from "./clickBursts.js";
+
 // All times are milliseconds on the one session clock (recorder start = t0):
 // whisper.cpp segment offsets and screenshot event stamps both arrive there.
 // A screenshot belongs to the transcript segment whose time range contains its
@@ -10,13 +12,13 @@
 
 /**
  * @param {Array<{ start: number, end: number, text: string }>} segments
- * @template {{ t: number, seq?: number }} Event
+ * @template {{ t: number, seq?: number, capturedAtMs?: number }} Event
  * @param {Event[]} screenshotEvents
  */
 export function alignScreenshotsToSegments(segments, screenshotEvents) {
   const orderedSegments = [...segments].sort((a, b) => a.start - b.start);
   const orderedEvents = [...screenshotEvents].sort(
-    (a, b) => a.t - b.t || (a.seq ?? 0) - (b.seq ?? 0)
+    (a, b) => a.t - b.t || compareCaptureOrder(a, b)
   );
 
   const screenshotsBySegment = new Map(orderedSegments.map((segment) => [segment, []]));

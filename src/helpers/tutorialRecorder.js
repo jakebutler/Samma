@@ -128,7 +128,7 @@ class TutorialRecorder {
   audio(id, pcm, sender) {
     const live = this.current(id, sender, true);
     if (!live || live.state !== "recording") return failure("not_found");
-    if (!(pcm instanceof ArrayBuffer || Buffer.isBuffer(pcm))) return failure("invalid_request");
+    if (!sessionApi.isSessionAudio(pcm)) return failure("invalid_request");
     try {
       sessionApi.appendSessionAudio(live.session, pcm);
       return ok();

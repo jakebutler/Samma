@@ -270,7 +270,7 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
           ownedCapture.acknowledgeFlush?.();
           return;
         }
-        if (!(event.data instanceof ArrayBuffer)) return;
+        if (!(event.data instanceof ArrayBuffer || event.data?.pcm instanceof ArrayBuffer)) return;
         const pending = Promise.resolve()
           .then(() => api.tutorialSessionAudio?.(ownedCapture.sessionId, event.data))
           .then((result) => {

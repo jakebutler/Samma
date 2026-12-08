@@ -116,7 +116,7 @@ test("manual + native click share a UUID/sequence, drain at Stop and sort by adm
   assert.equal(main._appendTutorialAudio(undefined, Buffer.alloc(2)).success, false);
   assert.equal((await main._captureTutorialShot("manual")).success, false);
   assert.equal(path.basename(live.dir), start.id, "one UUID for directory and session");
-  main._appendTutorialAudio(start.id, Buffer.alloc(128));
+  main._appendTutorialAudio(start.id, Buffer.alloc(3200));
   const manual = main._captureTutorialShot("manual", start.id, start.startedAt + 80);
   const click = listeners[0].capture(start.startedAt + 20);
   const stopping = main._stopTutorialSession(start.id);
@@ -145,7 +145,7 @@ test("manual + native click share a UUID/sequence, drain at Stop and sort by adm
   assert.deepEqual(fs.readFileSync(writes[0]), redPng);
   assert.deepEqual(fs.readFileSync(writes[1]), bluePng);
   assert.notDeepEqual(fs.readFileSync(writes[0]), fs.readFileSync(writes[1]));
-  assert.equal(fs.readFileSync(main.audioPath(result.draftId)).readUInt32LE(40), 128);
+  assert.equal(fs.readFileSync(main.audioPath(result.draftId)).readUInt32LE(40), 3200);
 
   const next = main._startTutorialSession(null);
   assert.equal(main._appendTutorialAudio(start.id, Buffer.alloc(2)).success, false);
@@ -272,6 +272,7 @@ test("manual default timestamp is fixed on admission rather than screenshot comp
     audioPath: path.join(tempRoot(t), "narration.wav"),
   });
   now = 1100;
+  tutorialSession.appendSessionAudio(session, Buffer.alloc(3200));
   const shot = tutorialSession.captureSessionScreenshot(
     session,
     { source: "manual" },
@@ -300,13 +301,64 @@ test("capture clock excludes mic setup; ending shots still accepts pending PCM",
   await listeners[0].capture(ready.startedAt + 32);
   main._endTutorialCapture(id);
   assert.equal((await listeners[0].capture(ready.startedAt + 48)).success, false);
-  assert.equal(main._appendTutorialAudio(id, Buffer.alloc(128)).success, true);
+  assert.equal(main._appendTutorialAudio(id, Buffer.alloc(1280)).success, true);
   const { draftId } = await main._stopTutorialSession(id);
   const record = main.read(draftId);
   assert.equal(record.events.length, 1);
   assert.equal(record.events[0].tMs, 32);
   assert.equal(record.startedAtMs, ready.startedAt);
-  assert.equal(fs.readFileSync(main.audioPath(draftId)).readUInt32LE(40), 128);
+  assert.equal(fs.readFileSync(main.audioPath(draftId)).readUInt32LE(40), 1280);
+});
+
+test("a stopped draft aligns post-wake screenshots in its basic Markdown", async (t) => {
+  const { basicMarkdown, tutorialShots } = require("../../src/helpers/tutorialContent");
+  let now = 100_000;
+  t.mock.method(Date, "now", () => now);
+  const { main, listeners } = loadMain(tempRoot(t), async ({ filePath }) => {
+    fs.writeFileSync(filePath, redPng);
+    return { filePath };
+  });
+  const { id } = main._startTutorialSession(null);
+  now += 9000; // permission and microphone setup
+  const { startedAt } = main._beginTutorialCapture(id);
+  now += 3000;
+  const pcm = new ArrayBuffer(3 * 32_000);
+  assert.equal(main._appendTutorialAudio(id, { pcm, capturedAtMs: startedAt }).success, true);
+  now += 3_600_000;
+  const wake = now;
+  now += 400;
+  await listeners[0].capture(now - 100);
+  await main._captureTutorialShot("manual", id);
+  await listeners[0].capture(startedAt + 2900);
+  now = wake + 3000;
+  main._endTutorialCapture(id);
+  now += 500; // audio IPC drains after the Stop hotkey
+  assert.equal(main._appendTutorialAudio(id, { pcm, capturedAtMs: wake }).success, true);
+  const { draftId } = await main._stopTutorialSession(id);
+  const manifest = main.read(draftId);
+  assert.equal(manifest.startedAtMs, startedAt);
+  assert.equal(manifest.stoppedAtMs, wake + 3000);
+  assert.deepEqual(
+    manifest.events.map((e) => [e.seq, e.tMs]),
+    [
+      [3, 2900],
+      [1, 3300],
+      [2, 3400],
+    ]
+  );
+  const markdown = basicMarkdown(
+    "Before. After.",
+    [
+      { start: 0, end: 3000, text: "Before." },
+      { start: 3000, end: 6000, text: "After." },
+    ],
+    tutorialShots(manifest)
+  );
+  assert.match(
+    markdown,
+    /Before\.\n[^\n]*shot-0003\.png\)\n\nAfter\.\n[^\n]*shot-0001\.png\)\n[^\n]*shot-0002\.png\)$/
+  );
+  assert.doesNotMatch(markdown, /Screenshots without narration/);
 });
 
 test("a failed finalize can be retried on the same session and releases the slot on success", async (t) => {

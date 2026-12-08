@@ -2,6 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { randomUUID, createHash } = require("node:crypto");
 
+const { compareCaptureOrder } = require("./clickBursts");
 const { imageRefs, packageAssetRef } = require("./tutorialAssets");
 
 const isId = (v) =>
@@ -79,10 +80,11 @@ function validManifest(manifest, id) {
       !positive(e.seq) ||
       seen.has(e.seq) ||
       !integer(e.tMs) ||
+      (e.capturedAtMs !== undefined && !integer(e.capturedAtMs)) ||
       e.file !== `shot-${String(e.seq).padStart(4, "0")}.png` ||
       !["click", "manual"].includes(e.source) ||
       typeof e.nearUniform !== "boolean" ||
-      (prev && (e.tMs < prev.tMs || (e.tMs === prev.tMs && e.seq < prev.seq)))
+      (prev && (e.tMs - prev.tMs || compareCaptureOrder(e, prev)) < 0)
     )
       return false;
     seen.add(e.seq);
@@ -309,7 +311,14 @@ class TutorialDraftStorage {
       } finally {
         fs.closeSync(fd);
       }
-      return { seq: e.seq, tMs: e.t, file, source: e.source, nearUniform: !!e.nearUniform };
+      return {
+        seq: e.seq,
+        tMs: e.t,
+        capturedAtMs: e.capturedAtMs,
+        file,
+        source: e.source,
+        nearUniform: !!e.nearUniform,
+      };
     });
     this.putManifest({
       version: 1,

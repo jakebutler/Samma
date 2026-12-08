@@ -3334,7 +3334,10 @@ declare global {
         sessionId: string
       ) => Promise<TutorialResult<{ startedAt: number; clickFallback: string | null }>>;
       tutorialCaptureEnd: (sessionId: string) => Promise<TutorialResult>;
-      tutorialSessionAudio: (sessionId: string, pcmChunk: ArrayBuffer) => Promise<TutorialResult>;
+      tutorialSessionAudio: (
+        sessionId: string,
+        pcmChunk: ArrayBuffer | { pcm: ArrayBuffer; capturedAtMs: number }
+      ) => Promise<TutorialResult>;
       tutorialSessionCapture: (
         sessionId: string,
         source: "manual"
