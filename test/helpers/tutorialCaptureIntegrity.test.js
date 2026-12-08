@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const captureClock = require("../../src/helpers/tutorialCaptureClock");
 const os = require("node:os");
 const path = require("node:path");
 const vm = require("node:vm");
@@ -414,7 +415,7 @@ test("reopened draft keeps a no-audio boundary in monotonic capture order across
   let wall = 100_000;
   let clock = 50_000;
   t.mock.method(Date, "now", () => wall);
-  t.mock.method(process.hrtime, "bigint", () => BigInt(clock) * 1000000n);
+  t.mock.method(captureClock, "nowMs", () => clock);
   const { main, listeners } = loadMain(tempRoot(t), async ({ filePath }) => {
     fs.writeFileSync(filePath, redPng);
     return {};

@@ -1,5 +1,6 @@
 const { randomUUID } = require("node:crypto");
 const path = require("node:path");
+const captureClock = require("./tutorialCaptureClock");
 const { collapseClickBursts, compareCaptureOrder } = require("./clickBursts.js");
 const { TutorialAudioWriter, SAMPLE_RATE } = require("./tutorialAudioWriter.js");
 
@@ -27,7 +28,6 @@ const PCM_BYTES_PER_MS = (SAMPLE_RATE * Int16Array.BYTES_PER_ELEMENT) / 1000;
 const isBinary = (value) => value instanceof ArrayBuffer || Buffer.isBuffer(value);
 
 const isClock = (ms) => Number.isFinite(ms) && ms >= 0 && ms <= Number.MAX_SAFE_INTEGER;
-const captureClockMs = () => Number(process.hrtime.bigint() / 1000000n);
 
 function isSessionAudio(chunk) {
   return (
@@ -160,7 +160,7 @@ function captureSessionScreenshot(session, { source, at, clockMs, targetBounds }
   // supply the original event clock even when its callback crosses a wake.
   if (at === undefined) {
     at = now;
-    clockMs ??= captureClockMs();
+    clockMs ??= captureClock.nowMs();
   } else if (
     !Number.isSafeInteger(at) ||
     at < 0 ||
@@ -170,7 +170,7 @@ function captureSessionScreenshot(session, { source, at, clockMs, targetBounds }
   if (clockMs === undefined) {
     // Wall-only events have no independent ordering within one epoch. Receipt
     // jitter must never move a later admission ahead of its tied predecessor.
-    const estimate = captureClockMs() + at - now;
+    const estimate = captureClock.nowMs() + at - now;
     clockMs = Math.max(session.legacyClockByEpoch.get(at) ?? 0, estimate);
     session.legacyClockByEpoch.set(at, clockMs);
   }

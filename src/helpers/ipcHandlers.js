@@ -323,6 +323,7 @@ const screenContextCapture = require("./screenContextCapture");
 const { createTutorialGeneration } = require("./tutorialGeneration");
 const { TutorialDrafts } = require("./tutorialDrafts");
 const { TutorialPublication } = require("./tutorialPublication");
+const tutorialCaptureClock = require("./tutorialCaptureClock");
 const { TutorialRecorder } = require("./tutorialRecorder");
 const { registerTutorialIpc } = require("./tutorialIpc");
 const { ClickListenerManager } = require("./clickListenerManager.js");
@@ -8623,7 +8624,7 @@ class IPCHandlers {
     // Sandboxed preloads lack Node's hrtime. Sample the same monotonic clock as
     // screenshot admission while the renderer observes the worklet frame clock.
     ipcMain.on("tutorial-capture-clock-ms", (event) => {
-      event.returnValue = Number(process.hrtime.bigint() / 1000000n);
+      event.returnValue = tutorialCaptureClock.nowMs();
     });
     registerTutorialIpc(ipcMain, recorder, drafts);
 

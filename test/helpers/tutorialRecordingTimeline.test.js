@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const captureClock = require("../../src/helpers/tutorialCaptureClock");
 const os = require("node:os");
 const path = require("node:path");
 const vm = require("node:vm");
@@ -44,7 +45,7 @@ test("delayed clicks and in-flight manual shots follow recorded PCM across two s
   const session = startTutorialSession({ audioPath: path.join(root, "narration.wav") });
   const start = now;
   const clock = () => now - start + 50_000;
-  t.mock.method(process.hrtime, "bigint", () => BigInt(clock()) * 1000000n);
+  t.mock.method(captureClock, "nowMs", clock);
   let frameMs = 0;
   const stamp = createTutorialPcmClock(
     {
@@ -168,7 +169,7 @@ for (const source of ["manual", "click"]) {
     let wall = 100_000;
     let clock = 50_000;
     t.mock.method(Date, "now", () => wall);
-    t.mock.method(process.hrtime, "bigint", () => BigInt(clock) * 1000000n);
+    t.mock.method(captureClock, "nowMs", () => clock);
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-rollback-"));
     t.after(() => fs.rmSync(root, { recursive: true, force: true }));
     const session = startTutorialSession({ audioPath: path.join(root, "narration.wav") });
@@ -250,7 +251,7 @@ test("a rollback during sleep can hide the pause from the worklet wall and frame
   let clock = 50000;
   const context = { currentTime: 0 };
   t.mock.method(Date, "now", () => wall);
-  t.mock.method(process.hrtime, "bigint", () => BigInt(clock) * 1000000n);
+  t.mock.method(captureClock, "nowMs", () => clock);
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-hidden-suspend-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const session = startTutorialSession({ audioPath: path.join(root, "narration.wav") });
@@ -285,7 +286,7 @@ for (const editMs of [-2000, 2000, 6000]) {
     let wall = 100_000;
     let clock = 50_000;
     t.mock.method(Date, "now", () => wall);
-    t.mock.method(process.hrtime, "bigint", () => BigInt(clock) * 1000000n);
+    t.mock.method(captureClock, "nowMs", () => clock);
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-queued-wakes-"));
     t.after(() => fs.rmSync(root, { recursive: true, force: true }));
     const session = startTutorialSession({ audioPath: path.join(root, "narration.wav") });
@@ -336,7 +337,7 @@ for (const legacy of [true, false]) {
     let wall = 100_000;
     let clock = 50_000;
     t.mock.method(Date, "now", () => wall);
-    t.mock.method(process.hrtime, "bigint", () => BigInt(clock) * 1000000n);
+    t.mock.method(captureClock, "nowMs", () => clock);
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-click-tie-"));
     t.after(() => fs.rmSync(root, { recursive: true, force: true }));
     const session = startTutorialSession({ audioPath: path.join(root, "narration.wav") });
@@ -382,7 +383,7 @@ for (const delaySide of ["request", "reply"]) {
     const clockOrigin = 50_000;
     let frameMs = 0;
     t.mock.method(Date, "now", () => wallOrigin + frameMs);
-    t.mock.method(process.hrtime, "bigint", () => BigInt(clockOrigin + frameMs) * 1000000n);
+    t.mock.method(captureClock, "nowMs", () => clockOrigin + frameMs);
     const context = {
       get currentTime() {
         return frameMs / 1000;
