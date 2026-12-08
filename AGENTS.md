@@ -32,9 +32,12 @@ node scripts/agents/route.cjs claude specialist architectural
 node scripts/agents/route.cjs codex review primary
 ```
 
-For a primary session, select the returned model and effort in the host. For cross-provider review, check T3's provider capabilities, then call `delegate_task` with `role: "review"` and the printed JSON object as `target`. For the Claude reviewer use T3's Claude Code instance authenticated with the owner's subscription. Keep the exact model IDs in the [route table](scripts/agents/routes.json), including the 6.1 Sol pin.
+For a primary session, select the returned model and effort in the host. When work is delegated:
 
-Give the reviewer the checkout, base and head, acceptance criteria and tests already run. Request a read-only review with findings tied to files and reproduction steps. If the Codex-primary Opus review cannot run, record the reason and use `codex review fallback` for an independent Astra review. If another assigned model is unavailable, report the unavailable route and ask the owner before switching. A routing lookup alone does not establish that a review ran.
+- Use T3's `delegate_task` with the printed JSON object as `target` whenever the child needs a different provider, model or effort. Check T3's provider capabilities before the first delegate. Use `role: "implementation"` for a code change, `"review"` for review, or `"test"`, `"research"` or `"design"` as appropriate for a specialist. A native child may inherit settings when they exactly match the route.
+- For a Codex-primary review, use T3's Claude Code instance authenticated with the owner's subscription. Keep the exact model IDs in the [route table](scripts/agents/routes.json), including the 6.1 Sol pin.
+
+Give the reviewer the checkout, base and head, acceptance criteria and tests already run. Request a read-only review with findings tied to files and reproduction steps. The owner authorizes one fallback: if the Codex-primary Opus review cannot run, record the reason and use `codex review fallback` for an independent Astra review. If another assigned model is unavailable, report the unavailable route and ask the owner before switching. A routing lookup alone does not establish that a review ran.
 
 ## Work in the right layer
 
