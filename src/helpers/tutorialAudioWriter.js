@@ -45,6 +45,7 @@ class TutorialAudioWriter {
     this._sampleRate = sampleRate;
     this._fd = null;
     this._dataBytes = 0;
+    this._partialBlockStart = null;
   }
 
   start() {
@@ -60,9 +61,23 @@ class TutorialAudioWriter {
   append(pcm) {
     if (this._fd === null) throw new Error("Tutorial audio writer not started");
     if (pcm.length % 2 !== 0) throw new Error("Tutorial PCM16 chunk must contain whole samples");
-    // A failed partial append must not shift the next complete block.
-    this._writeAll(pcm, WAV_HEADER_BYTES + this._dataBytes);
+    const start = WAV_HEADER_BYTES + this._dataBytes;
     this._dataBytes += pcm.length;
+    this._discardPartialBlock();
+    try {
+      this._writeAll(pcm, start);
+    } catch (error) {
+      // Reserve the failed block's time. After trimming its partial bytes,
+      // the next positioned write (or final truncate) fills the gap with silence.
+      this._partialBlockStart = start;
+      throw error;
+    }
+  }
+
+  _discardPartialBlock() {
+    if (this._partialBlockStart === null) return;
+    this._fs.ftruncateSync(this._fd, this._partialBlockStart);
+    this._partialBlockStart = null;
   }
 
   get dataBytes() {
@@ -86,6 +101,7 @@ class TutorialAudioWriter {
 
   finalize() {
     if (this._fd === null) return;
+    this._discardPartialBlock();
     this._fs.ftruncateSync(this._fd, WAV_HEADER_BYTES + this._dataBytes);
     this._writeAll(wavHeader(this._dataBytes, this._sampleRate), 0);
     this._fs.fsyncSync(this._fd);
