@@ -3543,7 +3543,8 @@ EOF`,
                                 try {
                                   await signOut();
                                 } catch {}
-                                await window.electronAPI?.cleanupApp();
+                                const cleanup = await window.electronAPI?.cleanupApp();
+                                if (!cleanup?.success) throw new Error("Device cleanup failed");
                                 showAlertDialog({
                                   title: t("settingsPage.developer.resetAll.successTitle"),
                                   description: t(

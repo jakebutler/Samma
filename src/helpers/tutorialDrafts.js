@@ -52,6 +52,8 @@ class TutorialDrafts {
   constructor({
     root,
     getOwner,
+    claimedOwner,
+    settled,
     lookupPublication = () => ({ state: "absent" }),
     generate,
     publish,
@@ -59,6 +61,7 @@ class TutorialDrafts {
     hasVerifiedPackage,
     discardUnpublished,
     resolveExport,
+    readImage,
     showDirectory,
     changed = () => {},
     diagnose = () => {},
@@ -66,6 +69,8 @@ class TutorialDrafts {
     this.storage = new TutorialDraftStorage(root);
     Object.assign(this, {
       getOwner,
+      claimedOwner,
+      settled,
       lookupPublication,
       generate,
       publish,
@@ -73,6 +78,7 @@ class TutorialDrafts {
       hasVerifiedPackage,
       discardUnpublished,
       resolveExport,
+      readImage,
       showDirectory,
       diagnose,
     });
@@ -91,11 +97,18 @@ class TutorialDrafts {
     this.discarded = new Map();
     this.generationId = null;
   }
+  manifest(id) {
+    const manifest = this.storage.manifest(id);
+    if (manifest.ownerAccountId === null && this.claimedOwner) {
+      manifest.ownerAccountId = this.claimedOwner(id) ?? null;
+    }
+    return manifest;
+  }
   owned(id, owner) {
     if (this.unsealed.has(id)) fail("not_found");
     let manifest;
     try {
-      manifest = this.storage.manifest(id);
+      manifest = this.manifest(id);
     } catch (e) {
       if (e.code === "ENOENT" || e instanceof SyntaxError || e instanceof TutorialError)
         fail("not_found");
@@ -205,7 +218,7 @@ class TutorialDrafts {
         if (this.unsealed.has(id)) continue;
         let manifest;
         try {
-          manifest = this.storage.manifest(id);
+          manifest = this.manifest(id);
         } catch (e) {
           if (e.code !== "ENOENT") this.diagnose(id, "invalid_manifest");
           continue;
@@ -236,7 +249,7 @@ class TutorialDrafts {
       for (const id of this.storage.ids()) {
         if (this.operations.has(id) || this.unsealed.has(id)) continue;
         try {
-          const manifest = this.storage.manifest(id);
+          const manifest = this.manifest(id);
           if (manifest.ownerAccountId !== this.getOwner()) continue;
           if (manifest.phase === "completed") this.storage.retire(manifest);
           if (manifest.phase === "discarded")
@@ -315,6 +328,7 @@ class TutorialDrafts {
       .finally(() => {
         this.operations.delete(id);
         if (generation) this.generationId = null;
+        this.settled?.(id);
         this.changed();
       });
     this.operations.set(id, { owner, key, controller, promise });
@@ -393,7 +407,12 @@ class TutorialDrafts {
       },
       checkpointOutput: (body) => {
         guard();
-        ctx.output = this.storage.putArtifact(manifest, "output.json", body);
+        ctx.output = this.storage.putArtifact(manifest, "output.json", {
+          ...body,
+          // Keep final publication self-contained even if the older transcript
+          // checkpoint later becomes unreadable before the first note insert.
+          transcriptText: ctx.transcript?.text,
+        });
         this.changed();
       },
     };
@@ -478,6 +497,14 @@ class TutorialDrafts {
       return errorResult(e, "discard_failed");
     }
   }
+  canReveal(request) {
+    try {
+      if (!exact(request, ["noteId"]) || !positive(request.noteId)) fail("invalid_request");
+      return ok({ canReveal: isId(this.resolveExport(request.noteId, this.getOwner())) });
+    } catch (e) {
+      return errorResult(e, "export_failed", "export");
+    }
+  }
   async reveal(request) {
     try {
       if (!exact(request, ["noteId"]) || !positive(request.noteId)) fail("invalid_request");
@@ -488,7 +515,7 @@ class TutorialDrafts {
       if (!isId(id)) fail("not_found");
       let manifest;
       try {
-        manifest = this.storage.manifest(id);
+        manifest = this.manifest(id);
       } catch (e) {
         if (e.code !== "ENOENT") fail("not_found");
       }

@@ -24,7 +24,7 @@ class TutorialRecorder {
     const id = randomUUID();
     let dir;
     try {
-      dir = this.drafts.storage.create(id);
+      dir = this.drafts.storage.create(id, owner);
       const session = sessionApi.startTutorialSession({
         id,
         audioPath: path.join(dir, "narration.wav"),
@@ -263,18 +263,20 @@ class TutorialRecorder {
   // T4 calls this inside drafts.withOperationsPaused before erasing files.
   async drainForErase(owner) {
     const live = this.live;
-    if (!live || (owner !== undefined && live.owner !== owner)) return;
-    if (!this.drafts.isPaused(live.owner))
-      throw Error("Tutorial operations must be paused for erasure");
-    live.scopeDeparted = true;
-    if (live.pending) await live.pending;
-    else if (live.state !== "saveFailed") await this.lost(live);
-    if (this.live === live) {
-      live.session.writer.close();
-      // A failed seal has no on-disk owner marker. Remove this exact live ID
-      // while the account captured at Start still identifies the owner.
-      this.drafts.storage.remove(live.session.id);
-      this.release(live);
+    if (!this.drafts.isPaused(owner)) throw Error("Tutorial operations must be paused for erasure");
+    if (live && (owner === undefined || live.owner === owner)) {
+      live.scopeDeparted = true;
+      if (live.pending) await live.pending;
+      else if (live.state !== "saveFailed") await this.lost(live);
+      if (this.live === live) {
+        live.session.writer.close();
+        // Start persisted the owner before media acquisition. Even a failed
+        // seal is included in the journal alongside the account's DB deletion.
+        this.release(live);
+      }
+    }
+    for (const [id, scope] of this.sealed) {
+      if (owner === undefined || scope === owner) this.sealed.delete(id);
     }
   }
   async prepareQuit() {

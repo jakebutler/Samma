@@ -33,6 +33,8 @@ function registerTutorialIpc(ipcMain, recorder, drafts) {
   ipcMain.handle("tutorial-draft-list", () => drafts.list());
   ipcMain.handle("tutorial-draft-run", (_e, r) => drafts.run(r));
   ipcMain.handle("tutorial-draft-discard", (_e, r) => drafts.discard(r));
+  ipcMain.handle("tutorial-read-image", (_e, r) => drafts.readImage(r));
+  ipcMain.handle("tutorial-can-reveal-export", (_e, r) => drafts.canReveal(r));
   ipcMain.handle("tutorial-reveal-export", (_e, r) => drafts.reveal(r));
 }
 module.exports = { registerTutorialIpc };

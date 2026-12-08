@@ -561,7 +561,12 @@ test("missing checkpoint prerequisites and package-only replay use verified inpu
     generate(ctx) {
       heldContext = ctx;
       ctx.checkpointTranscript(transcript);
-      ctx.checkpointOutput({ ...output, images: [ctx.manifest.events[0].file] });
+      const file = ctx.manifest.events[0].file;
+      ctx.checkpointOutput({
+        ...output,
+        markdown: `![step](tutorial-${ctx.manifest.id}-assets/${file})`,
+        images: [file],
+      });
     },
     publish(ctx) {
       if (!verified) throw new TutorialError("note_save_failed", "save");

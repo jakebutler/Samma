@@ -321,6 +321,7 @@ const { downsample24kTo16k, pcm16ToWav } = require("../utils/audioUtils");
 const postMigrationDetector = require("./postMigrationDetector");
 const screenContextCapture = require("./screenContextCapture");
 const { TutorialDrafts } = require("./tutorialDrafts");
+const { TutorialPublication } = require("./tutorialPublication");
 const { TutorialRecorder } = require("./tutorialRecorder");
 const { registerTutorialIpc } = require("./tutorialIpc");
 const { ClickListenerManager } = require("./clickListenerManager.js");
@@ -1529,6 +1530,7 @@ class IPCHandlers {
   get noteFiles() {
     this._noteFilesSync ??= createNoteFilesSync({
       getDatabase: () => this.databaseManager,
+      getTutorialAssets: (note) => this.tutorialPublication.getTutorialAssets(note),
       // Mirrors include inactive accounts; their speaker names need the same scope.
       getSpeakerMappings: (noteId) =>
         Object.fromEntries(
@@ -4102,6 +4104,7 @@ class IPCHandlers {
         if (
           typeof accountId !== "string" ||
           accountId.trim().length === 0 ||
+          this.databaseManager.activeAccountId !== accountId ||
           !state.token ||
           state.generation !== expectedGeneration
         ) {
@@ -4112,32 +4115,47 @@ class IPCHandlers {
           };
         }
         try {
-          // Best effort; each revoke has a 5s deadline (connectorManager.js).
-          // Erasing the device takes the calendar logins with it, so a grant
-          // Gmail shares with a calendar is revoked too: cleanup-app runs
-          // after this and finds no Gmail login left to revoke.
-          await this.connectorManager?.disconnectAll({
-            erasingDevice: options?.erasingDevice === true,
+          return await this.tutorialDrafts.withOperationsPaused(accountId, async () => {
+            if (this.databaseManager.activeAccountId !== accountId)
+              throw Error("Account scope changed");
+            await this.tutorialRecorder.drainForErase(accountId);
+            // Best effort; each revoke has a 5s deadline (connectorManager.js).
+            // Erasing the device takes the calendar logins with it, so a grant
+            // Gmail shares with a calendar is revoked too: cleanup-app runs
+            // after this and finds no Gmail login left to revoke.
+            await this.connectorManager?.disconnectAll({
+              erasingDevice: options?.erasingDevice === true,
+            });
+            const current = tokenStore.getState();
+            if (
+              !current.token ||
+              current.generation !== expectedGeneration ||
+              this.databaseManager.activeAccountId !== accountId
+            )
+              throw Error("Account scope changed");
+            const snapshots = this._captureMirrorDeletionNotes({ account_id: accountId });
+            const result = this.tutorialPublication.commitAccountErase(accountId, () =>
+              this.databaseManager.deleteAccountData(accountId)
+            );
+            let productEventsFailure;
+            try {
+              this.productEvents?.purge(accountId);
+            } catch (error) {
+              productEventsFailure = error;
+            }
+            this.audioStorageManager.deleteAudioForTranscriptions(result.deletedTranscriptionIds);
+            this.metaActivation?.purge(accountId);
+            for (const noteId of result.deletedNoteIds) {
+              this._asyncMirrorDelete(noteId, snapshots);
+            }
+            for (const note of result.relocatedNotes) {
+              if (!note.deleted_at) this._asyncMirrorWrite(note);
+            }
+            this.noteFiles.containersChanged();
+            this.tutorialPublication.finishErase(accountId);
+            if (productEventsFailure) throw productEventsFailure;
+            return { success: true, ...result };
           });
-          const snapshots = this._captureMirrorDeletionNotes({ account_id: accountId });
-          const result = this.databaseManager.deleteAccountData(accountId);
-          let productEventsFailure;
-          try {
-            this.productEvents?.purge(accountId);
-          } catch (error) {
-            productEventsFailure = error;
-          }
-          this.audioStorageManager.deleteAudioForTranscriptions(result.deletedTranscriptionIds);
-          this.metaActivation?.purge(accountId);
-          for (const noteId of result.deletedNoteIds) {
-            this._asyncMirrorDelete(noteId, snapshots);
-          }
-          for (const note of result.relocatedNotes) {
-            if (!note.deleted_at) this._asyncMirrorWrite(note);
-          }
-          this.noteFiles.containersChanged();
-          if (productEventsFailure) throw productEventsFailure;
-          return { success: true, ...result };
         } catch (error) {
           return { success: false, code: "LOCAL_ACCOUNT_CLEANUP_FAILED", error: error.message };
         }
@@ -6203,6 +6221,22 @@ class IPCHandlers {
       const os = require("os");
       const errors = [];
       const mainWindow = this.windowManager.mainWindow;
+
+      // Fence new capture and drain inference/publication before closing the DB.
+      try {
+        this.tutorialPublication.markReset();
+        await this.tutorialDrafts.withOperationsPaused(undefined, async () => {
+          await this.tutorialRecorder.drainForErase();
+          this.tutorialPublication.finishErase("");
+          this.tutorialPublication.resetting = true;
+        });
+      } catch {
+        return {
+          success: false,
+          message: "Tutorial cleanup failed",
+          errors: ["Tutorial cleanup failed"],
+        };
+      }
 
       // Stop services before deleting files they hold open
       try {
@@ -8486,10 +8520,12 @@ class IPCHandlers {
       return screenContextCapture.getAccessResult();
     });
 
+    let awaitingNoteFilesStartup = true;
     this.tutorialDrafts = new TutorialDrafts({
       root: path.join(app.getPath("userData"), "tutorial-sessions"),
       getOwner: () => {
         const owner = this.databaseManager.activeAccountId;
+        if (this.tutorialPublication?.unavailable(owner)) return undefined;
         const { token, generation } = tokenStore.getState();
         if (!token) return owner === null ? null : undefined;
         // Boot may restore a validated account. A new bearer must establish its
@@ -8503,6 +8539,16 @@ class IPCHandlers {
         }
         return this._tutorialScope.accountId === owner ? owner : undefined;
       },
+      lookupPublication: (id, owner) => this.databaseManager.lookupTutorialPublication(id, owner),
+      claimedOwner: (id) => this.databaseManager.tutorialBinding(id)?.owner_account_id,
+      publish: (ctx) => this.tutorialPublication.publish(ctx),
+      hasVerifiedPackage: (manifest, output) =>
+        this.tutorialPublication.hasVerifiedPackage(manifest, output),
+      discardUnpublished: (id, owner, guard) =>
+        this.tutorialPublication.discardUnpublished(id, owner, guard),
+      settled: () => this.tutorialPublication.reconcile(),
+      resolveExport: (id, owner) => this.tutorialPublication.resolveExport(id, owner),
+      readImage: (request) => this.tutorialPublication.readImage(request),
       showDirectory: (dir) => shell.openPath(dir),
       changed: () => broadcastToWindows("tutorial-drafts-changed"),
       diagnose: (id, code) => debugLogger.warn("Tutorial draft storage", { id, code }, "tutorial"),
@@ -8516,6 +8562,18 @@ class IPCHandlers {
       capture: captureTutorialScreenshot,
       notify: broadcastToWindows,
     }));
+    this.tutorialPublication = new TutorialPublication({
+      database: this.databaseManager,
+      drafts,
+      mirror: () => {
+        // The first dictation window restores the user's mirror setting.
+        // Unknown at boot is not a confirmed disabled mirror.
+        if (awaitingNoteFilesStartup) throw Error("Note file settings unavailable");
+        return this.noteFiles;
+      },
+      noteAdded: (note) => broadcastToWindows("note-added", note),
+    });
+    this.tutorialPublication.start();
     drafts.recover();
     registerTutorialIpc(ipcMain, recorder, drafts);
 
@@ -16634,7 +16692,6 @@ class IPCHandlers {
     });
 
     // Note files (markdown mirror) handlers
-    let awaitingNoteFilesStartup = true;
     let pendingNoteFilesPath;
     const finishNoteFilesSetup = () => {
       this._noteFilesSync?.deleteMergedNotes(this.databaseManager.mergedNotes);
