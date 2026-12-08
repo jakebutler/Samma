@@ -180,7 +180,9 @@ export function TutorialDraftRow({
         {pending ? t("notes.tutorialDrafts.working") : reason}
       </p>
       {draft.screenshotsIncomplete && (
-        <p className="text-xs text-muted-foreground">{t("notes.tutorialPill.errorCaptureFailed")}</p>
+        <p className="text-xs text-muted-foreground">
+          {t("notes.tutorialPill.errorCaptureFailed")}
+        </p>
       )}
       <div className="flex flex-wrap gap-1" aria-busy={pending || draft.busy}>
         {draft.actions
