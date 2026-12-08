@@ -1426,7 +1426,7 @@ export interface TutorialRunRequest {
   mode: "retry" | "basic";
   override?: { stage: "transcribe" | "write"; modelId: string };
 }
-export type TutorialSessionStatus =
+export type TutorialSessionStatus = { captureWarningId?: string } & (
   | { state: "idle"; sessionId: null; canRetrySave: false }
   | {
       state: "starting" | "recording" | "stopping" | "saveFailed" | "aborting";
@@ -1436,7 +1436,8 @@ export type TutorialSessionStatus =
       clickFallback: string | null;
       screenshotsIncomplete: boolean;
       ownsCapture: boolean;
-    };
+    }
+);
 
 export interface ScreenRecordingAccessResult {
   granted: boolean;
@@ -3350,6 +3351,7 @@ declare global {
       ) => Promise<TutorialResult<{ draftId: string }>>;
       tutorialSessionAbortStart: (sessionId: string) => Promise<TutorialResult>;
       tutorialSessionStatus: () => Promise<TutorialResult<TutorialSessionStatus>>;
+      tutorialDismissCaptureWarning: (request: { draftId: string }) => Promise<TutorialResult>;
       tutorialSessionAbandon: (request: { sessionId: string }) => Promise<TutorialResult>;
       tutorialDraftList: () => Promise<TutorialResult<{ drafts: TutorialDraftSummary[] }>>;
       tutorialDraftRun: (

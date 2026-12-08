@@ -302,6 +302,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   tutorialSessionAbortStart: (sessionId) =>
     ipcRenderer.invoke("tutorial-session-abort-start", { sessionId }),
   tutorialSessionStatus: () => ipcRenderer.invoke("tutorial-session-status"),
+  tutorialDismissCaptureWarning: (request) => ipcRenderer.invoke("tutorial-dismiss-capture-warning", request),
   tutorialSessionAbandon: (request) => ipcRenderer.invoke("tutorial-session-abandon", request),
   tutorialDraftList: () => ipcRenderer.invoke("tutorial-draft-list"),
   tutorialDraftRun: (request) => ipcRenderer.invoke("tutorial-draft-run", request),

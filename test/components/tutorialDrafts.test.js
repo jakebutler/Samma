@@ -412,6 +412,42 @@ test("the pill tracks writing, offers View draft on failure and disappears after
   assert.equal(browser.document.querySelector('[aria-label="Dismiss"]'), null);
 });
 
+test("the pill displays a missed screenshot before and after publication until its owner dismisses it", async () => {
+  summaries = [{ ...writerFailed, screenshotsIncomplete: true }];
+  recorder.setState({
+    status: "idle",
+    savedDraftId: writerFailed.id,
+    narrationIncomplete: false,
+    screenshotsIncomplete: false,
+    captureWarningId: null,
+    error: null,
+  });
+  await mount(Pill);
+  assert.match(browser.document.body.textContent, /A screenshot could not be captured/);
+  let warned = true;
+  browser.electronAPI.tutorialSessionStatus = async () => ({
+    success: true,
+    state: "idle",
+    captureWarningId: warned ? writerFailed.id : undefined,
+  });
+  browser.electronAPI.tutorialDismissCaptureWarning = async ({ draftId }) => {
+    assert.equal(draftId, writerFailed.id);
+    warned = false;
+    return { success: true };
+  };
+  summaries = [];
+  await ui().act(() => {
+    recorder.setState({ captureWarningId: writerFailed.id });
+    callbacks.changed();
+  });
+  assert.equal(button("View draft"), undefined);
+  assert.match(browser.document.body.textContent, /A screenshot could not be captured/);
+  await ui().click(browser.document.querySelector('[aria-label="Dismiss"]'));
+  await ui().settle();
+  assert.equal(warned, false);
+  assert.doesNotMatch(browser.document.body.textContent, /A screenshot could not be captured/);
+});
+
 test("writer override confirms only this draft and a Settings round trip needs an explicit retry", async () => {
   summaries = [writerFailed];
   const original = settings.getState().localLlmModel;

@@ -8603,6 +8603,7 @@ class IPCHandlers {
       listener: new ClickListenerManager(),
       capture: captureTutorialScreenshot,
       notify: broadcastToWindows,
+      warningStore: this.databaseManager,
     }));
     this.tutorialPublication = new TutorialPublication({
       database: this.databaseManager,

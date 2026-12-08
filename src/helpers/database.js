@@ -2717,6 +2717,18 @@ class DatabaseManager {
             WHERE note_id = NEW.id AND owner_account_id IS NULL;
         END;
       `);
+      if (
+        !this.db
+          .pragma("table_info(tutorial_publications)")
+          .some((c) => c.name === "capture_warning")
+      ) {
+        this.db.exec(
+          "ALTER TABLE tutorial_publications ADD COLUMN capture_warning INTEGER NOT NULL DEFAULT 0"
+        );
+      }
+      this.db.exec(
+        "CREATE INDEX IF NOT EXISTS idx_tutorial_capture_warning ON tutorial_publications(owner_account_id) WHERE capture_warning = 1"
+      );
       this.db.exec("CREATE INDEX IF NOT EXISTS idx_notes_account_id ON notes(account_id)");
       this.db.exec("CREATE INDEX IF NOT EXISTS idx_notes_cloud_id ON notes(cloud_id)");
       this.db.exec("CREATE INDEX IF NOT EXISTS idx_folders_account_id ON folders(account_id)");
@@ -5838,7 +5850,38 @@ class DatabaseManager {
 
   tutorialBinding(id) {
     if (!this.tutorialDatabaseReady || !this.db?.open) throw Error("Notes database unavailable");
-    return this.db.prepare("SELECT * FROM tutorial_publications WHERE draft_id = ?").get(id);
+    return this.db
+      .prepare(
+        "SELECT draft_id, note_id, owner_account_id FROM tutorial_publications WHERE draft_id = ?"
+      )
+      .get(id);
+  }
+
+  pendingTutorialCaptureWarning(owner) {
+    if (owner === undefined || owner !== this.activeAccountId) return null;
+    return (
+      this.db
+        .prepare(
+          `
+      SELECT p.draft_id FROM tutorial_publications p JOIN notes n ON n.id = p.note_id
+      WHERE p.owner_account_id IS ? AND p.capture_warning = 1 AND n.deleted_at IS NULL
+      ORDER BY p.rowid LIMIT 1
+    `
+        )
+        .pluck()
+        .get(owner) ?? null
+    );
+  }
+
+  dismissTutorialCaptureWarning(id, owner) {
+    if (owner === undefined || owner !== this.activeAccountId || !isTutorialId(id)) return false;
+    return (
+      this.db
+        .prepare(
+          "UPDATE tutorial_publications SET capture_warning = 0 WHERE draft_id = ? AND owner_account_id IS ?"
+        )
+        .run(id, owner).changes > 0
+    );
   }
 
   lookupTutorialPublication(id, owner) {
@@ -5888,9 +5931,9 @@ class DatabaseManager {
         }
         this.db
           .prepare(
-            "INSERT INTO tutorial_publications (draft_id,note_id,owner_account_id) VALUES (?,?,?)"
+            "INSERT INTO tutorial_publications (draft_id,note_id,owner_account_id,capture_warning) VALUES (?,?,?,?)"
           )
-          .run(id, note.id, ownerAccountId);
+          .run(id, note.id, ownerAccountId, manifest.screenshotsIncomplete === true ? 1 : 0);
         return { inserted, note };
       })
       .immediate();

@@ -11,6 +11,7 @@ interface TutorialRecordingState {
   status: TutorialStatus;
   sessionId: string | null;
   savedDraftId: string | null;
+  captureWarningId: string | null;
   ownsCapture: boolean;
   abandon: (confirmedSessionId: string) => Promise<void>;
   startedAt: number | null;
@@ -65,7 +66,10 @@ async function refreshRecorder(): Promise<void> {
   if (result.state === "idle") {
     if (state.status === "starting" && !state.sessionId) return;
     if (micCapture) teardownMicCapture(micCapture);
-    useTutorialRecordingStore.setState(idle);
+    useTutorialRecordingStore.setState({
+      ...idle,
+      captureWarningId: result.captureWarningId ?? null,
+    });
     return;
   }
   useTutorialRecordingStore.setState({
@@ -73,6 +77,7 @@ async function refreshRecorder(): Promise<void> {
     sessionId: result.sessionId,
     startedAt: result.startedAt,
     clickFallback: result.clickFallback,
+    captureWarningId: result.captureWarningId ?? null,
     screenshotsIncomplete:
       !!result.screenshotsIncomplete ||
       (state.sessionId === result.sessionId && state.screenshotsIncomplete),
@@ -131,6 +136,7 @@ export function bindTutorialRecorder(): void {
     useTutorialRecordingStore.setState({
       ...idle,
       savedDraftId: null,
+      captureWarningId: null,
       error: null,
       captureCount: 0,
       narrationIncomplete: false,
@@ -180,6 +186,7 @@ function resolveTutorialSettings(): TutorialSettings {
 export const useTutorialRecordingStore = create<TutorialRecordingState>((set, get) => ({
   ...idle,
   savedDraftId: null,
+  captureWarningId: null,
   captureCount: 0,
   narrationIncomplete: false,
   screenshotsIncomplete: false,
@@ -360,6 +367,8 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
 
     stopSettings = null;
     set({ ...idle, savedDraftId: stopResult.draftId });
+    // A fast publication may already have invalidated status while Stop was pending.
+    void refreshRecorder();
   },
 
   abandon: async (confirmedSessionId) => {
@@ -390,14 +399,22 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
     }
   },
 
-  dismissNotices: () =>
+  dismissNotices: () => {
+    const warningId = get().captureWarningId;
     set({
       error: null,
       clickFallback: null,
       savedDraftId: null,
       narrationIncomplete: false,
       screenshotsIncomplete: false,
-    }),
+    });
+    if (warningId) {
+      void window.electronAPI
+        .tutorialDismissCaptureWarning({ draftId: warningId })
+        .then(refreshRecorder)
+        .catch(() => {});
+    }
+  },
 }));
 
 // One listener per window, bound once beside the meeting report trigger.

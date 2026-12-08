@@ -132,6 +132,7 @@ const databaseManager = new Proxy(
     // This fixture represents an open, migrated DB with no pending erasures
     // or orphan publications. Scope validation still runs in the real handlers.
     tutorialDatabaseReady: true,
+    pendingTutorialCaptureWarning: () => null,
     db: {
       open: true,
       prepare: () => ({ all: () => [] }),

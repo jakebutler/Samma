@@ -27,6 +27,7 @@ test("two default tutorials survive a writer failure, a relaunch and duplicate b
   const counts = { whisper: 0, writer: 0, modelChecks: 0 };
   const added = [];
   let which = 0;
+  let renewing = false;
   let revealed;
   function open() {
     db.setActiveAccountId("owner");
@@ -44,7 +45,8 @@ test("two default tutorials survive a writer failure, a relaunch and duplicate b
     };
     const drafts = new TutorialDrafts({
       root: path.join(profile, "tutorial-sessions"),
-      getOwner: () => db.activeAccountId,
+      getOwner: () => (renewing ? undefined : db.activeAccountId),
+      isRotating: (owner) => renewing && owner === db.activeAccountId,
       lookupPublication: (id, owner) => db.lookupTutorialPublication(id, owner),
       publish: (ctx) => publication.publish(ctx),
       resolveExport: (id, owner) => publication.resolveExport(id, owner),
@@ -97,6 +99,7 @@ test("two default tutorials survive a writer failure, a relaunch and duplicate b
     drafts.recover();
     const recorder = new TutorialRecorder({
       drafts,
+      warningStore: db,
       access: () => ({ granted: true }),
       listener: { start() {}, stop() {} },
       notify() {},
@@ -106,7 +109,7 @@ test("two default tutorials survive a writer failure, a relaunch and duplicate b
       },
     });
     registerTutorialIpc({ handle: (channel, fn) => ipc.set(channel, fn) }, recorder, drafts);
-    return { sync, call: (channel, payload) => ipc.get(channel)({ sender }, payload) };
+    return { sync, recorder, call: (channel, payload) => ipc.get(channel)({ sender }, payload) };
   }
   let app = open();
   const settings = { whisperModel: "base", writerModel: "scratch-writer", language: "en" };
@@ -123,17 +126,27 @@ test("two default tutorials survive a writer failure, a relaunch and duplicate b
       true
     );
     const stop = () => app.call("tutorial-session-stop", { sessionId: id, settings });
+    if (which === 0) {
+      renewing = true;
+      assert.equal((await app.recorder.shot(id, "manual")).code, "not_found");
+    }
     const stopped = await Promise.all([stop(), stop()]);
     assert.deepEqual(stopped, [
       { success: true, draftId: id },
       { success: true, draftId: id },
     ]);
+    if (renewing) {
+      assert.equal((await app.call("tutorial-session-status")).code, "not_found");
+      renewing = false;
+      app.recorder.scopeChanged();
+    }
     // Join the main-owned first attempt. The backends count every invocation.
     const result = await app.call("tutorial-draft-run", { draftId: id, mode: "retry" });
     return { id, result };
   }
   const first = await record();
   assert.equal(first.result.resultKind, "rewritten", JSON.stringify(first.result));
+  assert.equal((await app.call("tutorial-session-status")).captureWarningId, first.id);
   which = 1;
   const second = await record();
   assert.deepEqual(second.result, { success: false, stage: "write", code: "writing_failed" });
@@ -162,6 +175,7 @@ test("two default tutorials survive a writer failure, a relaunch and duplicate b
   assert.deepEqual([counts.whisper, counts.writer], [2, 2]);
   restart();
   assert.deepEqual((await app.call("tutorial-draft-list")).drafts, []);
+  assert.equal((await app.call("tutorial-session-status")).captureWarningId, first.id);
   assert.equal(db.db.prepare("SELECT count(*) n FROM notes WHERE note_type='tutorial'").get().n, 2);
   assert.deepEqual(added, [first.result.noteId, saved.noteId]);
   const { unified } = await import("unified");
@@ -205,7 +219,14 @@ test("two default tutorials survive a writer failure, a relaunch and duplicate b
     .filter((e) => e.kind === "tutorial_asset");
   assert.equal(mirroredAssets.length, 2);
   db.setActiveAccountId("another");
+  const dismiss = () => app.call("tutorial-dismiss-capture-warning", { draftId: first.id });
+  assert.equal((await app.call("tutorial-session-status")).captureWarningId, undefined);
+  assert.equal((await dismiss()).code, "not_found");
   await app.sync.enable(mirrorDir);
   for (const entry of mirroredAssets) assert.ok(fs.existsSync(path.join(mirrorDir, entry.relPath)));
   app.sync.disable();
+  db.setActiveAccountId("owner");
+  assert.equal((await dismiss()).success, true);
+  restart();
+  assert.equal((await app.call("tutorial-session-status")).captureWarningId, undefined);
 });

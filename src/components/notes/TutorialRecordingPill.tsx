@@ -44,6 +44,7 @@ export default function TutorialRecordingPill({ onViewDraft }: { onViewDraft?: (
   const error = useTutorialRecordingStore((s) => s.error);
   const narrationIncomplete = useTutorialRecordingStore((s) => s.narrationIncomplete);
   const screenshotsIncomplete = useTutorialRecordingStore((s) => s.screenshotsIncomplete);
+  const captureWarningId = useTutorialRecordingStore((s) => s.captureWarningId);
   const clickFallback = useTutorialRecordingStore((s) => s.clickFallback);
   const stopAndGenerate = useTutorialRecordingStore((s) => s.stopAndGenerate);
   const dismissNotices = useTutorialRecordingStore((s) => s.dismissNotices);
@@ -62,7 +63,12 @@ export default function TutorialRecordingPill({ onViewDraft }: { onViewDraft?: (
   }, [savedDraftId]);
   const isIdle = status === "idle";
   const hasNotice = Boolean(
-    error || clickFallback || savedDraft || narrationIncomplete || screenshotsIncomplete
+    error ||
+    clickFallback ||
+    savedDraft ||
+    narrationIncomplete ||
+    screenshotsIncomplete ||
+    captureWarningId
   );
   if (isIdle && !hasNotice) return null;
   if (!isControlPanelWindow()) return null;
@@ -194,7 +200,7 @@ export default function TutorialRecordingPill({ onViewDraft }: { onViewDraft?: (
                 {t("notes.tutorialPill.errorAudioCaptureFailed")}
               </span>
             )}
-            {screenshotsIncomplete && (
+            {(screenshotsIncomplete || savedDraft?.screenshotsIncomplete || captureWarningId) && (
               <span role="status" className="text-xs">
                 {t("notes.tutorialPill.errorCaptureFailed")}
               </span>

@@ -30,6 +30,9 @@ function registerTutorialIpc(ipcMain, recorder, drafts) {
   );
   captureHandler("tutorial-session-abandon", ["sessionId"], (r) => recorder.abandon(r.sessionId));
   ipcMain.handle("tutorial-session-status", (event) => recorder.status(event.sender));
+  captureHandler("tutorial-dismiss-capture-warning", ["draftId"], (r) =>
+    recorder.dismissWarning(r.draftId)
+  );
   ipcMain.handle("tutorial-draft-list", () => drafts.list());
   ipcMain.handle("tutorial-draft-run", (_e, r) => drafts.run(r));
   ipcMain.handle("tutorial-draft-discard", (_e, r) => drafts.discard(r));

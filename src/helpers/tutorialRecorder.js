@@ -6,8 +6,8 @@ const { ok } = require("./tutorialDrafts");
 
 const failure = (code) => ({ success: false, code });
 class TutorialRecorder {
-  constructor({ drafts, access, listener, capture, notify }) {
-    Object.assign(this, { drafts, access, listener, capture, notify });
+  constructor({ drafts, access, listener, capture, notify, warningStore }) {
+    Object.assign(this, { drafts, access, listener, capture, notify, warningStore });
     this.sealed = new Map();
     this.live = null;
     this.quitting = false;
@@ -147,11 +147,15 @@ class TutorialRecorder {
     }
   }
   status(sender) {
-    if (this.drafts.getOwner() === undefined) return failure("not_found");
+    const owner = this.drafts.getOwner();
+    if (owner === undefined) return failure("not_found");
+    const warning = this.warningStore?.pendingTutorialCaptureWarning(owner);
+    const notice = warning ? { captureWarningId: warning } : {};
     const live = this.live;
-    if (!live || live.owner !== this.drafts.getOwner())
-      return ok({ state: "idle", sessionId: null, canRetrySave: false });
+    if (!live || live.owner !== owner)
+      return ok({ state: "idle", sessionId: null, canRetrySave: false, ...notice });
     return ok({
+      ...notice,
       ownsCapture: sender === live.sender,
       state: live.state,
       sessionId: live.session.id,
@@ -161,6 +165,14 @@ class TutorialRecorder {
       screenshotsIncomplete:
         !!live.screenshotsIncomplete || live.session.captureFailures.length > 0,
     });
+  }
+  dismissWarning(id) {
+    if (!isId(id)) return failure("invalid_request");
+    const owner = this.drafts.getOwner();
+    if (owner === undefined || !this.warningStore?.dismissTutorialCaptureWarning(id, owner))
+      return failure("not_found");
+    this.drafts.changed();
+    return ok();
   }
   release(live) {
     live.detach();
@@ -174,7 +186,7 @@ class TutorialRecorder {
     const live = this.current(id, sender, true) ?? this.current(id);
     if (
       !live ||
-      (this.drafts.getOwner() === undefined && live.state !== "recording") ||
+      (this.drafts.getOwner() === undefined && live.state !== "recording" && !live.pending) ||
       (live.sender !== sender && live.state !== "saveFailed" && !live.pending)
     )
       return failure("not_found");
