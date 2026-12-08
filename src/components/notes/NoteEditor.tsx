@@ -46,6 +46,7 @@ import {
 } from "../../stores/noteStore";
 import { fetchSpaceRoster, useSpaceRoster } from "../../hooks/useSpaceRoster";
 import { useAuth } from "../../hooks/useAuth";
+import { TutorialFilesButton } from "./TutorialFilesButton";
 import { RichTextEditor } from "../ui/RichTextEditor";
 import { NoteBacklinks } from "../ui/editorBlocks/NoteBacklinks";
 import type { Editor } from "@tiptap/react";
@@ -1163,6 +1164,13 @@ export default function NoteEditor({
               canEdit={canEditNote}
               ownedByUser={ownedByUser}
             />
+            {note.note_type === "tutorial" && (
+              <TutorialFilesButton
+                key={note.id}
+                noteId={note.id}
+                className={NOTE_META_CHIP_CLASS}
+              />
+            )}
             {note.note_type === "meeting" && canEditNote && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -1755,7 +1763,8 @@ export default function NoteEditor({
               </div>
             ) : viewMode === "enhanced" && enhancement ? (
               <RichTextEditor
-                key="enhanced"
+                key={note.note_type === "tutorial" ? `tutorial-enhanced-${note.id}` : "enhanced"}
+                tutorialNoteId={note.note_type === "tutorial" ? note.id : undefined}
                 value={enhancement.content}
                 onChange={handleEnhancedChange}
                 disabled={!canEditNote}
@@ -1763,7 +1772,8 @@ export default function NoteEditor({
               />
             ) : (
               <RichTextEditor
-                key="raw"
+                key={note.note_type === "tutorial" ? `tutorial-${note.id}` : "raw"}
+                tutorialNoteId={note.note_type === "tutorial" ? note.id : undefined}
                 value={note.content}
                 onChange={handleContentChange}
                 editorRef={editorRef}

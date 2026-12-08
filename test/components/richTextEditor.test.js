@@ -1445,3 +1445,97 @@ test("find counts matches, and clicking its fields keeps focus out of the note",
   assert.equal(happyWindow.document.activeElement, replace);
   assert.deepEqual(notes.errors, []);
 });
+
+test("tutorial editor resolves two scoped images while edits and reopen preserve their relative Markdown", async (t) => {
+  const prefix = "tutorial-13a7a301-78d7-437a-ae06-fe9ffd6f7d78-assets";
+  const refs = [prefix + "/shot-0001.png", prefix + "/shot-0002.png"];
+  const original = `Start\n\n![First & left](${refs[0]})\n\nNarration between screens\n\n![Second](${refs[1]})`;
+  const queries = [],
+    callbacks = new Set(),
+    revoked = [];
+  let deny = false,
+    serial = 0;
+  const tick = () => new Promise((done) => setImmediate(done));
+  happyWindow.electronAPI = {
+    tutorialReadImage: async (request) => {
+      queries.push(request);
+      return deny
+        ? { success: false, code: "not_found" }
+        : { success: true, bytes: Uint8Array.of(1, 2, 3) };
+    },
+    onDatabaseAccountScopeChanged(cb) {
+      callbacks.add(cb);
+      return () => callbacks.delete(cb);
+    },
+  };
+  t.mock.method(URL, "createObjectURL", () => "blob:example/" + ++serial);
+  t.mock.method(URL, "revokeObjectURL", (url) => revoked.push(url));
+  const mount = (value) =>
+    new Editor({
+      element: happyWindow.document.createElement("div"),
+      extensions: createRichTextExtensions("", undefined, {
+        noteId: 42,
+        unavailable: "Screenshot unavailable",
+      }),
+      content: value,
+    });
+  let editor = mount(original);
+  t.after(() => {
+    editor.destroy();
+    delete happyWindow.electronAPI;
+  });
+  await tick();
+  assert.deepEqual(
+    queries,
+    refs.map((fileName) => ({ noteId: 42, fileName }))
+  );
+  assert.deepEqual(
+    [...editor.view.dom.querySelectorAll("img")].map((el) => el.alt),
+    ["First & left", "Second"]
+  );
+  editor.commands.insertContentAt(1, "Edited ");
+  const saved = markdownOf(editor);
+  assert.equal(saved, "Edited " + original);
+  assert.doesNotMatch(saved, /blob:/);
+  editor.destroy();
+  assert.equal(revoked.length, 2);
+  editor = mount(saved);
+  await tick();
+  assert.equal(editor.view.dom.querySelectorAll("img").length, 2);
+  deny = true;
+  for (const cb of callbacks) cb({ accountId: "other" });
+  assert.equal(editor.view.dom.querySelectorAll("img").length, 0);
+  await tick();
+  assert.match(editor.view.dom.textContent, /Screenshot unavailable \(Second\)/);
+  assert.equal(markdownOf(editor), saved);
+  assert.equal(revoked.length, 4);
+});
+
+test("ordinary Markdown never requests tutorial image bytes; an unmounted tutorial ignores late reads", async (t) => {
+  const ref = "tutorial-13a7a301-78d7-437a-ae06-fe9ffd6f7d78-assets/shot-0001.png";
+  const reply = Promise.withResolvers();
+  let reads = 0;
+  happyWindow.electronAPI = {
+    tutorialReadImage() {
+      reads++;
+      return reply.promise;
+    },
+  };
+  t.after(() => {
+    delete happyWindow.electronAPI;
+  });
+  const url = t.mock.method(URL, "createObjectURL", () => "blob:unexpected");
+  const ordinary = createEditor(`![Screen](${ref})`);
+  assert.equal(reads, 0);
+  ordinary.destroy();
+  const editor = new Editor({
+    element: happyWindow.document.createElement("div"),
+    extensions: createRichTextExtensions("", undefined, { noteId: 2, unavailable: "Unavailable" }),
+    content: `![Screen](${ref}) ![Other](outside.png)`,
+  });
+  assert.equal(reads, 1);
+  editor.destroy();
+  reply.resolve({ success: true, bytes: Uint8Array.of(8) });
+  await new Promise((done) => setImmediate(done));
+  assert.equal(url.mock.callCount(), 0);
+});

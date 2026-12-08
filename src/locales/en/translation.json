@@ -4904,6 +4904,12 @@
       "waitingForMicrophone": "Waiting for microphone",
       "micMuted": "Microphone muted"
     },
+    "tutorialFiles": {
+      "show": "Show tutorial files",
+      "description": "Open the original generated Markdown and screenshots",
+      "revealFailed": "The tutorial files could not be opened.",
+      "imageUnavailable": "Screenshot unavailable"
+    },
     "tutorialPill": {
       "starting": "Starting tutorial…",
       "recording": "Recording tutorial",
