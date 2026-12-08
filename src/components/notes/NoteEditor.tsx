@@ -1763,7 +1763,8 @@ export default function NoteEditor({
               </div>
             ) : viewMode === "enhanced" && enhancement ? (
               <RichTextEditor
-                key="enhanced"
+                key={note.note_type === "tutorial" ? `tutorial-enhanced-${note.id}` : "enhanced"}
+                tutorialNoteId={note.note_type === "tutorial" ? note.id : undefined}
                 value={enhancement.content}
                 onChange={handleEnhancedChange}
                 disabled={!canEditNote}
