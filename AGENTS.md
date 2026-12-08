@@ -1,6 +1,6 @@
 # Working on Samma
 
-Samma is a local-first Electron app for macOS. Its target machine is a 16 GB M1 MacBook Pro. The fork lives at `jakebutler/gransper`. Use that repository for Samma issues and PRs. Product scope, open hardware checks and the icon brief are in [HANDOFF.md](HANDOFF.md).
+Samma is a local-first Electron app for macOS. Its target machine is a 16 GB M1 MacBook Pro. The fork lives at `jakebutler/Samma`. Use that repository for Samma issues and PRs. Product scope, open hardware checks and the icon brief are in [HANDOFF.md](HANDOFF.md).
 
 ## Start a task
 
