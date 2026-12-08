@@ -22,7 +22,9 @@ import { compareCaptureOrder } from "./clickBursts.js";
  */
 export function alignScreenshotsToSegments(segments, screenshotEvents) {
   const orderedSegments = [...segments].sort((a, b) => a.start - b.start);
-  const orderedEvents = [...screenshotEvents].sort((a, b) => a.t - b.t || compareCaptureOrder(a, b));
+  const orderedEvents = [...screenshotEvents].sort(
+    (a, b) => a.t - b.t || compareCaptureOrder(a, b)
+  );
 
   const screenshotsBySegment = new Map(orderedSegments.map((segment) => [segment, []]));
   const unattached = [];
