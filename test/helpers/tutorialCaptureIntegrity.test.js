@@ -110,7 +110,7 @@ test("manual + native click share a UUID/sequence, drain at Stop and sort by adm
   assert.equal(main._appendTutorialAudio(undefined, Buffer.alloc(2)).success, false);
   assert.equal((await main._captureTutorialShot("manual")).success, false);
   assert.equal(path.basename(live.dir), start.id, "one UUID for directory and session");
-  main._appendTutorialAudio(start.id, Buffer.alloc(128));
+  main._appendTutorialAudio(start.id, Buffer.alloc(3200));
   const manual = main._captureTutorialShot("manual", start.id, start.startedAt + 80);
   const click = listeners[0].capture(start.startedAt + 20);
   const stopping = main._stopTutorialSession(start.id);
@@ -139,7 +139,7 @@ test("manual + native click share a UUID/sequence, drain at Stop and sort by adm
   assert.deepEqual(fs.readFileSync(writes[0]), redPng);
   assert.deepEqual(fs.readFileSync(writes[1]), bluePng);
   assert.notDeepEqual(fs.readFileSync(writes[0]), fs.readFileSync(writes[1]));
-  assert.equal(fs.readFileSync(result.record.audioPath).readUInt32LE(40), 128);
+  assert.equal(fs.readFileSync(result.record.audioPath).readUInt32LE(40), 3200);
 
   const next = main._startTutorialSession(null);
   assert.equal(main._appendTutorialAudio(start.id, Buffer.alloc(2)).success, false);
@@ -261,6 +261,7 @@ test("manual default timestamp is fixed on admission rather than screenshot comp
     audioPath: path.join(tempRoot(t), "narration.wav"),
   });
   now = 1100;
+  tutorialSession.appendSessionAudio(session, Buffer.alloc(3200));
   const shot = tutorialSession.captureSessionScreenshot(
     session,
     { source: "manual" },
@@ -289,12 +290,12 @@ test("capture clock excludes mic setup; ending shots still accepts pending PCM",
   await listeners[0].capture(ready.startedAt + 32);
   main._endTutorialCapture(id);
   assert.equal((await listeners[0].capture(ready.startedAt + 48)).success, false);
-  assert.equal(main._appendTutorialAudio(id, Buffer.alloc(128)).success, true);
+  assert.equal(main._appendTutorialAudio(id, Buffer.alloc(1280)).success, true);
   const { record } = await main._stopTutorialSession(id);
   assert.equal(record.events.length, 1);
   assert.equal(record.events[0].t, 32);
   assert.equal(record.startedAt, ready.startedAt);
-  assert.equal(fs.readFileSync(record.audioPath).readUInt32LE(40), 128);
+  assert.equal(fs.readFileSync(record.audioPath).readUInt32LE(40), 1280);
 });
 
 test("a failed finalize can be retried on the same session and releases the slot on success", async (t) => {

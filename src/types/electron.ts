@@ -3301,7 +3301,7 @@ declare global {
       tutorialCaptureEnd: (sessionId: string) => Promise<{ success: boolean }>;
       tutorialSessionAudio?: (
         sessionId: string,
-        pcmChunk: ArrayBuffer
+        pcmChunk: ArrayBuffer | { pcm: ArrayBuffer; capturedAtMs: number }
       ) => Promise<{ success: boolean; reason?: string; error?: string }>;
       tutorialSessionCapture?: (
         sessionId: string,

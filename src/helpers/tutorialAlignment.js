@@ -1,3 +1,5 @@
+import { compareCaptureOrder } from "./clickBursts.js";
+
 // Screenshot-to-transcript alignment (build spec, Pillar 2 — "the core
 // technical problem"). Pure, so both the main process (session stop) and the
 // renderer (tutorial generation) consume the same rules, and the rules are
@@ -20,7 +22,7 @@
  */
 export function alignScreenshotsToSegments(segments, screenshotEvents) {
   const orderedSegments = [...segments].sort((a, b) => a.start - b.start);
-  const orderedEvents = [...screenshotEvents].sort((a, b) => a.t - b.t);
+  const orderedEvents = [...screenshotEvents].sort((a, b) => a.t - b.t || compareCaptureOrder(a, b));
 
   const screenshotsBySegment = new Map(orderedSegments.map((segment) => [segment, []]));
   const unattached = [];

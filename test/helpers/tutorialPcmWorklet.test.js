@@ -21,9 +21,9 @@ test("worklet posts its exact partial PCM block before flush ack, then rejects f
   assert.equal(posted.length, 1);
   processor.port.onmessage({ data: { type: "stop" } });
   assert.equal(posted.length, 3);
-  assert.equal(posted[0].byteLength, 9600);
-  assert.equal(posted[1].byteLength, 128);
-  assert.equal(new Int16Array(posted[1])[0], -16384);
+  assert.equal(posted[0].pcm.byteLength, 9600);
+  assert.equal(posted[1].pcm.byteLength, 128);
+  assert.equal(new Int16Array(posted[1].pcm)[0], -16384);
   assert.equal(posted[2].type, "flushed");
   assert.equal(processor.process([[new Float32Array(128)]]), false);
   processor.port.onmessage({ data: { type: "stop" } });
