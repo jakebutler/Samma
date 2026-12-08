@@ -10,6 +10,7 @@ const path = require("path");
 const http = require("http");
 const { app } = require("electron");
 const debugLogger = require("./debugLogger");
+const { assertTutorialEndpoint } = require("./tutorialInferenceScope");
 const { killProcess } = require("../utils/process");
 const {
   isPortAvailable,
@@ -1112,6 +1113,7 @@ class WhisperServerManager extends EventEmitter {
   }
 
   _postInference(body, boundary, signal) {
+    assertTutorialEndpoint(this);
     if (!this.isRemote) signal = localModelOperationSignal(this, signal);
     // Multipart boilerplate adds under a kilobyte, so body length tracks audio length.
     const timeoutMs = computeTranscriptionTimeoutMs(body.length / PCM16_MONO_16K_BYTES_PER_SECOND);

@@ -1,6 +1,6 @@
 // Tutorial generation prompt (build spec Pillar 2: the local LLM rewrites the
 // narration into a structured Markdown tutorial). Pure — the aligned event
-// list from tutorialAlignment.js and the asset refs from tutorialAssets.js go
+// list from tutorialAlignment.js and the owned relative image references go
 // in, the exact model request comes out, so tests pin what the model reads.
 //
 // The generator may DROP screenshots it judges redundant but never reorders
@@ -13,7 +13,7 @@ export const TUTORIAL_TEMPLATE_CONTEXT =
   "distilled from the narration, never a verbatim transcript. " +
   "Keep every image reference exactly as given, in its given place — never " +
   "move, add or rename image references. Drop an image only when consecutive " +
-  "screenshots show the same screen state; never drop narration. " +
+  "screenshots show the same screen state; never drop narration. Keep the blank-frame warnings and trailing screenshot appendix. Use inline Markdown images only. " +
   "Omit the Prerequisites section when the narration names none.";
 
 export const TUTORIAL_SECTIONS = [
@@ -41,23 +41,19 @@ export const TUTORIAL_APPENDIX_HEADING = "Screenshots without narration";
  * @returns {string} the material input for the model
  */
 export function buildTutorialMaterial({ steps, unattached }) {
-  const parts = [];
-  for (const { segment, screenshots } of steps) {
-    const narration = segment.text.trim();
-    const images = screenshots
-      .filter((screenshot) => screenshot.ref)
-      .map((screenshot) =>
-        screenshot.nearUniform
-          ? `(${screenshot.ref}) [screenshot may be blocked or blank]`
-          : `![screenshot](${screenshot.ref})`
-      );
-    parts.push([...(narration ? [narration] : []), ...images].join("\n"));
+  function image(screenshot) {
+    const ref = `![screenshot](${screenshot.ref})`;
+    return screenshot.nearUniform ? `${ref} (screenshot may be blocked or blank)` : ref;
   }
-  const appendix = unattached
-    .filter((screenshot) => screenshot.ref)
-    .map((screenshot) => `- (${screenshot.ref})`);
-  if (appendix.length > 0) {
-    parts.push(`## ${TUTORIAL_APPENDIX_HEADING}\n${appendix.join("\n")}`);
+
+  const parts = steps.map(({ segment, screenshots }) =>
+    [segment.text.trim(), ...screenshots.filter((shot) => shot.ref).map(image)]
+      .filter(Boolean)
+      .join("\n")
+  );
+  const appendix = unattached.filter((shot) => shot.ref).map(image);
+  if (appendix.length) {
+    parts.push(`## ${TUTORIAL_APPENDIX_HEADING}\n\n${appendix.join("\n\n")}`);
   }
   return parts.join("\n\n");
 }

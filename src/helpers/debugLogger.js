@@ -1,4 +1,5 @@
 const fs = require("fs");
+const { suppressInferenceLog } = require("./tutorialInferenceScope");
 const os = require("os");
 const path = require("path");
 const { app } = require("electron");
@@ -191,7 +192,7 @@ class DebugLogger {
 
   write(level, message, meta, scope, source) {
     const normalized = normalizeLevel(level) || "info";
-    if (!this.shouldLog(normalized)) return;
+    if (!this.shouldLog(normalized) || suppressInferenceLog(message)) return;
 
     // Try to initialize file logging if pending and app is ready
     if (this.fileLoggingPending && !this.fileLoggingEnabled) {
