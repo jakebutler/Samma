@@ -26,6 +26,8 @@ interface TutorialRecordingState {
   // "unavailable") — the spec's say-so fallback, surfaced in the UI.
   clickFallback: string | null;
   captureCount: number;
+  narrationIncomplete: boolean;
+  screenshotsIncomplete: boolean;
   error: string | null;
   start: () => Promise<boolean>;
   capture: (source: "manual") => Promise<void>;
@@ -88,7 +90,7 @@ function bindCaptureNotices(): void {
   });
   api.onTutorialCaptureFailed?.((payload) => {
     if (useTutorialRecordingStore.getState().sessionId === payload.sessionId) {
-      useTutorialRecordingStore.setState({ error: "capture_failed" });
+      useTutorialRecordingStore.setState({ screenshotsIncomplete: true });
     }
   });
 }
@@ -118,11 +120,18 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
   startedAt: null,
   clickFallback: null,
   captureCount: 0,
+  narrationIncomplete: false,
+  screenshotsIncomplete: false,
   error: null,
 
   start: async () => {
     if (get().status !== "idle") return false;
-    set({ status: "starting", error: null });
+    set({
+      status: "starting",
+      error: null,
+      narrationIncomplete: false,
+      screenshotsIncomplete: false,
+    });
 
     // The pre-session permission gate (Phase 3 acceptance item): a grant that
     // lands mid-session leaves capture blank until relaunch, so a session
@@ -237,7 +246,7 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
     if (result?.success) {
       set((state) => ({ captureCount: state.captureCount + 1 }));
     } else {
-      set({ error: "capture_failed" });
+      set({ screenshotsIncomplete: true });
     }
   },
 
@@ -251,7 +260,7 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
         window.electronAPI.tutorialCaptureEnd(sessionId).catch(() => undefined),
         flushMicCapture(capture),
       ]);
-      if (capture.audioFailed) set({ error: "audio_capture_failed" });
+      if (capture.audioFailed) set({ narrationIncomplete: true });
     }
 
     const stopResult = await window.electronAPI
@@ -303,7 +312,13 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
     }
   },
 
-  dismissNotices: () => set({ error: null, clickFallback: null }),
+  dismissNotices: () =>
+    set({
+      error: null,
+      clickFallback: null,
+      narrationIncomplete: false,
+      screenshotsIncomplete: false,
+    }),
 }));
 
 // One listener per window, bound once beside the meeting report trigger.

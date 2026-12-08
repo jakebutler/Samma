@@ -285,7 +285,7 @@ test("capture failures and click fallback notices are scoped to the current reco
   assert.equal(store.useTutorialRecordingStore.getState().clickFallback, "unavailable");
   assert.equal(store.useTutorialRecordingStore.getState().error, null);
   captureFailed({ sessionId: "session-1", reason: "capture_failed" });
-  assert.equal(store.useTutorialRecordingStore.getState().error, "capture_failed");
+  assert.equal(store.useTutorialRecordingStore.getState().screenshotsIncomplete, true);
   await store.useTutorialRecordingStore.getState().stopAndGenerate();
 });
 
@@ -340,7 +340,7 @@ test("a failed audio append reports incomplete narration and generates once from
   node.port.onmessage({ data: new ArrayBuffer(128) });
   await get().stopAndGenerate();
   assert.equal(calls.generates.length, 1);
-  assert.equal(get().error, "audio_capture_failed");
+  assert.equal(get().narrationIncomplete, true);
 });
 
 test("a rejected start recovers; retry save uses the stopped ID and generates once", async (t) => {
@@ -366,4 +366,37 @@ test("a rejected start recovers; retry save uses the stopped ID and generates on
   await get().stopAndGenerate();
   assert.equal(get().status, "idle");
   assert.equal(calls.generates.length, 1);
+});
+
+test("Retry save keeps independent audio and screenshot warnings until dismissed", async (t) => {
+  const { api, calls } = createElectronAPI();
+  api.tutorialSessionAudio = async () => ({ success: false });
+  api.tutorialSessionCapture = async () => ({ success: false });
+  const { store } = await loadStore(t, api);
+  const Worklet = globalThis.AudioWorkletNode;
+  let node;
+  globalThis.AudioWorkletNode = class extends Worklet {
+    constructor(...args) {
+      super(...args);
+      node = this;
+    }
+  };
+  const get = store.useTutorialRecordingStore.getState;
+  await get().start();
+  node.port.onmessage({ data: new ArrayBuffer(128) });
+  await get().capture("manual");
+  const stop = api.tutorialSessionStop;
+  api.tutorialSessionStop = async () => ({ success: false });
+  await get().stopAndGenerate();
+  assert.equal(get().status, "saveFailed");
+  api.tutorialSessionStop = stop;
+  await get().stopAndGenerate();
+  assert.equal(calls.generates.length, 1);
+  assert.equal(get().status, "idle");
+  assert.equal(get().error, null);
+  assert.equal(get().narrationIncomplete, true);
+  assert.equal(get().screenshotsIncomplete, true);
+  get().dismissNotices();
+  assert.equal(get().narrationIncomplete, false);
+  assert.equal(get().screenshotsIncomplete, false);
 });

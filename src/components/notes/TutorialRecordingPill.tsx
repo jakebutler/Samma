@@ -23,8 +23,6 @@ const ERROR_KEY: Record<string, string> = {
   active: "notes.tutorialPill.alreadyActive",
   start_failed: "notes.tutorialPill.errorStartFailed",
   mic_unavailable: "notes.tutorialPill.errorMicUnavailable",
-  capture_failed: "notes.tutorialPill.errorCaptureFailed",
-  audio_capture_failed: "notes.tutorialPill.errorAudioCaptureFailed",
   stop_failed: "notes.tutorialPill.errorStopFailed",
   generation_failed: "notes.tutorialPill.errorGenerationFailed",
 };
@@ -38,12 +36,15 @@ export default function TutorialRecordingPill() {
   const { t } = useTranslation();
   const status = useTutorialRecordingStore((s) => s.status);
   const error = useTutorialRecordingStore((s) => s.error);
+  const narrationIncomplete = useTutorialRecordingStore((s) => s.narrationIncomplete);
+  const screenshotsIncomplete = useTutorialRecordingStore((s) => s.screenshotsIncomplete);
   const clickFallback = useTutorialRecordingStore((s) => s.clickFallback);
   const stopAndGenerate = useTutorialRecordingStore((s) => s.stopAndGenerate);
   const dismissNotices = useTutorialRecordingStore((s) => s.dismissNotices);
 
   const isIdle = status === "idle";
-  if (isIdle && !error && !clickFallback) return null;
+  const hasNotice = Boolean(error || clickFallback || narrationIncomplete || screenshotsIncomplete);
+  if (isIdle && !hasNotice) return null;
   if (!isControlPanelWindow()) return null;
 
   const busy = !isIdle;
@@ -116,11 +117,21 @@ export default function TutorialRecordingPill() {
           </>
         )}
 
-        {(error || clickFallback) && status !== "saveFailed" && (
+        {hasNotice && status !== "saveFailed" && (
           <div className="flex items-center gap-2">
             {errorText && (
               <span className="text-xs font-medium text-red-600 dark:text-red-400 whitespace-nowrap">
                 {errorText}
+              </span>
+            )}
+            {narrationIncomplete && (
+              <span role="status" className="text-xs">
+                {t("notes.tutorialPill.errorAudioCaptureFailed")}
+              </span>
+            )}
+            {screenshotsIncomplete && (
+              <span role="status" className="text-xs">
+                {t("notes.tutorialPill.errorCaptureFailed")}
               </span>
             )}
             {fallbackText && (
