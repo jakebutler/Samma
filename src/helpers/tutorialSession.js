@@ -75,11 +75,12 @@ function collapsedEvents(events) {
   return collapseClickBursts(events);
 }
 
-function finishSession(session) {
+function finishSession(session, endedAt = Date.now()) {
   if (session.finishPromise) return session.finishPromise;
-  if (session.state !== "recording") return Promise.reject(new Error("Inactive tutorial session"));
+  if (session.state !== "recording" && session.state !== "stopping")
+    return Promise.reject(new Error("Inactive tutorial session"));
   session.state = "stopping";
-  const endedAt = Date.now();
+  session.endedAt ??= endedAt;
   session.finishPromise = (async () => {
     await Promise.all(session.pendingCaptures);
     session.writer.finalize();
@@ -87,12 +88,15 @@ function finishSession(session) {
     return {
       id: session.id,
       startedAt: session.startedAt,
-      endedAt,
+      endedAt: session.endedAt,
       audioPath: session.audioPath,
       events: session.events.slice().sort((a, b) => a.t - b.t || a.seq - b.seq),
       captureFailures: session.captureFailures.slice().sort((a, b) => a.seq - b.seq),
     };
-  })();
+  })().catch((error) => {
+    session.finishPromise = null;
+    throw error;
+  });
   return session.finishPromise;
 }
 
@@ -104,7 +108,7 @@ async function abortSessionStart(session) {
   }
   session.state = "aborting";
   await Promise.all(session.pendingCaptures);
-  session.writer.finalize();
+  session.writer.close();
   session.state = "aborted";
 }
 

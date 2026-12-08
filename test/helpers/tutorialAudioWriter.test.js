@@ -99,3 +99,36 @@ test("short filesystem writes preserve every PCM byte and a finalize sync failur
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a partial failed append cannot shift later PCM or leave undeclared WAV bytes", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-short-append-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const filePath = path.join(dir, "narration.wav");
+  let failAppend = false;
+  const writer = new TutorialAudioWriter({
+    filePath,
+    fsModule: {
+      ...fs,
+      writeSync(fd, buffer, offset, length, position) {
+        if (failAppend && offset) throw Error("ENOSPC");
+        return fs.writeSync(
+          fd,
+          buffer,
+          offset,
+          failAppend ? Math.min(length, 5) : length,
+          position
+        );
+      },
+    },
+  });
+  writer.start();
+  writer.append(Buffer.from([1, 2]));
+  failAppend = true;
+  assert.throws(() => writer.append(Buffer.alloc(10)), /ENOSPC/);
+  failAppend = false;
+  writer.append(Buffer.from([3, 4]));
+  writer.finalize();
+  const wav = fs.readFileSync(filePath);
+  assert.equal(wav.readUInt32LE(40), 4);
+  assert.deepEqual([...wav.subarray(44)], [1, 2, 3, 4]);
+});

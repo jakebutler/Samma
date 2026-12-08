@@ -294,6 +294,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
   // process owns the session clock, the click tap, and generation.
   tutorialSessionStart: (targetBounds) =>
     ipcRenderer.invoke("tutorial-session-start", { targetBounds }),
+  tutorialCaptureBegin: (sessionId) => ipcRenderer.invoke("tutorial-capture-begin", { sessionId }),
+  tutorialCaptureEnd: (sessionId) => ipcRenderer.invoke("tutorial-capture-end", { sessionId }),
   tutorialSessionAudio: (sessionId, pcmChunk) =>
     ipcRenderer.invoke("tutorial-session-audio", { sessionId, pcmChunk }),
   tutorialSessionCapture: (sessionId, source) =>

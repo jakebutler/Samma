@@ -12,6 +12,7 @@ import { isControlPanelWindow } from "../../utils/windowContext";
 const STATUS_KEY: Record<string, string> = {
   starting: "notes.tutorialPill.starting",
   recording: "notes.tutorialPill.recording",
+  saveFailed: "notes.tutorialPill.errorStopFailed",
   stopping: "notes.tutorialPill.stopping",
   generating: "notes.tutorialPill.generating",
 };
@@ -19,6 +20,7 @@ const STATUS_KEY: Record<string, string> = {
 const ERROR_KEY: Record<string, string> = {
   screen_recording: "notes.tutorialPill.errorScreenRecording",
   needs_relaunch: "notes.tutorialPill.errorNeedsRelaunch",
+  active: "notes.tutorialPill.alreadyActive",
   start_failed: "notes.tutorialPill.errorStartFailed",
   mic_unavailable: "notes.tutorialPill.errorMicUnavailable",
   capture_failed: "notes.tutorialPill.errorCaptureFailed",
@@ -90,6 +92,11 @@ export default function TutorialRecordingPill() {
             <span className="text-xs font-medium text-foreground/80 whitespace-nowrap">
               {t(STATUS_KEY[status] ?? STATUS_KEY.recording)}
             </span>
+            {status === "saveFailed" && (
+              <button type="button" onClick={() => void stopAndGenerate()}>
+                {t("notes.tutorialPill.retrySave")}
+              </button>
+            )}
             {status === "recording" && (
               <button
                 type="button"
@@ -109,7 +116,7 @@ export default function TutorialRecordingPill() {
           </>
         )}
 
-        {!busy && (error || clickFallback) && (
+        {(error || clickFallback) && status !== "saveFailed" && (
           <div className="flex items-center gap-2">
             {errorText && (
               <span className="text-xs font-medium text-red-600 dark:text-red-400 whitespace-nowrap">

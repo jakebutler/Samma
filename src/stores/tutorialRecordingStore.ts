@@ -16,7 +16,7 @@ import { tutorialPcmWorkletSource } from "../utils/tutorialPcmWorklet";
 // pill and from the tutorial hotkey alike, so the status machine and the
 // generation settings always live in one place.
 
-type TutorialStatus = "idle" | "starting" | "recording" | "stopping" | "generating";
+type TutorialStatus = "idle" | "starting" | "recording" | "stopping" | "saveFailed" | "generating";
 
 interface TutorialRecordingState {
   status: TutorialStatus;
@@ -142,7 +142,7 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
     }
 
     bindCaptureNotices();
-    const startResult = await api.tutorialSessionStart?.();
+    const startResult = await api.tutorialSessionStart?.().catch(() => undefined);
     if (!startResult) {
       set({ status: "idle", error: "start_failed" });
       return false;
@@ -207,19 +207,23 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
       silentGain.gain.value = 0;
       node.connect(silentGain);
       silentGain.connect(context.destination);
-      context.createMediaStreamSource(stream).connect(node);
+      const source = context.createMediaStreamSource(stream);
+      const ready = await api.tutorialCaptureBegin(startResult.id);
+      if (!ready.success) throw new Error("Tutorial capture unavailable");
+      source.connect(node);
 
       set({
         status: "recording",
         sessionId: startResult.id,
-        startedAt: startResult.startedAt,
+        startedAt: ready.startedAt,
+        clickFallback: ready.clickFallback ?? get().clickFallback,
         captureCount: 0,
       });
       return true;
     } catch (error) {
       logger.error("Tutorial mic capture failed", { error: (error as Error).message }, "tutorial");
       if (capture) teardownMicCapture(capture);
-      await api.tutorialSessionAbortStart?.(startResult.id);
+      await api.tutorialSessionAbortStart?.(startResult.id).catch(() => undefined);
       set({ status: "idle", sessionId: null, startedAt: null, error: "mic_unavailable" });
       return false;
     }
@@ -238,34 +242,23 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
   },
 
   stopAndGenerate: async () => {
-    if (get().status !== "recording") return;
+    if (get().status !== "recording" && get().status !== "saveFailed") return;
     const sessionId = get().sessionId;
     const capture = micCapture;
-    set({ status: "stopping" });
-    if (capture?.sessionId === sessionId) await flushMicCapture(capture);
-
-    const stopResult = await window.electronAPI.tutorialSessionStop?.(sessionId);
-    if (!stopResult) {
-      set({
-        status: "idle",
-        sessionId: null,
-        startedAt: null,
-        error: "stop_failed",
-      });
-      return;
-    }
-    if (!stopResult.success) {
-      set({
-        status: "idle",
-        sessionId: null,
-        startedAt: null,
-        error: stopResult.error ?? "stop_failed",
-      });
-      return;
+    set({ status: "stopping", error: get().error === "stop_failed" ? null : get().error });
+    if (capture?.sessionId === sessionId) {
+      await Promise.all([
+        window.electronAPI.tutorialCaptureEnd(sessionId).catch(() => undefined),
+        flushMicCapture(capture),
+      ]);
+      if (capture.audioFailed) set({ error: "audio_capture_failed" });
     }
 
-    if (capture?.audioFailed) {
-      set({ status: "idle", sessionId: null, startedAt: null, error: "audio_capture_failed" });
+    const stopResult = await window.electronAPI
+      .tutorialSessionStop?.(sessionId)
+      .catch(() => undefined);
+    if (!stopResult?.success) {
+      set({ status: "saveFailed", error: "stop_failed" });
       return;
     }
 

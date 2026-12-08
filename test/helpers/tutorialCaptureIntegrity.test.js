@@ -105,7 +105,7 @@ test("manual + native click share a UUID/sequence, drain at Stop and sort by adm
     return { filePath, nearUniform: index === 1 };
   });
   assert.equal((await main._stopTutorialSession()).success, false, "missing ID is refused");
-  const start = main._startTutorialSession(null);
+  const start = main._beginTutorialCapture(main._startTutorialSession(null).id);
   const live = main._tutorialSession;
   assert.equal(main._appendTutorialAudio(undefined, Buffer.alloc(2)).success, false);
   assert.equal((await main._captureTutorialShot("manual")).success, false);
@@ -156,7 +156,7 @@ test("timestamps tie by admission sequence; failed captures are surfaced without
     fs.writeFileSync(filePath, "png");
     return { filePath };
   });
-  const { id, startedAt } = main._startTutorialSession(null);
+  const { id, startedAt } = main._beginTutorialCapture(main._startTutorialSession(null).id);
   const captures = [1, 2, 3].map(() => main._captureTutorialShot("manual", id, startedAt + 10));
   main._appendTutorialAudio(id, Buffer.alloc(2));
   await Promise.all(captures);
@@ -184,6 +184,7 @@ test("startup abort drains admitted shots and removes only its own audio-free se
   fs.mkdirSync(sibling, { recursive: true });
   fs.writeFileSync(path.join(sibling, "recording"), "keep");
   const { id } = main._startTutorialSession(null);
+  main._beginTutorialCapture(id);
   const dir = main._tutorialSession.dir;
   const pending = main._captureTutorialShot("manual", id);
   const aborting = main._abortTutorialSessionStart(id);
@@ -227,7 +228,7 @@ test("native listener preserves fragmented click lines, admits a batch and rejec
       child.stdout = new EventEmitter();
       child.stderr = new EventEmitter();
       child.stdout.setEncoding = child.stderr.setEncoding = () => {};
-      child.stdin = { write() {}, end() {} };
+      child.stdin = Object.assign(new EventEmitter(), { write() {}, end() {} });
       child.kill = () => {};
       children.push(child);
       return child;
@@ -271,4 +272,60 @@ test("manual default timestamp is fixed on admission rather than screenshot comp
   const record = await tutorialSession.finishSession(session);
   assert.equal(record.events[0].t, 100);
   assert.equal(record.endedAt, 1900);
+});
+
+test("capture clock excludes mic setup; ending shots still accepts pending PCM", async (t) => {
+  const { main, listeners } = loadMain(tempRoot(t), async ({ filePath }) => {
+    fs.writeFileSync(filePath, redPng);
+    return { filePath };
+  });
+  const { id } = main._startTutorialSession(null);
+  assert.equal(listeners.length, 0);
+  assert.equal((await main._captureTutorialShot("manual", id)).success, false);
+  const ready = main._beginTutorialCapture(id);
+  assert.equal(listeners.length, 1);
+  await listeners[0].capture(ready.startedAt + 32);
+  main._endTutorialCapture(id);
+  assert.equal((await listeners[0].capture(ready.startedAt + 48)).success, false);
+  assert.equal(main._appendTutorialAudio(id, Buffer.alloc(128)).success, true);
+  const { record } = await main._stopTutorialSession(id);
+  assert.equal(record.events.length, 1);
+  assert.equal(record.events[0].t, 32);
+  assert.equal(record.startedAt, ready.startedAt);
+  assert.equal(fs.readFileSync(record.audioPath).readUInt32LE(40), 128);
+});
+
+test("a failed finalize can be retried on the same session and releases the slot on success", async (t) => {
+  const { main } = loadMain(tempRoot(t));
+  const { id } = main._startTutorialSession(null);
+  main._beginTutorialCapture(id);
+  main._appendTutorialAudio(id, Buffer.alloc(128));
+  const { writer } = main._tutorialSession.session;
+  const finalize = writer.finalize.bind(writer);
+  writer.finalize = () => {
+    throw Error("ENOSPC /private/path");
+  };
+  assert.equal((await main._stopTutorialSession(id)).error, "stop_failed");
+  assert.equal(main._startTutorialSession(null).reason, "active");
+  writer.finalize = finalize;
+  const { record } = await main._stopTutorialSession(id);
+  assert.equal(record.id, id);
+  assert.equal(fs.statSync(record.audioPath).size, 172);
+  assert.equal(main._tutorialSession, null);
+});
+
+test("failed startup cleanup releases the slot and retains only its own residual directory", async (t) => {
+  const { main } = loadMain(tempRoot(t));
+  const { id } = main._startTutorialSession(null);
+  const dir = main._tutorialSession.dir;
+  const remove = fs.rmSync;
+  t.mock.method(fs, "rmSync", (target, opts) => {
+    if (target === dir) throw Error("busy");
+    return remove(target, opts);
+  });
+  assert.equal((await main._abortTutorialSessionStart(id)).success, false);
+  assert.equal(main._tutorialSession, null);
+  const next = main._startTutorialSession(null);
+  assert.equal(next.success, true);
+  await main._abortTutorialSessionStart(next.id);
 });

@@ -49,13 +49,19 @@ class TutorialAudioWriter {
 
   start() {
     this._fd = this._fs.openSync(this.filePath, "w", 0o600);
-    this._writeAll(wavHeader(0, this._sampleRate));
+    try {
+      this._writeAll(wavHeader(0, this._sampleRate));
+    } catch (error) {
+      this.close();
+      throw error;
+    }
   }
 
   append(pcm) {
     if (this._fd === null) throw new Error("Tutorial audio writer not started");
     if (pcm.length % 2 !== 0) throw new Error("Tutorial PCM16 chunk must contain whole samples");
-    this._writeAll(pcm);
+    // A failed partial append must not shift the next complete block.
+    this._writeAll(pcm, WAV_HEADER_BYTES + this._dataBytes);
     this._dataBytes += pcm.length;
   }
 
@@ -80,8 +86,14 @@ class TutorialAudioWriter {
 
   finalize() {
     if (this._fd === null) return;
+    this._fs.ftruncateSync(this._fd, WAV_HEADER_BYTES + this._dataBytes);
     this._writeAll(wavHeader(this._dataBytes, this._sampleRate), 0);
     this._fs.fsyncSync(this._fd);
+    this.close();
+  }
+
+  close() {
+    if (this._fd === null) return;
     this._fs.closeSync(this._fd);
     this._fd = null;
   }

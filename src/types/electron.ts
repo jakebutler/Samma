@@ -3295,6 +3295,10 @@ declare global {
         reason?: string;
         clickFallback?: string | null;
       }>;
+      tutorialCaptureBegin: (
+        sessionId: string
+      ) => Promise<{ success: boolean; startedAt?: number; clickFallback?: string | null }>;
+      tutorialCaptureEnd: (sessionId: string) => Promise<{ success: boolean }>;
       tutorialSessionAudio?: (
         sessionId: string,
         pcmChunk: ArrayBuffer

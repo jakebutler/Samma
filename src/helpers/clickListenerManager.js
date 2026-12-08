@@ -101,6 +101,10 @@ class ClickListenerManager {
       this._child = null;
       this._onFallback?.("unavailable");
     });
+    // A dying listener can close its pipe before Node reports process exit.
+    child.stdin.on("error", () => {
+      if (this._child === child) this._onFallback?.("unavailable");
+    });
     child.stdin.write("start\n");
   }
 

@@ -1143,13 +1143,35 @@ class IPCHandlers {
 
     const id = crypto.randomUUID();
     const sessionDir = path.join(app.getPath("userData"), "tutorial-sessions", id);
-    fs.mkdirSync(sessionDir, { recursive: true, mode: 0o700 });
-    const session = tutorialSession.startTutorialSession({
-      id,
-      audioPath: path.join(sessionDir, "narration.wav"),
-    });
+    let session;
+    let created = false;
+    try {
+      fs.mkdirSync(path.dirname(sessionDir), { recursive: true, mode: 0o700 });
+      fs.mkdirSync(sessionDir, { mode: 0o700 });
+      created = true;
+      session = tutorialSession.startTutorialSession({
+        id,
+        audioPath: path.join(sessionDir, "narration.wav"),
+      });
+    } catch {
+      if (created) fs.rmSync(sessionDir, { recursive: true, force: true });
+      return { success: false, reason: "start_failed" };
+    }
     const live = { session, dir: sessionDir, targetBounds };
     this._tutorialSession = live;
+    return { success: true, id, startedAt: session.startedAt };
+  }
+
+  _beginTutorialCapture(sessionId) {
+    const live = this._tutorialSession;
+    if (!live || live.session.id !== sessionId || live.captureReady) {
+      return { success: false, reason: "inactive" };
+    }
+    const { session } = live;
+    // The microphone graph is ready. Exclude permission dialogs and setup
+    // from the time base used to align screenshots with narration samples.
+    session.startedAt = Date.now();
+    live.captureReady = true;
     (this._clickListenerManager ??= new ClickListenerManager()).start({
       capture: (at) => this._captureTutorialShot("click", session.id, at),
       // The spec's Accessibility edge case: fall back to manual-hotkey-only
@@ -1168,9 +1190,19 @@ class IPCHandlers {
     };
   }
 
-  async _captureTutorialShot(source, sessionId, at = Date.now()) {
+  _endTutorialCapture(sessionId) {
     const live = this._tutorialSession;
     if (!live || live.session.id !== sessionId) return { success: false, reason: "inactive" };
+    live.captureEndedAt ??= Date.now();
+    this._clickListenerManager?.stop();
+    return { success: true };
+  }
+
+  async _captureTutorialShot(source, sessionId, at = Date.now()) {
+    const live = this._tutorialSession;
+    if (!live?.captureReady || live.session.id !== sessionId || live.captureEndedAt != null) {
+      return { success: false, reason: "inactive" };
+    }
     const result = await tutorialSession.captureSessionScreenshot(
       live.session,
       { source, at, targetBounds: live.targetBounds },
@@ -1202,8 +1234,8 @@ class IPCHandlers {
     if (!live || live.session.id !== sessionId) {
       return Promise.resolve({ success: false, reason: "inactive" });
     }
-    this._clickListenerManager?.stop();
-    const promise = tutorialSession.finishSession(live.session).then(
+    this._endTutorialCapture(sessionId);
+    const promise = tutorialSession.finishSession(live.session, live.captureEndedAt).then(
       (record) => {
         if (this._tutorialSession === live) this._tutorialSession = null;
         return {
@@ -1213,9 +1245,9 @@ class IPCHandlers {
         };
       },
       (error) => {
-        // Keep the stopped holder and raw files for the recovery layer.
+        this._lastTutorialStop = null;
         debugLogger.error("Tutorial session stop failed", error, "tutorial");
-        return { success: false, error: error.message };
+        return { success: false, error: "stop_failed" };
       }
     );
     this._lastTutorialStop = { id: sessionId, promise };
@@ -1225,18 +1257,20 @@ class IPCHandlers {
   async _abortTutorialSessionStart(sessionId) {
     const live = this._tutorialSession;
     if (!live || live.session.id !== sessionId) return { success: false, reason: "inactive" };
-    if (live.session.state !== "recording" || live.session.writer.dataBytes !== 0) {
+    if (live.session.state !== "recording") return { success: false, reason: "inactive" };
+    if (live.session.writer.dataBytes !== 0) {
       return { success: false, reason: "audio_acquired" };
     }
     this._clickListenerManager?.stop();
     try {
       await tutorialSession.abortSessionStart(live.session);
       fs.rmSync(live.dir, { recursive: true, force: true });
-      if (this._tutorialSession === live) this._tutorialSession = null;
       return { success: true };
     } catch (error) {
       debugLogger.error("Tutorial startup abort failed", error, "tutorial");
-      return { success: false, error: error.message };
+      return { success: false, error: "start_failed" };
+    } finally {
+      if (this._tutorialSession === live) this._tutorialSession = null;
     }
   }
 
@@ -8728,6 +8762,12 @@ class IPCHandlers {
       this._startTutorialSession(targetBounds ?? null)
     );
 
+    ipcMain.handle("tutorial-capture-begin", (_event, { sessionId }) =>
+      this._beginTutorialCapture(sessionId)
+    );
+    ipcMain.handle("tutorial-capture-end", (_event, { sessionId }) =>
+      this._endTutorialCapture(sessionId)
+    );
     ipcMain.handle("tutorial-session-audio", (_event, { sessionId, pcmChunk } = {}) =>
       this._appendTutorialAudio(sessionId, pcmChunk)
     );

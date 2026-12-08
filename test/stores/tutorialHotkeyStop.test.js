@@ -23,6 +23,8 @@ function createElectronAPI() {
       calls.starts += 1;
       return { success: true, id: "session-1", startedAt: 1234 };
     },
+    tutorialCaptureBegin: async () => ({ success: true, startedAt: Date.now() }),
+    tutorialCaptureEnd: async () => ({ success: true }),
     tutorialSessionStop: async () => {
       calls.stops += 1;
       return { success: true, record: { id: "record-1" }, clickFallback: null };
@@ -319,4 +321,49 @@ test("worklet setup failure releases the acquired microphone and aborts only its
   assert.equal(calls.stops, 0);
   assert.equal(calls.generates.length, 0);
   assert.equal(store.useTutorialRecordingStore.getState().status, "idle");
+});
+
+test("a failed audio append reports incomplete narration and generates once from received media", async (t) => {
+  const { api, calls } = createElectronAPI();
+  api.tutorialSessionAudio = async () => ({ success: false });
+  const { store } = await loadStore(t, api);
+  const Worklet = globalThis.AudioWorkletNode;
+  let node;
+  globalThis.AudioWorkletNode = class extends Worklet {
+    constructor(...args) {
+      super(...args);
+      node = this;
+    }
+  };
+  const get = store.useTutorialRecordingStore.getState;
+  await get().start();
+  node.port.onmessage({ data: new ArrayBuffer(128) });
+  await get().stopAndGenerate();
+  assert.equal(calls.generates.length, 1);
+  assert.equal(get().error, "audio_capture_failed");
+});
+
+test("a rejected start recovers; retry save uses the stopped ID and generates once", async (t) => {
+  const { api, calls } = createElectronAPI();
+  const start = api.tutorialSessionStart;
+  api.tutorialSessionStart = () => Promise.reject(Error("disk"));
+  const { store } = await loadStore(t, api);
+  const get = store.useTutorialRecordingStore.getState;
+  assert.equal(await get().start(), false);
+  assert.equal(get().status, "idle");
+  api.tutorialSessionStart = start;
+  assert.equal(await get().start(), true);
+  const stop = api.tutorialSessionStop;
+  api.tutorialSessionStop = () => Promise.reject(Error("disk"));
+  await get().stopAndGenerate();
+  assert.equal(get().status, "saveFailed");
+  assert.equal(get().sessionId, "session-1");
+  assert.equal(calls.generates.length, 0);
+  api.tutorialSessionStop = (id) => {
+    assert.equal(id, "session-1");
+    return stop();
+  };
+  await get().stopAndGenerate();
+  assert.equal(get().status, "idle");
+  assert.equal(calls.generates.length, 1);
 });
