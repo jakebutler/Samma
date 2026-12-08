@@ -193,6 +193,10 @@ const setScope = (accountId, generation) =>
 test("no scope is readable before a session has been validated", async () => {
   tokenState = { token: "token-a", generation: 1 };
   assert.equal(await getScope(), null);
+  assert.deepEqual(await handlers.get("tutorial-draft-list")(), {
+    success: false,
+    code: "not_found",
+  });
 });
 
 test("a validated scope is readable back and broadcast to every window", async () => {
@@ -201,6 +205,7 @@ test("a validated scope is readable back and broadcast to every window", async (
   assert.deepEqual(await setScope("account-a", 1), { success: true });
   assert.deepEqual(await getScope(), { accountId: "account-a", authGeneration: 1 });
   assert.deepEqual(broadcasts, [
+    ["tutorial-drafts-changed", undefined],
     ["active-account-scope-changed", { accountId: "account-a", authGeneration: 1 }],
   ]);
 });
@@ -208,7 +213,12 @@ test("a validated scope is readable back and broadcast to every window", async (
 test("a rotated bearer hides the scope until the session is validated again", async () => {
   tokenState = { token: "token-b", generation: 2 };
   assert.equal(await getScope(), null);
+  assert.deepEqual(await handlers.get("tutorial-draft-list")(), {
+    success: false,
+    code: "not_found",
+  });
   await setScope("account-a", 2);
+  assert.deepEqual(await handlers.get("tutorial-draft-list")(), { success: true, drafts: [] });
   assert.deepEqual(await getScope(), { accountId: "account-a", authGeneration: 2 });
 });
 
@@ -226,7 +236,10 @@ test("a validated sign-out clears the scope and broadcasts the clearing", async 
   broadcasts.length = 0;
   assert.deepEqual(await setScope(null, 4), { success: true });
   assert.equal(await getScope(), null);
-  assert.deepEqual(broadcasts, [["active-account-scope-changed", null]]);
+  assert.deepEqual(broadcasts, [
+    ["tutorial-drafts-changed", undefined],
+    ["active-account-scope-changed", null],
+  ]);
 });
 
 test("a scope change stops connects another account started, after the scope moves", async () => {
@@ -261,6 +274,7 @@ test("a sign-out in main stops connects without waiting for the renderer", async
   assert.deepEqual(databaseScopes, [null]);
   assert.deepEqual(seededScopes, [null]);
   assert.deepEqual(broadcasts, [
+    ["tutorial-drafts-changed", undefined],
     ["active-account-scope-changed", null],
     ["auth-token-state-changed", { generation: 8, hasToken: false }],
   ]);

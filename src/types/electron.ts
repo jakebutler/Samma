@@ -1368,23 +1368,67 @@ export interface SystemAudioAccessResult {
   error?: string;
 }
 
-// A finished tutorial session's raw record (build spec Pillar 2): everything
-// needed to regenerate the tutorial later, independent of the renderer that
-// recorded it.
-export interface TutorialSessionRecord {
-  id: string;
-  startedAt: number;
-  endedAt: number;
-  audioPath: string;
-  captureFailures?: { seq: number; t: number; source: "click" | "manual" }[];
-  events: {
-    seq?: number;
-    t: number;
-    screenshotPath: string;
-    source: "click" | "manual";
-    nearUniform?: boolean;
-  }[];
+export type TutorialStage = "transcribe" | "write" | "save" | "export";
+export type TutorialCode =
+  | "busy"
+  | "not_found"
+  | "invalid_request"
+  | "stop_save_failed"
+  | "input_missing"
+  | "transcription_model_missing"
+  | "no_speech"
+  | "transcription_failed"
+  | "writer_model_missing"
+  | "writing_failed"
+  | "note_save_failed"
+  | "export_failed"
+  | "note_deleted"
+  | "discard_failed"
+  | "screen_recording"
+  | "needs_relaunch"
+  | "start_failed"
+  | "audio_capture_failed"
+  | "capture_failed";
+export type TutorialResult<T = object> =
+  ({ success: true } & T) | { success: false; code: TutorialCode; stage?: TutorialStage };
+export interface TutorialSettings {
+  whisperModel: string | null;
+  writerModel: string | null;
+  language: string | null;
 }
+export type TutorialResultKind = "basic" | "rewritten";
+export type TutorialAction =
+  "retry" | "chooseTranscriber" | "chooseWriter" | "saveBasic" | "discard" | "openNote";
+export interface TutorialDraftSummary {
+  id: string;
+  title: string;
+  startedAtMs: number;
+  stoppedAtMs: number;
+  durationMs: number;
+  bytes: number;
+  phase: "ready" | "transcribing" | "writing" | "exporting";
+  failure: { stage: TutorialStage; code: TutorialCode } | null;
+  recordingInterrupted: boolean;
+  hasTranscript: boolean;
+  noteId: number | null;
+  busy: boolean;
+  actions: TutorialAction[];
+}
+export interface TutorialRunRequest {
+  draftId: string;
+  mode: "retry" | "basic";
+  override?: { stage: "transcribe" | "write"; modelId: string };
+}
+export type TutorialSessionStatus =
+  | { state: "idle"; sessionId: null; canRetrySave: false }
+  | {
+      state: "starting" | "recording" | "stopping" | "saveFailed" | "aborting";
+      sessionId: string;
+      startedAt: number;
+      canRetrySave: boolean;
+      clickFallback: string | null;
+      ownsCapture: boolean;
+    };
 
 export interface ScreenRecordingAccessResult {
   granted: boolean;
@@ -3277,66 +3321,33 @@ declare global {
       checkScreenRecordingAccess?: () => Promise<ScreenRecordingAccessResult>;
       requestScreenRecordingAccess?: () => Promise<ScreenRecordingAccessResult>;
 
-      // Tutorial sessions (build spec Pillar 2). Result shapes are flat
-      // success+optional-field objects, matching the repo's other IPC results
-      // (the project typechecks with strict:false, where union narrowing is
-      // unreliable).
-      tutorialSessionStart?: (
-        targetBounds?: {
-          x: number;
-          y: number;
-          width: number;
-          height: number;
-        } | null
-      ) => Promise<{
-        success: boolean;
-        id?: string;
-        startedAt?: number;
-        reason?: string;
-        clickFallback?: string | null;
-      }>;
+      tutorialSessionStart: (
+        settings: TutorialSettings
+      ) => Promise<TutorialResult<{ id: string; startedAt: number; clickFallback?: string }>>;
       tutorialCaptureBegin: (
         sessionId: string
-      ) => Promise<{ success: boolean; startedAt?: number; clickFallback?: string | null }>;
-      tutorialCaptureEnd: (sessionId: string) => Promise<{ success: boolean }>;
-      tutorialSessionAudio?: (
+      ) => Promise<TutorialResult<{ startedAt: number; clickFallback: string | null }>>;
+      tutorialCaptureEnd: (sessionId: string) => Promise<TutorialResult>;
+      tutorialSessionAudio: (sessionId: string, pcmChunk: ArrayBuffer) => Promise<TutorialResult>;
+      tutorialSessionCapture: (
         sessionId: string,
-        pcmChunk: ArrayBuffer
-      ) => Promise<{ success: boolean; reason?: string; error?: string }>;
-      tutorialSessionCapture?: (
+        source: "manual"
+      ) => Promise<TutorialResult<{ t: number }>>;
+      tutorialSessionStop: (
         sessionId: string,
-        source: "click" | "manual"
-      ) => Promise<{
-        success: boolean;
-        t?: number;
-        reason?: string;
-      }>;
-      tutorialSessionStop?: (sessionId: string) => Promise<{
-        success: boolean;
-        record?: TutorialSessionRecord;
-        clickFallback?: string | null;
-        reason?: string;
-        error?: string;
-      }>;
-      tutorialSessionAbortStart?: (sessionId: string) => Promise<{
-        success: boolean;
-        reason?: string;
-        error?: string;
-      }>;
-      tutorialSessionGenerate?: (request: {
-        record: TutorialSessionRecord;
-        title?: string;
-        modelId?: string | null;
-        language?: string;
-        whisperModel?: string;
-      }) => Promise<{
-        success: boolean;
-        noteId?: number;
-        stepCount?: number;
-        unattachedCount?: number;
-        error?: string;
-        message?: string;
-      }>;
+        settings: TutorialSettings
+      ) => Promise<TutorialResult<{ draftId: string }>>;
+      tutorialSessionAbortStart: (sessionId: string) => Promise<TutorialResult>;
+      tutorialSessionStatus: () => Promise<TutorialResult<TutorialSessionStatus>>;
+      tutorialSessionAbandon: (request: { sessionId: string }) => Promise<TutorialResult>;
+      tutorialDraftList: () => Promise<TutorialResult<{ drafts: TutorialDraftSummary[] }>>;
+      tutorialDraftRun: (
+        request: TutorialRunRequest
+      ) => Promise<TutorialResult<{ noteId: number; resultKind: TutorialResultKind }>>;
+      tutorialDraftDiscard: (request: { draftId: string }) => Promise<TutorialResult>;
+      tutorialRevealExport: (request: { noteId: number }) => Promise<TutorialResult>;
+      onTutorialDraftsChanged: (callback: () => void) => () => void;
+      onTutorialFlushRequested: (callback: (payload: { sessionId: string }) => void) => () => void;
       onTutorialClickFallback?: (
         callback: (payload: { sessionId: string; reason: string }) => void
       ) => () => void;

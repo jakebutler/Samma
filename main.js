@@ -2054,8 +2054,29 @@ if (gotSingleInstanceLock) {
   });
 
   let isShuttingDown = false;
+  let tutorialQuitBarrier = null;
   app.on("before-quit", (event) => {
     if (isShuttingDown) return;
+    if (
+      !updateManager?.isQuittingForUpdate &&
+      (tutorialQuitBarrier || ipcHandlers?.tutorialRecorder?.live)
+    ) {
+      event.preventDefault();
+      if (!tutorialQuitBarrier) {
+        tutorialQuitBarrier = ipcHandlers.tutorialRecorder
+          .prepareQuit()
+          .then((result) => {
+            tutorialQuitBarrier = null;
+            if (result.success) app.quit();
+            else windowManager?.showControlPanel();
+          })
+          .catch(() => {
+            tutorialQuitBarrier = null;
+            windowManager?.showControlPanel();
+          });
+      }
+      return;
+    }
     isShuttingDown = true;
     managedDevicePolicy?.stop();
     if (updateManager && updateManager.isQuittingForUpdate) {
@@ -2107,6 +2128,8 @@ if (gotSingleInstanceLock) {
 }
 
 function performSyncTeardown() {
+  // A canceled tutorial quit must leave window behavior and hotkeys intact.
+  if (windowManager) windowManager.isQuitting = true;
   ipcHandlers?._noteFilesSync?.flushSync();
   registryLoader?.stop();
   disposeRegistryIpc?.();

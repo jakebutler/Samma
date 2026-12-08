@@ -4,7 +4,6 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const vm = require("node:vm");
-const crypto = require("node:crypto");
 const { EventEmitter } = require("node:events");
 const tutorialSession = require("../../src/helpers/tutorialSession");
 
@@ -46,31 +45,38 @@ function deferred() {
 }
 
 function loadMain(root, captureTutorialScreenshot) {
-  const source = fs.readFileSync(path.join(__dirname, "../../src/helpers/ipcHandlers.js"), "utf8");
-  const start = source.indexOf("  _startTutorialSession(targetBounds)");
-  const end = source.indexOf("  // Batch post-processing:", start);
+  const { TutorialRecorder } = require("../../src/helpers/tutorialRecorder");
+  const { TutorialDrafts } = require("../../src/helpers/tutorialDrafts");
   const notifications = [];
   const listeners = [];
-  class ClickListenerManager {
-    start(options) {
-      this.options = options;
-      listeners.push(options);
-    }
-    stop() {}
-  }
-  const Main = vm.runInNewContext(`(class Main { ${source.slice(start, end)} })`, {
-    app: { getPath: () => root },
-    fs,
-    path,
-    crypto,
-    tutorialSession,
-    captureTutorialScreenshot,
-    ClickListenerManager,
-    screenContextCapture: { getAccessResult: () => ({ granted: true }) },
-    broadcastToWindows: (name, payload) => notifications.push({ name, payload }),
-    debugLogger: { error() {} },
+  const sender = new EventEmitter();
+  const settings = { whisperModel: "base", writerModel: null, language: null };
+  const drafts = new TutorialDrafts({
+    root: path.join(root, "tutorial-sessions"),
+    getOwner: () => null,
   });
-  return { main: new Main(), notifications, listeners };
+  const recorder = new TutorialRecorder({
+    drafts,
+    access: () => ({ granted: true }),
+    listener: { start: (options) => listeners.push(options), stop() {} },
+    capture: captureTutorialScreenshot,
+    notify: (name, payload) => notifications.push({ name, payload }),
+  });
+  const main = {
+    _startTutorialSession: () => recorder.start(settings, sender),
+    _beginTutorialCapture: (id) => ({ id, ...recorder.begin(id, sender) }),
+    _endTutorialCapture: (id) => recorder.end(id, sender),
+    _appendTutorialAudio: (id, pcm) => recorder.audio(id, pcm, sender),
+    _captureTutorialShot: (source, id, at) => recorder.shot(id, source, at),
+    _stopTutorialSession: (id) => recorder.stop(id, settings, sender),
+    _abortTutorialSessionStart: (id) => recorder.abortStart(id, sender),
+    get _tutorialSession() {
+      return recorder.live;
+    },
+    read: (id) => drafts.storage.manifest(id),
+    audioPath: (id) => drafts.storage.input(id, "narration.wav"),
+  };
+  return { main, notifications, listeners };
 }
 
 test("real constructor stops a zero-shot recording with a valid 128-byte PCM WAV", async (t) => {
@@ -126,20 +132,20 @@ test("manual + native click share a UUID/sequence, drain at Stop and sort by adm
   await manual;
   const result = await stopping;
   assert.equal(result.success, true);
-  assert.equal(await main._stopTutorialSession(start.id), result, "sealed Stop stays stable");
+  assert.deepEqual(await main._stopTutorialSession(start.id), result, "sealed Stop stays stable");
   assert.deepEqual(
-    result.record.events.map((e) => [e.seq, e.t, e.source]),
+    main.read(result.draftId).events.map((e) => [e.seq, e.tMs, e.source]),
     [
       [2, 20, "click"],
       [1, 80, "manual"],
     ]
   );
-  assert.equal(result.record.events[0].nearUniform, true);
+  assert.equal(main.read(result.draftId).events[0].nearUniform, true);
   assert.equal(new Set(writes).size, 2);
   assert.deepEqual(fs.readFileSync(writes[0]), redPng);
   assert.deepEqual(fs.readFileSync(writes[1]), bluePng);
   assert.notDeepEqual(fs.readFileSync(writes[0]), fs.readFileSync(writes[1]));
-  assert.equal(fs.readFileSync(result.record.audioPath).readUInt32LE(40), 128);
+  assert.equal(fs.readFileSync(main.audioPath(result.draftId)).readUInt32LE(40), 128);
 
   const next = main._startTutorialSession(null);
   assert.equal(main._appendTutorialAudio(start.id, Buffer.alloc(2)).success, false);
@@ -163,13 +169,17 @@ test("timestamps tie by admission sequence; failed captures are surfaced without
   assert.ok(
     notifications.some((n) => n.name === "tutorial-capture-failed" && n.payload.sessionId === id)
   );
-  const { record } = await main._stopTutorialSession(id);
+  const { draftId } = await main._stopTutorialSession(id);
+  const record = main.read(draftId);
   assert.deepEqual(
     record.events.map((e) => e.seq),
     [1, 3]
   );
-  assert.equal(record.captureFailures[0].seq, 2);
-  assert.equal(fs.statSync(record.audioPath).size, 46);
+  assert.equal(
+    record.events.some((e) => e.seq === 2),
+    false
+  );
+  assert.equal(fs.statSync(main.audioPath(draftId)).size, 46);
 });
 
 test("startup abort drains admitted shots and removes only its own audio-free session", async (t) => {
@@ -188,7 +198,7 @@ test("startup abort drains admitted shots and removes only its own audio-free se
   const dir = main._tutorialSession.dir;
   const pending = main._captureTutorialShot("manual", id);
   const aborting = main._abortTutorialSessionStart(id);
-  assert.equal(main._startTutorialSession(null).reason, "active", "slot held while draining");
+  assert.equal(main._startTutorialSession(null).code, "busy", "slot held while draining");
   assert.equal(main._appendTutorialAudio(id, Buffer.alloc(2)).success, false);
   shot.resolve();
   await pending;
@@ -196,8 +206,9 @@ test("startup abort drains admitted shots and removes only its own audio-free se
   assert.equal(fs.existsSync(dir), false);
   assert.equal(fs.readFileSync(path.join(sibling, "recording"), "utf8"), "keep");
   const next = main._startTutorialSession(null);
+  main._beginTutorialCapture(next.id);
   main._appendTutorialAudio(next.id, Buffer.alloc(2));
-  assert.equal((await main._abortTutorialSessionStart(next.id)).reason, "audio_acquired");
+  assert.equal((await main._abortTutorialSessionStart(next.id)).code, "invalid_request");
   await main._stopTutorialSession(next.id);
 });
 
@@ -288,11 +299,12 @@ test("capture clock excludes mic setup; ending shots still accepts pending PCM",
   main._endTutorialCapture(id);
   assert.equal((await listeners[0].capture(ready.startedAt + 48)).success, false);
   assert.equal(main._appendTutorialAudio(id, Buffer.alloc(128)).success, true);
-  const { record } = await main._stopTutorialSession(id);
+  const { draftId } = await main._stopTutorialSession(id);
+  const record = main.read(draftId);
   assert.equal(record.events.length, 1);
-  assert.equal(record.events[0].t, 32);
-  assert.equal(record.startedAt, ready.startedAt);
-  assert.equal(fs.readFileSync(record.audioPath).readUInt32LE(40), 128);
+  assert.equal(record.events[0].tMs, 32);
+  assert.equal(record.startedAtMs, ready.startedAt);
+  assert.equal(fs.readFileSync(main.audioPath(draftId)).readUInt32LE(40), 128);
 });
 
 test("a failed finalize can be retried on the same session and releases the slot on success", async (t) => {
@@ -305,12 +317,13 @@ test("a failed finalize can be retried on the same session and releases the slot
   writer.finalize = () => {
     throw Error("ENOSPC /private/path");
   };
-  assert.equal((await main._stopTutorialSession(id)).error, "stop_failed");
-  assert.equal(main._startTutorialSession(null).reason, "active");
+  assert.equal((await main._stopTutorialSession(id)).code, "stop_save_failed");
+  assert.equal(main._startTutorialSession(null).code, "busy");
   writer.finalize = finalize;
-  const { record } = await main._stopTutorialSession(id);
+  const { draftId } = await main._stopTutorialSession(id);
+  const record = main.read(draftId);
   assert.equal(record.id, id);
-  assert.equal(fs.statSync(record.audioPath).size, 172);
+  assert.equal(fs.statSync(main.audioPath(draftId)).size, 172);
   assert.equal(main._tutorialSession, null);
 });
 

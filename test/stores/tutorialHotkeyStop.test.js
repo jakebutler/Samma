@@ -8,30 +8,25 @@ const {
   installMicCaptureGlobals,
 } = require("../lib/rendererTestHarness");
 
-// Review finding (art_gQcNJmpS, High): the tutorial hotkey's stop ran entirely
-// in main, so the pill stuck in "recording" and generation lost the renderer's
-// settings. The toggle now always reaches the renderer, whose store owns
-// stop+generate exactly as it does from the pill.
+// Hotkey and pill both flush renderer PCM and send final settings to main.
 
 function createElectronAPI() {
-  const calls = { starts: 0, stops: 0, generates: [] };
+  const calls = { starts: 0, stops: 0, settings: [], startsWith: [] };
   const noopListener = () => () => {};
   const api = {
     checkScreenRecordingAccess: async () => ({ granted: true, needsRelaunch: false }),
     requestScreenRecordingAccess: async () => ({ granted: true, needsRelaunch: false }),
-    tutorialSessionStart: async () => {
+    tutorialSessionStart: async (settings) => {
+      calls.startsWith.push(settings);
       calls.starts += 1;
       return { success: true, id: "session-1", startedAt: 1234 };
     },
     tutorialCaptureBegin: async () => ({ success: true, startedAt: Date.now() }),
     tutorialCaptureEnd: async () => ({ success: true }),
-    tutorialSessionStop: async () => {
+    tutorialSessionStop: async (id, settings) => {
+      calls.settings.push(settings);
       calls.stops += 1;
-      return { success: true, record: { id: "record-1" }, clickFallback: null };
-    },
-    tutorialSessionGenerate: async (request) => {
-      calls.generates.push(request);
-      return { success: true };
+      return { success: true, draftId: id };
     },
     tutorialSessionCapture: async () => ({ success: true }),
     onTutorialToggleRequested: noopListener,
@@ -74,18 +69,18 @@ async function startRecording(t) {
   return { store, calls };
 }
 
-test("a hotkey toggle during recording stops and generates through the store's own paths", async (t) => {
+test("a hotkey toggle sends the same durable Stop and settings as the pill", async (t) => {
   const { store, calls } = await startRecording(t);
 
   await store.useTutorialRecordingStore.getState().handleToggleRequested();
 
   assert.equal(calls.stops, 1, "main stopped the session exactly once");
-  assert.equal(calls.generates.length, 1, "generation ran once");
-  // The generated tutorial receives the renderer's settings — the same
+  assert.equal(calls.settings.length, 1, "Stop supplied its final settings once");
+  assert.deepEqual(calls.startsWith[0], calls.settings[0]);
+  // Main receives the renderer's settings — the same
   // resolveTutorialSettings() payload the pill's stop button sends.
-  assert.deepEqual(calls.generates[0], {
-    record: { id: "record-1" },
-    modelId: "test-local-llm",
+  assert.deepEqual(calls.settings[0], {
+    writerModel: "test-local-llm",
     language: "de",
     whisperModel: "base.en",
   });
@@ -165,7 +160,8 @@ test("Stop flushes real worklet tail and waits for audio IPC acknowledgements be
     assert.equal(sessionId, session.id);
     calls.stops++;
     record = await sessionHelpers.finishSession(session);
-    return { success: true, record };
+    calls.settings.push({});
+    return { success: true, draftId: record.id };
   };
   const { store } = await loadStore(t, api);
   const nodes = [];
@@ -208,7 +204,7 @@ test("Stop flushes real worklet tail and waits for audio IPC acknowledgements be
   ack.resolve();
   await stopping;
   assert.equal(calls.stops, 1);
-  assert.equal(calls.generates.length, 1);
+  assert.equal(calls.settings.length, 1);
   const wav = fs.readFileSync(record.audioPath);
   assert.equal(wav.length, 44 + 9600 + 128);
   assert.equal(wav.readUInt32LE(40), 9728);
@@ -235,7 +231,7 @@ test("mic startup failure aborts its own session instead of stopping/generating 
   assert.equal(await store.useTutorialRecordingStore.getState().start(), false);
   assert.deepEqual(aborted, ["session-1"]);
   assert.equal(calls.stops, 0);
-  assert.equal(calls.generates.length, 0);
+  assert.equal(calls.settings.length, 0);
   assert.equal(store.useTutorialRecordingStore.getState().sessionId, null);
   assert.equal(store.useTutorialRecordingStore.getState().error, "mic_unavailable");
 });
@@ -319,11 +315,11 @@ test("worklet setup failure releases the acquired microphone and aborts only its
   assert.equal(contextsClosed, 1);
   assert.deepEqual(aborted, ["session-1"]);
   assert.equal(calls.stops, 0);
-  assert.equal(calls.generates.length, 0);
+  assert.equal(calls.settings.length, 0);
   assert.equal(store.useTutorialRecordingStore.getState().status, "idle");
 });
 
-test("a failed audio append reports incomplete narration and generates once from received media", async (t) => {
+test("a failed audio append reports incomplete narration and seals the received media once", async (t) => {
   const { api, calls } = createElectronAPI();
   api.tutorialSessionAudio = async () => ({ success: false });
   const { store } = await loadStore(t, api);
@@ -339,11 +335,11 @@ test("a failed audio append reports incomplete narration and generates once from
   await get().start();
   node.port.onmessage({ data: new ArrayBuffer(128) });
   await get().stopAndGenerate();
-  assert.equal(calls.generates.length, 1);
+  assert.equal(calls.settings.length, 1);
   assert.equal(get().error, "audio_capture_failed");
 });
 
-test("a rejected start recovers; retry save uses the stopped ID and generates once", async (t) => {
+test("a rejected start recovers; Retry save uses the stopped ID", async (t) => {
   const { api, calls } = createElectronAPI();
   const start = api.tutorialSessionStart;
   api.tutorialSessionStart = () => Promise.reject(Error("disk"));
@@ -358,12 +354,120 @@ test("a rejected start recovers; retry save uses the stopped ID and generates on
   await get().stopAndGenerate();
   assert.equal(get().status, "saveFailed");
   assert.equal(get().sessionId, "session-1");
-  assert.equal(calls.generates.length, 0);
-  api.tutorialSessionStop = (id) => {
+  assert.equal(calls.settings.length, 0);
+  api.tutorialSessionStop = (id, settings) => {
     assert.equal(id, "session-1");
-    return stop();
+    return stop(id, settings);
   };
   await get().stopAndGenerate();
   assert.equal(get().status, "idle");
-  assert.equal(calls.generates.length, 1);
+  assert.equal(calls.settings.length, 1);
+});
+
+test("a fresh renderer attaches to a failed seal and confirms abandon against the displayed ID", async (t) => {
+  const { api } = createElectronAPI();
+  const calls = [];
+  api.tutorialSessionStatus = async () => ({
+    success: true,
+    state: "saveFailed",
+    sessionId: "held",
+    startedAt: 100,
+    canRetrySave: true,
+    clickFallback: null,
+    ownsCapture: false,
+  });
+  api.tutorialSessionAbandon = async (r) => {
+    calls.push(r);
+    return { success: true };
+  };
+  const { store } = await loadStore(t, api);
+  store.bindTutorialRecorder();
+  await new Promise((done) => setImmediate(done));
+  const get = store.useTutorialRecordingStore.getState;
+  assert.equal(get().status, "saveFailed");
+  await get().abandon("old");
+  assert.deepEqual(calls, []);
+  await get().abandon("held");
+  assert.deepEqual(calls, [{ sessionId: "held" }]);
+  assert.equal(get().status, "idle");
+});
+
+test("quit flush uses the Stop barrier and Retry save resends the original final snapshot", async (t) => {
+  const { api, calls } = createElectronAPI();
+  let flush;
+  api.onTutorialFlushRequested = (cb) => {
+    flush = cb;
+    return () => {};
+  };
+  let fail = true;
+  api.tutorialSessionStop = async (id, settings) => {
+    calls.settings.push(settings);
+    return fail ? { success: false, code: "stop_save_failed" } : { success: true, draftId: id };
+  };
+  const { store, settings } = await loadStore(t, api);
+  const get = store.useTutorialRecordingStore.getState;
+  await get().start();
+  settings.useSettingsStore.setState({ whisperModel: "first", preferredLanguage: "de" });
+  flush({ sessionId: "session-1" });
+  await new Promise((done) => setImmediate(done));
+  assert.equal(get().status, "saveFailed");
+  assert.equal(get().savedDraftId, null);
+  settings.useSettingsStore.setState({ whisperModel: "second", preferredLanguage: "fr" });
+  fail = false;
+  await get().stopAndGenerate();
+  assert.equal(get().savedDraftId, "session-1");
+  assert.equal(calls.settings[0].whisperModel, "first");
+  assert.deepEqual(calls.settings[0], calls.settings[1]);
+});
+
+test("draft list invalidations refetch; scope changes clear old rows and reject delayed replies; a failed load stays actionable", async (t) => {
+  let invalidation, scope;
+  const replies = [];
+  const { api } = createElectronAPI();
+  api.tutorialDraftList = () => {
+    const reply = Promise.withResolvers();
+    replies.push(reply);
+    return reply.promise;
+  };
+  api.onTutorialDraftsChanged = (cb) => {
+    invalidation = cb;
+    return () => {
+      invalidation = null;
+    };
+  };
+  api.onDatabaseAccountScopeChanged = (cb) => {
+    scope = cb;
+    return () => {
+      scope = null;
+    };
+  };
+  installBrowserGlobals(t, { window: { electronAPI: api } });
+  const vite = await createRendererServer(t, { cachePrefix: "samma-tutorial-draft-list-" });
+  const { useTutorialDraftStore, observeTutorialDrafts } = await vite.ssrLoadModule(
+    "/stores/tutorialDraftStore.ts"
+  );
+  const close = observeTutorialDrafts(),
+    get = useTutorialDraftStore.getState;
+  const tick = () => new Promise((done) => setImmediate(done));
+  replies[0].resolve({ success: true, drafts: [{ id: "first" }] });
+  await tick();
+  assert.deepEqual(get().drafts, [{ id: "first" }]);
+  invalidation();
+  scope({ accountId: "second" });
+  assert.equal(get().drafts, null);
+  replies[1].resolve({ success: true, drafts: [{ id: "stale" }] });
+  await tick();
+  assert.equal(get().drafts, null);
+  replies[2].resolve({ success: false, code: "note_save_failed" });
+  await tick();
+  assert.equal(get().error, "note_save_failed");
+  assert.equal(get().drafts, null);
+  const retry = get().refresh();
+  replies[3].resolve({ success: true, drafts: [] });
+  await retry;
+  assert.equal(get().error, null);
+  assert.deepEqual(get().drafts, []);
+  close();
+  assert.equal(scope, null);
+  assert.equal(invalidation, null);
 });
