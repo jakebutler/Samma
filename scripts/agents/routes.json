@@ -1,22 +1,134 @@
 {
-  "plan": {
-    "task": "Scope a change, trace dependencies, or settle an architecture decision",
-    "deliverable": "Decision, affected paths, acceptance criteria and unresolved owner choices",
-    "assignment": null
+  "codex": {
+    "plan": {
+      "primary": {
+        "providerInstanceId": "codex",
+        "model": "gpt-6.2-astra",
+        "options": {
+          "reasoningEffort": "high"
+        }
+      }
+    },
+    "implement": {
+      "bounded": {
+        "providerInstanceId": "codex",
+        "model": "gpt-6.1-sol",
+        "options": {
+          "reasoningEffort": "high"
+        }
+      },
+      "complex": {
+        "providerInstanceId": "codex",
+        "model": "gpt-6.2-astra",
+        "options": {
+          "reasoningEffort": "high"
+        }
+      }
+    },
+    "review": {
+      "primary": {
+        "providerInstanceId": "claudeAgent",
+        "model": "claude-opus-5-5",
+        "options": {
+          "effort": "high"
+        }
+      },
+      "fallback": {
+        "providerInstanceId": "codex",
+        "model": "gpt-6.2-astra",
+        "options": {
+          "reasoningEffort": "high"
+        }
+      }
+    },
+    "specialist": {
+      "bounded": {
+        "providerInstanceId": "codex",
+        "model": "gpt-6.1-sol",
+        "options": {
+          "reasoningEffort": "high"
+        }
+      },
+      "complex": {
+        "providerInstanceId": "codex",
+        "model": "gpt-6.2-astra",
+        "options": {
+          "reasoningEffort": "high"
+        }
+      },
+      "visual": {
+        "providerInstanceId": "codex",
+        "model": "gpt-6.1-terra",
+        "options": {
+          "reasoningEffort": "xhigh"
+        }
+      }
+    }
   },
-  "implement": {
-    "task": "Make a bounded code, test, asset or documentation change",
-    "deliverable": "Reviewable diff and verification for the affected behavior",
-    "assignment": null
-  },
-  "review": {
-    "task": "Review an exact revision for regressions and missing coverage",
-    "deliverable": "Findings with location, reproduction or reasoning, impact and proposed fix",
-    "assignment": null
-  },
-  "verify": {
-    "task": "Reproduce a defect or verify an implemented change",
-    "deliverable": "Revision, environment, commands, observations and checks still open",
-    "assignment": null
+  "claude": {
+    "plan": {
+      "primary": {
+        "providerInstanceId": "claudeAgent",
+        "model": "claude-fable-5-2",
+        "options": {
+          "effort": "high"
+        }
+      }
+    },
+    "implement": {
+      "bounded": {
+        "providerInstanceId": "claudeAgent",
+        "model": "claude-opus-5-5",
+        "options": {
+          "effort": "medium"
+        }
+      },
+      "complex": {
+        "providerInstanceId": "claudeAgent",
+        "model": "claude-opus-5-5",
+        "options": {
+          "effort": "high"
+        }
+      },
+      "architectural": {
+        "providerInstanceId": "claudeAgent",
+        "model": "claude-fable-5-2",
+        "options": {
+          "effort": "high"
+        }
+      }
+    },
+    "review": {
+      "primary": {
+        "providerInstanceId": "codex",
+        "model": "gpt-6.2-astra",
+        "options": {
+          "reasoningEffort": "high"
+        }
+      }
+    },
+    "specialist": {
+      "bounded": {
+        "providerInstanceId": "claudeAgent",
+        "model": "claude-opus-5-5",
+        "options": {
+          "effort": "medium"
+        }
+      },
+      "complex": {
+        "providerInstanceId": "claudeAgent",
+        "model": "claude-opus-5-5",
+        "options": {
+          "effort": "high"
+        }
+      },
+      "architectural": {
+        "providerInstanceId": "claudeAgent",
+        "model": "claude-fable-5-2",
+        "options": {
+          "effort": "high"
+        }
+      }
+    }
   }
 }
