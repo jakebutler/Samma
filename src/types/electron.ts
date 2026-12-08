@@ -3345,6 +3345,13 @@ declare global {
         request: TutorialRunRequest
       ) => Promise<TutorialResult<{ noteId: number; resultKind: TutorialResultKind }>>;
       tutorialDraftDiscard: (request: { draftId: string }) => Promise<TutorialResult>;
+      tutorialReadImage: (request: {
+        noteId: number;
+        fileName: string;
+      }) => Promise<TutorialResult<{ bytes: Uint8Array }>>;
+      tutorialCanRevealExport: (request: {
+        noteId: number;
+      }) => Promise<TutorialResult<{ canReveal: boolean }>>;
       tutorialRevealExport: (request: { noteId: number }) => Promise<TutorialResult>;
       onTutorialDraftsChanged: (callback: () => void) => () => void;
       onTutorialFlushRequested: (callback: (payload: { sessionId: string }) => void) => () => void;

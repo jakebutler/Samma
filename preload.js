@@ -306,6 +306,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
   tutorialDraftList: () => ipcRenderer.invoke("tutorial-draft-list"),
   tutorialDraftRun: (request) => ipcRenderer.invoke("tutorial-draft-run", request),
   tutorialDraftDiscard: (request) => ipcRenderer.invoke("tutorial-draft-discard", request),
+  tutorialReadImage: (request) => ipcRenderer.invoke("tutorial-read-image", request),
+  tutorialCanRevealExport: (request) => ipcRenderer.invoke("tutorial-can-reveal-export", request),
   tutorialRevealExport: (request) => ipcRenderer.invoke("tutorial-reveal-export", request),
   onTutorialDraftsChanged: registerListener(
     "tutorial-drafts-changed",

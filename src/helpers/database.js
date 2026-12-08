@@ -14,6 +14,7 @@ const fs = require("fs");
 const { randomUUID } = require("crypto");
 const { isDeepStrictEqual } = require("util");
 const noteUndo = require("./noteUndo");
+const { isId: isTutorialId, fail: tutorialFail } = require("./tutorialDraftStorage");
 const debugLogger = require("./debugLogger");
 const { buildNoteSearchQuery } = require("./noteSearch");
 const { normalizeStoredSpeakerCount } = require("./speakerCount");
@@ -2673,6 +2674,23 @@ class DatabaseManager {
       } catch (err) {
         if (!err.message.includes("duplicate column")) throw err;
       }
+      // No FK cascade: a missing note row is deletion evidence while a stopped
+      // draft still exists. Local package IDs never follow cloud client IDs.
+      this.db.exec(`
+        CREATE TABLE IF NOT EXISTS tutorial_publications (
+          draft_id TEXT PRIMARY KEY, note_id INTEGER NOT NULL, owner_account_id TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_tutorial_publications_note ON tutorial_publications(note_id);
+        CREATE TABLE IF NOT EXISTS tutorial_pending_erases (
+          owner_account_id TEXT PRIMARY KEY NOT NULL, draft_ids TEXT NOT NULL
+        );
+        CREATE TRIGGER IF NOT EXISTS tutorial_claim_guest AFTER UPDATE OF account_id ON notes
+        WHEN OLD.account_id IS NULL AND NEW.account_id IS NOT NULL
+        BEGIN
+          UPDATE tutorial_publications SET owner_account_id = NEW.account_id
+            WHERE note_id = NEW.id AND owner_account_id IS NULL;
+        END;
+      `);
       this.db.exec("CREATE INDEX IF NOT EXISTS idx_notes_account_id ON notes(account_id)");
       this.db.exec("CREATE INDEX IF NOT EXISTS idx_notes_cloud_id ON notes(cloud_id)");
       this.db.exec("CREATE INDEX IF NOT EXISTS idx_folders_account_id ON folders(account_id)");
@@ -2871,6 +2889,7 @@ class DatabaseManager {
         debugLogger.error("Merging note copies failed", { error: error.message }, "database");
       }
 
+      this.tutorialDatabaseReady = this.db.pragma("user_version", { simple: true }) >= 6;
       return true;
     } catch (error) {
       debugLogger.error("Database initialization failed", { error: error.message }, "database");
@@ -5704,6 +5723,30 @@ class DatabaseManager {
     spaceId = null,
     transcript = null
   ) {
+    return this._insertNote(
+      title,
+      content,
+      noteType,
+      sourceFile,
+      audioDuration,
+      folderId,
+      spaceId,
+      transcript,
+      randomUUID()
+    );
+  }
+
+  _insertNote(
+    title,
+    content,
+    noteType,
+    sourceFile,
+    audioDuration,
+    folderId,
+    spaceId,
+    transcript,
+    clientNoteId
+  ) {
     try {
       if (!this.db) {
         throw new Error("Database not initialized");
@@ -5739,7 +5782,6 @@ class DatabaseManager {
           folderId = defaultFolder?.id || null;
         }
       }
-      const clientNoteId = randomUUID();
       const accountId = this._accountIdForSpace(spaceId);
       const stmt = this.db.prepare(
         "INSERT INTO notes (title, content, content_sync_operation, note_type, source_file, audio_duration_seconds, folder_id, space_id, client_note_id, account_id, transcript) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
@@ -5766,6 +5808,92 @@ class DatabaseManager {
       debugLogger.error("Error saving note", { error: error.message }, "notes");
       throw error;
     }
+  }
+
+  tutorialBinding(id) {
+    if (!this.tutorialDatabaseReady || !this.db?.open) throw Error("Notes database unavailable");
+    return this.db.prepare("SELECT * FROM tutorial_publications WHERE draft_id = ?").get(id);
+  }
+
+  lookupTutorialPublication(id, owner) {
+    if (!isTutorialId(id) || owner === undefined || owner !== this.activeAccountId)
+      tutorialFail("not_found");
+    const binding = this.tutorialBinding(id);
+    if (!binding) return { state: "absent" };
+    if (binding.owner_account_id !== owner) tutorialFail("not_found");
+    const note = this.getNote(binding.note_id);
+    if (!note) {
+      // A row outside this account's current scope is never an insertion opportunity.
+      return { state: "removed" };
+    }
+    if (note.note_type !== "tutorial") tutorialFail("note_save_failed", "save");
+    return { state: note.deleted_at ? "tombstoned" : "live", noteId: note.id };
+  }
+
+  commitTutorialNote(manifest, content, transcript) {
+    const { id, ownerAccountId, title, durationMs } = manifest;
+    return this.db
+      .transaction(() => {
+        const binding = this.lookupTutorialPublication(id, ownerAccountId);
+        if (binding.state === "live")
+          return { inserted: false, note: this.getNote(binding.noteId) };
+        if (binding.state !== "absent") tutorialFail("note_deleted", "save");
+        let note = this.getNoteByClientId(id);
+        const inserted = !note;
+        if (note) {
+          if (
+            note.note_type !== "tutorial" ||
+            note.account_id !== ownerAccountId ||
+            this.getSpace(note.space_id)?.kind !== "private"
+          )
+            tutorialFail("note_save_failed", "save");
+        } else {
+          note = this._insertNote(
+            title,
+            content,
+            "tutorial",
+            null,
+            durationMs / 1000,
+            null,
+            this.getPrivateSpaceId(),
+            transcript,
+            id
+          ).note;
+        }
+        this.db
+          .prepare(
+            "INSERT INTO tutorial_publications (draft_id,note_id,owner_account_id) VALUES (?,?,?)"
+          )
+          .run(id, note.id, ownerAccountId);
+        return { inserted, note };
+      })
+      .immediate();
+  }
+
+  tutorialPackageIds(noteId, owner) {
+    return this.db
+      .prepare(
+        "SELECT draft_id FROM tutorial_publications WHERE note_id = ? AND owner_account_id IS ? ORDER BY draft_id"
+      )
+      .pluck()
+      .all(noteId, owner);
+  }
+
+  // Observe every deletion path, including bulk SQL inside other transactions.
+  // The callback schedules a fresh read after the synchronous transaction ends.
+  observeTutorialNoteChanges(schedule) {
+    this.db.function("schedule_tutorial_reconciliation", () => {
+      schedule();
+      return null;
+    });
+    this.db.exec(`
+      CREATE TEMP TRIGGER IF NOT EXISTS tutorial_note_removed AFTER DELETE ON notes
+      WHEN EXISTS (SELECT 1 FROM tutorial_publications WHERE note_id = OLD.id)
+      BEGIN SELECT schedule_tutorial_reconciliation(); END;
+      CREATE TEMP TRIGGER IF NOT EXISTS tutorial_note_visibility AFTER UPDATE OF deleted_at ON notes
+      WHEN NEW.deleted_at IS NOT OLD.deleted_at AND EXISTS (SELECT 1 FROM tutorial_publications WHERE note_id = OLD.id)
+      BEGIN SELECT schedule_tutorial_reconciliation(); END;
+    `);
   }
 
   /**
@@ -11094,6 +11222,15 @@ class DatabaseManager {
         moveSpeakerMappings.run(kept.id, note.id);
         moveSpeakerEmbeddings.run(kept.id, note.id);
         this._deleteSpeakerRowsForNotes("SELECT id FROM notes WHERE id = ?", note.id);
+        // An equivalent copy may also be a detached distinct edit. Follow
+        // that surviving edit when present.
+        const equivalent =
+          ownNotes.find((row) => sameText(row, note) && sameMetadata(row, note)) ?? kept;
+        this.db
+          .prepare(
+            "UPDATE tutorial_publications SET note_id = ?, owner_account_id = COALESCE(owner_account_id, ?) WHERE note_id = ?"
+          )
+          .run(equivalent.id, account, note.id);
         deleteNote.run(note.id);
         removed.push({ ...note, speakerMappings });
       }

@@ -2,6 +2,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { randomUUID, createHash } = require("node:crypto");
 
+const { imageRefs, packageAssetRef } = require("./tutorialAssets");
+
 const isId = (v) =>
   typeof v === "string" &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v);
@@ -112,12 +114,20 @@ function validArtifact(name, a, manifest) {
     !kind(a.resultKind) ||
     (a.resultKind === "rewritten" &&
       !(modelId(a.writerModel) && a.writerModel === manifest.settings.writerModel)) ||
+    (a.transcriptText !== undefined && !nonempty(a.transcriptText)) ||
     !Array.isArray(a.images)
   )
     return false;
   const order = new Map(manifest.events.map((e, i) => [e.file, i]));
-  return a.images.every(
-    (file, i) => order.has(file) && (!i || order.get(a.images[i - 1]) < order.get(file))
+  const refs = imageRefs(a.markdown);
+  return (
+    refs.length === a.images.length &&
+    a.images.every(
+      (file, i) =>
+        refs[i] === packageAssetRef(manifest.id, file) &&
+        order.has(file) &&
+        (!i || order.get(a.images[i - 1]) < order.get(file))
+    )
   );
 }
 
@@ -165,10 +175,18 @@ class TutorialDraftStorage {
     if (!isId(id)) fail("invalid_request");
     return directory(path.join(this.rootDir(), id));
   }
-  create(id) {
+  create(id, owner) {
     if (!isId(id)) fail("invalid_request");
     const dir = path.join(this.rootDir(true), id);
     fs.mkdirSync(dir, { mode: 0o700 });
+    if (owner !== undefined) {
+      try {
+        this.write(id, "owner.json", { version: 1, id, owner });
+      } catch (error) {
+        fs.rmSync(dir, { recursive: true, force: true });
+        throw error;
+      }
+    }
     syncDir(this.root);
     return dir;
   }
@@ -190,7 +208,8 @@ class TutorialDraftStorage {
     return file;
   }
   read(id, name) {
-    if (!["draft.json", "transcript.json", "output.json"].includes(name)) fail("invalid_request");
+    if (!["draft.json", "transcript.json", "output.json", "owner.json"].includes(name))
+      fail("invalid_request");
     const file = path.join(this.dir(id), name);
     regular(file);
     const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
@@ -207,6 +226,25 @@ class TutorialDraftStorage {
     if (!validManifest(manifest, id)) fail("invalid_request");
     return manifest;
   }
+  recordedOwner(id) {
+    try {
+      const marker = this.read(id, "owner.json");
+      if (
+        marker?.version === 1 &&
+        marker.id === id &&
+        (marker.owner === null || nonempty(marker.owner))
+      )
+        return marker.owner;
+    } catch (e) {
+      if (!(e instanceof SyntaxError || e instanceof TutorialError || e.code === "ENOENT")) throw e;
+    }
+    try {
+      return this.manifest(id).ownerAccountId;
+    } catch (e) {
+      if (!(e instanceof SyntaxError || e instanceof TutorialError || e.code === "ENOENT")) throw e;
+      return undefined;
+    }
+  }
   artifact(manifest, name) {
     try {
       const a = this.read(manifest.id, name);
@@ -219,7 +257,7 @@ class TutorialDraftStorage {
   }
   write(id, name, data) {
     const dir = this.dir(id);
-    if (!(name === "draft.json" || name === "transcript.json" || name === "output.json"))
+    if (!["draft.json", "transcript.json", "output.json", "owner.json"].includes(name))
       fail("invalid_request");
     const target = path.join(dir, name);
     const temp = path.join(dir, `.${name}.${randomUUID()}.tmp`);
@@ -364,4 +402,6 @@ module.exports = {
   positive,
   kind,
   validFailure,
+  syncDir,
+  directory,
 };
