@@ -5,21 +5,20 @@ diff --git a/node_modules/electron-updater/out/providers/GitHubProvider.js b/nod
          // noinspection TypeScriptValidateJSTypes
          let latestRelease = feed.element("entry", false, `No published versions on GitHub`);
          let tag = null;
-+        let stableRelease = null;
++        const stableRelease = this.updater.allowPrerelease ? null : await this.getLatestStableRelease(cancellationToken);
          try {
              if (this.updater.allowPrerelease) {
                  const currentChannel = ((_a = this.updater) === null || _a === void 0 ? void 0 : _a.channel) || ((_b = semver.prerelease(this.updater.currentVersion)) === null || _b === void 0 ? void 0 : _b[0]) || null;
-@@ -90,7 +91,8 @@
+@@ -90,7 +91,7 @@
                  }
              }
              else {
 -                tag = await this.getLatestTagName(cancellationToken);
-+                stableRelease = await this.getLatestStableRelease(cancellationToken);
 +                tag = stableRelease === null ? null : stableRelease.tag_name;
                  for (const element of feed.getElements("entry")) {
                      // noinspection TypeScriptValidateJSTypes
                      const hrefMatch = hrefRegExp.exec(element.element("link").attribute("href"));
-@@ -144,6 +146,15 @@
+@@ -144,6 +145,15 @@
              }
          }
          const result = (0, Provider_1.parseUpdateInfo)(rawData, channelFile, channelFileUrl);
@@ -35,7 +34,7 @@ diff --git a/node_modules/electron-updater/out/providers/GitHubProvider.js b/nod
          if (result.releaseName == null) {
              result.releaseName = latestRelease.elementValueOrEmpty("title");
          }
-@@ -155,23 +166,30 @@
+@@ -155,23 +165,32 @@
              ...result,
          };
      }
@@ -52,6 +51,15 @@ diff --git a/node_modules/electron-updater/out/providers/GitHubProvider.js b/nod
 -        try {
 -            const rawData = await this.httpRequest(url, { Accept: "application/json" }, cancellationToken);
 -            if (rawData == null) {
+-                return null;
+-            }
+-            const releaseInfo = JSON.parse(rawData);
+-            return releaseInfo.tag_name;
+-        }
+-        catch (e) {
+-            throw (0, builder_util_runtime_1.newError)(`Unable to find latest version on GitHub (${url}), please ensure a production release exists: ${e.stack || e.message}`, "ERR_UPDATER_LATEST_VERSION_NOT_FOUND");
+-        }
++        let newest = null;
 +        for (let page = 1; page <= 10; page++) {
 +            const url = new url_1.URL(`${this.computeGithubBasePath(`/repos/${options.owner}/${options.repo}/releases`)}?per_page=100&page=${page}`, this.baseApiUrl);
 +            const rawData = await this.httpRequest(url, { Accept: "application/vnd.github+json" }, cancellationToken);
@@ -62,20 +70,15 @@ diff --git a/node_modules/electron-updater/out/providers/GitHubProvider.js b/nod
 +            for (const release of releases) {
 +                const version = semver.valid(release.tag_name);
 +                if (!release.draft && !release.prerelease && version !== null && semver.prerelease(version) === null) {
-+                    return release;
++                    if (newest === null || semver.gt(version, newest.tag_name)) newest = release;
 +                }
 +            }
 +            if (releases.length < 100) {
-                 return null;
-             }
--            const releaseInfo = JSON.parse(rawData);
--            return releaseInfo.tag_name;
--        }
--        catch (e) {
--            throw (0, builder_util_runtime_1.newError)(`Unable to find latest version on GitHub (${url}), please ensure a production release exists: ${e.stack || e.message}`, "ERR_UPDATER_LATEST_VERSION_NOT_FOUND");
--        }
++                return newest;
++            }
 +        }
-+        // Bound requests rather than falling back to a helper or another channel.
++        // Offer the highest verified stable release within the bounded search.
++        if (newest !== null) return newest;
 +        throw (0, builder_util_runtime_1.newError)("No stable app release in the first 1000 GitHub releases", "ERR_UPDATER_NO_PUBLISHED_VERSIONS");
      }
      get basePath() {

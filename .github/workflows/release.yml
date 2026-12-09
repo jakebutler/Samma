@@ -275,9 +275,5 @@ jobs:
             done
             test -s "assets/latest-$arch-mac.yml"
           done
-          if draft=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft); then
-            [[ "$draft" == true ]] || { echo "::error::Release already published"; exit 1; }
-            gh release upload "$RELEASE_TAG" assets/* --repo "$GITHUB_REPOSITORY" --clobber
-          else
-            gh release create "$RELEASE_TAG" assets/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "Samma ${RELEASE_TAG#v}" --generate-notes
-          fi
+          # Create-only: a retry must never replace an asset on an already published tag.
+          gh release create "$RELEASE_TAG" assets/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "Samma ${RELEASE_TAG#v}" --generate-notes

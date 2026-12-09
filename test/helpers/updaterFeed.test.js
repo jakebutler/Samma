@@ -208,6 +208,14 @@ test("helper releases cannot hide an app release on the next API page", async (t
   );
 });
 
+test("a maintenance release listed first cannot hide a newer stable version on another page", async (t) => {
+  const maintenance = { ...stableRelease, tag_name: "v1.12.3" };
+  const { manager } = await setup(t, {
+    pages: [[maintenance, ...Array(99).fill(helper)], [stableRelease]],
+  });
+  assert.equal((await manager.checkForUpdates()).version, "1.12.4");
+});
+
 test("a repository with only helpers or prereleases offers no update", async (t) => {
   const { manager, urls } = await setup(t, { releases: newerNonAppReleases });
   await assert.rejects(manager.checkForUpdates(), { code: "ERR_UPDATER_NO_PUBLISHED_VERSIONS" });

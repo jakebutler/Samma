@@ -18,7 +18,7 @@ Normal installs apply the patch in `postinstall`. Installs using
 `electron-updater` 6.8.9's public GitHub provider trusts GitHub's latest release,
 which can be a native helper release without desktop update metadata. The patch
 selects published, non-prerelease semver tags from the public releases API,
-skipping helper tags and paginating up to 1000 releases. API failures and missing
+selecting the highest stable version among up to 1000 releases and skipping helper tags. API failures and missing
 architecture manifests fail the check without falling back to a different
 channel. A stable release manifest must match its tag's stable version. Release
 notes come from the selected app release even when it has fallen out of Atom.
