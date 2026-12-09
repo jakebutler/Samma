@@ -1,7 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const React = require("react");
-const { createRoot } = require("react-dom/client");
 const { createRendererServer } = require("../lib/rendererTestHarness");
 const { ENGLISH_I18N_MOCK, installHappyDom, interactions } = require("../lib/happyDomDialog");
 
@@ -9,14 +8,15 @@ const ENGLISH_I18N = `${ENGLISH_I18N_MOCK}
   export const initReactI18next = { type: "3rdParty", init() {} };
 `;
 
+const PACKAGE_REF = "tutorial-13a7a301-78d7-437a-ae06-fe9ffd6f7d78-assets/shot-0001.png";
+
 const TUTORIAL_NOTE = {
   id: 42,
   client_note_id: "tutorial-note",
   cloud_id: null,
   title: "Click workflow",
   note_type: "tutorial",
-  content:
-    "Intro\n\n![Step one](tutorial-13a7a301-78d7-437a-ae06-fe9ffd6f7d78-assets/shot-0001.png)",
+  content: `Intro\n\n![Step one](${PACKAGE_REF})`,
   enhanced_content: null,
   transcript: "",
   created_at: "2026-12-01T00:00:00.000Z",
@@ -26,22 +26,17 @@ const TUTORIAL_NOTE = {
   participants: "[]",
 };
 
-function noteEditorMockModules() {
+/** Shared NoteEditor isolation mocks. Omit `/ui/RichTextEditor` to exercise production wiring. */
+function noteEditorMockModules(options = {}) {
   return {
     "react-i18next": ENGLISH_I18N,
-    "/ui/RichTextEditor": `
-      export function RichTextEditor(props) {
-        const api = globalThis.window?.electronAPI;
-        if (props.tutorialNoteId && api?.tutorialReadImage && props.value) {
-          const pattern = /tutorial-[0-9a-f-]+-assets\\/shot-[^)\\s]+/gi;
-          for (const match of String(props.value).matchAll(pattern)) {
-            void api.tutorialReadImage({ noteId: props.tutorialNoteId, fileName: match[0] });
-          }
+    ...(options.mockRichTextEditor
+      ? {
+          "/ui/RichTextEditor": `
+            export function RichTextEditor() { return null; }
+          `,
         }
-        globalThis.__lastRichTextEditorProps = props;
-        return null;
-      }
-    `,
+      : {}),
     "./MeetingTranscriptChat": `
       export function MeetingTranscriptChat() { return null; }
       export function SelectionBar() { return null; }
@@ -107,7 +102,7 @@ async function loadMountedTutorialNoteEditor(t, options = {}) {
   const reveals = [];
   const queries = [];
   const imageReads = [];
-  let canReveal = options.canReveal ?? true;
+  const canReveal = options.canReveal ?? true;
   happyWindow.electronAPI = {
     getOpenAIKey: async () => "",
     getSpeakerProfiles: async () => [],
@@ -135,7 +130,7 @@ async function loadMountedTutorialNoteEditor(t, options = {}) {
     cachePrefix: "samma-note-editor-tutorial-dom-",
     noExternal: ["react-i18next"],
     resolveAlias: options.resolveAlias,
-    mockModules: { ...noteEditorMockModules(), ...options.mockModules },
+    mockModules: { ...noteEditorMockModules(options), ...options.mockModules },
   });
   const NoteEditor = (await vite.ssrLoadModule("/components/notes/NoteEditor.tsx")).default;
   const host = happyWindow.document.createElement("div");
@@ -152,7 +147,7 @@ async function loadMountedTutorialNoteEditor(t, options = {}) {
 }
 
 test("tutorial note offers Show tutorial files when export exists and reveal uses the note id", async (t) => {
-  const ui = await loadMountedTutorialNoteEditor(t);
+  const ui = await loadMountedTutorialNoteEditor(t, { mockRichTextEditor: true });
   t.after(() => ui.unmount());
   await ui.render({});
   await React.act(async () => {
@@ -169,7 +164,7 @@ test("tutorial note offers Show tutorial files when export exists and reveal use
   assert.deepEqual(ui.reveals, [{ noteId: 42 }]);
 });
 
-test("read-only tutorial body keeps tutorialNoteId and requests owned screenshot bytes", async (t) => {
+test("NoteEditor read view loads owned tutorial screenshots through RichTextEditor", async (t) => {
   const ui = await loadMountedTutorialNoteEditor(t, {
     electronAPI: {
       getShareSettings: async () => ({
@@ -180,6 +175,8 @@ test("read-only tutorial body keeps tutorialNoteId and requests owned screenshot
     },
   });
   t.after(() => ui.unmount());
+  t.mock.method(URL, "createObjectURL", () => "blob:tutorial-test/1");
+  t.mock.method(URL, "revokeObjectURL", () => {});
   const { updateShareCache } = await ui.vite.ssrLoadModule("/stores/noteStore.ts");
   updateShareCache("shared-tutorial", () => ({
     share: { visibility: "private" },
@@ -190,17 +187,16 @@ test("read-only tutorial body keeps tutorialNoteId and requests owned screenshot
   await ui.render({
     note: { ...TUTORIAL_NOTE, cloud_id: "shared-tutorial" },
   });
-  const props = globalThis.__lastRichTextEditorProps;
-  assert.ok(props, "body editor is mounted");
-  assert.equal(props.tutorialNoteId, 42);
-  assert.equal(props.disabled, true);
+  await React.act(async () => {
+    await new Promise((done) => setImmediate(done));
+    await new Promise((done) => setImmediate(done));
+  });
   assert.ok(
     ui.imageReads.some(
-      (request) =>
-        request.noteId === 42 &&
-        request.fileName ===
-          "tutorial-13a7a301-78d7-437a-ae06-fe9ffd6f7d78-assets/shot-0001.png"
+      (request) => request.noteId === 42 && request.fileName === PACKAGE_REF
     ),
-    "read view requests scoped tutorial image bytes"
+    "production TutorialImage path requests scoped tutorial image bytes"
   );
+  const img = ui.host.querySelector(`img[alt="Step one"]`);
+  assert.ok(img, "resolved tutorial screenshot is rendered in the note body");
 });
