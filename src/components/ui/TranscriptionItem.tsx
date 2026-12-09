@@ -112,7 +112,9 @@ export default function TranscriptionItem({
   const errorText =
     errorCode === "OPENROUTER_OUT_OF_CREDITS"
       ? t("hooks.audioRecording.errorDescriptions.openRouterOutOfCredits")
-      : item.error_message;
+      : errorCode === "LIMIT_REACHED"
+        ? t("hooks.audioRecording.errorDescriptions.cloudLimitReached")
+        : item.error_message;
 
   const retryLabel = t(
     item.route_kind === "translation"
