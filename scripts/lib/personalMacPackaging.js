@@ -421,7 +421,7 @@ function personalReleaseBanner({ version, arch, leafSha256 }) {
     "is rejected by ShipIt (OSStatus -67050). An ad-hoc signed copy cannot take",
     "this identity as an update; install the first personal build by hand.",
     "",
-    "This feed is personal-unnotarized-<arch>-mac.yml. The personal app requests that channel.",
+    `This feed is ${personalUpdateInfoFileName(arch)}. The personal app requests that channel.`,
     "Do not upload it as latest-arm64-mac.yml or latest-x64-mac.yml.",
     "Both of those Developer ID feeds are required before any public stable publish.",
     "",

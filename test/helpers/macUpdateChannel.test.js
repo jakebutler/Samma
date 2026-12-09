@@ -16,14 +16,16 @@ test("personal and public mac channels stay distinct per architecture", () => {
 
 test("resolveMacUpdateChannel follows the PERSONAL-UNNOTARIZED marker only", () => {
   const exists = (target) => String(target).endsWith("PERSONAL-UNNOTARIZED");
-  assert.equal(
-    resolveMacUpdateChannel({
-      nativeArch: "arm64",
-      resourcesPath: "/app/Contents/Resources",
-      existsSync: exists,
-    }),
-    "personal-unnotarized-arm64"
-  );
+  for (const nativeArch of ["arm64", "x64"]) {
+    assert.equal(
+      resolveMacUpdateChannel({
+        nativeArch,
+        resourcesPath: "/app/Contents/Resources",
+        existsSync: exists,
+      }),
+      `personal-unnotarized-${nativeArch}`
+    );
+  }
   assert.equal(
     resolveMacUpdateChannel({
       nativeArch: "x64",

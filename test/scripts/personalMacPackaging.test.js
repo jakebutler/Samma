@@ -108,6 +108,7 @@ test("documented commands are the commands the packager prints", () => {
   assert.match(doc, /OSStatus -67050/);
   assert.match(doc, /personal-unnotarized-<arch>-mac\.yml/);
   assert.match(doc, /latest-<arch>-mac\.yml/);
+  assert.match(doc, /labeled DMG, ZIP, both blockmaps/);
   assert.match(doc, /additional/);
   assert.match(doc, /-t agg/);
   assert.match(doc, /both architecture feeds/i);
@@ -410,6 +411,11 @@ test("personal feeds stay out of the public stable release", () => {
   assert.match(plan.writes[0].body, /^# PERSONAL \/ UNNOTARIZED/);
   assert.match(plan.writes[1].body, /Open Anyway/);
   assert.match(plan.writes[1].body, /OSStatus -67050/);
+  assert.match(
+    plan.writes[1].body,
+    /This feed is personal-unnotarized-arm64-mac\.yml/
+  );
+  assert.doesNotMatch(plan.writes[1].body, /personal-unnotarized-<arch>-mac\.yml/);
   assert.match(plan.publishBlock, /cannot be published as a public stable release/);
   assert.match(plan.publishBlock, /latest-arm64-mac\.yml/);
   assert.match(plan.publishBlock, /latest-x64-mac\.yml/);
