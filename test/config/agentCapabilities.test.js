@@ -5,7 +5,7 @@ const load = () => import("../../src/config/agentCapabilities.ts");
 
 const LOCATIONS = {
   account: "Settings → Profile",
-  plans: "Settings → Plans & Billing",
+  speechToText: "Settings → Speech to Text",
   calendars: "Integrations → Calendars",
   connectors: "Integrations → Connectors",
   models: "Settings → Language Models",
@@ -224,7 +224,7 @@ test("the closing line offers connecting only when the user can connect", async 
   assert.match(notConnected, /"Connect Slack and I can post this for you\."/);
 
   const needsPlan = describeUnavailable([
-    { name: "Integrations", reason: "planRequired", where: LOCATIONS.plans, delivers: true },
+    { name: "Integrations", reason: "planRequired", where: LOCATIONS.speechToText, delivers: true },
   ]);
   assert.doesNotMatch(needsPlan, /Connect Slack and I can post this/);
 });

@@ -32,7 +32,7 @@ export interface UnavailableCapability {
 /** Where each fix lives, as the UI labels it (localized by the caller). */
 export interface CapabilityLocations {
   account: string;
-  plans: string;
+  speechToText: string;
   calendars: string;
   connectors: string;
   models: string;
@@ -161,7 +161,7 @@ export function resolveUnavailableCapabilities(
     // Before the plan: paying wouldn't help while the organization keeps them off.
     unavailableConnector(CONNECTORS_NAME, "policyOff");
   } else if (!connectors.hasPlan) {
-    unavailableConnector(CONNECTORS_NAME, "planRequired", locations.plans);
+    unavailableConnector(CONNECTORS_NAME, "planRequired", locations.speechToText);
   } else if (!connectors.allowed) {
     unavailableConnector(CONNECTORS_NAME, "policyLoading");
   } else {
