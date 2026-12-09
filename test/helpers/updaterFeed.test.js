@@ -90,7 +90,10 @@ async function setup(
   t.after(() => fs.rm(resourcesPath, { recursive: true, force: true }));
   await writePackagedConfig(resourcesPath, arch);
   if (personal) {
-    await fs.writeFile(path.join(resourcesPath, "PERSONAL-UNNOTARIZED"), "PERSONAL / UNNOTARIZED\n");
+    await fs.writeFile(
+      path.join(resourcesPath, "PERSONAL-UNNOTARIZED"),
+      "PERSONAL / UNNOTARIZED\n"
+    );
   }
   mockProperty(t, process, "platform", "darwin");
   mockProperty(t, process, "arch", arch);
@@ -265,26 +268,31 @@ test("a prerelease app version does not enable prerelease feeds", async (t) => {
   assert.equal((await manager.checkForUpdates()).version, "1.12.4");
 });
 
-test("a personal build requests personal-unnotarized-<arch>-mac.yml, not latest-<arch>", async (t) => {
-  const { manager, autoUpdater, urls, expectedArch, zipName } = await setup(t, {
-    personal: true,
+for (const arch of ["arm64", "x64"]) {
+  test(`a personal ${arch} build requests personal-unnotarized-${arch}-mac.yml, not latest-${arch}`, async (t) => {
+    const { manager, autoUpdater, urls, expectedArch, zipName } = await setup(t, {
+      arch,
+      personal: true,
+    });
+    assert.equal(expectedArch, arch);
+    assert.equal(autoUpdater.channel, `personal-unnotarized-${arch}`);
+    const result = await manager.checkForUpdates();
+    assert.equal(result.updateAvailable, true);
+    assert.ok(
+      urls.includes(
+        `https://github.com/jakebutler/Samma/releases/download/v1.12.4/personal-unnotarized-${arch}-mac.yml`
+      )
+    );
+    assert.equal(
+      urls.some((url) => url.includes(`latest-${arch}-mac.yml`)),
+      false
+    );
+    assert.equal(zipName, `Samma-1.12.4-${arch}-PERSONAL-UNNOTARIZED.zip`);
+    const provider = await autoUpdater.clientPromise;
+    const files = MacUpdater.filterFilesForArch(
+      provider.resolveFiles(autoUpdater.updateInfoAndProvider.info),
+      arch === "arm64"
+    );
+    assert.equal(files[0].url.pathname.endsWith(`/${zipName}`), true);
   });
-  assert.equal(autoUpdater.channel, `personal-unnotarized-${expectedArch}`);
-  const result = await manager.checkForUpdates();
-  assert.equal(result.updateAvailable, true);
-  assert.ok(
-    urls.includes(
-      `https://github.com/jakebutler/Samma/releases/download/v1.12.4/personal-unnotarized-${expectedArch}-mac.yml`
-    )
-  );
-  assert.equal(
-    urls.some((url) => url.includes(`latest-${expectedArch}-mac.yml`)),
-    false
-  );
-  const provider = await autoUpdater.clientPromise;
-  const files = MacUpdater.filterFilesForArch(
-    provider.resolveFiles(autoUpdater.updateInfoAndProvider.info),
-    expectedArch === "arm64"
-  );
-  assert.equal(files[0].url.pathname.endsWith(`/${zipName}`), true);
-});
+}

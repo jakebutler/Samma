@@ -7,6 +7,7 @@ const os = require("node:os");
 const path = require("node:path");
 const {
   PERSONAL_IDENTITY_NAME,
+  PERSONAL_OUTPUT_DIR,
   SHIP_IT_RELATIVE,
   applyPersonalPlan,
   assertInspectCodesignArgs,
@@ -25,6 +26,17 @@ const {
 } = require("./lib/personalMacPackaging");
 
 const repoRoot = path.resolve(__dirname, "..");
+// electron-builder runs with cwd=repoRoot, so resolve the same absolute output
+// for locate/read/apply even when the shell cwd is elsewhere.
+const personalOutputDir = path.join(repoRoot, PERSONAL_OUTPUT_DIR);
+
+function resolvePersonalOutputDir(outputDir) {
+  if (path.isAbsolute(outputDir)) return outputDir;
+  if (outputDir === PERSONAL_OUTPUT_DIR || path.normalize(outputDir) === PERSONAL_OUTPUT_DIR) {
+    return personalOutputDir;
+  }
+  return path.resolve(repoRoot, outputDir);
+}
 
 function runSecurity(args) {
   assertReadOnlySecurityArgs(args);
@@ -175,10 +187,10 @@ function main() {
       writeStderr: (text) => process.stderr.write(text),
       writeLeaf,
       build,
-      locateApp,
+      locateApp: (outputDir, arch) => locateApp(resolvePersonalOutputDir(outputDir), arch),
       inspectApp,
-      readOutput,
-      applyPlan: applyPersonalPlan,
+      readOutput: (outputDir, arch) => readOutput(resolvePersonalOutputDir(outputDir), arch),
+      applyPlan: (outputDir, plan) => applyPersonalPlan(resolvePersonalOutputDir(outputDir), plan),
     }
   );
 }

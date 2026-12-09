@@ -106,12 +106,23 @@ test("documented commands are the commands the packager prints", () => {
   assert.match(doc, /Open Anyway/);
   assert.match(doc, /System Settings → Privacy & Security → Security/);
   assert.match(doc, /OSStatus -67050/);
-  assert.match(doc, /personal-unnotarized-<arch>-mac\.yml/);
-  assert.match(doc, /latest-<arch>-mac\.yml/);
-  assert.match(doc, /labeled DMG, ZIP, both blockmaps/);
-  assert.match(doc, /additional/);
+  assert.match(
+    doc,
+    /`personal-unnotarized-<arch>-mac\.yml`, not the public `latest-<arch>-mac\.yml`/
+  );
+  assert.match(
+    doc,
+    /Upload the labeled DMG, ZIP, both blockmaps, and\n`personal-unnotarized-<arch>-mac\.yml` as _additional_ assets/
+  );
+  assert.match(
+    doc,
+    /Re-run only the\n`security import` command against the existing `~\/\.samma\/personal-signing\.p12`/
+  );
   assert.match(doc, /-t agg/);
-  assert.match(doc, /both architecture feeds/i);
+  assert.match(
+    doc,
+    /Both architecture feeds\nhave to be present before that release is published/i
+  );
   assert.equal(policy.personalUpdateInfoFileName("arm64"), "personal-unnotarized-arm64-mac.yml");
   assert.equal(policy.personalUpdateInfoFileName("x64"), "personal-unnotarized-x64-mac.yml");
   assert.doesNotMatch(doc, /master-disable/);
@@ -411,10 +422,7 @@ test("personal feeds stay out of the public stable release", () => {
   assert.match(plan.writes[0].body, /^# PERSONAL \/ UNNOTARIZED/);
   assert.match(plan.writes[1].body, /Open Anyway/);
   assert.match(plan.writes[1].body, /OSStatus -67050/);
-  assert.match(
-    plan.writes[1].body,
-    /This feed is personal-unnotarized-arm64-mac\.yml/
-  );
+  assert.match(plan.writes[1].body, /This feed is personal-unnotarized-arm64-mac\.yml/);
   assert.doesNotMatch(plan.writes[1].body, /personal-unnotarized-<arch>-mac\.yml/);
   assert.match(plan.publishBlock, /cannot be published as a public stable release/);
   assert.match(plan.publishBlock, /latest-arm64-mac\.yml/);
