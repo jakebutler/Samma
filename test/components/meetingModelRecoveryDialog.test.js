@@ -284,7 +284,7 @@ test("offers a one-recording cloud action only while eligible, and download open
   const opened = [];
   browser.electronAPI.openSettingsSection = (target) => opened.push(target);
   const ui = await mountChooser(t);
-  assert.match(ui.dialog().textContent, /sent to Samma/);
+  assert.match(ui.dialog().textContent, /sent to Sammā/);
   const goOnline = (online) =>
     ui.act(() => {
       Object.defineProperty(browser.navigator, "onLine", { configurable: true, value: online });
@@ -395,7 +395,7 @@ test("a failed inventory check offers Retry alongside explicit eligible Cloud us
   settings.setState({ isSignedIn: true });
   const ui = await mountChooser(t, { inventoryError: true });
   assert.ok(ui.button("Retry"));
-  assert.match(ui.dialog().textContent, /sent to Samma/);
+  assert.match(ui.dialog().textContent, /sent to Sammā/);
   assert.deepEqual(choiceLog, []);
   await ui.click(ui.button("Use Cloud for this recording"));
   assert.deepEqual(choiceLog, [["original", { kind: "cloud" }]]);
