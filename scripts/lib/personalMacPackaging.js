@@ -147,9 +147,11 @@ function certificateFingerprints(pem) {
   if (!body || der.length < 32) {
     throw new Error("Certificate PEM is empty");
   }
+  // Durable leaf record and collision checks use SHA-256 only. The SHA-1 that
+  // codesign / electron-builder need comes from `security find-identity`, not
+  // from hashing the PEM here (CodeQL js/weak-cryptographic-algorithm).
   return {
     sha256: createHash("sha256").update(der).digest("hex"),
-    sha1: createHash("sha1").update(der).digest("hex").toUpperCase(),
   };
 }
 
@@ -611,9 +613,8 @@ function decidePersonalPackaging(input) {
   const matches = [];
   const seen = new Set();
   for (const item of certificates) {
-    if (String(item.sha1 || "").toUpperCase() !== identity.sha1) continue;
     const sha256 = String(item.sha256 || "").toLowerCase();
-    if (seen.has(sha256)) continue;
+    if (!/^[0-9a-f]{64}$/.test(sha256) || seen.has(sha256)) continue;
     seen.add(sha256);
     matches.push(item);
   }
@@ -621,9 +622,10 @@ function decidePersonalPackaging(input) {
     const reason =
       matches.length === 0
         ? `"${PERSONAL_IDENTITY_NAME}" is in the keychain, but its certificate could not be read.`
-        : `More than one certificate is attached to the "${PERSONAL_IDENTITY_NAME}" leaf.`;
+        : `More than one certificate is attached to the "${PERSONAL_IDENTITY_NAME}" name.`;
     return stop(2, [reason, "This command will not create or replace an identity."].join("\n"));
   }
+  // Pair Apple's find-identity SHA-1 (required by codesign) with the PEM's SHA-256.
   const cert = {
     sha1: identity.sha1,
     sha256: String(matches[0].sha256 || "").toLowerCase(),

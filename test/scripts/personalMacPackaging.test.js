@@ -178,7 +178,7 @@ test("the openssl config is a code-signing certificate, not a trusted root", (t)
     assert.match(text.stdout, /Digital Signature/);
     const fingerprints = policy.certificateFingerprints(fs.readFileSync(crt, "utf8"));
     assert.match(fingerprints.sha256, /^[0-9a-f]{64}$/);
-    assert.match(fingerprints.sha1, /^[0-9A-F]{40}$/);
+    assert.equal(fingerprints.sha1, undefined);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
