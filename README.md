@@ -29,8 +29,8 @@ The name comes from **Sammā Vācā** — Right Speech — the teaching that wor
 ## Development
 
 ```bash
-git clone https://github.com/jakebutler/gransper.git
-cd gransper
+git clone https://github.com/jakebutler/Samma.git
+cd Samma
 npm install
 npm run dev
 ```
