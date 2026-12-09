@@ -182,18 +182,34 @@ function main() {
       leafFile,
       env: process.env,
     },
-    {
+    withRepoResolvedOutput({
       writeStdout: (text) => process.stdout.write(text),
       writeStderr: (text) => process.stderr.write(text),
       writeLeaf,
       build,
-      locateApp: (outputDir, arch) => locateApp(resolvePersonalOutputDir(outputDir), arch),
+      locateApp,
       inspectApp,
-      readOutput: (outputDir, arch) => readOutput(resolvePersonalOutputDir(outputDir), arch),
-      applyPlan: (outputDir, plan) => applyPersonalPlan(resolvePersonalOutputDir(outputDir), plan),
-    }
+      readOutput,
+      applyPlan: applyPersonalPlan,
+    })
   );
 }
+
+function withRepoResolvedOutput(deps) {
+  return {
+    ...deps,
+    locateApp: (outputDir, arch) => deps.locateApp(resolvePersonalOutputDir(outputDir), arch),
+    readOutput: (outputDir, arch) => deps.readOutput(resolvePersonalOutputDir(outputDir), arch),
+    applyPlan: (outputDir, plan) => deps.applyPlan(resolvePersonalOutputDir(outputDir), plan),
+  };
+}
+
+module.exports = {
+  personalOutputDir,
+  repoRoot,
+  resolvePersonalOutputDir,
+  withRepoResolvedOutput,
+};
 
 if (require.main === module) {
   try {

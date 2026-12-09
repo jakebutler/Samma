@@ -664,6 +664,58 @@ test("the packager process does not create a signing identity", () => {
   fs.rmSync(path.dirname(fakeApp), { recursive: true, force: true });
 });
 
+test("CLI packaging callbacks resolve output against the repo root from another cwd", () => {
+  const cliModule = require(cli);
+  const expected = path.join(cliModule.repoRoot, policy.PERSONAL_OUTPUT_DIR);
+  assert.equal(cliModule.personalOutputDir, expected);
+  assert.ok(path.isAbsolute(expected));
+
+  const previous = process.cwd();
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "samma-personal-cwd-"));
+  const seen = [];
+  try {
+    process.chdir(tmp);
+    assert.notEqual(path.resolve(policy.PERSONAL_OUTPUT_DIR), expected);
+    assert.equal(cliModule.resolvePersonalOutputDir(policy.PERSONAL_OUTPUT_DIR), expected);
+
+    const deps = cliModule.withRepoResolvedOutput({
+      writeStdout() {},
+      writeStderr() {},
+      writeLeaf() {},
+      build() {
+        return { status: 0 };
+      },
+      locateApp(dir) {
+        seen.push(["locate", dir]);
+        return path.join(dir, "mac-arm64", "Samma.app");
+      },
+      inspectApp() {
+        return signatureFixture();
+      },
+      readOutput(dir, arch) {
+        seen.push(["read", dir]);
+        return {
+          files: labeledFiles(arch),
+          manifestName: policy.personalUpdateInfoFileName(arch),
+          yml: labeledYml(arch),
+        };
+      },
+      applyPlan(dir) {
+        seen.push(["apply", dir]);
+      },
+    });
+    assert.equal(policy.executePersonalPackaging(identity({ confirmLeaf: true }), deps), 0);
+    assert.deepEqual(seen, [
+      ["locate", expected],
+      ["read", expected],
+      ["apply", expected],
+    ]);
+  } finally {
+    process.chdir(previous);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("non-mac hosts stop with the owner commands", () => {
   const decision = policy.decidePersonalPackaging(identity({ platform: "linux" }));
   assert.equal(decision.exitCode, 2);
