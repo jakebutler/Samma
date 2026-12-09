@@ -138,12 +138,13 @@ A personal build embeds `PERSONAL-UNNOTARIZED` and sets the updater channel to
 `personal-unnotarized-<arch>-mac.yml`, not the public `latest-<arch>-mac.yml`
 Developer ID feed.
 
-Upload the labeled ZIP, blockmap, and `personal-unnotarized-<arch>-mac.yml` as
-*additional* assets on the same published Desktop `vX.Y.Z` release the public
-updater already selects. Keep `latest-arm64-mac.yml` and `latest-x64-mac.yml`
-as the Developer ID feeds on that release. Do not rename personal files to
-`latest-*-mac.yml`. Until those personal assets are hosted, install later
-personal builds by replacing the app from the DMG.
+Upload the labeled DMG, ZIP, both blockmaps, and
+`personal-unnotarized-<arch>-mac.yml` as *additional* assets on the same
+published Desktop `vX.Y.Z` release the public updater already selects. Keep
+`latest-arm64-mac.yml` and `latest-x64-mac.yml` as the Developer ID feeds on
+that release. Do not rename personal files to `latest-*-mac.yml`. Until those
+personal assets are hosted, install later personal builds by replacing the app
+from the DMG.
 
 ## Public stable publish
 
