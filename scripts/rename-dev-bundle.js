@@ -57,7 +57,8 @@ if (appPath === ELECTRON_APP) {
 //    binary Info.plist without a plist dependency.
 const plistPath = path.join(SAMMA_APP, "Contents", "Info.plist");
 for (const [key, value] of [
-  ["CFBundleName", "Sammā"],
+  // Keep CFBundleName ASCII: Electron resolves "Samma Helper*.app" from it.
+  ["CFBundleName", "Samma"],
   ["CFBundleDisplayName", "Sammā"],
   ["CFBundleIdentifier", BUNDLE_ID],
 ]) {
