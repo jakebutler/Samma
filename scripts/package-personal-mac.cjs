@@ -23,6 +23,7 @@ const {
   personalUpdateInfoFileName,
   splitCertificates,
   certificateFingerprints,
+  parseOpensslSha1Fingerprint,
 } = require("./lib/personalMacPackaging");
 
 const repoRoot = path.resolve(__dirname, "..");
@@ -71,13 +72,26 @@ function readKeychain() {
   if (!dumped.error && dumped.status === 0) {
     for (const pem of splitCertificates(dumped.stdout)) {
       try {
-        certificates.push(certificateFingerprints(pem));
+        const fingerprints = certificateFingerprints(pem);
+        const sha1 = opensslSha1Fingerprint(pem);
+        if (!sha1) continue;
+        certificates.push({ ...fingerprints, sha1 });
       } catch {
         // An unreadable PEM is reported by the packaging decision.
       }
     }
   }
   return { available: true, identities, certificates };
+}
+
+// OpenSSL prints the Apple identity fingerprint; avoid Node createHash("sha1").
+function opensslSha1Fingerprint(pem) {
+  const result = spawnSync("/usr/bin/openssl", ["x509", "-fingerprint", "-sha1", "-noout"], {
+    encoding: "utf8",
+    input: pem,
+  });
+  if (result.error || result.status !== 0) return null;
+  return parseOpensslSha1Fingerprint(`${result.stdout || ""}${result.stderr || ""}`);
 }
 
 function recordedLeaf(file) {

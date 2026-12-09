@@ -334,10 +334,41 @@ test("the leaf must be confirmed once and then reused exactly", () => {
   assert.equal(duplicates.action, "stop");
   assert.match(duplicates.message, /will not delete a keychain identity/);
 
+  const mismatchedLeaf = policy.decidePersonalPackaging(
+    identity({
+      certificates: [{ sha1: "E".repeat(40), sha256: leafSha256 }],
+    })
+  );
+  assert.equal(mismatchedLeaf.action, "stop");
+  assert.match(mismatchedLeaf.message, /certificate could not be read/);
+
+  const otherSha256 = "d".repeat(64);
+  const paired = policy.decidePersonalPackaging(
+    identity({
+      confirmLeaf: true,
+      certificates: [
+        { sha1: "E".repeat(40), sha256: otherSha256 },
+        { sha1: leafSha1, sha256: leafSha256 },
+      ],
+    })
+  );
+  assert.equal(paired.action, "sign");
+  assert.equal(paired.leafSha1, leafSha1);
+  assert.equal(paired.leafSha256, leafSha256);
+
   const invalid = policy.decidePersonalPackaging(identity({ recordedLeafStatus: "invalid" }));
   assert.equal(invalid.exitCode, 1);
   assert.match(invalid.message, /Refusing to replace it/);
   assert.doesNotMatch(invalid.message, /security import/);
+});
+
+test("openssl SHA-1 fingerprint parsing matches find-identity hashes", () => {
+  assert.equal(
+    policy.parseOpensslSha1Fingerprint(`SHA1 Fingerprint=${leafSha1.match(/.{2}/g).join(":")}\n`),
+    leafSha1
+  );
+  assert.equal(policy.parseOpensslSha1Fingerprint("SHA1 Fingerprint=not-a-hash\n"), null);
+  assert.equal(policy.parseOpensslSha1Fingerprint(""), null);
 });
 
 test("verification reads a bundle and does not record a new leaf", () => {
