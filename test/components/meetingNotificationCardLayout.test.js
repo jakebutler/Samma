@@ -12,20 +12,22 @@ test("footer sits below the title row instead of inside the horizontal flex", ()
     "utf8"
   );
 
+  // Require the title/action row to fully close (compound wrapper + row) before
+  // the footer. Matching only the first </div> after {picker} would accept a
+  // footer still nested inside the flex row.
+  assert.match(
+    source,
+    /className="flex items-center gap-2\.5"[\s\S]*\{picker\}\s*<\/div>\s*<\/div>\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?\{footer \? <div className="mt-1\.5 w-full">\{footer\}<\/div> : null\}/
+  );
+
   const flexRow = source.indexOf('className="flex items-center gap-2.5"');
-  assert.ok(flexRow >= 0, "title/action row present");
-
-  const footer = source.indexOf('{footer ? <div className="mt-1.5 w-full">{footer}</div> : null}');
-  assert.ok(footer >= 0, "footer wrapper present");
-
-  // The flex row must close before the footer wrapper is emitted.
-  const flexRowClose = source.indexOf("</div>", source.indexOf("{picker}"));
-  assert.ok(flexRowClose > flexRow, "title/action row closes");
-  assert.ok(footer > flexRowClose, "footer is after the title/action row closes");
-
-  // Guard the old bug: footer must not appear between the row open and its close.
+  const picker = source.indexOf("{picker}", flexRow);
+  const compoundClose = source.indexOf("</div>", picker);
+  const rowClose = source.indexOf("</div>", compoundClose + "</div>".length);
+  const footer = source.indexOf("{footer ?", rowClose);
+  assert.ok(footer > rowClose, "footer is after the title/action row closes");
   assert.ok(
-    !source.slice(flexRow, flexRowClose).includes("{footer"),
+    !source.slice(flexRow, rowClose).includes("{footer"),
     "footer is not nested inside the title/action flex row"
   );
 });
