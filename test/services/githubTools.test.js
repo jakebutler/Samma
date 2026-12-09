@@ -333,7 +333,7 @@ test("a repository main may not have seen all of is a name to check, not an inst
   assert.equal("installUrl" in unlisted.data, false);
   assert.equal(
     unlisted.displayText,
-    "Couldn't confirm the Samma GitHub App is installed there."
+    "Couldn't confirm the Sammā GitHub App is installed there."
   );
   assert.match(missing.data.guidance, /install the Samma GitHub App/);
   assert.equal(missing.data.installUrl, GITHUB.manageUrl);
