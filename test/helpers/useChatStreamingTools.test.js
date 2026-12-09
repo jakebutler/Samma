@@ -1140,11 +1140,7 @@ test("without a paid plan, the prompt never asks for Plan & Billing", async (t) 
   assert.doesNotMatch(prompt, /paid Samma plan|Plan & Billing/);
   assert.doesNotMatch(
     prompt,
-<<<<<<< HEAD
-    /still write it in full in your reply, then end with one short sentence on what sending it needs, as its line below says, never on connecting it[^\n]*\n- Integrations \(Email, Slack, Linear, GitHub, Salesforce\): needs a paid Sammā plan in Settings → Plan & Billing\./
-=======
     /still write it in full in your reply, then end with one short sentence on what sending it needs/
->>>>>>> a6044833a (Expect unlocked connectors in chat streaming free-plan tests.)
   );
   assert.doesNotMatch(prompt, /- Web search: (needs|turned|not)/);
 });
