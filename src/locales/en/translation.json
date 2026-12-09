@@ -3808,7 +3808,7 @@
     "settings": "Settings",
     "getHelp": "Get help",
     "limitReached": "Weekly Cloud limit reached",
-    "limitReachedDescription": "Upgrade to Pro or use your own API key for unlimited use.",
+    "limitReachedDescription": "Switch to a local model or add your own API keys for unlimited use.",
     "viewPlans": "View Plans",
     "upgradeTitle": "Upgrade to Pro",
     "upgradeDescription": "Unlimited, more accurate, faster transcription.",
