@@ -532,7 +532,7 @@ test("activity preview exposes the complete reviewed title and source provenance
   const preview = await prepare(fixtureState);
   assert.equal(preview.preview.title, args.title);
   assert.equal(preview.preview.fields, undefined);
-  assert.match(preview.preview.body, /Source: Samma — Conversation \(2026-11-01\)/);
+  assert.match(preview.preview.body, /Source: Sammā — Conversation \(2026-11-01\)/);
   assert.equal(preview.payload.body, preview.preview.body);
   await commit(fixtureState, preview);
   assert.equal(writes(fixtureState)[0].body.Description, preview.preview.body);
@@ -948,7 +948,7 @@ test("the provenance line follows the app's language, with its untitled fallback
   const fixtureState = fixture();
   fixtureState.notes.get(1).title = "";
   const preview = await prepare(fixtureState);
-  assert.match(preview.preview.body, /Source: Samma — Untitled Note$/);
+  assert.match(preview.preview.body, /Source: Sammā — Untitled Note$/);
 });
 
 test("a redirected data call flags the login for reconnect", async () => {
@@ -976,7 +976,7 @@ test("the card names the source note, and the provenance date is the note's loca
     .map((part) => String(part).padStart(2, "0"))
     .join("-");
   const preview = await prepare(fixtureState);
-  assert.match(preview.preview.body, new RegExp(`Source: Samma — Conversation \\(${day}\\)$`));
+  assert.match(preview.preview.body, new RegExp(`Source: Sammā — Conversation \\(${day}\\)$`));
   assert.deepEqual(preview.preview.notes, [SOURCE_NOTE]);
   fixtureState.notes.get(1).title = "";
   assert.deepEqual((await prepare(fixtureState)).preview.notes, [

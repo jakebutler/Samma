@@ -135,7 +135,7 @@ test("a signed-out Cloud cleanup notice says the fix is signing in", async (t) =
   const toastProps = await recordCleanupFailureToast(t, {
     dictationWindow: false,
     failure: {
-      message: "AI cleanup uses Samma Cloud, but you're signed out.",
+      message: "AI cleanup uses Sammā Cloud, but you're signed out.",
       messageKey: "hooks.audioRecording.cleanupSignedOut",
       surface: "llm",
       settingsTarget: "llms",
@@ -146,7 +146,7 @@ test("a signed-out Cloud cleanup notice says the fix is signing in", async (t) =
   assert.equal(toastProps.title, "Cleanup failed");
   assert.equal(
     toastProps.description,
-    "AI cleanup uses Samma Cloud, but you're signed out.\nOriginal dictation pasted without AI cleanup."
+    "AI cleanup uses Sammā Cloud, but you're signed out.\nOriginal dictation pasted without AI cleanup."
   );
   assert.deepEqual(
     toastProps.actions.map(({ label }) => label),
