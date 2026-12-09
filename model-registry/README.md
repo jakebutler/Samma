@@ -1,6 +1,6 @@
-# OpenWhispr model registry
+# Samma model registry
 
-The list of models OpenWhispr desktop offers, kept as reviewed data in this folder of the main repository. A merged change here is signed and published, and installed apps pick it up without a new release. Provider integrations and native engines still ship in the app, so some models need app code as well; that code goes in the same pull request (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+The list of models the Samma desktop app offers, kept as reviewed data in this folder of the main repository. A merged change here is signed and published, and installed apps pick it up without a new release. Provider integrations and native engines still ship in the app, so some models need app code as well; that code goes in the same pull request (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 Until November 2026 the registry was its own repository, `OpenWhispr/model-registry`. Its history is part of this repository's, and apps released before the move still read its `published` branch, which every publication from here is mirrored to.
 
