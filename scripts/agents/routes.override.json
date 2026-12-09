@@ -1,0 +1,27 @@
+{
+  "until": "2026-12-10T19:47:00-08:00",
+  "reason": "ChatGPT Codex quota exhausted until about Dec 10 11:47 AM local. Prefer the Cursor/Grok Build subscription. Do not use Codex routes while this override is present.",
+  "activePrimary": "cursor",
+  "preferProviderInstanceId": "cursor",
+  "avoidProviderInstanceIds": ["codex"],
+  "unsafeOnCursor": [
+    "Independent review of Cursor/Grok-authored changes: keep review.primary on claudeAgent (owner Claude Code). Never assign Grok to review Grok-authored work.",
+    "If claudeAgent cannot run, use cursor review fallback (Claude Opus via Cursor), not Grok and not Codex."
+  ],
+  "routePatches": {
+    "codex.review.fallback": {
+      "providerInstanceId": "cursor",
+      "model": "gpt-6.2-astra",
+      "options": {
+        "reasoning": "high"
+      }
+    },
+    "claude.review.primary": {
+      "providerInstanceId": "cursor",
+      "model": "gpt-6.2-astra",
+      "options": {
+        "reasoning": "high"
+      }
+    }
+  }
+}

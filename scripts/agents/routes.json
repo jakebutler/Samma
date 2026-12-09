@@ -130,5 +130,79 @@
         }
       }
     }
+  },
+  "cursor": {
+    "plan": {
+      "primary": {
+        "providerInstanceId": "cursor",
+        "model": "grok-4.7",
+        "options": {
+          "reasoning_effort": "high",
+          "fastMode": false
+        }
+      }
+    },
+    "implement": {
+      "bounded": {
+        "providerInstanceId": "cursor",
+        "model": "grok-4.7",
+        "options": {
+          "reasoning_effort": "high",
+          "fastMode": false
+        }
+      },
+      "complex": {
+        "providerInstanceId": "cursor",
+        "model": "grok-4.7",
+        "options": {
+          "reasoning_effort": "xhigh",
+          "fastMode": false
+        }
+      }
+    },
+    "review": {
+      "primary": {
+        "providerInstanceId": "claudeAgent",
+        "model": "claude-opus-5-5",
+        "options": {
+          "effort": "high"
+        }
+      },
+      "fallback": {
+        "providerInstanceId": "cursor",
+        "model": "claude-opus-5-5",
+        "options": {
+          "effort": "high",
+          "fastMode": false
+        }
+      }
+    },
+    "specialist": {
+      "bounded": {
+        "providerInstanceId": "cursor",
+        "model": "grok-4.7",
+        "options": {
+          "reasoning_effort": "high",
+          "fastMode": false
+        }
+      },
+      "complex": {
+        "providerInstanceId": "cursor",
+        "model": "grok-4.7",
+        "options": {
+          "reasoning_effort": "xhigh",
+          "fastMode": false
+        }
+      },
+      "visual": {
+        "providerInstanceId": "cursor",
+        "model": "grok-4.7",
+        "options": {
+          "reasoning_effort": "xhigh",
+          "fastMode": false
+        }
+      }
+    }
   }
 }
+
