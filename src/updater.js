@@ -1,5 +1,6 @@
 const { autoUpdater } = require("electron-updater");
 const UpdateHttpExecutor = require("./helpers/updateHttpExecutor");
+const { resolveMacUpdateChannel } = require("./helpers/macUpdateChannel");
 
 // electron-updater can only replace an AppImage on Linux; deb, rpm and tar.gz
 // installs are updated by the package manager instead.
@@ -95,7 +96,12 @@ class UpdateManager {
         }
       }
 
-      autoUpdater.channel = nativeArch === "arm64" ? "latest-arm64" : "latest-x64";
+      // Personal builds ship resources/PERSONAL-UNNOTARIZED and request
+      // personal-unnotarized-<arch>-mac.yml. Public builds keep latest-<arch>.
+      autoUpdater.channel = resolveMacUpdateChannel({
+        nativeArch,
+        resourcesPath: process.resourcesPath,
+      });
     }
 
     // channel's setter enables downgrades, and prerelease app versions enable

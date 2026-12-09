@@ -1,0 +1,193 @@
+#!/usr/bin/env node
+"use strict";
+
+const { spawnSync } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const {
+  PERSONAL_IDENTITY_NAME,
+  SHIP_IT_RELATIVE,
+  applyPersonalPlan,
+  assertInspectCodesignArgs,
+  assertReadOnlySecurityArgs,
+  executePersonalPackaging,
+  formatLeafFile,
+  helpText,
+  packedAppCandidates,
+  parseFindIdentity,
+  parseLeafFile,
+  parsePersonalArgs,
+  personalLeafPath,
+  personalUpdateInfoFileName,
+  splitCertificates,
+  certificateFingerprints,
+} = require("./lib/personalMacPackaging");
+
+const repoRoot = path.resolve(__dirname, "..");
+
+function runSecurity(args) {
+  assertReadOnlySecurityArgs(args);
+  return spawnSync("/usr/bin/security", args, { encoding: "utf8" });
+}
+
+function runCodesign(args) {
+  assertInspectCodesignArgs(args);
+  const result = spawnSync("/usr/bin/codesign", args, { encoding: "utf8" });
+  return {
+    status: result.status,
+    text: `${result.stdout || ""}${result.stderr || ""}`,
+  };
+}
+
+function readKeychain() {
+  if (process.platform !== "darwin") {
+    return { available: false, identities: [], certificates: [] };
+  }
+  // Omit -v so a self-signed personal leaf is still listed for codesign.
+  const listed = runSecurity(["find-identity", "-p", "codesigning"]);
+  if (listed.error || listed.status !== 0) {
+    return { available: false, identities: [], certificates: [] };
+  }
+  const identities = parseFindIdentity(listed.stdout);
+  const personal = identities.filter((item) => item.name === PERSONAL_IDENTITY_NAME);
+  if (personal.length === 0) {
+    return { available: true, identities, certificates: [] };
+  }
+  const dumped = runSecurity(["find-certificate", "-a", "-c", PERSONAL_IDENTITY_NAME, "-p"]);
+  const certificates = [];
+  if (!dumped.error && dumped.status === 0) {
+    for (const pem of splitCertificates(dumped.stdout)) {
+      try {
+        certificates.push(certificateFingerprints(pem));
+      } catch {
+        // An unreadable PEM is reported by the packaging decision.
+      }
+    }
+  }
+  return { available: true, identities, certificates };
+}
+
+function recordedLeaf(file) {
+  if (!fs.existsSync(file)) return { status: "absent", sha256: null };
+  const sha256 = parseLeafFile(fs.readFileSync(file, "utf8"));
+  return sha256 ? { status: "ok", sha256 } : { status: "invalid", sha256: null };
+}
+
+function writeLeaf(file, sha256) {
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  fs.writeFileSync(file, formatLeafFile(sha256), { mode: 0o600 });
+  fs.chmodSync(file, 0o600);
+  fs.chmodSync(path.dirname(file), 0o700);
+}
+
+function locateApp(outputDir, arch) {
+  return packedAppCandidates(outputDir, arch).find((candidate) => fs.existsSync(candidate)) || null;
+}
+
+function inspectApp(appPath) {
+  const shipIt = path.join(appPath, SHIP_IT_RELATIVE);
+  if (!fs.existsSync(shipIt)) {
+    return {
+      shipItPresent: false,
+      deepVerifyOk: false,
+      appRequirement: "",
+      shipItRequirement: "",
+      appDisplay: "",
+      entitlements: "",
+    };
+  }
+  const deep = runCodesign(["--verify", "--deep", "--strict", "--verbose=2", appPath]);
+  const appRequirement = runCodesign(["-d", "-r-", appPath]);
+  const shipItRequirement = runCodesign(["-d", "-r-", shipIt]);
+  const appDisplay = runCodesign(["-dvv", appPath]);
+  let entitlements = runCodesign(["-d", "--entitlements", ":-", "--xml", appPath]);
+  if (entitlements.status !== 0) {
+    entitlements = runCodesign(["-d", "--entitlements", ":-", appPath]);
+  }
+  return {
+    shipItPresent: true,
+    deepVerifyOk: deep.status === 0,
+    appRequirement: appRequirement.text,
+    shipItRequirement: shipItRequirement.text,
+    appDisplay: appDisplay.text,
+    entitlements: entitlements.text,
+  };
+}
+
+function readOutput(outputDir, arch) {
+  const names = fs
+    .readdirSync(outputDir)
+    .filter((name) => fs.statSync(path.join(outputDir, name)).isFile());
+  const manifestName = personalUpdateInfoFileName(arch);
+  return {
+    files: names,
+    manifestName,
+    yml: fs.readFileSync(path.join(outputDir, manifestName), "utf8"),
+  };
+}
+
+function build(invocation) {
+  const result = spawnSync(invocation.command, invocation.args, {
+    cwd: repoRoot,
+    env: invocation.env,
+    stdio: "inherit",
+  });
+  if (result.error) {
+    process.stderr.write(`${result.error.message}\n`);
+    return { status: 1 };
+  }
+  return { status: Number.isInteger(result.status) ? result.status : 1 };
+}
+
+function main() {
+  const hostArch = process.arch === "arm64" || process.arch === "x64" ? process.arch : "arm64";
+  const parsed = parsePersonalArgs(process.argv.slice(2), hostArch);
+  if (parsed.error) {
+    process.stderr.write(`${parsed.error}\n`);
+    return 2;
+  }
+  if (parsed.help) {
+    process.stdout.write(helpText());
+    return 0;
+  }
+  const leafFile = personalLeafPath(os.homedir());
+  const recorded = recordedLeaf(leafFile);
+  const keychain = readKeychain();
+  const { version } = require(path.join(repoRoot, "package.json"));
+  return executePersonalPackaging(
+    {
+      platform: process.platform,
+      arch: parsed.arch,
+      keychainAvailable: keychain.available,
+      identities: keychain.identities,
+      certificates: keychain.certificates,
+      recordedLeafStatus: recorded.status,
+      recordedLeafSha256: recorded.sha256,
+      confirmLeaf: parsed.recordLeaf,
+      verifyApp: parsed.verifyApp,
+      version,
+      leafFile,
+      env: process.env,
+    },
+    {
+      writeStdout: (text) => process.stdout.write(text),
+      writeStderr: (text) => process.stderr.write(text),
+      writeLeaf,
+      build,
+      locateApp,
+      inspectApp,
+      readOutput,
+      applyPlan: applyPersonalPlan,
+    }
+  );
+}
+
+if (require.main === module) {
+  try {
+    process.exitCode = main();
+  } catch (error) {
+    process.stderr.write(`${error.stack || error.message}\n`);
+    process.exitCode = 1;
+  }
+}
