@@ -147,12 +147,21 @@ function certificateFingerprints(pem) {
   if (!body || der.length < 32) {
     throw new Error("Certificate PEM is empty");
   }
-  // Durable leaf record and collision checks use SHA-256 only. The SHA-1 that
-  // codesign / electron-builder need comes from `security find-identity`, not
-  // from hashing the PEM here (CodeQL js/weak-cryptographic-algorithm).
+  // Durable leaf record uses SHA-256 only. Do not compute SHA-1 with Node
+  // crypto here (CodeQL js/weak-cryptographic-algorithm). Pairing with
+  // find-identity uses an OpenSSL fingerprint supplied by the CLI.
   return {
     sha256: createHash("sha256").update(der).digest("hex"),
   };
+}
+
+// Parses `openssl x509 -fingerprint -sha1 -noout` output so the CLI can attach
+// Apple's identity SHA-1 without Node createHash("sha1").
+function parseOpensslSha1Fingerprint(text) {
+  const match = String(text || "").match(/Fingerprint\s*=\s*([0-9A-Fa-f:]+)/i);
+  if (!match) return null;
+  const sha1 = match[1].replace(/:/g, "").toUpperCase();
+  return /^[0-9A-F]{40}$/.test(sha1) ? sha1 : null;
 }
 
 function splitCertificates(text) {
@@ -613,6 +622,9 @@ function decidePersonalPackaging(input) {
   const matches = [];
   const seen = new Set();
   for (const item of certificates) {
+    // Require the PEM's OpenSSL SHA-1 fingerprint to match find-identity so a
+    // same-name leftover certificate cannot pair with the wrong leaf.
+    if (String(item.sha1 || "").toUpperCase() !== identity.sha1) continue;
     const sha256 = String(item.sha256 || "").toLowerCase();
     if (!/^[0-9a-f]{64}$/.test(sha256) || seen.has(sha256)) continue;
     seen.add(sha256);
@@ -622,10 +634,10 @@ function decidePersonalPackaging(input) {
     const reason =
       matches.length === 0
         ? `"${PERSONAL_IDENTITY_NAME}" is in the keychain, but its certificate could not be read.`
-        : `More than one certificate is attached to the "${PERSONAL_IDENTITY_NAME}" name.`;
+        : `More than one certificate is attached to the "${PERSONAL_IDENTITY_NAME}" leaf.`;
     return stop(2, [reason, "This command will not create or replace an identity."].join("\n"));
   }
-  // Pair Apple's find-identity SHA-1 (required by codesign) with the PEM's SHA-256.
+  // find-identity SHA-1 selects codesign; PEM SHA-256 is the durable leaf record.
   const cert = {
     sha1: identity.sha1,
     sha256: String(matches[0].sha256 || "").toLowerCase(),
@@ -788,6 +800,7 @@ module.exports = {
   assertReadOnlySecurityArgs,
   assessPersonalSignature,
   certificateFingerprints,
+  parseOpensslSha1Fingerprint,
   decidePersonalPackaging,
   executePersonalPackaging,
   formatLeafFile,
