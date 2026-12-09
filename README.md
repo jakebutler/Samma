@@ -46,8 +46,8 @@ Local mode keeps audio on your Mac. Optional cloud paths use credentials you con
 flowchart LR
   HK[Hotkey] --> REC[Record audio]
   REC --> ROUTE{Route}
-  ROUTE -->|Default| LOCAL[Local STT<br/>whisper.cpp · Parakeet · Cohere]
-  ROUTE -->|Optional BYOK| CLOUD[Your cloud API keys]
+  ROUTE -->|Local mode| LOCAL[Local STT<br/>whisper.cpp · Parakeet · Cohere]
+  ROUTE -->|Default / optional BYOK| CLOUD[Samma Cloud or your API keys]
   LOCAL --> OUT[Cleanup & paste]
   CLOUD --> OUT
   OUT --> APP[Active application]
