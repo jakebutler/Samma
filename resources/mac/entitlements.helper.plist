@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!--
+      Sidecar helpers under Contents/Resources/bin are signed with hardened
+      runtime. Without this, dyld refuses @rpath loads of sibling dylibs when
+      the signing identity has no Team ID (personal/ad-hoc builds), reporting
+      "Library not loaded: @rpath/libonnxruntime.dylib" / "different Team IDs".
+      The main app already carries the same entitlement for Electron Framework.
+    -->
+    <key>com.apple.security.cs.disable-library-validation</key>
+    <true/>
+</dict>
+</plist>
