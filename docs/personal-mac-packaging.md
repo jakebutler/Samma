@@ -139,7 +139,7 @@ A personal build embeds `PERSONAL-UNNOTARIZED` and sets the updater channel to
 Developer ID feed.
 
 Upload the labeled DMG, ZIP, both blockmaps, and
-`personal-unnotarized-<arch>-mac.yml` as *additional* assets on the same
+`personal-unnotarized-<arch>-mac.yml` as _additional_ assets on the same
 published Desktop `vX.Y.Z` release the public updater already selects. Keep
 `latest-arm64-mac.yml` and `latest-x64-mac.yml` as the Developer ID feeds on
 that release. Do not rename personal files to `latest-*-mac.yml`. Until those
@@ -151,10 +151,12 @@ from the DMG.
 Do not upload these files as `latest-arm64-mac.yml` or `latest-x64-mac.yml`.
 
 A public stable release still comes from the Developer ID workflow. Both architecture feeds
-have to be present before that release is published. The public staging guard
-refuses a publish set that is personal-only or that mixes personal files into
-the Developer ID feed list; personal assets may sit beside those feeds on the
-same GitHub release, and they do not replace them.
+have to be present before that release is published. Personal packaging refuses a
+set that contains personal feed or artifact names, and
+`scripts/stage-macos-update.cjs` only accepts the exact Developer ID
+`Samma-<version>-<arch>` names, so personal files cannot become the public feed.
+Personal assets may sit beside those feeds on the same GitHub release; they do
+not replace them.
 
 ## What stays unchanged
 
