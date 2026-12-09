@@ -161,7 +161,9 @@ export function resolveUnavailableCapabilities(
     // Before the plan: paying wouldn't help while the organization keeps them off.
     unavailableConnector(CONNECTORS_NAME, "policyOff");
   } else if (!connectors.hasPlan) {
-    unavailableConnector(CONNECTORS_NAME, "planRequired", locations.speechToText);
+    // Personal builds treat plan as entitled; keep the branch for managed
+    // snapshots that still report no plan, worded like a sign-in gap.
+    unavailableConnector(CONNECTORS_NAME, "signedOut", locations.account);
   } else if (!connectors.allowed) {
     unavailableConnector(CONNECTORS_NAME, "policyLoading");
   } else {
@@ -196,7 +198,7 @@ function describeOne({ name, reason, where }: UnavailableCapability): string {
     case "policyLoading":
       return `${name}: not available right now; the user can try again in a moment.`;
     case "planRequired":
-      return `${name}: needs a paid Sammā plan${at}.`;
+      return `${name}: needs the user to sign in to Sammā${at}.`;
     case "notConnected":
       return `${name}: not connected; the user can connect it${at}.`;
     case "needsReconnect":
@@ -249,8 +251,8 @@ export function describeUnavailable(unavailable: ReadonlyArray<UnavailableCapabi
           ? 'on how they can have you send it for them (for example: "Connect Slack and I can ' +
             'post this for you.")'
           : "on what sending it needs, as its line below says, never on connecting it, which " +
-            "they can't do yet (on a free plan, for example: \"Sending Slack messages needs a " +
-            "paid Sammā plan, so I've written it here for you to copy.\")") +
+            "they can't do yet (for example: \"Sign in to Sammā and I can send this for you, " +
+            "or copy it from here.\")") +
         "; leave that sentence out when only their admin can turn it on. For anything else, " +
         "briefly tell them how to enable it:\n" +
         describeList(delivering)

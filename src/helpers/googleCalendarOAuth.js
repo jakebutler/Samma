@@ -20,6 +20,13 @@ class GoogleCalendarOAuth {
   }
 
   startOAuthFlow({ signal } = {}) {
+    if (!this.getClientId() || !this.getClientSecret()) {
+      // Fail fast instead of opening Google on an empty/invalid client_id
+      // (Error 401: invalid_client / "The OAuth client was not found.").
+      throw new Error(
+        "GOOGLE_CALENDAR_CLIENT_ID and GOOGLE_CALENDAR_CLIENT_SECRET are not configured"
+      );
+    }
     return runOAuthLoopbackFlow({
       signal,
       errorParam: "gcal_error",

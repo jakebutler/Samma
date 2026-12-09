@@ -14,7 +14,7 @@ import { ConnectorsSection } from "./ConnectorsSection";
 import { BetaBadge } from "./connectors/BetaBadge";
 import { CONNECTOR_ROWS } from "./connectors/connectorRows";
 import { IntegrationsNav } from "./integrations/IntegrationsNav";
-import { IntegrationsPane, UpsellBar } from "./integrations/IntegrationsPane";
+import { IntegrationsPane } from "./integrations/IntegrationsPane";
 import { CalendarsPane } from "./integrations/CalendarsPane";
 import { SkillsPane } from "./integrations/SkillsPane";
 import { McpPane } from "./integrations/McpPane";
@@ -44,8 +44,8 @@ interface IntegrationsViewProps {
 }
 
 export default function IntegrationsView({
-  isPaid,
-  onUpgrade,
+  isPaid: _isPaid,
+  onUpgrade: _onUpgrade,
   section,
   onSectionChange,
   onStartSkillChat,
@@ -108,9 +108,13 @@ export default function IntegrationsView({
     INTEGRATIONS_SECTIONS.map((id) => [
       id,
       sectionMeta(id, {
-        isPaid,
+        isPaid: true,
         apiAccessRestricted: apiRestriction !== null,
-        connectors: { ...connectorAccess, ready: readyConnectors },
+        connectors: {
+          isPaid: connectorAccess.isPaid,
+          blockedByOrg: connectorAccess.blockedByOrg,
+          ready: readyConnectors,
+        },
         connectedCalendars,
       }),
     ])
@@ -124,7 +128,7 @@ export default function IntegrationsView({
         titleBadge={<BetaBadge />}
         description={t("integrations.connectors.description")}
       >
-        <ConnectorsSection onUpgrade={onUpgrade} />
+        <ConnectorsSection />
       </IntegrationsPane>
     ),
     skills: (
@@ -143,7 +147,6 @@ export default function IntegrationsView({
         description={t("integrations.api.description")}
         docsUrl={API_DOCS_URL}
         actions={
-          isPaid &&
           !apiRestriction && (
             <Button
               variant="outline"
@@ -161,40 +164,32 @@ export default function IntegrationsView({
         {/* Existing keys stay listed while access is off, so a leaked one can still be revoked.
             A policy that refuses actions blocks the list too: hidden, but kept mounted so a
             remount doesn't replay a settled create request. */}
-        {isPaid ? (
-          <>
-            <ApiKeysSection
-              createRequest={createKeyRequest}
-              onCanCreateChange={setCanCreateKey}
-              allowCreate={!apiRestriction}
-              listBlocked={apiRestriction !== null && !policyActionsAllowed}
-            />
-            {!apiRestriction && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 ps-1 text-xs text-muted-foreground">
-                <span>{t("integrations.api.useWith")}</span>
-                {(
-                  [
-                    ["mcp", McpIcon],
-                    ["cli", CliIcon],
-                  ] as const
-                ).map(([id, Icon]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => openSection(id)}
-                    className="inline-flex items-center gap-1 rounded-sm text-primary/80 hover:text-primary outline-none focus-visible:ring-1 focus-visible:ring-primary/30 transition-colors"
-                  >
-                    <Icon size={13} />
-                    {titleOf(id)}
-                  </button>
-                ))}
-              </div>
-            )}
-          </>
-        ) : (
-          !apiRestriction && (
-            <UpsellBar message={t("integrations.api.proRequired")} onUpgrade={onUpgrade} />
-          )
+        <ApiKeysSection
+          createRequest={createKeyRequest}
+          onCanCreateChange={setCanCreateKey}
+          allowCreate={!apiRestriction}
+          listBlocked={apiRestriction !== null && !policyActionsAllowed}
+        />
+        {!apiRestriction && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 ps-1 text-xs text-muted-foreground">
+            <span>{t("integrations.api.useWith")}</span>
+            {(
+              [
+                ["mcp", McpIcon],
+                ["cli", CliIcon],
+              ] as const
+            ).map(([id, Icon]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => openSection(id)}
+                className="inline-flex items-center gap-1 rounded-sm text-primary/80 hover:text-primary outline-none focus-visible:ring-1 focus-visible:ring-primary/30 transition-colors"
+              >
+                <Icon size={13} />
+                {titleOf(id)}
+              </button>
+            ))}
+          </div>
         )}
       </IntegrationsPane>
     ),
@@ -205,22 +200,13 @@ export default function IntegrationsView({
     ) : (
       <McpPane
         title={titleOf("mcp")}
-        isPaid={isPaid}
-        onUpgrade={onUpgrade}
         onCreateKey={() => {
           setCreateKeyRequest((request) => request + 1);
           openSection("api");
         }}
       />
     ),
-    cli: (
-      <CliPane
-        title={titleOf("cli")}
-        isPaid={isPaid}
-        onUpgrade={onUpgrade}
-        apiRestriction={apiRestriction}
-      />
-    ),
+    cli: <CliPane title={titleOf("cli")} apiRestriction={apiRestriction} />,
   };
 
   return (

@@ -26,8 +26,7 @@ export const INTEGRATIONS_SECTION_ICONS: Record<
   cli: Terminal,
 };
 
-export type SectionMeta =
-  { kind: "count"; value: number } | { kind: "badge"; badge: "pro" | "free" };
+export type SectionMeta = { kind: "count"; value: number };
 
 export interface SectionMetaInput {
   isPaid: boolean;
@@ -38,27 +37,23 @@ export interface SectionMetaInput {
   connectedCalendars: number;
 }
 
-/** The status shown beside a section in the nav: what's connected, or which plan it needs. */
+/** Connection counts beside a section. Personal builds never show plan badges. */
 export function sectionMeta(
   section: IntegrationsSection,
-  { isPaid, apiAccessRestricted, connectors, connectedCalendars }: SectionMetaInput
+  { connectors, connectedCalendars }: SectionMetaInput
 ): SectionMeta | null {
   switch (section) {
     case "connectors":
-      // Turned off by the organization: no plan would change that, and no login can act.
+      // Turned off by the organization: no login can act.
       if (connectors.blockedByOrg) return null;
-      if (!connectors.isPaid) return { kind: "badge", badge: "pro" };
       return connectors.ready > 0 ? { kind: "count", value: connectors.ready } : null;
     case "calendars":
       return connectedCalendars > 0 ? { kind: "count", value: connectedCalendars } : null;
     case "skills":
-      return null;
     case "api":
     case "mcp":
-      return isPaid || apiAccessRestricted ? null : { kind: "badge", badge: "pro" };
     case "cli":
-      // Local mode is free; saying so is the point of surfacing it to free plans.
-      return isPaid ? null : { kind: "badge", badge: "free" };
+      return null;
   }
 }
 

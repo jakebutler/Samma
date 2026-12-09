@@ -1,7 +1,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const load = () => import("../../src/config/agentCapabilities.ts");
+const load = async () => {
+  const mod = await import("../../src/config/agentCapabilities.ts");
+  // tsx may surface the ESM namespace under `default` when a dependency
+  // (productHelpFallback's JSON import) forces CJS interop.
+  return mod.resolveUnavailableCapabilities ? mod : mod.default;
+};
 
 const LOCATIONS = {
   account: "Settings → Profile",
@@ -98,7 +103,7 @@ test("connectors name the org, then the plan, then a loading policy, as one line
   assert.deepEqual(reasonFor({ hasPlan: false, allowed: false, blockedByOrg: true }), [
     "policyOff",
   ]);
-  assert.deepEqual(reasonFor({ hasPlan: false }), ["planRequired"]);
+  assert.deepEqual(reasonFor({ hasPlan: false }), ["signedOut"]);
   assert.deepEqual(reasonFor({ allowed: false, blockedByOrg: true }), ["policyOff"]);
   assert.deepEqual(reasonFor({ allowed: false }), ["policyLoading"]);
 });
@@ -223,10 +228,11 @@ test("the closing line offers connecting only when the user can connect", async 
   ]);
   assert.match(notConnected, /"Connect Slack and I can post this for you\."/);
 
-  const needsPlan = describeUnavailable([
-    { name: "Integrations", reason: "planRequired", where: LOCATIONS.speechToText, delivers: true },
+  const needsSignIn = describeUnavailable([
+    { name: "Integrations", reason: "planRequired", where: LOCATIONS.account, delivers: true },
   ]);
-  assert.doesNotMatch(needsPlan, /Connect Slack and I can post this/);
+  assert.doesNotMatch(needsSignIn, /Connect Slack and I can post this/);
+  assert.match(needsSignIn, /Sign in to Sammā/);
 });
 
 test("an expired paid connector keeps the reconnect closing line", async () => {
@@ -278,8 +284,8 @@ test("a loading connector policy asks a paid user to retry instead of connecting
     text,
     /^- Integrations .*: not available right now; the user can try again in a moment\.$/m
   );
-  assert.match(text, /on a free plan, for example:/);
-  assert.doesNotMatch(text, /Connect Slack and I can post this/);
+  assert.match(text, /Sign in to Sammā and I can send this for you/);
+  assert.doesNotMatch(text, /Connect Slack and I can post this|paid Sammā plan|free plan/);
 });
 
 test("an organization-blocked connector omits the closing pitch on either plan", async () => {

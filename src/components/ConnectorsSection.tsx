@@ -1,11 +1,10 @@
 import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import { Lock, Mail } from "./icons";
+import { Mail } from "./icons";
 import { SettingsPanel, SettingsPanelRow } from "./ui/SettingsSection";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { ConnectorLoginRow } from "./connectors/ConnectorLoginRow";
 import { CONNECTOR_ROWS } from "./connectors/connectorRows";
-import { UpsellBar } from "./integrations/IntegrationsPane";
 import { useSettingsStore } from "../stores/settingsStore";
 import { useConnectorStatusStore } from "../stores/connectorStatusStore";
 import { useConnectorAccess } from "../hooks/useConnectorAccess";
@@ -17,19 +16,19 @@ import {
 } from "../utils/emailDraftTarget";
 
 interface ConnectorsSectionProps {
-  onUpgrade: () => void;
+  onUpgrade?: () => void;
 }
 
-export function ConnectorsSection({ onUpgrade }: ConnectorsSectionProps): ReactElement {
+export function ConnectorsSection(_props: ConnectorsSectionProps): ReactElement {
   const { t } = useTranslation();
-  const { isPaid, blockedByOrg, connectorsAllowed } = useConnectorAccess();
+  const { isSignedIn, blockedByOrg, connectorsAllowed } = useConnectorAccess();
   const emailDraftTarget = useSettingsStore((state) => state.emailDraftTarget);
   const setEmailDraftTarget = useSettingsStore((state) => state.setEmailDraftTarget);
   const gcalConnected = useSettingsStore((state) => state.gcalConnected);
   const mcalAccounts = useSettingsStore((state) => state.mcalAccounts);
   const gmail = useConnectorStatusStore((state) => state.statuses.gmail);
   const gmailStatus = gmailSendStatus(gmail);
-  const showActions = isPaid && connectorsAllowed;
+  const showActions = isSignedIn && !blockedByOrg && connectorsAllowed;
 
   // Sending from chat needs a working Gmail login; a build without a Google
   // client never offers it.
@@ -56,22 +55,19 @@ export function ConnectorsSection({ onUpgrade }: ConnectorsSectionProps): ReactE
     return t(`connectors.email.targets.${option}`);
   };
 
-  // A free plan sees what drafting does, dimmed; the one upsell sits above the list.
-  const locked = !isPaid && !blockedByOrg;
   const description = blockedByOrg
     ? t("connectors.policyOff")
-    : isPaid && !connectorsAllowed
+    : isSignedIn && !connectorsAllowed
       ? t("connectors.email.unavailable")
-      : isPaid && currentTarget === "gmailSend"
+      : isSignedIn && currentTarget === "gmailSend"
         ? t("connectors.email.descriptionSend")
         : t("connectors.email.description");
 
   return (
     <div className="space-y-3">
-      {locked && <UpsellBar message={t("connectors.upsell")} onUpgrade={onUpgrade} />}
       <SettingsPanel>
         <SettingsPanelRow>
-          <div className={`flex flex-wrap items-center gap-3 ${locked ? "opacity-60" : ""}`}>
+          <div className="flex flex-wrap items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-primary/5 dark:bg-primary/10 flex items-center justify-center shrink-0">
               <Mail className="h-4 w-4 text-primary/80" strokeWidth={2} aria-hidden="true" />
             </div>
@@ -114,18 +110,15 @@ export function ConnectorsSection({ onUpgrade }: ConnectorsSectionProps): ReactE
                 </SelectContent>
               </Select>
             )}
-            {locked && (
-              <Lock
-                size={14}
-                role="img"
-                aria-label={t("connectors.locked")}
-                className="shrink-0 text-muted-foreground"
-              />
-            )}
           </div>
         </SettingsPanelRow>
         {CONNECTOR_ROWS.map((row) => (
-          <ConnectorLoginRow key={row.id} row={row} isPaid={isPaid} blockedByOrg={blockedByOrg} />
+          <ConnectorLoginRow
+            key={row.id}
+            row={row}
+            isPaid={isSignedIn}
+            blockedByOrg={blockedByOrg}
+          />
         ))}
       </SettingsPanel>
     </div>
