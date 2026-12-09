@@ -39,6 +39,7 @@ function clearOfBottomOverlay(
 
 interface RichTextEditorProps {
   value: string;
+  tutorialNoteId?: number;
   onChange?: (value: string) => void;
   placeholder?: string;
   className?: string;
@@ -63,6 +64,7 @@ function resetUndoHistory(editor: Editor): void {
 
 export function RichTextEditor({
   value,
+  tutorialNoteId,
   onChange,
   placeholder,
   className,
@@ -93,7 +95,13 @@ export function RichTextEditor({
   const editor = useEditor({
     extensions: [
       ...(withMentions ? [createMentionExtension(() => mentionPeopleRef.current ?? [])] : []),
-      ...createRichTextExtensions(placeholder || "", (): void => setShowKeyboardHint(true)),
+      ...createRichTextExtensions(
+        placeholder || "",
+        (): void => setShowKeyboardHint(true),
+        tutorialNoteId
+          ? { noteId: tutorialNoteId, unavailable: t("notes.tutorialFiles.imageUnavailable") }
+          : undefined
+      ),
     ],
     content: value,
     editable: !disabled,

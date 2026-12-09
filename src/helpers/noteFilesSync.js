@@ -38,7 +38,12 @@ function groupByNote(entries) {
 // every file the mirror writes, so one pass (reconcile) fixes any rename, move,
 // relocation between private spaces, or change made while the mirror was off: it
 // writes each note whose recorded files aren't where they belong.
-function createNoteFilesSync({ getDatabase, getSpeakerMappings, mirror = defaultMirror }) {
+function createNoteFilesSync({
+  getDatabase,
+  getSpeakerMappings,
+  getTutorialAssets,
+  mirror = defaultMirror,
+}) {
   let enabled = false;
   let pendingInitialization = null;
   // Bumped whenever the mirror stops or moves, so a reconcile still running gives up.
@@ -154,7 +159,8 @@ function createNoteFilesSync({ getDatabase, getSpeakerMappings, mirror = default
           const note = summaries.get(entry.ownerId);
           if (!note) return false;
           const expectedDir = mirror.relPathFor(null, placements.forNote(note), "dir");
-          const previousDir = entry.relPath.slice(0, entry.relPath.lastIndexOf("/"));
+          const parent = path.posix.dirname(entry.relPath);
+          const previousDir = entry.kind === "tutorial_asset" ? path.posix.dirname(parent) : parent;
           return expectedDir === newPath + previousDir.slice(actualOldPath.length);
         })
       )
@@ -284,14 +290,34 @@ function createNoteFilesSync({ getDatabase, getSpeakerMappings, mirror = default
     }
   };
 
-  const writeOne = (note, placements) => {
+  const writeOne = (note, placements, tutorialAssets) => {
     const location = placements.forNote(note);
-    mirror.writeNote(note, location);
+    if (note.note_type === "tutorial" && getTutorialAssets) {
+      const assets = tutorialAssets ?? getTutorialAssets(note);
+      if (!Array.isArray(assets)) throw new Error("Missing tutorial asset inventory");
+      if (assets.length || mirror.hasTutorialAssets(note.id)) {
+        mirror.writeTutorialFiles(note, location, assets);
+      } else {
+        mirror.writeNote(note, location);
+      }
+    } else {
+      mirror.writeNote(note, location);
+    }
     if (mirror.transcriptSegments(note).length > 0) {
       mirror.writeTranscript(note, location, getSpeakerMappings(note.id));
     } else {
       mirror.removeTranscripts(note, getSpeakerMappings(note.id));
     }
+  };
+
+  // A deferred save or account-repair snapshot may outlive another edit,
+  // deletion or scope change. A resolver needs the same row we actually write.
+  const writeCurrent = (note) => {
+    if (note.note_type === "tutorial" && getTutorialAssets) {
+      [note] = database().getNotesForMirror([note.id]);
+      if (!note || note.deleted_at) return;
+    }
+    writeOne(note, preparePlacements());
   };
 
   // From a note's summary row (no content), so checking every note stays cheap.
@@ -311,9 +337,11 @@ function createNoteFilesSync({ getDatabase, getSpeakerMappings, mirror = default
 
   const whenEnabled = (work) => {
     if (!enabled) return;
+    const startedGeneration = generation;
     const run = () => {
       if (!pendingWrites.delete(run)) return;
-      if (enabled && !pendingInitialization) guarded("Note file update failed", work);
+      if (enabled && !pendingInitialization && generation === startedGeneration)
+        guarded("Note file update failed", work);
     };
     pendingWrites.add(run);
     setImmediate(run);
@@ -328,7 +356,7 @@ function createNoteFilesSync({ getDatabase, getSpeakerMappings, mirror = default
   };
 
   const writeQueuedNotes = (limit = queuedNoteIds.size) => {
-    if (!enabled || queuedNoteIds.size === 0) return;
+    if (!enabled || pendingInitialization || queuedNoteIds.size === 0) return;
     const noteIds = [];
     for (const noteId of queuedNoteIds) {
       noteIds.push(noteId);
@@ -338,8 +366,10 @@ function createNoteFilesSync({ getDatabase, getSpeakerMappings, mirror = default
     guarded("Failed to write pulled note files", () => {
       const placements = preparePlacements();
       for (const note of database().getNotesForMirror(noteIds)) {
-        if (note.deleted_at) mirror.deleteNote(note.id, note, getSpeakerMappings(note.id));
-        else writeOne(note, placements);
+        guarded("Note file update failed", () => {
+          if (note.deleted_at) mirror.deleteNote(note.id, note, getSpeakerMappings(note.id));
+          else writeOne(note, placements);
+        });
       }
     });
   };
@@ -347,10 +377,16 @@ function createNoteFilesSync({ getDatabase, getSpeakerMappings, mirror = default
   const flushQueuedNotes = () => {
     clearTimeout(noteBatchTimer);
     noteBatchTimer = null;
-    if (noteBatchPromise || !enabled || queuedNoteIds.size === 0) return noteBatchPromise;
+    if (noteBatchPromise || !enabled || pendingInitialization || queuedNoteIds.size === 0)
+      return noteBatchPromise;
     const startedGeneration = generation;
     noteBatchPromise = (async () => {
-      while (enabled && startedGeneration === generation && queuedNoteIds.size > 0) {
+      while (
+        enabled &&
+        !pendingInitialization &&
+        startedGeneration === generation &&
+        queuedNoteIds.size > 0
+      ) {
         writeQueuedNotes(NOTES_PER_TURN);
         await yieldToEventLoop();
       }
@@ -378,12 +414,24 @@ function createNoteFilesSync({ getDatabase, getSpeakerMappings, mirror = default
     const filesByNote = groupByNote(recorded.filter((entry) => entry.kind !== "dir"));
     const legacy = mirror.legacyNoteIds(db.getLegacyMirrorFolderNames());
     const summaries = db.getMirrorNoteSummaries();
-    const liveIds = new Set(summaries.map((note) => note.id));
+    const summariesById = new Map(summaries.map((note) => [note.id, note]));
 
+    // Summary rows omit bodies. Inspect just tutorial rows to detect a missing
+    // first asset (including a crash before its ledger record was committed).
+    const tutorialIds = new Set(
+      getTutorialAssets
+        ? db
+            .getNotes("tutorial", -1)
+            .filter((note) => note.note_type === "tutorial")
+            .map((note) => note.id)
+        : []
+    );
     const misplacedIds = summaries
       .filter(
         (note) =>
-          legacy.has(note.id) || !isInPlace(note, placements, filesByNote.get(note.id) ?? [])
+          tutorialIds.has(note.id) ||
+          legacy.has(note.id) ||
+          !isInPlace(note, placements, filesByNote.get(note.id) ?? [])
       )
       .map((note) => note.id);
     for (let start = 0; start < misplacedIds.length; start += NOTES_PER_TURN) {
@@ -391,15 +439,34 @@ function createNoteFilesSync({ getDatabase, getSpeakerMappings, mirror = default
       // Read just before writing: a note edited since the summaries were read
       // is written as it is now.
       for (const note of db.getNotesForMirror(misplacedIds.slice(start, start + NOTES_PER_TURN))) {
-        if (!note.deleted_at) writeOne(note, placements);
+        if (note.deleted_at) continue;
+        guarded("Note file update failed", () => {
+          if (note.note_type !== "tutorial" || !getTutorialAssets)
+            return writeOne(note, placements);
+          const assets = getTutorialAssets(note);
+          const entries = filesByNote.get(note.id) ?? [];
+          const summary = { ...summariesById.get(note.id), ...note };
+          if (
+            !legacy.has(note.id) &&
+            isInPlace(
+              summary,
+              placements,
+              entries.filter((entry) => entry.kind !== "tutorial_asset")
+            ) &&
+            mirror.tutorialAssetsInPlace(note, placements.forNote(note), assets, entries)
+          )
+            return;
+          writeOne(note, placements, assets);
+        });
       }
       await yieldToEventLoop();
+      if (!stillCurrent()) return;
       placements = preparePlacements();
     }
     if (!stillCurrent()) return;
 
     const otherIds = [...new Set([...filesByNote.keys(), ...legacy])].filter(
-      (noteId) => !liveIds.has(noteId)
+      (noteId) => !summariesById.has(noteId)
     );
     const rows = db.getNotesForMirror(otherIds);
     for (const note of rows) {
@@ -483,10 +550,11 @@ function createNoteFilesSync({ getDatabase, getSpeakerMappings, mirror = default
   };
 
   const rebuild = async () => {
+    if (!enabled) return;
     if (pendingInitialization) initialize();
     const placements = preparePlacements();
     const notes = database().getNotes(null, ALL_NOTES_LIMIT);
-    for (const note of notes) writeOne(note, placements);
+    for (const note of notes) guarded("Note file update failed", () => writeOne(note, placements));
     debugLogger.info("Markdown mirror rebuild complete", { count: notes.length }, "note-files");
     await reconcile();
   };
@@ -496,6 +564,50 @@ function createNoteFilesSync({ getDatabase, getSpeakerMappings, mirror = default
     // Edits made during the outage may already have files at the expected paths.
     await rebuild();
     return true;
+  };
+
+  // Both callbacks are synchronous main-process checks. Disabled returns null.
+  // Enabled returns the verified Markdown path or rejects, even when an
+  // ordinary background save would have logged the error and continued.
+  const publishTutorialChecked = async (noteId, assertCurrent, waitForOwner) => {
+    // Let a setting/scope change in this turn settle before choosing a base.
+    await waitForOwner?.();
+    assertCurrent();
+    if (!enabled) return null;
+    const recovering = pendingInitialization;
+    if (recovering) {
+      useDatabaseLedger();
+      mirror.init(recovering.basePath);
+    }
+    const startedGeneration = generation;
+    const base = mirror.getBasePath();
+    const checkDestination = () => {
+      assertCurrent();
+      if (
+        !enabled ||
+        pendingInitialization !== recovering ||
+        generation !== startedGeneration ||
+        base !== mirror.getBasePath()
+      )
+        throw new Error("Tutorial mirror destination changed");
+    };
+    const [note] = database().getNotesForMirror([noteId]);
+    if (!note || note.deleted_at)
+      throw Object.assign(new Error("note_deleted"), { code: "note_deleted" });
+    if (note.note_type !== "tutorial" || !getTutorialAssets)
+      throw new Error("Missing tutorial mirror source");
+    const assets = getTutorialAssets(note);
+    checkDestination();
+    const location = preparePlacements().forNote(note);
+    const file = mirror.writeTutorialFiles(note, location, assets, checkDestination);
+    checkDestination();
+    if (recovering) {
+      // Leave the request pending until checked publication succeeds. A full
+      // rebuild can now catch up other notes edited during the outage.
+      await retryInitialization();
+      return publishTutorialChecked(noteId, assertCurrent, waitForOwner);
+    }
+    return file;
   };
 
   return {
@@ -516,6 +628,7 @@ function createNoteFilesSync({ getDatabase, getSpeakerMappings, mirror = default
     },
 
     retryInitialization,
+    publishTutorialChecked,
 
     disable() {
       enabled = false;
@@ -529,6 +642,7 @@ function createNoteFilesSync({ getDatabase, getSpeakerMappings, mirror = default
     },
 
     async setPath(basePath) {
+      if (!enabled) return;
       configurePath(basePath);
       await rebuild();
     },
@@ -538,7 +652,7 @@ function createNoteFilesSync({ getDatabase, getSpeakerMappings, mirror = default
     },
 
     writeNote(note) {
-      whenEnabled(() => writeOne(note, preparePlacements()));
+      whenEnabled(() => writeCurrent(note));
     },
 
     // The row, while there is one, lets old-layout files be checked against it.
@@ -548,7 +662,13 @@ function createNoteFilesSync({ getDatabase, getSpeakerMappings, mirror = default
       if (!enabled) return;
       const [note] = deletedRow ? [deletedRow] : database().getNotesForMirror([noteId]);
       const mappings = speakerMappings ?? getSpeakerMappings(noteId);
-      whenEnabled(() => mirror.deleteNote(noteId, note ?? null, mappings));
+      whenEnabled(() => {
+        if (note?.note_type === "tutorial" && getTutorialAssets) {
+          const [restored] = database().getNotesForMirror([noteId]);
+          if (restored && !restored.deleted_at) return writeOne(restored, preparePlacements());
+        }
+        mirror.deleteNote(noteId, note ?? null, mappings);
+      });
     },
 
     // Keep merged rows until a usable destination can check their old files.
@@ -565,7 +685,7 @@ function createNoteFilesSync({ getDatabase, getSpeakerMappings, mirror = default
     queueAccountRepairNotes() {
       whenEnabled(() => {
         for (const note of database().takeAccountRepairNotes()) {
-          guarded("Note file update failed", () => writeOne(note, preparePlacements()));
+          guarded("Note file update failed", () => writeCurrent(note));
         }
       });
     },

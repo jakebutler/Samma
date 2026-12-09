@@ -1,31 +1,26 @@
 import { create } from "zustand";
-import {
-  getSettings,
-  selectIsCloudNoteFormattingMode,
-  selectPolicyEffectiveSettings,
-  selectResolvedNoteFormatting,
-} from "./settingsStore";
-import { usePolicyStore } from "./policyStore";
+import { getSettings, selectResolvedNoteFormatting, useSettingsStore } from "./settingsStore";
 import logger from "../utils/logger";
-import type { TutorialSessionRecord } from "../types/electron";
+import { createTutorialPcmClock, tutorialPcmWorkletSource } from "../utils/tutorialPcmWorklet";
 
-// Tutorial sessions (build spec Pillar 2). The renderer's job is narrow: run
-// the pre-session screen-recording gate, capture the narration mic as 16 kHz
-// PCM16 chunks and forward them to main (main owns the WAV, the session
-// clock, the click tap, and generation), and own stop+generate — from the
-// pill and from the tutorial hotkey alike, so the status machine and the
-// generation settings always live in one place.
+import type { TutorialSettings } from "../types/electron";
 
-type TutorialStatus = "idle" | "starting" | "recording" | "stopping" | "generating";
+type TutorialStatus = "idle" | "starting" | "recording" | "stopping" | "saveFailed";
 
 interface TutorialRecordingState {
   status: TutorialStatus;
   sessionId: string | null;
+  savedDraftId: string | null;
+  captureWarningId: string | null;
+  ownsCapture: boolean;
+  abandon: (confirmedSessionId: string) => Promise<void>;
   startedAt: number | null;
   // Why click capture is not available this session ("accessibility",
   // "unavailable") — the spec's say-so fallback, surfaced in the UI.
   clickFallback: string | null;
   captureCount: number;
+  narrationIncomplete: boolean;
+  screenshotsIncomplete: boolean;
   error: string | null;
   start: () => Promise<boolean>;
   capture: (source: "manual") => Promise<void>;
@@ -34,81 +29,182 @@ interface TutorialRecordingState {
   dismissNotices: () => void;
 }
 
-// Same continuous-posting shape as the dictation worklet (pcm-streaming-
-// processor): fixed-size Int16Array chunks posted as they fill. A 16 kHz
-// AudioContext feeds it, so the chunk PCM is 16 kHz mono — exactly what the
-// main-process WAV writer and whisper.cpp expect.
-function getTutorialWorkletBlobUrl(): string {
-  const code = `
-const BUFFER_SIZE = 4800; // 300 ms of 16 kHz
-class TutorialPcmProcessor extends AudioWorkletProcessor {
-  constructor() {
-    super();
-    this._buffer = new Int16Array(BUFFER_SIZE);
-    this._offset = 0;
-  }
-  process(inputs) {
-    const input = inputs[0]?.[0];
-    if (!input) return true;
-    for (let i = 0; i < input.length; i++) {
-      const s = Math.max(-1, Math.min(1, input[i]));
-      this._buffer[this._offset++] = s < 0 ? s * 0x8000 : s * 0x7fff;
-      if (this._offset >= BUFFER_SIZE) {
-        this.port.postMessage(this._buffer.buffer, [this._buffer.buffer]);
-        this._buffer = new Int16Array(BUFFER_SIZE);
-        this._offset = 0;
-      }
-    }
-    return true;
-  }
-}
-registerProcessor("tutorial-pcm-processor", TutorialPcmProcessor);
-`;
-  return URL.createObjectURL(new Blob([code], { type: "application/javascript" }));
+interface MicCapture {
+  sessionId: string;
+  stream: MediaStream;
+  context: AudioContext | null;
+  node: AudioWorkletNode | null;
+  pendingAudio: Set<Promise<void>>;
+  audioFailed: boolean;
+  flushed: boolean;
+  acknowledgeFlush?: () => void;
 }
 
 let workletUrl: string | null = null;
-let micStream: MediaStream | null = null;
-let audioContext: AudioContext | null = null;
+let micCapture: MicCapture | null = null;
 let cleanupListenersBound = false;
+let stopSettings: TutorialSettings | null = null;
+let scopeVersion = 0;
+let quitFlushId: string | null = null;
+let refreshVersion = 0;
+let localStopId: string | null = null;
+let knownAccount: string | null | undefined;
+const idle = {
+  status: "idle" as const,
+  sessionId: null,
+  startedAt: null,
+  ownsCapture: false,
+  clickFallback: null,
+};
 
-function teardownMicCapture(): void {
-  micStream?.getTracks().forEach((track) => track.stop());
-  micStream = null;
-  void audioContext?.close().catch(() => {});
-  audioContext = null;
+async function refreshRecorder(): Promise<void> {
+  const version = ++refreshVersion;
+  const result = await window.electronAPI.tutorialSessionStatus?.().catch(() => null);
+  if (!result?.success || version !== refreshVersion) return;
+  const state = useTutorialRecordingStore.getState();
+  if (localStopId) return;
+  if (result.state === "idle") {
+    if (state.status === "starting" && !state.sessionId) return;
+    if (micCapture) teardownMicCapture(micCapture);
+    useTutorialRecordingStore.setState({
+      ...idle,
+      captureWarningId: result.captureWarningId ?? null,
+    });
+    return;
+  }
+  useTutorialRecordingStore.setState({
+    status: result.state === "aborting" ? "stopping" : result.state,
+    sessionId: result.sessionId,
+    startedAt: result.startedAt,
+    clickFallback: result.clickFallback,
+    captureWarningId: result.captureWarningId ?? null,
+    screenshotsIncomplete:
+      !!result.screenshotsIncomplete ||
+      (state.sessionId === result.sessionId && state.screenshotsIncomplete),
+    ownsCapture: result.ownsCapture,
+    ...(result.canRetrySave && { error: "stop_failed" }),
+  });
 }
 
-function resolveTutorialSettings(): {
-  modelId: string | null;
-  language?: string;
-  whisperModel?: string;
-} {
+function teardownMicCapture(capture: MicCapture): void {
+  if (micCapture === capture) micCapture = null;
+  if (capture.node) capture.node.port.onmessage = null;
+  capture.node?.disconnect();
+  capture.stream.getTracks().forEach((track) => track.stop());
+  void capture.context?.close().catch(() => {});
+}
+
+async function flushMicCapture(capture: MicCapture): Promise<void> {
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("Tutorial audio flush timed out")), 5000);
+      capture.acknowledgeFlush = () => {
+        clearTimeout(timeout);
+        resolve();
+      };
+      capture.node.port.postMessage({ type: "stop" });
+    });
+  } catch {
+    capture.audioFailed = true;
+  }
+  // Every PCM message sent before the worklet ack has now entered this set.
+  // Main's audio writes are synchronous, but invoke acknowledgements are not.
+  await Promise.all(capture.pendingAudio);
+  teardownMicCapture(capture);
+}
+
+export function bindTutorialRecorder(): void {
+  if (cleanupListenersBound) return;
+  cleanupListenersBound = true;
+  const api = window.electronAPI;
+  api.onTutorialDraftsChanged?.(() => void refreshRecorder());
+  api.onTutorialFlushRequested?.(({ sessionId }) => {
+    const state = useTutorialRecordingStore.getState();
+    if (state.sessionId !== sessionId) return;
+    if (state.status === "starting") quitFlushId = sessionId;
+    else void state.stopAndGenerate();
+  });
+  api.onDatabaseAccountScopeChanged?.(({ accountId }) => {
+    if (knownAccount === accountId) return;
+    knownAccount = accountId;
+    scopeVersion++;
+    localStopId = null;
+    quitFlushId = null;
+    refreshVersion++;
+    stopSettings = null;
+    if (micCapture) teardownMicCapture(micCapture);
+    useTutorialRecordingStore.setState({
+      ...idle,
+      savedDraftId: null,
+      captureWarningId: null,
+      error: null,
+      captureCount: 0,
+      narrationIncomplete: false,
+      screenshotsIncomplete: false,
+    });
+    void refreshRecorder();
+  });
+  void api
+    .getDatabaseAccountScope?.()
+    .then((scope) => {
+      if (knownAccount === undefined) knownAccount = scope.accountId;
+    })
+    .catch(() => {});
+  void refreshRecorder();
+  api.onTutorialClickFallback?.((payload) => {
+    const state = useTutorialRecordingStore.getState();
+    if (state.sessionId === payload.sessionId) {
+      useTutorialRecordingStore.setState({ clickFallback: payload.reason });
+    }
+  });
+  api.onTutorialCaptureFailed?.((payload) => {
+    if (useTutorialRecordingStore.getState().sessionId === payload.sessionId) {
+      useTutorialRecordingStore.setState({ screenshotsIncomplete: true });
+    }
+  });
+}
+
+function resolveTutorialSettings(): TutorialSettings {
   const settings = getSettings();
-  const effective = selectPolicyEffectiveSettings(settings, usePolicyStore.getState());
-  const cloudMode = selectIsCloudNoteFormattingMode(effective);
-  const modelId = cloudMode ? null : selectResolvedNoteFormatting(effective).model;
+  // A configured but forbidden local writer is recoverable. Main checks its
+  // policy lease before inference; null would silently publish the basic note.
+  const configured = selectResolvedNoteFormatting(useSettingsStore.getState());
+  const writer =
+    configured.mode === "local" && configured.model
+      ? configured
+      : selectResolvedNoteFormatting(settings);
   return {
-    modelId: modelId || null,
+    writerModel: writer.mode === "local" ? writer.model || null : null,
     language:
       settings.preferredLanguage && settings.preferredLanguage !== "auto"
         ? settings.preferredLanguage
-        : undefined,
-    whisperModel: settings.whisperModel || undefined,
+        : null,
+    whisperModel: settings.whisperModel || null,
   };
 }
 
 export const useTutorialRecordingStore = create<TutorialRecordingState>((set, get) => ({
-  status: "idle",
-  sessionId: null,
-  startedAt: null,
-  clickFallback: null,
+  ...idle,
+  savedDraftId: null,
+  captureWarningId: null,
   captureCount: 0,
+  narrationIncomplete: false,
+  screenshotsIncomplete: false,
   error: null,
 
   start: async () => {
     if (get().status !== "idle") return false;
-    set({ status: "starting", error: null });
+    bindTutorialRecorder();
+    const version = scopeVersion;
+    refreshVersion++;
+    stopSettings = null;
+    set({
+      status: "starting",
+      error: null,
+      savedDraftId: null,
+      narrationIncomplete: false,
+      screenshotsIncomplete: false,
+    });
 
     // The pre-session permission gate (Phase 3 acceptance item): a grant that
     // lands mid-session leaves capture blank until relaunch, so a session
@@ -127,118 +223,174 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
       return false;
     }
 
-    const startResult = await api.tutorialSessionStart?.();
+    if (version !== scopeVersion) return false;
+    const startResult = await api
+      .tutorialSessionStart?.(resolveTutorialSettings())
+      .catch(() => undefined);
+    if (version !== scopeVersion) return false;
     if (!startResult) {
       set({ status: "idle", error: "start_failed" });
       return false;
     }
-    if (!startResult.success) {
-      set({ status: "idle", error: startResult.reason });
+    if (startResult.success === false) {
+      set({ status: "idle", error: startResult.code === "busy" ? "active" : startResult.code });
       return false;
     }
 
+    set({
+      ownsCapture: true,
+      sessionId: startResult.id,
+      startedAt: startResult.startedAt,
+      clickFallback: startResult.clickFallback ?? null,
+    });
+    let capture: MicCapture | null = null;
     try {
-      micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      audioContext = new AudioContext({ sampleRate: 16000 });
-      workletUrl ??= getTutorialWorkletBlobUrl();
-      await audioContext.audioWorklet.addModule(workletUrl);
-      const node = new AudioWorkletNode(audioContext, "tutorial-pcm-processor", {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (version !== scopeVersion) {
+        stream.getTracks().forEach((track) => track.stop());
+        return false;
+      }
+      capture = {
+        sessionId: startResult.id,
+        stream,
+        context: null,
+        node: null,
+        pendingAudio: new Set(),
+        audioFailed: false,
+        flushed: false,
+      };
+      micCapture = capture;
+      const context = new AudioContext({ sampleRate: 16000 });
+      capture.context = context;
+      if (context.state === "suspended") await context.resume();
+      workletUrl ??= URL.createObjectURL(
+        new Blob([tutorialPcmWorkletSource], { type: "application/javascript" })
+      );
+      await context.audioWorklet.addModule(workletUrl);
+      const node = new AudioWorkletNode(context, "tutorial-pcm-processor", {
         channelCount: 1,
         channelCountMode: "explicit",
       });
+      capture.node = node;
+      const ownedCapture = capture;
+      const stamp = createTutorialPcmClock(context, api.tutorialCaptureClockSample);
       node.port.onmessage = (event) => {
-        if (event.data instanceof ArrayBuffer) void api.tutorialSessionAudio?.(event.data);
+        if (micCapture !== ownedCapture || ownedCapture.flushed) return;
+        if (event.data?.type === "flushed") {
+          ownedCapture.flushed = true;
+          ownedCapture.acknowledgeFlush?.();
+          return;
+        }
+        if (!(event.data instanceof ArrayBuffer || event.data?.pcm instanceof ArrayBuffer)) return;
+        const chunk = Number.isFinite(event.data.frameMs) ? stamp(event.data) : event.data;
+        const pending = Promise.resolve()
+          .then(() => api.tutorialSessionAudio?.(ownedCapture.sessionId, chunk))
+          .then((result) => {
+            if (!result?.success) ownedCapture.audioFailed = true;
+          })
+          .catch(() => {
+            ownedCapture.audioFailed = true;
+          })
+          .finally(() => ownedCapture.pendingAudio.delete(pending));
+        ownedCapture.pendingAudio.add(pending);
       };
-      audioContext.createMediaStreamSource(micStream).connect(node);
-
-      if (!cleanupListenersBound) {
-        cleanupListenersBound = true;
-        api.onTutorialClickFallback?.((payload) => {
-          useTutorialRecordingStore.setState({ clickFallback: payload.reason });
-        });
-      }
+      // Keep the processor in the rendering graph without playing the mic.
+      const silentGain = context.createGain();
+      silentGain.gain.value = 0;
+      node.connect(silentGain);
+      silentGain.connect(context.destination);
+      const source = context.createMediaStreamSource(stream);
+      const ready = await api.tutorialCaptureBegin(startResult.id);
+      if (version !== scopeVersion || !ready.success)
+        throw new Error("Tutorial capture unavailable");
+      source.connect(node);
 
       set({
         status: "recording",
         sessionId: startResult.id,
-        startedAt: startResult.startedAt,
-        clickFallback: null,
+        startedAt: ready.startedAt,
+        clickFallback: ready.clickFallback ?? get().clickFallback,
         captureCount: 0,
       });
+      if (quitFlushId === startResult.id) {
+        quitFlushId = null;
+        await get().stopAndGenerate();
+      }
       return true;
-    } catch (error) {
-      logger.error("Tutorial mic capture failed", { error: (error as Error).message }, "tutorial");
-      teardownMicCapture();
-      await api.tutorialSessionStop?.();
-      set({ status: "idle", error: "mic_unavailable" });
+    } catch {
+      logger.error("Tutorial mic capture failed", { code: "mic_unavailable" }, "tutorial");
+      if (capture) teardownMicCapture(capture);
+      if (version !== scopeVersion) return false;
+      await api.tutorialSessionAbortStart?.(startResult.id).catch(() => undefined);
+      set({ status: "idle", sessionId: null, startedAt: null, error: "mic_unavailable" });
       return false;
     }
   },
 
   capture: async (source) => {
     if (get().status !== "recording") return;
-    const result = await window.electronAPI.tutorialSessionCapture?.(source);
+    const sessionId = get().sessionId;
+    const result = await window.electronAPI.tutorialSessionCapture?.(sessionId, source);
+    if (get().sessionId !== sessionId) return;
     if (result?.success) {
       set((state) => ({ captureCount: state.captureCount + 1 }));
+    } else {
+      set({ screenshotsIncomplete: true });
     }
   },
 
   stopAndGenerate: async () => {
-    if (get().status !== "recording") return;
-    set({ status: "stopping" });
-    teardownMicCapture();
-
-    const stopResult = await window.electronAPI.tutorialSessionStop?.();
-    if (!stopResult) {
-      set({
-        status: "idle",
-        sessionId: null,
-        startedAt: null,
-        error: "stop_failed",
-      });
-      return;
-    }
-    if (!stopResult.success) {
-      set({
-        status: "idle",
-        sessionId: null,
-        startedAt: null,
-        error: stopResult.error ?? "stop_failed",
-      });
-      return;
+    if (get().status !== "recording" && get().status !== "saveFailed") return;
+    const sessionId = get().sessionId;
+    if (!sessionId || (get().status === "recording" && !get().ownsCapture)) return;
+    const version = scopeVersion;
+    const capture = micCapture;
+    localStopId = sessionId;
+    stopSettings ??= resolveTutorialSettings();
+    set({ status: "stopping", error: get().error === "stop_failed" ? null : get().error });
+    if (capture?.sessionId === sessionId) {
+      await Promise.all([
+        window.electronAPI.tutorialCaptureEnd(sessionId).catch(() => undefined),
+        flushMicCapture(capture),
+      ]);
+      if (capture.audioFailed) set({ narrationIncomplete: true });
     }
 
-    set({ status: "generating", clickFallback: stopResult.clickFallback ?? null });
-    const generateResult = await window.electronAPI.tutorialSessionGenerate?.({
-      record: stopResult.record,
-      ...resolveTutorialSettings(),
-    });
-    if (!generateResult) {
-      set({ status: "idle", sessionId: null, startedAt: null, error: "generation_failed" });
+    const stopResult = await window.electronAPI
+      .tutorialSessionStop?.(sessionId, stopSettings)
+      .catch(() => undefined);
+    if (version !== scopeVersion) return;
+    localStopId = null;
+    refreshVersion++;
+    if (!stopResult?.success) {
+      set({ status: "saveFailed", error: "stop_failed" });
       return;
     }
-    if (!generateResult.success) {
-      logger.error(
-        "Tutorial generation failed",
-        { error: generateResult.error, message: generateResult.message },
-        "tutorial"
-      );
-      set({
-        status: "idle",
-        sessionId: null,
-        startedAt: null,
-        error: generateResult.error ?? "generation_failed",
-      });
-      return;
-    }
-    set({ status: "idle", sessionId: null, startedAt: null });
+
+    stopSettings = null;
+    set({ ...idle, savedDraftId: stopResult.draftId });
+    // A fast publication may already have invalidated status while Stop was pending.
+    void refreshRecorder();
   },
 
-  // The tutorial hotkey always reaches the renderer (both start and stop run
-  // through the pill's own paths): the mic lives here, the pill's status
-  // machine only advances from this store's actions, and only this store
-  // holds the session's generation settings — a stop owned by main would
-  // stick the pill in "recording" and generate without the user's settings.
+  abandon: async (confirmedSessionId) => {
+    if (get().status !== "saveFailed" || get().sessionId !== confirmedSessionId) return;
+    localStopId = confirmedSessionId;
+    set({ status: "stopping" });
+    const result = await window.electronAPI
+      .tutorialSessionAbandon({ sessionId: confirmedSessionId })
+      .catch(() => null);
+    if (get().sessionId !== confirmedSessionId) return;
+    localStopId = null;
+    refreshVersion++;
+    if (!result?.success) {
+      set({ status: "saveFailed", error: "discard_failed" });
+      return;
+    }
+    stopSettings = null;
+    set({ ...idle, error: null, savedDraftId: null });
+  },
+
   handleToggleRequested: async () => {
     if (get().status === "idle") {
       await get().start();
@@ -249,7 +401,22 @@ export const useTutorialRecordingStore = create<TutorialRecordingState>((set, ge
     }
   },
 
-  dismissNotices: () => set({ error: null, clickFallback: null }),
+  dismissNotices: () => {
+    const warningId = get().captureWarningId;
+    set({
+      error: null,
+      clickFallback: null,
+      savedDraftId: null,
+      narrationIncomplete: false,
+      screenshotsIncomplete: false,
+    });
+    if (warningId) {
+      void window.electronAPI
+        .tutorialDismissCaptureWarning({ draftId: warningId })
+        .then(refreshRecorder)
+        .catch(() => {});
+    }
+  },
 }));
 
 // One listener per window, bound once beside the meeting report trigger.

@@ -1,7 +1,13 @@
+import { useEffect, useState } from "react";
+import { observeTutorialDrafts, useTutorialDraftStore } from "../../stores/tutorialDraftStore";
+import { TutorialDiscardDialog } from "./TutorialDiscardDialog";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Loader2, Square, X } from "../icons";
-import { useTutorialRecordingStore } from "../../stores/tutorialRecordingStore";
+import {
+  bindTutorialRecorder,
+  useTutorialRecordingStore,
+} from "../../stores/tutorialRecordingStore";
 import { cn } from "../lib/utils";
 import { isControlPanelWindow } from "../../utils/windowContext";
 
@@ -12,6 +18,7 @@ import { isControlPanelWindow } from "../../utils/windowContext";
 const STATUS_KEY: Record<string, string> = {
   starting: "notes.tutorialPill.starting",
   recording: "notes.tutorialPill.recording",
+  saveFailed: "notes.tutorialPill.errorStopFailed",
   stopping: "notes.tutorialPill.stopping",
   generating: "notes.tutorialPill.generating",
 };
@@ -19,6 +26,7 @@ const STATUS_KEY: Record<string, string> = {
 const ERROR_KEY: Record<string, string> = {
   screen_recording: "notes.tutorialPill.errorScreenRecording",
   needs_relaunch: "notes.tutorialPill.errorNeedsRelaunch",
+  active: "notes.tutorialPill.alreadyActive",
   start_failed: "notes.tutorialPill.errorStartFailed",
   mic_unavailable: "notes.tutorialPill.errorMicUnavailable",
   stop_failed: "notes.tutorialPill.errorStopFailed",
@@ -30,22 +38,43 @@ const CLICK_FALLBACK_KEY: Record<string, string> = {
   unavailable: "notes.tutorialPill.clickFallbackUnavailable",
 };
 
-export default function TutorialRecordingPill() {
+export default function TutorialRecordingPill({ onViewDraft }: { onViewDraft?: () => void }) {
   const { t } = useTranslation();
   const status = useTutorialRecordingStore((s) => s.status);
   const error = useTutorialRecordingStore((s) => s.error);
+  const narrationIncomplete = useTutorialRecordingStore((s) => s.narrationIncomplete);
+  const screenshotsIncomplete = useTutorialRecordingStore((s) => s.screenshotsIncomplete);
+  const captureWarningId = useTutorialRecordingStore((s) => s.captureWarningId);
   const clickFallback = useTutorialRecordingStore((s) => s.clickFallback);
   const stopAndGenerate = useTutorialRecordingStore((s) => s.stopAndGenerate);
   const dismissNotices = useTutorialRecordingStore((s) => s.dismissNotices);
 
+  const ownsCapture = useTutorialRecordingStore((s) => s.ownsCapture);
+  const savedDraftId = useTutorialRecordingStore((s) => s.savedDraftId);
+  const savedDraft = useTutorialDraftStore((s) => s.drafts?.find((d) => d.id === savedDraftId));
+  const sessionId = useTutorialRecordingStore((s) => s.sessionId);
+  const abandon = useTutorialRecordingStore((s) => s.abandon);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  useEffect(() => {
+    if (isControlPanelWindow()) bindTutorialRecorder();
+  }, []);
+  useEffect(() => {
+    if (savedDraftId && isControlPanelWindow()) return observeTutorialDrafts();
+  }, [savedDraftId]);
   const isIdle = status === "idle";
-  if (isIdle && !error && !clickFallback) return null;
+  const hasNotice = Boolean(
+    error ||
+    clickFallback ||
+    savedDraft ||
+    narrationIncomplete ||
+    screenshotsIncomplete ||
+    captureWarningId
+  );
+  if (isIdle && !hasNotice) return null;
   if (!isControlPanelWindow()) return null;
 
   const busy = !isIdle;
-  // Known reasons translate; anything else from main renders as-is so a new
-  // reason can never surface as a blank notice.
-  const errorText = error ? (ERROR_KEY[error] ? t(ERROR_KEY[error]) : error) : null;
+  const errorText = error ? t(ERROR_KEY[error] ?? "notes.tutorialPill.errorStartFailed") : null;
   const fallbackText = clickFallback
     ? CLICK_FALLBACK_KEY[clickFallback]
       ? t(CLICK_FALLBACK_KEY[clickFallback])
@@ -78,17 +107,46 @@ export default function TutorialRecordingPill() {
                 className="w-2 h-2 rounded-full bg-red-500 motion-safe:animate-pulse"
                 aria-hidden="true"
               />
-            ) : (
+            ) : status !== "saveFailed" ? (
               <Loader2
                 aria-hidden="true"
                 size={14}
                 className="shrink-0 animate-spin text-foreground/60"
               />
-            )}
+            ) : null}
             <span className="text-xs font-medium text-foreground/80 whitespace-nowrap">
               {t(STATUS_KEY[status] ?? STATUS_KEY.recording)}
             </span>
-            {status === "recording" && (
+            {status === "saveFailed" && (
+              <>
+                <button
+                  className="rounded-md px-2 py-1 text-xs text-primary hover:bg-primary/10 focus-visible:ring-2"
+                  type="button"
+                  onClick={() => void stopAndGenerate()}
+                >
+                  {t("notes.tutorialPill.retrySave")}
+                </button>
+                <button
+                  className="rounded-md px-2 py-1 text-xs hover:bg-foreground/10 focus-visible:ring-2"
+                  type="button"
+                  onClick={() => setConfirmId(sessionId)}
+                >
+                  {t("notes.tutorialPill.discard")}
+                </button>
+                {confirmId && confirmId === sessionId && (
+                  <TutorialDiscardDialog
+                    id={confirmId}
+                    unsaved
+                    onClose={() => setConfirmId(null)}
+                    onDiscard={(id) => void abandon(id)}
+                  />
+                )}
+                {error === "discard_failed" && (
+                  <span role="alert">{t("notes.tutorialPill.discardFailed")}</span>
+                )}
+              </>
+            )}
+            {status === "recording" && ownsCapture && (
               <button
                 type="button"
                 onClick={() => void stopAndGenerate()}
@@ -107,11 +165,44 @@ export default function TutorialRecordingPill() {
           </>
         )}
 
-        {!busy && (error || clickFallback) && (
+        {hasNotice && status !== "saveFailed" && (
           <div className="flex items-center gap-2">
+            {savedDraft && (
+              <>
+                <span role="status">
+                  {savedDraft.busy
+                    ? t(`notes.tutorialDrafts.phases.${savedDraft.phase}`)
+                    : savedDraft.failure
+                      ? t(`notes.tutorialDrafts.errors.${savedDraft.failure.code}`)
+                      : t("notes.tutorialPill.saved")}
+                </span>
+                {!savedDraft.busy && (
+                  <button
+                    type="button"
+                    className="text-xs text-primary focus-visible:ring-2 focus-visible:ring-ring rounded-md px-2 py-1"
+                    onClick={() => {
+                      useTutorialDraftStore.setState({ requestedDraftId: savedDraftId });
+                      onViewDraft?.();
+                    }}
+                  >
+                    {t("notes.tutorialDrafts.viewDraft")}
+                  </button>
+                )}
+              </>
+            )}
             {errorText && (
               <span className="text-xs font-medium text-red-600 dark:text-red-400 whitespace-nowrap">
                 {errorText}
+              </span>
+            )}
+            {narrationIncomplete && (
+              <span role="status" className="text-xs">
+                {t("notes.tutorialPill.errorAudioCaptureFailed")}
+              </span>
+            )}
+            {(screenshotsIncomplete || savedDraft?.screenshotsIncomplete || captureWarningId) && (
+              <span role="status" className="text-xs">
+                {t("notes.tutorialPill.errorCaptureFailed")}
               </span>
             )}
             {fallbackText && (

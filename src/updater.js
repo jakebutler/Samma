@@ -6,7 +6,7 @@ const UpdateHttpExecutor = require("./helpers/updateHttpExecutor");
 const isUpdaterSupported = process.platform !== "linux" || Boolean(process.env.APPIMAGE);
 
 class UpdateManager {
-  constructor({ getPolicy = null } = {}) {
+  constructor({ getPolicy = null, isTutorialCaptureActive = () => false } = {}) {
     this.updateAvailable = false;
     this.updateDownloaded = false;
     this.lastUpdateInfo = null;
@@ -22,6 +22,7 @@ class UpdateManager {
     // null until the renderer syncs the preference, so nothing downloads unasked.
     this.autoUpdatesEnabled = null;
     this.getPolicy = getPolicy;
+    this.isTutorialCaptureActive = isTutorialCaptureActive;
     // Whether new activity has the current credential's verdict.
     this.policyReady = getPolicy === null;
     // Its lookup failed with nothing held, so only a retry can resolve it.
@@ -64,12 +65,8 @@ class UpdateManager {
     );
     autoUpdater.httpExecutor = this.httpExecutor;
 
-    autoUpdater.setFeedURL({
-      provider: "github",
-      owner: "Samma",
-      repo: "samma",
-      private: false,
-    });
+    // electron-builder writes the publish provider/repository to app-update.yml.
+    // Let electron-updater load that packaged config instead of replacing it here.
 
     // Use arch-specific update channel on macOS to prevent arm64/x64
     // from downloading mismatched artifacts. Both builds publish to the
@@ -101,6 +98,10 @@ class UpdateManager {
       autoUpdater.channel = nativeArch === "arm64" ? "latest-arm64" : "latest-x64";
     }
 
+    // channel's setter enables downgrades, and prerelease app versions enable
+    // prereleases by default. Architecture channels must stay on stable upgrades.
+    autoUpdater.allowDowngrade = false;
+    autoUpdater.allowPrerelease = false;
     autoUpdater.autoDownload = false;
     this._syncInstallOnQuit();
     autoUpdater.logger = console;
@@ -380,6 +381,13 @@ class UpdateManager {
   }
 
   _quitAndInstall() {
+    if (this.isTutorialCaptureActive()) {
+      return {
+        success: false,
+        code: "TUTORIAL_RECORDING_ACTIVE",
+        message: "Finish saving your tutorial recording before restarting to install the update.",
+      };
+    }
     if (this.isInstalling) {
       return {
         success: false,

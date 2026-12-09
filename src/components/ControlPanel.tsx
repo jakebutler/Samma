@@ -1140,7 +1140,12 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
           setActiveNoteId(recordingNoteId);
         }}
       />
-      <TutorialRecordingPill />
+      <TutorialRecordingPill
+        onViewDraft={() => {
+          closeOverlays();
+          setActiveView("personal-notes");
+        }}
+      />
       <ConfirmDialog
         open={confirmDialog.open}
         onOpenChange={hideConfirmDialog}

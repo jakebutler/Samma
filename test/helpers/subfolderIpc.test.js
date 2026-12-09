@@ -128,6 +128,7 @@ async function setup(t) {
   if (!db) return null;
   db.setActiveAccountId("test-account");
   current.db = db;
+  target.tutorialPublication.db = db;
   const basePath = fs.mkdtempSync(path.join(os.tmpdir(), "samma-subfolder-mirror-"));
   target._noteFilesSync = undefined;
   t.after(async () => {

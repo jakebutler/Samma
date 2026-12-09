@@ -1,10 +1,22 @@
-// Tutorial output placement (build spec Pillar 2: `tutorials/<title>.md` plus
-// `tutorials/<title>-assets/` holding the screenshots, referenced with
-// relative paths so the folder is portable). Pure and dependency-free, so the
-// renderer (which names the assets in generation prompts) and the main
-// process (which writes and cleans them) agree on the layout, and the tests
-// pin it.
+import MarkdownIt from "markdown-it";
 
+const markdown = new MarkdownIt();
+
+// New packages keep their name through title edits, moves and sync-ID changes.
+export const packageAssetsDir = (id) => `tutorial-${id}-assets`;
+export const packageAssetRef = (id, file) => `${packageAssetsDir(id)}/${file}`;
+
+export function imageRefs(content) {
+  const refs = [];
+  function visit(token) {
+    if (token.type === "image") refs.push(token.attrGet("src"));
+    else token.children?.forEach(visit);
+  }
+  markdown.parse(content, {}).forEach(visit);
+  return refs;
+}
+
+// Legacy title-based paths continue to resolve as they did before packages.
 export const TUTORIALS_ROOT = "tutorials";
 const ASSETS_SUFFIX = "-assets";
 

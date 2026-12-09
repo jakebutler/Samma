@@ -45,37 +45,73 @@ class TutorialAudioWriter {
     this._sampleRate = sampleRate;
     this._fd = null;
     this._dataBytes = 0;
+    this._partialBlockStart = null;
   }
 
   start() {
-    this._fd = this._fs.openSync(this.filePath, "w");
-    this._fs.writeSync(this._fd, wavHeader(0, this._sampleRate));
+    this._fd = this._fs.openSync(this.filePath, "wx", 0o600);
+    try {
+      this._writeAll(wavHeader(0, this._sampleRate));
+    } catch (error) {
+      this.close();
+      throw error;
+    }
   }
 
   append(pcm) {
     if (this._fd === null) throw new Error("Tutorial audio writer not started");
-    this._fs.writeSync(this._fd, pcm);
+    if (pcm.length % 2 !== 0) throw new Error("Tutorial PCM16 chunk must contain whole samples");
+    const start = WAV_HEADER_BYTES + this._dataBytes;
     this._dataBytes += pcm.length;
+    this._discardPartialBlock();
+    try {
+      this._writeAll(pcm, start);
+    } catch (error) {
+      // Reserve the failed block's time. After trimming its partial bytes,
+      // the next positioned write (or final truncate) fills the gap with silence.
+      this._partialBlockStart = start;
+      throw error;
+    }
+  }
+
+  _discardPartialBlock() {
+    if (this._partialBlockStart === null) return;
+    this._fs.ftruncateSync(this._fd, this._partialBlockStart);
+    this._partialBlockStart = null;
   }
 
   get dataBytes() {
     return this._dataBytes;
   }
 
+  _writeAll(buffer, position = null) {
+    let offset = 0;
+    while (offset < buffer.length) {
+      const written = this._fs.writeSync(
+        this._fd,
+        buffer,
+        offset,
+        buffer.length - offset,
+        position === null ? null : position + offset
+      );
+      if (written <= 0) throw new Error("Tutorial audio write made no progress");
+      offset += written;
+    }
+  }
+
   finalize() {
     if (this._fd === null) return;
-    try {
-      this._fs.writeSync(
-        this._fd,
-        wavHeader(this._dataBytes, this._sampleRate),
-        0,
-        WAV_HEADER_BYTES,
-        0
-      );
-    } finally {
-      this._fs.closeSync(this._fd);
-      this._fd = null;
-    }
+    this._discardPartialBlock();
+    this._fs.ftruncateSync(this._fd, WAV_HEADER_BYTES + this._dataBytes);
+    this._writeAll(wavHeader(this._dataBytes, this._sampleRate), 0);
+    this._fs.fsyncSync(this._fd);
+    this.close();
+  }
+
+  close() {
+    if (this._fd === null) return;
+    this._fs.closeSync(this._fd);
+    this._fd = null;
   }
 }
 

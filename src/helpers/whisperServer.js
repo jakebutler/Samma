@@ -10,6 +10,12 @@ const path = require("path");
 const http = require("http");
 const { app } = require("electron");
 const debugLogger = require("./debugLogger");
+const {
+  assertTutorialEndpoint,
+  asResidentServer,
+  markTutorialServer,
+  allowServerStdio,
+} = require("./tutorialInferenceScope");
 const { killProcess } = require("../utils/process");
 const {
   isPortAvailable,
@@ -693,7 +699,7 @@ class WhisperServerManager extends EventEmitter {
     // fallback below as a server that dies at startup.
     let launchError = null;
     try {
-      this.process = spawn(serverBinary, args, {
+      this.process = asResidentServer(spawn, serverBinary, args, {
         stdio: ["ignore", "pipe", "pipe"],
         windowsHide: true,
         env: spawnEnv,
@@ -717,24 +723,27 @@ class WhisperServerManager extends EventEmitter {
     const getProcessInfo = () => ({ stderr: stderrBuffer, exitCode, signal: exitSignal });
     this._lastProcessInfo = getProcessInfo;
 
-    if (this.process) {
-      sidecarPidFile.write("whisper", this.process.pid);
+    const child = this.process;
+    if (child) {
+      sidecarPidFile.write("whisper", child.pid);
 
-      this.process.stdout.on("data", (data) => {
+      child.stdout.on("data", (data) => {
+        if (!allowServerStdio(child)) return;
         debugLogger.debug("whisper-server stdout", { data: data.toString().trim() });
       });
 
-      this.process.stderr.on("data", (data) => {
+      child.stderr.on("data", (data) => {
+        if (!allowServerStdio(child)) return;
         stderrBuffer += data.toString();
         debugLogger.debug("whisper-server stderr", { data: data.toString().trim() });
       });
 
-      this.process.on("error", (error) => {
+      child.on("error", (error) => {
         debugLogger.error("whisper-server process error", { error: error.message });
         this.ready = false;
       });
 
-      this.process.on("close", (code, signal) => {
+      child.on("close", (code, signal) => {
         exitCode = code;
         exitSignal = signal;
         debugLogger.debug("whisper-server process exited", { code, signal });
@@ -960,7 +969,7 @@ class WhisperServerManager extends EventEmitter {
 
   startHealthCheck() {
     this.stopHealthCheck();
-    this.healthCheckInterval = setInterval(async () => {
+    const check = async () => {
       if (!this.isRemote && !this.process) {
         this.stopHealthCheck();
         return;
@@ -969,7 +978,8 @@ class WhisperServerManager extends EventEmitter {
         debugLogger.warn("whisper-server health check failed");
         this.ready = false;
       }
-    }, HEALTH_CHECK_INTERVAL_MS);
+    };
+    this.healthCheckInterval = asResidentServer(setInterval, check, HEALTH_CHECK_INTERVAL_MS);
   }
 
   stopHealthCheck() {
@@ -1112,6 +1122,8 @@ class WhisperServerManager extends EventEmitter {
   }
 
   _postInference(body, boundary, signal) {
+    assertTutorialEndpoint(this);
+    markTutorialServer(this.process);
     if (!this.isRemote) signal = localModelOperationSignal(this, signal);
     // Multipart boilerplate adds under a kilobyte, so body length tracks audio length.
     const timeoutMs = computeTranscriptionTimeoutMs(body.length / PCM16_MONO_16K_BYTES_PER_SECOND);

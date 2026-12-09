@@ -314,6 +314,7 @@ function installMicCaptureGlobals(t) {
   class FakeAudioContext {
     constructor() {
       this.state = "running";
+      this.currentTime = 0;
       this.audioWorklet = { addModule: async () => {} };
       this.destination = {};
     }
@@ -331,7 +332,14 @@ function installMicCaptureGlobals(t) {
   }
   class FakeAudioWorkletNode {
     constructor() {
-      this.port = { onmessage: null, postMessage() {} };
+      this.port = {
+        onmessage: null,
+        postMessage: (message) => {
+          if (message?.type === "stop") {
+            queueMicrotask(() => this.port.onmessage?.({ data: { type: "flushed" } }));
+          }
+        },
+      };
     }
     connect() {}
     disconnect() {}

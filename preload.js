@@ -289,19 +289,45 @@ contextBridge.exposeInMainWorld("electronAPI", {
   undoLearnedCorrections: (words) => ipcRenderer.invoke("undo-learned-corrections", words),
 
   // Note functions
-  // Tutorial sessions (build spec Pillar 2): the renderer captures the mic,
-  // forwards 16 kHz PCM16 chunks, and triggers manual captures; the main
-  // process owns the session clock, the click tap, and generation.
-  tutorialSessionStart: (targetBounds) =>
-    ipcRenderer.invoke("tutorial-session-start", { targetBounds }),
-  tutorialSessionAudio: (pcmChunk) => ipcRenderer.invoke("tutorial-session-audio", pcmChunk),
-  tutorialSessionCapture: (source) => ipcRenderer.invoke("tutorial-session-capture", { source }),
-  tutorialSessionStop: () => ipcRenderer.invoke("tutorial-session-stop"),
-  tutorialSessionGenerate: (request) => ipcRenderer.invoke("tutorial-session-generate", request),
+  // Main owns all media paths. Stop acknowledges only the sealed UUID.
+  tutorialSessionStart: (settings) => ipcRenderer.invoke("tutorial-session-start", { settings }),
+  tutorialCaptureBegin: (sessionId) => ipcRenderer.invoke("tutorial-capture-begin", { sessionId }),
+  tutorialCaptureEnd: (sessionId) => ipcRenderer.invoke("tutorial-capture-end", { sessionId }),
+  tutorialCaptureClockSample: () => ipcRenderer.sendSync("tutorial-capture-clock-sample"),
+  tutorialSessionAudio: (sessionId, pcmChunk) =>
+    ipcRenderer.invoke("tutorial-session-audio", { sessionId, pcmChunk }),
+  tutorialSessionCapture: (sessionId, source) =>
+    ipcRenderer.invoke("tutorial-session-capture", { sessionId, source }),
+  tutorialSessionStop: (sessionId, settings) =>
+    ipcRenderer.invoke("tutorial-session-stop", { sessionId, settings }),
+  tutorialSessionAbortStart: (sessionId) =>
+    ipcRenderer.invoke("tutorial-session-abort-start", { sessionId }),
+  tutorialSessionStatus: () => ipcRenderer.invoke("tutorial-session-status"),
+  tutorialDismissCaptureWarning: (request) => ipcRenderer.invoke("tutorial-dismiss-capture-warning", request),
+  tutorialSessionAbandon: (request) => ipcRenderer.invoke("tutorial-session-abandon", request),
+  tutorialDraftList: () => ipcRenderer.invoke("tutorial-draft-list"),
+  tutorialDraftRun: (request) => ipcRenderer.invoke("tutorial-draft-run", request),
+  tutorialDraftDiscard: (request) => ipcRenderer.invoke("tutorial-draft-discard", request),
+  tutorialReadImage: (request) => ipcRenderer.invoke("tutorial-read-image", request),
+  tutorialCanRevealExport: (request) => ipcRenderer.invoke("tutorial-can-reveal-export", request),
+  tutorialRevealExport: (request) => ipcRenderer.invoke("tutorial-reveal-export", request),
+  onTutorialDraftsChanged: registerListener(
+    "tutorial-drafts-changed",
+    (callback) => () => callback()
+  ),
+  onTutorialFlushRequested: registerListener(
+    "tutorial-flush-requested",
+    (callback) => (_event, payload) => callback(payload)
+  ),
   onTutorialClickFallback: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on("tutorial-click-fallback", listener);
     return () => ipcRenderer.removeListener("tutorial-click-fallback", listener);
+  },
+  onTutorialCaptureFailed: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("tutorial-capture-failed", listener);
+    return () => ipcRenderer.removeListener("tutorial-capture-failed", listener);
   },
   onTutorialToggleRequested: (callback) => {
     const listener = () => callback();

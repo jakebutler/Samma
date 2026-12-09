@@ -1,7 +1,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { collapseClickBursts, DEFAULT_BURST_WINDOW_MS } = require("../../src/helpers/clickBursts.js");
+const {
+  collapseClickBursts,
+  DEFAULT_BURST_WINDOW_MS,
+} = require("../../src/helpers/clickBursts.js");
 
 const click = (t) => ({ t, source: "click" });
 const manual = (t) => ({ t, source: "manual" });
@@ -40,4 +43,13 @@ test("drags collapse to the state the user stopped on", () => {
     click(320),
   ]);
   assert.deepEqual(collapsed, [click(320)]);
+});
+
+test("elapsed capture time keeps distinct clicks when the wall clock repeats", () => {
+  const events = [
+    { ...click(1000), capturedAtMs: 101000, clockMs: 51000 },
+    { ...click(3000), capturedAtMs: 101050, clockMs: 53000 },
+    { ...click(3100), capturedAtMs: 101150, clockMs: 53100 },
+  ];
+  assert.deepEqual(collapseClickBursts(events), [events[0], events[2]]);
 });

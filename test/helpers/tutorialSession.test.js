@@ -6,9 +6,7 @@ const {
 } = require("../../src/helpers/tutorialSession.js");
 
 // The session-clock stamping and burst-collapse surface the generator
-// consumes. The clock rule under test: a capture's t is its own epoch time
-// (when the native event says it happened) minus the recorder's t0 — never
-// receipt time.
+// consumes. Preserve the original capture epoch until all PCM has drained.
 
 function makeSession(startedAt) {
   return { startedAt, events: [] };
@@ -22,7 +20,7 @@ test("recordCaptureEvent stamps from the event's own epoch time when given", () 
     at: 1500,
   });
   assert.strictEqual(session.events.length, 1);
-  assert.strictEqual(session.events[0].t, 500);
+  assert.strictEqual(session.events[0].capturedAtMs, 1500);
   assert.strictEqual(session.events[0].source, "click");
   assert.strictEqual(session.events[0].screenshotPath, "/tmp/shot-0001.png");
 });
@@ -35,7 +33,7 @@ test("recordCaptureEvent defaults to now and keeps the nearUniform flag", () => 
     nearUniform: true,
   });
   const [event] = session.events;
-  assert.ok(event.t >= 0 && event.t < 60_000, "stamp is session-relative and fresh");
+  assert.ok(event.capturedAtMs >= session.startedAt && event.capturedAtMs <= Date.now());
   assert.strictEqual(event.source, "manual");
   assert.strictEqual(event.nearUniform, true);
 });

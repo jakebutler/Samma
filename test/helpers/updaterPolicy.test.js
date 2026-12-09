@@ -576,6 +576,17 @@ test("a restart into a staged update goes through Squirrel under any policy, wit
   }
 });
 
+test("a staged update cannot restart over an unsaved tutorial recording", async () => {
+  const { manager, autoUpdater } = setup();
+  autoUpdater.squirrelDownloadedUpdate = true;
+  manager.isTutorialCaptureActive = () => true;
+  assert.equal((await manager.restartIntoStagedUpdate()).code, "TUTORIAL_RECORDING_ACTIVE");
+  assert.equal(autoUpdater.installs, 0);
+  manager.isTutorialCaptureActive = () => false;
+  assert.equal((await manager.restartIntoStagedUpdate()).success, true);
+  assert.equal(autoUpdater.installs, 1);
+});
+
 test("late native staging broadcasts status even while IT policy blocks update events", async () => {
   const { manager, autoUpdater, nativeUpdater, events } = setup({
     snapshot: managed("it_managed"),

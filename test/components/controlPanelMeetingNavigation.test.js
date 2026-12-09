@@ -65,6 +65,7 @@ const MOCKS = {
   "./HistoryView": NULL_COMPONENT,
   "./MeetingRecordingMount": NULL_COMPONENT,
   "./notes/MeetingRecordingPill": NULL_COMPONENT,
+  "./notes/TutorialRecordingPill": NULL_COMPONENT,
   "./notes/NewNoteMenu": `
     export default function NewNoteMenu(props) {
       globalThis.__newNoteMenu = props;
@@ -563,4 +564,24 @@ test("History retry cleans Sarvam's English output and translates it back to a H
   updates.length = 0;
   await React.act(async () => globalThis.__historyRetry(1));
   assert.deepEqual(updates, ["会議の資料です。"]);
+});
+
+test("tutorial pill View draft opens Notes through the control panel entry point", async (t) => {
+  let pillProps;
+  await mount(
+    t,
+    null,
+    "manual",
+    {},
+    {},
+    {
+      "./notes/TutorialRecordingPill": `export default (props) => { window.__tutorialPillProps = props; return null; };`,
+    }
+  );
+  pillProps = globalThis.window.__tutorialPillProps;
+  assert.equal(typeof pillProps.onViewDraft, "function");
+  await React.act(async () => pillProps.onViewDraft());
+  await until(() => globalThis.__notesProps != null);
+  assert.ok(globalThis.__notesProps, "the Notes view is rendered after View draft");
+  delete globalThis.window.__tutorialPillProps;
 });

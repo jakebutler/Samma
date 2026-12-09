@@ -1297,7 +1297,7 @@ for (const channel of [
   "db-relocate-revoked-folder",
   "delete-account-data",
 ]) {
-  test(`${channel} removes unchanged legacy files during background migration`, async () => {
+  test(`${channel} removes unchanged legacy files during background migration`, async (t) => {
     const db = target.databaseManager;
     db.state.notes = Array.from({ length: 51 }, (_, index) => ({
       id: index + 1,
@@ -1311,6 +1311,9 @@ for (const channel of [
     db.activeAccountId = "account-a";
     if (channel === "delete-account-data") {
       for (const note of db.state.notes) note.account_id = "account-a";
+      // This mirror fixture has no SQLite transactions or private packages.
+      t.mock.method(target.tutorialPublication, "commitAccountErase", (_owner, erase) => erase());
+      t.mock.method(target.tutorialPublication, "finishErase", () => {});
     }
     const lastNote = db.state.notes.at(-1);
     lastNote.transcript = JSON.stringify([
@@ -1352,6 +1355,7 @@ for (const channel of [
     db.deleteAccountData = () => ({
       deletedNoteIds: removeFolder().noteIds,
       deletedTranscriptionIds: [],
+      relocatedNotes: [],
     });
     db.deleteFolder = removeFolder;
     db.hardDeleteFolder = removeFolder;
@@ -1363,7 +1367,7 @@ for (const channel of [
     };
     await invoke("note-files-set-enabled", true, basePath, { skipRebuild: true });
     if (channel === "delete-account-data")
-      await invoke(channel, "account-a", tokenState.generation);
+      assert.equal((await invoke(channel, "account-a", tokenState.generation)).success, true);
     else
       await invoke(channel, channel.includes("note") ? 51 : channel === "db-purge-space" ? 2 : 10);
     await settle();
@@ -1944,3 +1948,76 @@ for (const [firstName, secondName] of [
     assert.equal(fs.existsSync(secondDir), false);
   });
 }
+
+test("tutorial IPC commits once, waits for restored mirror settings and serves the bound image", async (t) => {
+  const db = useRealDatabase(t);
+  if (!db) return;
+  // Register this launch over its actual temporary userData and DB.
+  t.mock.method(electronStub.app, "getPath", () => basePath);
+  db.setActiveAccountId("account-a");
+  registerHandlers();
+  target._tutorialScope = { accountId: "account-a", generation: tokenState.generation };
+  const id = require("node:crypto").randomUUID(),
+    storage = target.tutorialDrafts.storage;
+  const dir = storage.create(id, "account-a");
+  const bytes = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC",
+    "base64"
+  );
+  const file = "shot-0001.png",
+    ref = `tutorial-${id}-assets/${file}`;
+  const content = `One step\n\n![step](${ref})`;
+  fs.writeFileSync(path.join(dir, file), bytes);
+  const m = {
+    id,
+    version: 1,
+    ownerAccountId: "account-a",
+    title: "Tutorial",
+    startedAtMs: 0,
+    stoppedAtMs: 2000,
+    durationMs: 2000,
+    audioFile: "narration.wav",
+    audioBytes: 76,
+    events: [{ seq: 1, tMs: 1, file, source: "manual", nearUniform: false }],
+    settings: { whisperModel: "base", writerModel: null, language: null },
+    phase: "exporting",
+    failure: null,
+    noteId: null,
+    resultKind: null,
+  };
+  storage.putManifest(m);
+  storage.putArtifact(m, "transcript.json", {
+    text: "One step",
+    segments: [],
+    basicMarkdown: content,
+  });
+  storage.putArtifact(m, "output.json", { markdown: content, images: [file], resultKind: "basic" });
+  const retry = () => invoke("tutorial-draft-run", { draftId: id, mode: "retry" });
+  assert.equal((await retry()).code, "export_failed");
+  const { noteId } = (await invoke("tutorial-draft-list")).drafts[0];
+  assert.ok(noteId);
+  assert.deepEqual(await invoke("tutorial-can-reveal-export", { noteId }), {
+    success: true,
+    canReveal: false,
+  });
+  await invoke("note-files-set-enabled", false);
+  let checked = 0;
+  target.noteFiles.publishTutorialChecked = (currentId, guard) => {
+    guard();
+    checked++;
+    assert.equal(currentId, noteId);
+  };
+  assert.deepEqual(await retry(), { success: true, noteId, resultKind: "basic" });
+  assert.equal(checked, 1);
+  assert.deepEqual(await invoke("tutorial-can-reveal-export", { noteId }), {
+    success: true,
+    canReveal: true,
+  });
+  assert.deepEqual((await invoke("tutorial-read-image", { noteId, fileName: ref })).bytes, bytes);
+  assert.deepEqual(
+    await invoke("tutorial-read-image", { noteId, fileName: ref, owner: "account-a" }),
+    { success: false, code: "invalid_request" }
+  );
+  db.setActiveAccountId("account-b");
+  assert.equal((await invoke("tutorial-read-image", { noteId, fileName: ref })).code, "not_found");
+});
