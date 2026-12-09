@@ -17,19 +17,13 @@
 - Changing any of these orphans user data or triggers macOS permission re-prompts — only with an explicit migration + legacy alias: the userData/Application Support directory (`Gransper-development` / `OpenWhispr`), model-cache roots (`~/.cache/openwhispr/`), saved `openwhispr` mode values, Gransper action keys, or the bundle identifier.
 - Changing the pasteboard contract means changing both the JS and Swift sides together.
 
+## Branding landed (verify on device)
+
+Dock/app icons and the tray template use an **S** mark (`src/assets/icon.png`, `samma.icon`, `icon.icns`, `iconTemplate@3x.png`). User-facing copy uses **Sammā**; the macOS bundle path stays ASCII `Samma.app` via `productName`, with `CFBundleDisplayName`/`CFBundleName` set to Sammā.
+
 ## Pending work (in priority order)
 
-### 1. S icon artwork
-
-G→S glass swap is in the branding PR (`src/assets/icon.png`, `samma.icon`, `icon.icns`). Spot-check Dock + tray @16px. Spec reminder:
-
-- Single continuous **off-white glossy S-stroke** (`#F5F3EE`), drawn as one liquid stroke on a **matte charcoal rounded square** (`#1C1F24`) with **deep ink navy** background depth (`#10233A`).
-- The blue-to-teal accent lives **inside** the glyph as a gradient flowing along its length: flow blue `#2E7DD1` → flow teal `#2FC1B2`.
-- Stroke terminals curl toward each other as if about to close an unseen circle (abstract dharma-wheel nod — no spokes, no wheel, not a religious symbol).
-- Materials: glossy, dimensional, specular highlights and beveled depth matching the approved G icon treatment (`gransper app icon G wavy crossbar` in the owner's asset library is the material reference).
-- Must read as sculpture at 512 px and as a clean glossy S at 16 px tray size.
-
-### 2. M1 live verification — Stages 1–5 (blocked on one human click, then executable)
+### 1. M1 live verification — Stages 1–5 (blocked on one human click, then executable)
 
 Stage 0 (merges) is done. The plan below is the approved sequence; **Stage 1 needs the owner to grant Accessibility permission to the dev build first** (System Settings → Privacy & Security → Accessibility → add the dev bundle at `~/GransperBuild/node_modules/electron/dist/Gransper.app`, then restart the dev app). The permission-guide card shown on first use is itself a test item — verify its copy.
 
@@ -53,7 +47,7 @@ Stage 0 (merges) is done. The plan below is the approved sequence; **Stage 1 nee
 
 **Record as you go:** app + field, method logged, verdict, insert correct Y/N, clipboard restored Y/N, latency feel, drops/duplicates. All passing except the two watch items = Phases 0–2 verified end to end.
 
-### 3. Phase 4d live verification (needs owner inputs)
+### 2. Phase 4d live verification (needs owner inputs)
 
 - Owner re-saves AssemblyAI + ElevenLabs BYOK keys in app settings, then runs the premium-provider smoke tests (key-gated picker, per-segment provenance badges, usage meters — all implemented and unit-tested in PRs #14–#15, never exercised against live APIs).
 - Owner supplies a real sales-call recording for the AssemblyAI vs Scribe diarization comparison (the spec's head-to-head test).
@@ -70,6 +64,6 @@ Stage 0 (merges) is done. The plan below is the approved sequence; **Stage 1 nee
 1. Grant Accessibility permission to the dev bundle (owner, one click) → Stage 1 complete.
 2. Run Stages 2–5 per above, recording as you go.
 3. Phase 4d smoke tests once keys are re-saved; diarization comparison once a recording exists.
-4. Design + export the S icon per the spec; wire it into build assets (icon references were rebranded to "Gransper" identity in the dev bundle — check `scripts/rename-dev-bundle.js` and `src/assets/iconTemplate@3x.png` when swapping).
+4. Spot-check Dock + menu-bar tray after a rebuild (`icon.png` / `icon.icns` / `samma.icon` / `iconTemplate@3x.png` are the S assets). Optional: refine the glossy S mark toward the full liquid-stroke spec if 16px tray readability needs work.
 5. If build scripts are touched, re-verify both macOS build targets in CI (see caveat on PR #20).
 6. Anything ambiguous about *why* the code looks the way it does: the rename audit and build spec live in the owner's workspace — ask before diverging.
