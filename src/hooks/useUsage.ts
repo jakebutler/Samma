@@ -80,7 +80,8 @@ export function useUsage(): UseUsageResult | null {
     void loadUsage(fetchUsageResponse);
 
     const handleFocus = () => {
-      void loadUsage(fetchUsageResponse, { force: true });
+      // Several surfaces mount useUsage; a forced refetch here duplicates /api/usage.
+      void loadUsage(fetchUsageResponse);
     };
     const handleUsageChanged = () => {
       void loadUsage(fetchUsageResponse, { force: true });

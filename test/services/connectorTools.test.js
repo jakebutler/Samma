@@ -1158,7 +1158,7 @@ test("find_contact reports an org policy refusal instead of an empty result", as
   assert.equal(result.data.reason, "policy_blocked");
 });
 
-test("connector plan eligibility unlocks for any signed-in account on personal desktop", async () => {
+test("connector plan eligibility is unlocked on personal desktop", async () => {
   const { hasConnectorPlan } = await loadEligibility();
   const success = (isSubscribed, isTrial) => ({
     status: "success",
@@ -1168,8 +1168,8 @@ test("connector plan eligibility unlocks for any signed-in account on personal d
   });
   assert.equal(hasConnectorPlan(success(false, true), false), true);
   assert.equal(hasConnectorPlan(success(false, false), true), true);
-  assert.equal(hasConnectorPlan({ status: "idle", accountId: "acct" }, false), true);
-  assert.equal(hasConnectorPlan({ status: "idle", accountId: null }, true), false);
+  // Voice assistant never seeds usageStore.accountId; eligibility must not depend on it.
+  assert.equal(hasConnectorPlan({ status: "idle", accountId: null }, false), true);
   assert.equal(hasConnectorPlan({ status: "loading", accountId: "acct" }, false), true);
 });
 

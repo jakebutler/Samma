@@ -1,7 +1,9 @@
 import type { UsageState } from "../lib/usageStore";
 
-/** Personal desktop builds do not gate connectors on a personal subscription. */
-export function hasConnectorPlan(usage: UsageState, _isSubscribedFlag: boolean): boolean {
-  if (usage.accountId) return true;
-  return false;
+/**
+ * Personal desktop builds do not gate connectors on a personal subscription.
+ * Callers still require sign-in (see useConnectorAccess / chatTurnEngine).
+ */
+export function hasConnectorPlan(_usage: UsageState, _isSubscribedFlag: boolean): boolean {
+  return true;
 }
