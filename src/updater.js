@@ -65,12 +65,8 @@ class UpdateManager {
     );
     autoUpdater.httpExecutor = this.httpExecutor;
 
-    autoUpdater.setFeedURL({
-      provider: "github",
-      owner: "Samma",
-      repo: "samma",
-      private: false,
-    });
+    // electron-builder writes the publish provider/repository to app-update.yml.
+    // Let electron-updater load that packaged config instead of replacing it here.
 
     // Use arch-specific update channel on macOS to prevent arm64/x64
     // from downloading mismatched artifacts. Both builds publish to the
@@ -102,6 +98,10 @@ class UpdateManager {
       autoUpdater.channel = nativeArch === "arm64" ? "latest-arm64" : "latest-x64";
     }
 
+    // channel's setter enables downgrades, and prerelease app versions enable
+    // prereleases by default. Architecture channels must stay on stable upgrades.
+    autoUpdater.allowDowngrade = false;
+    autoUpdater.allowPrerelease = false;
     autoUpdater.autoDownload = false;
     this._syncInstallOnQuit();
     autoUpdater.logger = console;

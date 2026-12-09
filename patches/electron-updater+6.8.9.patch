@@ -1,0 +1,82 @@
+diff --git a/node_modules/electron-updater/out/providers/GitHubProvider.js b/node_modules/electron-updater/out/providers/GitHubProvider.js
+--- a/node_modules/electron-updater/out/providers/GitHubProvider.js
++++ b/node_modules/electron-updater/out/providers/GitHubProvider.js
+@@ -47,6 +47,7 @@
+         // noinspection TypeScriptValidateJSTypes
+         let latestRelease = feed.element("entry", false, `No published versions on GitHub`);
+         let tag = null;
++        let stableRelease = null;
+         try {
+             if (this.updater.allowPrerelease) {
+                 const currentChannel = ((_a = this.updater) === null || _a === void 0 ? void 0 : _a.channel) || ((_b = semver.prerelease(this.updater.currentVersion)) === null || _b === void 0 ? void 0 : _b[0]) || null;
+@@ -90,7 +91,8 @@
+                 }
+             }
+             else {
+-                tag = await this.getLatestTagName(cancellationToken);
++                stableRelease = await this.getLatestStableRelease(cancellationToken);
++                tag = stableRelease === null ? null : stableRelease.tag_name;
+                 for (const element of feed.getElements("entry")) {
+                     // noinspection TypeScriptValidateJSTypes
+                     const hrefMatch = hrefRegExp.exec(element.element("link").attribute("href"));
+@@ -144,6 +146,15 @@
+             }
+         }
+         const result = (0, Provider_1.parseUpdateInfo)(rawData, channelFile, channelFileUrl);
++        // A stable release's manifest must describe that same stable app version.
++        // AppUpdater itself does not reject prerelease versions in the manifest.
++        if (!this.updater.allowPrerelease && (semver.valid(result.version) == null || semver.prerelease(result.version) !== null || !semver.eq(result.version, tag))) {
++            throw (0, builder_util_runtime_1.newError)(`Update manifest version does not match stable release ${tag}`, "ERR_UPDATER_INVALID_VERSION");
++        }
++        if (stableRelease !== null) {
++            result.releaseName = result.releaseName == null ? stableRelease.name : result.releaseName;
++            result.releaseNotes = result.releaseNotes == null ? stableRelease.body || "" : result.releaseNotes;
++        }
+         if (result.releaseName == null) {
+             result.releaseName = latestRelease.elementValueOrEmpty("title");
+         }
+@@ -155,23 +166,30 @@
+             ...result,
+         };
+     }
+-    async getLatestTagName(cancellationToken) {
++    async getLatestStableRelease(cancellationToken) {
++        // This repository also publishes native helpers. GitHub's /latest can
++        // point at one of those, so select only published stable semver releases.
++        // Use the public API to honor draft/prerelease flags even on stable tags.
+         const options = this.options;
+-        // do not use API for GitHub to avoid limit, only for custom host or GitHub Enterprise
+-        const url = options.host == null || options.host === "github.com"
+-            ? (0, util_1.newUrlFromBase)(`${this.basePath}/latest`, this.baseUrl)
+-            : new url_1.URL(`${this.computeGithubBasePath(`/repos/${options.owner}/${options.repo}/releases`)}/latest`, this.baseApiUrl);
+-        try {
+-            const rawData = await this.httpRequest(url, { Accept: "application/json" }, cancellationToken);
+-            if (rawData == null) {
++        for (let page = 1; page <= 10; page++) {
++            const url = new url_1.URL(`${this.computeGithubBasePath(`/repos/${options.owner}/${options.repo}/releases`)}?per_page=100&page=${page}`, this.baseApiUrl);
++            const rawData = await this.httpRequest(url, { Accept: "application/vnd.github+json" }, cancellationToken);
++            const releases = JSON.parse(rawData);
++            if (!Array.isArray(releases)) {
++                throw (0, builder_util_runtime_1.newError)("Invalid GitHub releases response", "ERR_UPDATER_INVALID_RELEASE_FEED");
++            }
++            for (const release of releases) {
++                const version = semver.valid(release.tag_name);
++                if (!release.draft && !release.prerelease && version !== null && semver.prerelease(version) === null) {
++                    return release;
++                }
++            }
++            if (releases.length < 100) {
+                 return null;
+             }
+-            const releaseInfo = JSON.parse(rawData);
+-            return releaseInfo.tag_name;
+-        }
+-        catch (e) {
+-            throw (0, builder_util_runtime_1.newError)(`Unable to find latest version on GitHub (${url}), please ensure a production release exists: ${e.stack || e.message}`, "ERR_UPDATER_LATEST_VERSION_NOT_FOUND");
+-        }
++        }
++        // Bound requests rather than falling back to a helper or another channel.
++        throw (0, builder_util_runtime_1.newError)("No stable app release in the first 1000 GitHub releases", "ERR_UPDATER_NO_PUBLISHED_VERSIONS");
+     }
+     get basePath() {
+         return `/${this.options.owner}/${this.options.repo}/releases`;
