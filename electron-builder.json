@@ -1,7 +1,7 @@
 {
   "appId": "com.corvolabs.samma",
   "afterPack": "scripts/afterPack.js",
-  "productName": "Samm\u0101",
+  "productName": "Samma",
   "protocols": {
     "name": "Samm\u0101 Protocol",
     "schemes": [
@@ -167,7 +167,9 @@
       "NSAudioCaptureUsageDescription": "Samm\u0101 uses system audio to capture other participants' audio from calls and meetings.",
       "NSAccessibilityUsageDescription": "Samm\u0101 needs accessibility permissions to paste transcribed text into other applications.",
       "NSCalendarsUsageDescription": "Samm\u0101 reads your calendar to detect upcoming meetings and link meeting notes to events.",
-      "NSCalendarsFullAccessUsageDescription": "Samm\u0101 reads your calendar to detect upcoming meetings and link meeting notes to events."
+      "NSCalendarsFullAccessUsageDescription": "Samm\u0101 reads your calendar to detect upcoming meetings and link meeting notes to events.",
+      "CFBundleDisplayName": "Samm\u0101",
+      "CFBundleName": "Samm\u0101"
     }
   },
   "dmg": {
