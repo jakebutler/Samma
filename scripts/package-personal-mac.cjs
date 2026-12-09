@@ -19,6 +19,7 @@ const {
   parseLeafFile,
   parsePersonalArgs,
   personalLeafPath,
+  personalUpdateInfoFileName,
   splitCertificates,
   certificateFingerprints,
 } = require("./lib/personalMacPackaging");
@@ -114,13 +115,15 @@ function inspectApp(appPath) {
   };
 }
 
-function readOutput(outputDir) {
+function readOutput(outputDir, arch) {
   const names = fs
     .readdirSync(outputDir)
     .filter((name) => fs.statSync(path.join(outputDir, name)).isFile());
+  const manifestName = personalUpdateInfoFileName(arch);
   return {
     files: names,
-    yml: fs.readFileSync(path.join(outputDir, "latest-mac.yml"), "utf8"),
+    manifestName,
+    yml: fs.readFileSync(path.join(outputDir, manifestName), "utf8"),
   };
 }
 

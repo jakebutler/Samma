@@ -318,6 +318,12 @@ function assertPersonalOutputDir(outputDir) {
   }
 }
 
+// electron-builder names the update info file from the publish channel:
+// personal-unnotarized-<arch> → personal-unnotarized-<arch>-mac.yml (not latest-mac.yml).
+function personalUpdateInfoFileName(arch) {
+  return `${personalMacUpdateChannel(arch)}-mac.yml`;
+}
+
 function planPersonalMacRelease({
   version,
   arch,
@@ -349,9 +355,14 @@ function planPersonalMacRelease({
     if (!present.has(name)) throw new Error(`Missing labeled artifact: ${name}`);
     if (!present.has(`${name}.blockmap`)) throw new Error(`Missing blockmap: ${name}.blockmap`);
   }
-  const manifestName = `personal-unnotarized-${arch}-mac.yml`;
+  const manifestName = personalUpdateInfoFileName(arch);
   if (PUBLIC_STABLE_FEEDS.includes(manifestName) || manifestName === "latest-mac.yml") {
     throw new Error("Refusing to write a public update feed name");
+  }
+  if (!present.has(manifestName)) {
+    throw new Error(
+      `Missing channel update info ${manifestName}. electron-builder writes that name for the personal publish channel.`
+    );
   }
   const header = [
     "# PERSONAL / UNNOTARIZED",
@@ -378,6 +389,7 @@ function planPersonalMacRelease({
     manifestName,
     publishBlock,
     publishedNames,
+    // Drop a leftover shared name if an older builder config still wrote it.
     remove: ["latest-mac.yml"],
     writes: [
       { name: manifestName, body: header + latestMacYml },
@@ -742,7 +754,7 @@ function executePersonalPackaging(input, deps) {
     deps.writeStderr(assessment.message);
     return 1;
   }
-  const output = deps.readOutput(decision.outputDir);
+  const output = deps.readOutput(decision.outputDir, decision.arch);
   const plan = planPersonalMacRelease({
     version: input.version,
     arch: decision.arch,
@@ -768,6 +780,7 @@ module.exports = {
   PUBLIC_STABLE_FEEDS,
   SHIP_IT_RELATIVE,
   personalMacUpdateChannel,
+  personalUpdateInfoFileName,
   applyPersonalPlan,
   assertInspectCodesignArgs,
   assertReadOnlySecurityArgs,
