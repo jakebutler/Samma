@@ -4,7 +4,7 @@
       "sectionTitle": "Language",
       "sectionDescription": "Set interface and transcription languages independently",
       "uiLabel": "Interface language",
-      "uiDescription": "Choose the language used throughout Samma's interface",
+      "uiDescription": "Choose the language used throughout Sammā's interface",
       "transcriptionLabel": "Transcription language",
       "transcriptionDescription": "Choose the language you speak for more accurate transcription",
       "chineseScriptLabel": "Chinese script (dictation)",
@@ -70,12 +70,12 @@
     },
     "openControlPanel": "Open Control Panel",
     "hideControlPanel": "Hide Control Panel",
-    "quit": "Quit Samma",
-    "tooltip": "Samma - Voice Dictation"
+    "quit": "Quit Sammā",
+    "tooltip": "Sammā - Voice Dictation"
   },
   "menu": {
-    "appLabel": "Samma",
-    "quit": "Quit Samma",
+    "appLabel": "Sammā",
+    "quit": "Quit Sammā",
     "speech": "Speech",
     "settings": "Settings...",
     "help": "Help",
@@ -94,8 +94,8 @@
       "message": "Failed to open the link in your browser:\n{{url}}\n\nError: {{error}}"
     },
     "loadFailure": {
-      "title": "Samma failed to load",
-      "message": "Samma could not load its UI.",
+      "title": "Sammā failed to load",
+      "message": "Sammā could not load its UI.",
       "detail": {
         "window": "Window: {{windowName}}",
         "error": "Error {{errorCode}}: {{errorDescription}}",
@@ -106,17 +106,17 @@
   },
   "startup": {
     "error": {
-      "title": "Samma Startup Error",
+      "title": "Sammā Startup Error",
       "message": "Failed to start the application:\n\n{{error}}\n\nPlease report this issue."
     },
     "globeHotkey": {
       "title": "Globe Hotkey Unavailable",
-      "message": "Samma could not activate the Globe key hotkey.",
+      "message": "Sammā could not activate the Globe key hotkey.",
       "details": {
         "unknown": "Unknown error occurred while starting the Globe listener.",
         "fallback": "The Globe key shortcut will remain disabled; existing keyboard shortcuts continue to work.",
         "devHint": "Run `npm run compile:globe` and rebuild the app to regenerate the listener binary.",
-        "reinstallHint": "Try reinstalling Samma or contact support if the issue persists."
+        "reinstallHint": "Try reinstalling Sammā or contact support if the issue persists."
       }
     }
   },
@@ -134,7 +134,7 @@
       "holdNeedsReleaseKey": "Hold-to-talk needs a key macOS can see you release: Globe, a right-side key like Right Option, or a shortcut with a modifier. Tap works with any key.",
       "holdNeedsRegularKey": "To use Hold, add a regular key to the shortcut, such as Control+Alt+Space. Your desktop can't report holding modifier keys alone.",
       "holdNeedsGnomePortal": "To use Hold, GNOME needs its global shortcuts portal, which comes with GNOME 48 and newer. Tap works without it.",
-      "holdKeyNotRecognized": "To use Hold, choose another shortcut: Samma's key listener doesn't recognize a key in \"{{hotkey}}\". Tap works with it.",
+      "holdKeyNotRecognized": "To use Hold, choose another shortcut: Sammā's key listener doesn't recognize a key in \"{{hotkey}}\". Tap works with it.",
       "registrationFailed": "Could not register \"{{hotkey}}\". It may be in use by another application.",
       "windowsKeyListenerMissing": "\"{{hotkey}}\" needs the Windows key listener, which this install is missing. Choose a shortcut with a regular key.",
       "updateFailedCheckFormat": "Failed to update hotkey to \"{{hotkey}}\". Check the format is valid.",
@@ -172,8 +172,8 @@
     "close": "Close"
   },
   "windows": {
-    "pttUnavailable": "Samma's key listener isn't available.",
-    "listenerBlocked": "Windows blocked Samma's key listener, which antivirus software can do. Until you restart Samma, dictation uses \"{{hotkey}}\" in Tap mode, and Hold and modifier-only shortcuts are off."
+    "pttUnavailable": "Sammā's key listener isn't available.",
+    "listenerBlocked": "Windows blocked Sammā's key listener, which antivirus software can do. Until you restart Sammā, dictation uses \"{{hotkey}}\" in Tap mode, and Hold and modifier-only shortcuts are off."
   },
   "common": {
     "continue": "Continue",
@@ -231,13 +231,13 @@
     "managedDeviceAndWorkspace": "Managed device and workspace",
     "deviceLocalOnly": "This device uses local processing only. Cloud features are unavailable, including for previously signed-in accounts.",
     "deviceSignInRequired": "Your organization requires sign-in on this device.",
-    "devicePolicyInvalid": "The device policy could not be read or is invalid. Contact your administrator. Samma can't be used until the policy is corrected.",
+    "devicePolicyInvalid": "The device policy could not be read or is invalid. Contact your administrator. Sammā can't be used until the policy is corrected.",
     "deviceWorkspaceUnavailable": "This device requires local processing, but the saved account's workspace policy is unavailable. Log out to continue without that account, or contact your administrator."
   },
   "onboarding": {
     "rehaul": {
       "permissions": {
-        "title": "Set up Samma in 3 minutes",
+        "title": "Set up Sammā in 3 minutes",
         "microphoneDescription": "Listens only while you record.",
         "accessibilityDescription": "Pastes text into any app.",
         "systemAudioTitle": "System Audio",
@@ -250,7 +250,7 @@
         "title": "Which languages do you speak?",
         "titleLineOne": "Which languages",
         "titleLineTwo": "do you speak?",
-        "description": "Select all that apply. This helps Samma recognize language switches more accurately."
+        "description": "Select all that apply. This helps Sammā recognize language switches more accurately."
       },
       "dictationHotkey": {
         "title": "Choose your dictation shortcut",
@@ -260,10 +260,10 @@
         "activation": "Tap or hold?"
       },
       "assistantHotkey": {
-        "title": "Set up Samma Assistant",
+        "title": "Set up Sammā Assistant",
         "titleLineOne": "Set up",
-        "titleLineTwo": "Samma Assistant",
-        "description": "Speak a request. Samma Assistant writes the result for you."
+        "titleLineTwo": "Sammā Assistant",
+        "description": "Speak a request. Sammā Assistant writes the result for you."
       },
       "hotkey": {
         "capture": "Press the key you want to use",
@@ -275,15 +275,15 @@
         "title": "Try your first dictation",
         "titleLineOne": "Try your",
         "titleLineTwo": "first dictation",
-        "description": "Press {{hotkey}} and start speaking. Samma will turn your voice into text.",
-        "founder": "Hey, I’m Jake, the founder. Thanks for trying Samma!",
-        "prompt": "Click the box below, press your shortcut, and tell me: what would you love Samma to do for you?",
-        "placeholder": "Click here, then press your shortcut. Samma types into any text box."
+        "description": "Press {{hotkey}} and start speaking. Sammā will turn your voice into text.",
+        "founder": "Hey, I’m Jake, the founder. Thanks for trying Sammā!",
+        "prompt": "Click the box below, press your shortcut, and tell me: what would you love Sammā to do for you?",
+        "placeholder": "Click here, then press your shortcut. Sammā types into any text box."
       },
       "assistantDemo": {
-        "title": "Meet Samma Assistant",
+        "title": "Meet Sammā Assistant",
         "titleLineOne": "Meet",
-        "titleLineTwo": "Samma Assistant",
+        "titleLineTwo": "Sammā Assistant",
         "email": {
           "subject": "Coffee next week?",
           "senderName": "Maria Alvarez",
@@ -317,13 +317,13 @@
         "typing": "Typing…"
       },
       "notes": {
-        "title": "Record meetings without a bot with Samma Notes",
+        "title": "Record meetings without a bot with Sammā Notes",
         "titleLineOne": "Record meetings without a bot",
-        "titleLineTwoPrefix": "with Samma",
+        "titleLineTwoPrefix": "with Sammā",
         "titleLineTwoBrand": "Notes",
-        "description": "Samma turns your conversation into clear notes. No meeting bot joins your call.",
+        "description": "Sammā turns your conversation into clear notes. No meeting bot joins your call.",
         "hero": {
-          "description": "Record your meeting and let Samma turn the conversation into clear, organized notes.",
+          "description": "Record your meeting and let Sammā turn the conversation into clear, organized notes.",
           "chat": "Chat with your meeting notes",
           "transcript": "Review the full transcript",
           "speakers": "See who said what"
@@ -339,16 +339,16 @@
         }
       },
       "setupChoice": {
-        "title": "Choose your Samma setup",
+        "title": "Choose your Sammā setup",
         "titleLineOne": "Choose your",
-        "titleLineTwo": "Samma setup",
+        "titleLineTwo": "Sammā setup",
         "description": "Pick the option that fits how you work.",
         "unavailable": {
           "title": "No setup option is available",
           "description": "Your workspace policy does not allow a complete transcription and AI setup. Contact your administrator."
         },
         "cloud": {
-          "title": "Samma Cloud",
+          "title": "Sammā Cloud",
           "description": "Get 2,000 free words each week. Your settings stay synced across devices.",
           "continue": "Continue for free",
           "signIn": "Sign in to use Cloud",
@@ -537,14 +537,14 @@
       "accessibilityTitle": "Accessibility",
       "accessibilityDescription": "Types the finished text straight into whatever app you're in — docs, email, chat.",
       "testAndGrant": "Test & Grant",
-      "requiredForApp": "Required for Samma to work",
+      "requiredForApp": "Required for Sammā to work",
       "microphoneRequired": "Microphone access required",
       "openSystemSettings": "Open System Settings",
       "systemAudioTitle": "System Audio",
       "systemAudioDescription": "Lets the meeting recorder hear the other side of your calls — meetings, lectures, podcasts. You can turn this on later in Settings.",
       "optional": "Optional",
       "recommended": "Recommended",
-      "accessibilityTroubleshooting": "In System Settings → Accessibility, switch Samma's toggle off and back on. If Samma isn't in the list at all, click + and add it from your Applications folder. Still stuck? Email support@openwhispr.com."
+      "accessibilityTroubleshooting": "In System Settings → Accessibility, switch Sammā's toggle off and back on. If Sammā isn't in the list at all, click + and add it from your Applications folder. Still stuck? Email support@openwhispr.com."
     },
     "transcription": {
       "title": "Transcription Setup",
@@ -564,18 +564,18 @@
       "textareaPlaceholder": "Click here and use your hotkey to dictate..."
     },
     "connectivity": {
-      "title": "We can't reach Samma Cloud from this network",
+      "title": "We can't reach Sammā Cloud from this network",
       "body": "{{cause}} You can switch to the local engine, or continue and try again later.",
       "useLocal": "Use local engine",
       "continue": "Continue anyway"
     },
     "useCase": {
-      "title": "How will you use Samma?",
+      "title": "How will you use Sammā?",
       "titleLineOne": "How will you",
-      "titleLineTwo": "use Samma?",
+      "titleLineTwo": "use Sammā?",
       "description": "Choose all that apply. We’ll tailor your setup.",
       "noteLabel": "Anything else you'd like us to know?",
-      "notePlaceholder": "Tell us how you plan to use Samma (Optional)",
+      "notePlaceholder": "Tell us how you plan to use Sammā (Optional)",
       "proceedToSetup": "Proceed to setup",
       "options": {
         "dictation": {
@@ -608,13 +608,13 @@
     "meeting": {
       "title": "Meeting notes",
       "description": "Capture and summarize your meetings",
-      "autoDetect": "Samma automatically detects when you're in a meeting and offers to start notes — nothing is recorded without you.",
+      "autoDetect": "Sammā automatically detects when you're in a meeting and offers to start notes — nothing is recorded without you.",
       "hotkeyLabel": "Meeting hotkey",
       "hotkeyHint": "Optional — press it in any meeting to start a note instantly."
     },
     "finish": {
       "title": "You're all set",
-      "cloudDescription": "You're on Samma Cloud — fast, accurate, zero data retention, 2,000 words free every week. Prefer everything on-device? Switch to local processing in Settings.",
+      "cloudDescription": "You're on Sammā Cloud — fast, accurate, zero data retention, 2,000 words free every week. Prefer everything on-device? Switch to local processing in Settings.",
       "localDescription": "You're set up with local processing or your own key. Adjust how your audio is processed anytime in Settings.",
       "cleanupNote": "AI text cleanup runs with sensible defaults. You can adjust it anytime in Settings.",
       "openSettings": "Open Settings",
@@ -650,21 +650,21 @@
       "return": "Return to onboarding",
       "missingApp": "Or use + to select the app",
       "failed": "Could not check access.",
-      "microphone": "Turn on Samma in Microphone.",
-      "accessibility": "Drag Samma into Accessibility, then turn it on.",
-      "selectApp": "In Privacy & Security, open System & App Protection Override and select Samma.",
-      "systemAudio": "Turn on Samma under System Audio Recording Only.",
-      "screenContext": "Drag Samma into Screen & System Audio Recording, then turn it on.",
+      "microphone": "Turn on Sammā in Microphone.",
+      "accessibility": "Drag Sammā into Accessibility, then turn it on.",
+      "selectApp": "In Privacy & Security, open System & App Protection Override and select Sammā.",
+      "systemAudio": "Turn on Sammā under System Audio Recording Only.",
+      "screenContext": "Drag Sammā into Screen & System Audio Recording, then turn it on.",
       "settings": "Open Settings",
       "check": "Check again",
-      "restart": "Restart Samma",
-      "restartRequired": "Restart Samma to apply screen access."
+      "restart": "Restart Sammā",
+      "restartRequired": "Restart Sammā to apply screen access."
     }
   },
   "streaming": {
     "errors": {
       "cloudUnreachable": {
-        "title": "Can't reach Samma Cloud",
+        "title": "Can't reach Sammā Cloud",
         "generic": "Network request failed. Check your connection.",
         "dnsBlocked": "DNS isn't resolving openwhispr.com — an ad blocker or filter may be blocking it.",
         "refused": "Connection was refused — likely a firewall or VPN.",
@@ -677,14 +677,14 @@
   "controlPanel": {
     "updateRequiredByOrg": {
       "title": "Update required",
-      "description": "Your organization requires Samma {{version}} or newer. Please update the app.",
-      "contactIT": "Your organization requires Samma {{version}} or newer. Contact IT to install an approved version."
+      "description": "Your organization requires Sammā {{version}} or newer. Please update the app.",
+      "contactIT": "Your organization requires Sammā {{version}} or newer. Contact IT to install an approved version."
     },
     "update": {
       "readyTitle": "Update ready to install",
       "readyDescription": "Click 'Install Update' to restart with the latest version.",
       "installTitle": "Install Update",
-      "installDescription": "Samma will restart to apply the update. Any in-progress work will be saved.",
+      "installDescription": "Sammā will restart to apply the update. Any in-progress work will be saved.",
       "couldNotInstallTitle": "Couldn't install update",
       "couldNotInstallDescription": "Something went wrong. Please try again.",
       "couldNotDownloadTitle": "Couldn't download update",
@@ -699,7 +699,7 @@
     },
     "accessibilityMissing": {
       "title": "Accessibility permissions needed",
-      "description": "We've detected that Samma needs accessibility permissions to work properly. Please enable them below."
+      "description": "We've detected that Sammā needs accessibility permissions to work properly. Please enable them below."
     },
     "billing": {
       "pastDueTitle": "We couldn't process your payment",
@@ -795,7 +795,7 @@
     },
     "cloudNudge": {
       "title": "You're signed in",
-      "description": "Dictation still runs on your own setup. You can switch to Samma Cloud anytime.",
+      "description": "Dictation still runs on your own setup. You can switch to Sammā Cloud anytime.",
       "action": "Open Settings"
     }
   },
@@ -907,7 +907,7 @@
           "modelNotFound": "AWS Bedrock could not find the selected model in region {{region}}. Check the model ID and whether it is available in that region.",
           "configurationRejected": "AWS Bedrock rejected the model configuration for region {{region}}. Check the model ID, inference profile, and region.",
           "notConfigured": "AWS Bedrock is not configured correctly. Check the region and AWS credentials.",
-          "serviceUnavailable": "AWS Bedrock is temporarily unavailable due to high demand. This is an AWS service issue, not an Samma outage. Please try again in a few minutes.",
+          "serviceUnavailable": "AWS Bedrock is temporarily unavailable due to high demand. This is an AWS service issue, not an Sammā outage. Please try again in a few minutes.",
           "throttled": "AWS Bedrock is temporarily limiting requests because it is receiving too many. Please wait a moment and try again. If this continues, ask your AWS administrator to check your Bedrock usage and quotas.",
           "timeout": "AWS Bedrock did not respond in time. Please try again. If this continues, check your internet connection and AWS Bedrock service status.",
           "network": "AWS Bedrock could not be reached. Check your internet connection and try again.",
@@ -1004,12 +1004,12 @@
       "translit": "Transliterate into Latin script"
     },
     "elevenlabs": {
-      "keytermsNote": "Samma sends eligible words from your dictionary to ElevenLabs. ElevenLabs charges 20% more when those words are included."
+      "keytermsNote": "Sammā sends eligible words from your dictionary to ElevenLabs. ElevenLabs charges 20% more when those words are included."
     }
   },
   "hooks": {
     "audioRecording": {
-      "cleanupSignedOut": "AI cleanup uses Samma Cloud, but you're signed out.",
+      "cleanupSignedOut": "AI cleanup uses Sammā Cloud, but you're signed out.",
       "cleanupUnconfigured": "AI cleanup is on, but no cleanup model is set up.",
       "errorTitles": {
         "sessionExpired": "Session Expired",
@@ -1066,7 +1066,7 @@
         "description": "Part of the recording couldn't be transcribed."
       },
       "errorDescriptions": {
-        "sessionExpired": "Your Samma Cloud session is unavailable. Please sign in again from Settings.",
+        "sessionExpired": "Your Sammā Cloud session is unavailable. Please sign in again from Settings.",
         "offline": "You're offline. Cloud transcription requires an internet connection.",
         "dailyLimitReached": "You've reached today's transcription limit. Try again tomorrow or upgrade your plan.",
         "providerRateLimited": "Your transcription provider rate-limited the request. Wait a moment and try again.",
@@ -1079,7 +1079,7 @@
         "managedRouteInvalid": "Managed transcription couldn't start due to a configuration mismatch. Try again or contact your administrator.",
         "managedAuthRejected": "Your organization's managed transcription credentials were rejected. Contact your administrator.",
         "managedRequestRejected": "Your organization's transcription service refused this audio (HTTP {{status}}). Try again or contact your administrator.",
-        "managedResponseMalformed": "Your organization's transcription service sent a response Samma couldn't read. Try again or contact your administrator.",
+        "managedResponseMalformed": "Your organization's transcription service sent a response Sammā couldn't read. Try again or contact your administrator.",
         "managedChunkTooLarge": "This audio couldn't be split small enough for your organization's transcription service. Contact your administrator.",
         "streamingOnlyProvider": "This provider only supports live transcription. Choose another provider for file uploads and retries.",
         "providerKeyMissing": "No API key is set for your transcription provider. Add it in Settings → Speech to Text.",
@@ -1110,24 +1110,24 @@
       },
       "selectionEditing": {
         "notAppliedTitle": "Selection edit not applied",
-        "changed": "The selected text or target app changed while Samma was processing. Nothing was replaced.",
+        "changed": "The selected text or target app changed while Sammā was processing. Nothing was replaced.",
         "expired": "The selection edit took too long and expired. Select the text and try again.",
-        "pasteFailed": "Samma generated the edit but could not replace the selected text.",
-        "modifiersHeld": "Samma generated the edit, but a modifier key (like Ctrl or Shift) was still held down, so it was not applied. The edit is on the clipboard.",
-        "modifiersHeldClipboardFailed": "Samma generated the edit, but a modifier key (like Ctrl or Shift) was still held down, so it was not applied, and it could not be copied to the clipboard either.",
-        "unavailable": "Samma could not safely read the selected text. Check accessibility or input automation permissions and try again.",
+        "pasteFailed": "Sammā generated the edit but could not replace the selected text.",
+        "modifiersHeld": "Sammā generated the edit, but a modifier key (like Ctrl or Shift) was still held down, so it was not applied. The edit is on the clipboard.",
+        "modifiersHeldClipboardFailed": "Sammā generated the edit, but a modifier key (like Ctrl or Shift) was still held down, so it was not applied, and it could not be copied to the clipboard either.",
+        "unavailable": "Sammā could not safely read the selected text. Check accessibility or input automation permissions and try again.",
         "tooLarge": "The selection is too large to edit safely. Select 6,000 characters or fewer.",
         "reasoningFailed": "The AI could not complete the selection edit. Your original text was not changed.",
         "invalidResponse": "The AI returned an invalid edit response. Nothing was replaced. Select the text and try again.",
         "emptyResponse": "The AI returned an empty edit. Nothing was replaced. Try a more specific instruction.",
         "truncatedResponse": "The AI stopped before completing the edit. Nothing was replaced. Try selecting less text.",
-        "wlCopyMissing": "Samma generated the edit, but on this desktop Wayland apps can only read pasted text through wl-copy. Install wl-clipboard to apply edits.",
-        "wlCopyFailed": "Samma generated the edit, but wl-copy couldn't copy it for Wayland apps, so it wasn't applied."
+        "wlCopyMissing": "Sammā generated the edit, but on this desktop Wayland apps can only read pasted text through wl-copy. Install wl-clipboard to apply edits.",
+        "wlCopyFailed": "Sammā generated the edit, but wl-copy couldn't copy it for Wayland apps, so it wasn't applied."
       },
       "pastePermission": {
         "title": "Allow automatic pasting",
-        "description": "Enable Samma in System Settings → Privacy & Security → Accessibility.",
-        "settingsFailed": "Couldn't open Settings. Open System Settings → Privacy & Security → Accessibility and enable Samma.",
+        "description": "Enable Sammā in System Settings → Privacy & Security → Accessibility.",
+        "settingsFailed": "Couldn't open Settings. Open System Settings → Privacy & Security → Accessibility and enable Sammā.",
         "manualPaste": "Copy your text below, then press {{shortcut}} to paste it.",
         "openSettings": "Open Settings",
         "copyToClipboard": "Copy to clipboard",
@@ -1143,7 +1143,7 @@
       "pasteFailed": {
         "title": "Couldn't paste automatically"
       },
-      "interruptedRecordingRecovered": "Recovered after Samma closed before this dictation finished.",
+      "interruptedRecordingRecovered": "Recovered after Sammā closed before this dictation finished.",
       "waylandClipboard": {
         "title": "Transcription not pasted",
         "wlCopyMissing": "On this desktop, Wayland apps can only read pasted text through wl-copy. Install wl-clipboard to paste your dictations.",
@@ -1221,7 +1221,7 @@
       "micErrors": {
         "accessFailed": "Microphone access failed. Please try again.",
         "noMicrophones": "No microphones were detected. Connect or select a microphone in {{settingsPath}}.",
-        "permissionDenied": "Permission was denied. Open {{privacyPath}} and allow Samma.",
+        "permissionDenied": "Permission was denied. Open {{privacyPath}} and allow Sammā.",
         "couldNotStart": "Could not start the selected microphone. Choose an input device in {{settingsPath}}, then rerun the test.",
         "noActiveInput": "No active audio input was found. Pick a microphone in {{settingsPath}}.",
         "unknown": "Microphone access failed: {{error}}. Select a different input device and try again.",
@@ -1250,8 +1250,8 @@
         "accessibilityNeeded": "Please grant accessibility permissions in System Settings to enable automatic text pasting.",
         "windowsReady": "Windows does not require special permissions for automatic pasting. You're all set!",
         "linuxReadyWithMethod": "Automatic pasting is available using {{method}}. You are all set!",
-        "waylandClipboardMode": "Automatic pasting is not available on this Wayland session. Samma will copy text to your clipboard and you can paste with Ctrl+V.",
-        "optionalPasteTool": "For automatic pasting, install {{tool}}:\n\n{{installCmd}}{{waylandNote}}\n\nWithout this, you can still use Samma - text will be copied to your clipboard and you can paste with Ctrl+V."
+        "waylandClipboardMode": "Automatic pasting is not available on this Wayland session. Sammā will copy text to your clipboard and you can paste with Ctrl+V.",
+        "optionalPasteTool": "For automatic pasting, install {{tool}}:\n\n{{installCmd}}{{waylandNote}}\n\nWithout this, you can still use Sammā - text will be copied to your clipboard and you can paste with Ctrl+V."
       },
       "alerts": {
         "accessibilityNeeded": "Accessibility permissions needed! Please grant them in System Settings."
@@ -1264,7 +1264,7 @@
         "defaultPasteTool": "xdotool",
         "xdotoolXwayland": "xdotool (XWayland apps)"
       },
-      "accessibilityTestText": "Samma accessibility test",
+      "accessibilityTestText": "Sammā accessibility test",
       "warning": {
         "messages": {
           "macos": "Check Sound settings to select your input device",
@@ -1342,7 +1342,7 @@
       "emailRequired": "Enter your work email to use SSO.",
       "failed": "Single sign-on failed. Please try again.",
       "companySignInTitle": "Use your company sign-in",
-      "requiredDescription": "{{domain}} requires SSO for Samma.",
+      "requiredDescription": "{{domain}} requires SSO for Sammā.",
       "availableDescription": "Your {{domain}} account is ready for company SSO.",
       "useEmailInstead": "Use email and password instead"
     },
@@ -1354,9 +1354,9 @@
       "protocolUnavailable": "Browser sign-in unavailable — re-register the samma:// protocol in your system's Default Apps settings."
     },
     "welcomeSubtitle": "The power of your voice. On your terms.",
-    "welcomeTitle": "Welcome to Samma",
+    "welcomeTitle": "Welcome to Sammā",
     "sessionExpired": "Session expired. Please restart the sign-up process.",
-    "unconfirmedSession": "We couldn't confirm your sign-in, so nothing was changed. Try again once Samma can reach its servers."
+    "unconfirmedSession": "We couldn't confirm your sign-in, so nothing was changed. Try again once Sammā can reach its servers."
   },
   "calendar": {
     "title": "Google Calendar",
@@ -1397,7 +1397,7 @@
     "systemAudioRequired": "System Audio permission is needed to capture other participants' audio.",
     "openSettings": "Open System Settings",
     "connectCalendar": "Connect your calendar",
-    "connectCalendarDescription": "See your meetings and join them without leaving Samma.",
+    "connectCalendarDescription": "See your meetings and join them without leaving Sammā.",
     "finishInBrowser": "Finish connecting in your browser…"
   },
   "cleanupPrompt": "Cleanup",
@@ -1468,7 +1468,7 @@
   },
   "apiKeysSection": {
     "title": "API Keys",
-    "description": "Create keys to access the Samma API programmatically.",
+    "description": "Create keys to access the Sammā API programmatically.",
     "empty": "No API keys yet",
     "createButton": "Create API Key",
     "create": {
@@ -1673,15 +1673,15 @@
     "recheckChecking": "Checking...",
     "title": "Automatic Pasting",
     "usingMethodPrefix": "Using",
-    "waylandClipboardDescription": "Automatic pasting isn't available on this Wayland session. Samma will copy text to your clipboard so you can paste manually with Ctrl+V.",
+    "waylandClipboardDescription": "Automatic pasting isn't available on this Wayland session. Sammā will copy text to your clipboard so you can paste manually with Ctrl+V.",
     "waylandClipboardTitle": "Clipboard Mode on Wayland",
     "windowsReady": "Windows supports automatic pasting out of the box. No setup required!",
-    "withoutToolPrefix": "Without this tool, Samma will copy text to your clipboard. You can then paste manually with Ctrl+V.",
+    "withoutToolPrefix": "Without this tool, Sammā will copy text to your clipboard. You can then paste manually with Ctrl+V.",
     "wtypeCosmicTerminalsDescription": "On COSMIC, terminals such as Warp only receive pasted text through wtype. Other apps already paste without it.",
     "wtypeFallbackDescription": "wtype is the preferred auto-paste method for this wlroots compositor. A fallback is available, but may be less reliable.",
     "xwaylandAppsOnly": "automatic pasting works for XWayland apps only",
     "wlClipboardTitle": "Install wl-clipboard to paste into Wayland apps",
-    "wlClipboardDescription": "On this desktop, Wayland apps can only read text that Samma copies through wl-copy. To paste dictation into them, install wl-clipboard:"
+    "wlClipboardDescription": "On this desktop, Wayland apps can only read text that Sammā copies through wl-copy. To paste dictation into them, install wl-clipboard:"
   },
   "promptStudio": {
     "common": {
@@ -1690,7 +1690,7 @@
       "reset": "Reset",
       "save": "Save"
     },
-    "defaultTestInput": "Hey Samma, what's the weather like today?",
+    "defaultTestInput": "Hey Sammā, what's the weather like today?",
     "dialogs": {
       "reset": {
         "description": "Prompt has been reset to the default value.",
@@ -1730,7 +1730,7 @@
       "none": "None",
       "outputLabel": "Output",
       "processing": "Processing...",
-      "sammaCloud": "Samma Cloud",
+      "sammaCloud": "Sammā Cloud",
       "providerLabel": "Provider",
       "run": "Run Test",
       "customEndpoint": "Custom endpoint",
@@ -1829,7 +1829,7 @@
         "description": "Check your connection and try again.",
         "retry": "Retry"
       },
-      "staleList": "Couldn't reach Samma. Showing your workspaces from the last time you were connected.",
+      "staleList": "Couldn't reach Sammā. Showing your workspaces from the last time you were connected.",
       "tab": {
         "general": "General",
         "members": "Members",
@@ -2506,7 +2506,7 @@
       "offline": "Offline",
       "offlineAccount": {
         "title": "Showing your last sign-in",
-        "description": "Sync and account changes are paused until Samma can reach its servers."
+        "description": "Sync and account changes are paused until Sammā can reach its servers."
       },
       "planLabels": {
         "free": "Free",
@@ -2567,7 +2567,7 @@
       "title": "Account",
       "toasts": {
         "approachingLimit": {
-          "description": "You've used {{used}} of {{limit}} Samma Cloud words this week. Upgrade to Pro for unlimited use.",
+          "description": "You've used {{used}} of {{limit}} Sammā Cloud words this week. Upgrade to Pro for unlimited use.",
           "title": "Approaching Cloud word limit"
         }
       },
@@ -2583,7 +2583,7 @@
         "button": "Delete My Account",
         "deleting": "Deleting...",
         "title": "Delete Your Account?",
-        "description": "This permanently deletes your Samma account and personal data. Workspace-owned content and data belonging to other local users stay on this device.",
+        "description": "This permanently deletes your Sammā account and personal data. Workspace-owned content and data belonging to other local users stay on this device.",
         "confirmText": "Delete Account",
         "eraseDeviceLabel": "Also erase all data from this device",
         "eraseDeviceDescription": "Deletes every local user's notes and workspace cache, downloaded models, settings, calendar connections, credentials, and recordings.",
@@ -2656,13 +2656,13 @@
       "description": "Clean up transcriptions, handle commands, and fix errors while preserving your tone.",
       "assemblyAiCleanup": {
         "pickerOn": "Standard cleanup is included with AssemblyAI Dictation.",
-        "pickerOff": "Text cleanup is off. Samma will paste your original wording.",
+        "pickerOff": "Text cleanup is off. Sammā will paste your original wording.",
         "description": "AssemblyAI returns both polished text and your original wording. Leave cleanup on to paste polished text, or turn it off to paste your original wording.",
         "standard": "Standard dictation cleanup",
         "included": "Included with your dictation model. No separate cleanup model is needed.",
         "advanced": "Advanced cleanup",
         "summary": "Saved provider for custom prompts and Tone & Style",
-        "advancedHelp": "AssemblyAI handles standard dictation cleanup. Choose which provider Samma uses when a custom prompt or Tone & Style needs a separate cleanup pass.",
+        "advancedHelp": "AssemblyAI handles standard dictation cleanup. Choose which provider Sammā uses when a custom prompt or Tone & Style needs a separate cleanup pass.",
         "saved": "Saved",
         "modelNeeded": "Local cleanup model needed",
         "modelHelp": "Choose and download a local cleanup model to apply your tone or custom prompt. AssemblyAI provides standard cleanup."
@@ -2670,7 +2670,7 @@
       "enableTextCleanup": "Enable text cleanup",
       "enableTextCleanupDescription": "Use AI to remove filler words, fix grammar, and polish punctuation",
       "modes": {
-        "samma": "Samma Cloud",
+        "samma": "Sammā Cloud",
         "providers": "Bring your own key",
         "local": "Local",
         "selfHosted": "Self-Hosted",
@@ -2681,13 +2681,13 @@
         "selfHostedDesc": "Your own server on your network.",
         "enterpriseDesc": "Use your organization's cloud account (AWS, Azure, GCP)."
       },
-      "sammaCloud": "Samma Cloud",
+      "sammaCloud": "Sammā Cloud",
       "sammaCloudDescription": "Reliable accuracy. No setup needed.",
       "title": "AI Text Enhancement",
       "toasts": {
         "switchedCloud": {
-          "description": "Text enhancement will use Samma's cloud service.",
-          "title": "Switched to Samma Cloud"
+          "description": "Text enhancement will use Sammā's cloud service.",
+          "title": "Switched to Sammā Cloud"
         },
         "switchedCustom": {
           "description": "Configure your own provider and API key.",
@@ -2783,7 +2783,7 @@
       "appearance": {
         "auto": "Auto",
         "dark": "Dark",
-        "description": "Control how Samma looks",
+        "description": "Control how Sammā looks",
         "light": "Light",
         "theme": "Theme",
         "themeDescription": "Choose light, dark, or match your system",
@@ -2814,8 +2814,8 @@
         "linuxPttSetupDescription": "Your user needs access to keyboard input devices.",
         "linuxPttSetupNote": "After running the command, log out of your Linux user account, then log back in.",
         "hyprlandConfigWriteWarningTitle": "Hyprland keybinds will not persist",
-        "hyprlandConfigWriteWarningDescription": "Samma cannot write to {{path}}, so keybinds will not survive a Hyprland config reload. Make sure the file exists and is writable.",
-        "hyprlandUnbindDescription": "On Hyprland, Samma claims the selected shortcut. Any existing Hyprland bind that uses the same key combination will be unbound when Samma registers its shortcut."
+        "hyprlandConfigWriteWarningDescription": "Sammā cannot write to {{path}}, so keybinds will not survive a Hyprland config reload. Make sure the file exists and is writable.",
+        "hyprlandUnbindDescription": "On Hyprland, Sammā claims the selected shortcut. Any existing Hyprland bind that uses the same key combination will be unbound when Sammā registers its shortcut."
       },
       "meetingHotkey": {
         "title": "Meeting Mode Hotkey",
@@ -2841,7 +2841,7 @@
       },
       "notifications": {
         "title": "Notifications",
-        "description": "Control which notifications Samma can show",
+        "description": "Control which notifications Sammā can show",
         "disableAll": "Disable all notifications",
         "disableAllDescription": "Silence everything except error messages",
         "meetingDetection": "Meeting detection",
@@ -2861,14 +2861,14 @@
       },
       "startup": {
         "launchAtLogin": "Launch at login",
-        "launchAtLoginDescription": "Start Samma in the background when you log in",
+        "launchAtLoginDescription": "Start Sammā in the background when you log in",
         "title": "Startup",
-        "description": "Control how Samma behaves when it launches",
+        "description": "Control how Sammā behaves when it launches",
         "startMinimized": "Start minimized",
         "startMinimizedDescription": "Launch without showing the control panel window",
         "needsApproval": {
           "title": "Approval needed in System Settings",
-          "description": "macOS registered Samma as a login item but is waiting for you to allow it under Login Items.",
+          "description": "macOS registered Sammā as a login item but is waiting for you to allow it under Login Items.",
           "action": "Open Login Items"
         }
       },
@@ -2920,7 +2920,7 @@
           "group": {
             "step1Title": "Add your user to the input group",
             "step2Title": "Log out and back in",
-            "step2Desc": "Group changes only take effect after a new login session. Log out of your desktop and log back in, then reopen Samma."
+            "step2Desc": "Group changes only take effect after a new login session. Log out of your desktop and log back in, then reopen Sammā."
           },
           "service": {
             "step1Title": "Create the service directory",
@@ -2944,7 +2944,7 @@
           "manualTitle": "Add this to your configuration",
           "manualDesc": "Configure it yourself, then rebuild.",
           "flakeTitle": "Installing via our flake?",
-          "flakeDesc": "If you install Samma from the flake, programs.openwhispr.enable turns on ydotool, the uinput module and the group memberships for you.",
+          "flakeDesc": "If you install Sammā from the flake, programs.openwhispr.enable turns on ydotool, the uinput module and the group memberships for you.",
           "rebuildNote": "Run sudo nixos-rebuild switch, then log out and back in so the group change and the /dev/uinput rule take effect. Replace <you> with your username."
         },
         "wlCopyDesc": "Clipboard tool that Wayland apps read pasted text from on this desktop"
@@ -2980,7 +2980,7 @@
           },
           "installUpdate": {
             "confirmText": "Install & Restart",
-            "description": "Samma will restart to apply the update.",
+            "description": "Sammā will restart to apply the update.",
             "title": "Install Update"
           },
           "noUpdates": {
@@ -3019,13 +3019,13 @@
     "permissions": {
       "accessibilityDescription": "Required for auto-paste to work after transcription",
       "accessibilityTitle": "Accessibility",
-      "description": "Test and manage system permissions required for Samma to function correctly",
+      "description": "Test and manage system permissions required for Sammā to function correctly",
       "microphoneDescription": "Captures your voice for dictation and transcription",
       "microphoneTitle": "Microphone",
       "resetAccessibility": {
-        "description": "This will remove Samma from accessibility permissions. You'll need to re-grant access in System Settings > Privacy & Security > Accessibility.",
+        "description": "This will remove Sammā from accessibility permissions. You'll need to re-grant access in System Settings > Privacy & Security > Accessibility.",
         "label": "Reset accessibility permissions",
-        "rowDescription": "Fix issues after reinstalling or rebuilding the app by removing and re-adding Samma in System Settings",
+        "rowDescription": "Fix issues after reinstalling or rebuilding the app by removing and re-adding Sammā in System Settings",
         "title": "Reset Accessibility Permissions"
       },
       "optional": "Optional",
@@ -3046,9 +3046,9 @@
       "description": "Control what data leaves your device. Everything is off by default.",
       "title": "Privacy",
       "usageAnalytics": "Usage analytics",
-      "usageAnalyticsDescription": "Help us improve Samma by sharing anonymous performance metrics. We never send transcription content — only timing and error data.",
+      "usageAnalyticsDescription": "Help us improve Sammā by sharing anonymous performance metrics. We never send transcription content — only timing and error data.",
       "modelListUpdates": "Model list updates",
-      "modelListUpdatesDescription": "Check Samma's public model list on GitHub every 15 minutes for new and retired models. Changes take full effect after restart.",
+      "modelListUpdatesDescription": "Check Sammā's public model list on GitHub every 15 minutes for new and retired models. Changes take full effect after restart.",
       "insightsSync": "Sync personal Insights",
       "insightsSyncDescription": "Sync word counts, the date and exact time of each dictation, durations, and model types across your devices. Transcript content is never included. When you're signed in, clearing history also removes these counters from this device and your account.",
       "insightsSyncRequiresAccount": "Sign in to sync content-free Insights data across your devices.",
@@ -3111,9 +3111,9 @@
     "transcription": {
       "customSetup": "Custom Setup",
       "customSetupDescription": "Use your own provider and API key.",
-      "description": "Choose how Samma transcribes your voice",
+      "description": "Choose how Sammā transcribes your voice",
       "modes": {
-        "samma": "Samma Cloud",
+        "samma": "Sammā Cloud",
         "providers": "Cloud Providers",
         "local": "Local",
         "selfHosted": "Self-Hosted",
@@ -3124,13 +3124,13 @@
         "enterprise": "Enterprise cloud",
         "enterpriseDesc": "Audio goes to your organization's own cloud."
       },
-      "sammaCloud": "Samma Cloud",
+      "sammaCloud": "Sammā Cloud",
       "sammaCloudDescription": "Reliable accuracy. No setup needed.",
       "title": "Speech to Text",
       "toasts": {
         "switchedCloud": {
-          "description": "Transcription will use Samma's cloud service.",
-          "title": "Switched to Samma Cloud"
+          "description": "Transcription will use Sammā's cloud service.",
+          "title": "Switched to Sammā Cloud"
         },
         "switchedCustom": {
           "description": "Configure your own provider and API key.",
@@ -3217,7 +3217,7 @@
         }
       },
       "meetingEnterpriseOnly": "Your organization only allows enterprise cloud transcription, which does not cover meeting recording yet.",
-      "meetingCloudSignedOut": "Note recordings can't start on Samma Cloud while you're signed out. Choose another engine above."
+      "meetingCloudSignedOut": "Note recordings can't start on Sammā Cloud while you're signed out. Choose another engine above."
     },
     "intelligence": {
       "gpuDevice": {
@@ -3239,7 +3239,7 @@
       "headerErrors": {
         "missingName": "Enter a header name.",
         "invalidName": "Header names can't contain spaces, colons or other separators.",
-        "reserved": "Samma sets this header itself.",
+        "reserved": "Sammā sets this header itself.",
         "invalidValue": "This value has a character a header can't carry, such as a curly quote."
       }
     },
@@ -3508,7 +3508,7 @@
           "seatPrice": "{{price}} per seat per month",
           "customPricing": "Custom pricing",
           "free": "$0",
-          "invoicedBySamma": "Invoiced by Samma",
+          "invoicedBySamma": "Invoiced by Sammā",
           "paidBy": "Paid by {{workspace}}",
           "personalApplies": "Your personal plan applies"
         },
@@ -3585,7 +3585,7 @@
           "yourRole": "Your role",
           "yourSeat": "Your seat",
           "managedBy": "Managed by",
-          "invoicedBySamma": "Invoiced by Samma",
+          "invoicedBySamma": "Invoiced by Sammā",
           "paidSeat": "Paid seat",
           "noPaidSeat": "No paid seat"
         }
@@ -3783,12 +3783,12 @@
     "policy": {
       "guidance": "Your organization approved these models. Pick one that suits your computer.",
       "notApproved": "Not approved by your organization",
-      "noneSupported": "Your organization hasn't approved any on-device models this app version supports. Update Samma or contact your administrator.",
+      "noneSupported": "Your organization hasn't approved any on-device models this app version supports. Update Sammā or contact your administrator.",
       "emptyIntersection": "Your workspaces have no approved local model in common. Contact your administrator.",
       "modelBlocked": "Choose a local model your organization has approved.",
       "modeBlocked": "Your organization has disabled local processing.",
       "unresolved": "Workspace policy could not be resolved. Connect and try again.",
-      "versionBlocked": "Update Samma to use your organization’s approved models.",
+      "versionBlocked": "Update Sammā to use your organization’s approved models.",
       "updateRequired": "Update required",
       "unavailable": "Unavailable right now",
       "installedTitle": "Installed local models",
@@ -3815,10 +3815,10 @@
     "upgradeEnterpriseSecurity": "Enterprise security SOC 2 Type II, HIPAA, ISO27001",
     "learnMore": "Learn More",
     "githubStar": {
-      "title": "Samma is open source",
+      "title": "Sammā is open source",
       "body": "If it saves you time, a star on GitHub helps more people find it.",
       "localTitle": "Your voice stays on this device",
-      "localBody": "Samma is open source. A star on GitHub helps more people find it.",
+      "localBody": "Sammā is open source. A star on GitHub helps more people find it.",
       "action": "Star on GitHub"
     },
     "integrations": "Integrations",
@@ -3907,7 +3907,7 @@
       "emptyStrip_one": "{{count}} teammate hasn't joined the leaderboard yet. Rankings start when they do.",
       "emptyStrip_other": "{{count}} teammates haven't joined the leaderboard yet. Rankings start when they do.",
       "copyNudge": "Copy a nudge",
-      "nudgeText": "Join the leaderboard in Samma → Insights so we can see the team board.",
+      "nudgeText": "Join the leaderboard in Sammā → Insights so we can see the team board.",
       "nudgeCopied": "Nudge copied",
       "nudgeCopyError": "Couldn't copy the nudge",
       "joinTitle": "See where you rank in {{scope}}",
@@ -3951,7 +3951,7 @@
         "desktop_words": "Desktop words",
         "mobile_words": "Mobile words"
       },
-      "shareText": "See where I rank on Samma.",
+      "shareText": "See where I rank on Sammā.",
       "shareTitle": "Share leaderboard",
       "shareDescription": "Copy or download this card, or copy it before opening a social composer.",
       "copyImage": "Copy image",
@@ -4066,7 +4066,7 @@
     },
     "join": {
       "title": "Join your team",
-      "domainTitle": "Your team is on Samma",
+      "domainTitle": "Your team is on Sammā",
       "description": "These workspaces have someone from your email domain.",
       "invitedDescription": "You've been invited to a workspace.",
       "invitedBy": "Invited by {{inviter}} as {{role}}",
@@ -4343,7 +4343,7 @@
     },
     "tryAgain": "Try Again",
     "card": {
-      "brand": "Samma",
+      "brand": "Sammā",
       "signalId": "Signal ID",
       "audioSignature": "Your audio signature",
       "stop": "Stop",
@@ -4475,7 +4475,7 @@
     },
     "structureIntro": {
       "title": "Where your notes live",
-      "description": "Samma separates private thoughts from shared work so the right people see the right notes.",
+      "description": "Sammā separates private thoughts from shared work so the right people see the right notes.",
       "personal": {
         "title": "Private",
         "description": "Only you can see the folders and notes here."
@@ -4763,7 +4763,7 @@
       "newFolder": "New Folder",
       "folderName": "Folder name",
       "create": "Create",
-      "sammaCloud": "Samma Cloud",
+      "sammaCloud": "Sammā Cloud",
       "custom": "Custom",
       "selectFolder": "Select folder",
       "transcriptionFailed": "Transcription failed",
@@ -4773,17 +4773,17 @@
       "noProviderDescription": "Add an API key or download a local model to start transcribing.",
       "noProviderAction": "Open Transcription Settings",
       "fileTooLarge": "This file exceeds the 500 MB limit.",
-      "paidPlanRequired": "Cloud transcription for files over 25 MB requires a paid plan. Large files are processed with Samma Cloud for reliable, high-quality results.",
+      "paidPlanRequired": "Cloud transcription for files over 25 MB requires a paid plan. Large files are processed with Sammā Cloud for reliable, high-quality results.",
       "largeFileNote": "Large files are split and transcribed in parallel.",
       "chunkProgress": "Transcribing part {{completed}} of {{total}}...",
       "byokTooLarge": "Third-party API keys only support files up to {{size}} MB.",
-      "byokTooLargeDetail": "For files over {{size}} MB, Samma Cloud handles splitting, parallel processing, and reassembly — so you get reliable results without depending on third-party provider limits.",
-      "byokTooLargeNeedsAccount": "Create an account and upgrade to a paid plan to transcribe larger files with Samma Cloud.",
-      "byokTooLargeNeedsUpgrade": "Upgrade to a paid plan to transcribe larger files with Samma Cloud.",
-      "switchToCloudForLargeFiles": "Switch to Samma Cloud to transcribe this file.",
+      "byokTooLargeDetail": "For files over {{size}} MB, Sammā Cloud handles splitting, parallel processing, and reassembly — so you get reliable results without depending on third-party provider limits.",
+      "byokTooLargeNeedsAccount": "Create an account and upgrade to a paid plan to transcribe larger files with Sammā Cloud.",
+      "byokTooLargeNeedsUpgrade": "Upgrade to a paid plan to transcribe larger files with Sammā Cloud.",
+      "switchToCloudForLargeFiles": "Switch to Sammā Cloud to transcribe this file.",
       "createAccount": "Create Account",
       "upgrade": "Upgrade",
-      "switchToCloud": "Samma Cloud",
+      "switchToCloud": "Sammā Cloud",
       "orDivider": "or",
       "urlPlaceholder": "Paste a YouTube or audio URL",
       "urlDownloading": "Downloading audio...",
@@ -4835,7 +4835,7 @@
         "dictation": "Already installed and used for Dictation. This will be your Note Recording model.",
         "local": "Already installed. This will be your Note Recording model.",
         "cloud": "Use Cloud for this recording",
-        "cloudDisclosure": "Audio from this recording will be sent to Samma for transcription.",
+        "cloudDisclosure": "Audio from this recording will be sent to Sammā for transcription.",
         "download": "Download a local model",
         "choose": "Choose transcription"
       },
@@ -4864,14 +4864,14 @@
       },
       "systemAudioStopped": {
         "title": "Meeting audio stopped",
-        "description": "Samma is no longer capturing the other participants. Stop and start the recording again, or check your sound output device."
+        "description": "Sammā is no longer capturing the other participants. Stop and start the recording again, or check your sound output device."
       },
       "systemAudioQuiet": {
         "title": "Meeting audio has gone quiet",
         "description": "No one has been heard for a few minutes. If the call is still going, check your sound output device."
       },
       "externalAttendeesBlocked": "This meeting includes people outside your organization. Your organization doesn't allow transcribing it.",
-      "externalAttendeesUnverifiable": "Samma couldn’t verify everyone on this invite. Your organization only allows transcription of internal meetings.",
+      "externalAttendeesUnverifiable": "Sammā couldn’t verify everyone on this invite. Your organization only allows transcription of internal meetings.",
       "externalAttendeesStopped": "Recording stopped because the invite includes someone outside your organization. You can keep taking notes.",
       "internalAttendeesQuestion": "Is everyone in this meeting from your organization?",
       "internalAttendeesConfirm": "Yes, start",
@@ -4920,7 +4920,7 @@
       "clickFallbackAccessibility": "Click capture unavailable — use the manual capture hotkey (⌥⌘S) for screenshots",
       "clickFallbackUnavailable": "Click capture unavailable — use the manual capture hotkey (⌥⌘S) for screenshots",
       "errorScreenRecording": "Screen recording permission needed",
-      "errorNeedsRelaunch": "Restart Samma to finish granting screen recording",
+      "errorNeedsRelaunch": "Restart Sammā to finish granting screen recording",
       "errorStartFailed": "Tutorial session could not start",
       "errorMicUnavailable": "Microphone unavailable",
       "errorCaptureFailed": "A screenshot could not be captured. The rest of your recording is kept.",
@@ -5280,7 +5280,7 @@
         "note_deleted": "The tutorial note was deleted. Discard this recording to remove the draft.",
         "discard_failed": "Recording could not be discarded. Try again.",
         "screen_recording": "Screen recording permission is needed.",
-        "needs_relaunch": "Restart Samma to finish granting screen recording permission.",
+        "needs_relaunch": "Restart Sammā to finish granting screen recording permission.",
         "start_failed": "Tutorial recording could not start.",
         "audio_capture_failed": "Some narration could not be captured.",
         "capture_failed": "A screenshot could not be captured."
@@ -5323,7 +5323,7 @@
       "duplicate": "A snippet with this trigger already exists",
       "emptyTitle": "Stuff you shouldn't have to say",
       "emptyTitleAccent": "twice",
-      "emptyDescription": "Speak a trigger word and Samma replaces it with whatever you saved — URLs, intros, sign-offs, prompts.",
+      "emptyDescription": "Speak a trigger word and Sammā replaces it with whatever you saved — URLs, intros, sign-offs, prompts.",
       "new": "New snippet",
       "examples": {
         "linkedinTrigger": "My LinkedIn",
@@ -5530,8 +5530,8 @@
       "idea": {
         "tab": "Idea",
         "title": "Suggest an idea",
-        "description": "What would make Samma more useful? Tell us what you'd use it for.",
-        "placeholder": "What you'd like Samma to do, and what it would help you with",
+        "description": "What would make Sammā more useful? Tell us what you'd use it for.",
+        "placeholder": "What you'd like Sammā to do, and what it would help you with",
         "send": "Send idea",
         "sentTitle": "Thanks, your idea is with us."
       },
@@ -5577,13 +5577,13 @@
       },
       "discord": {
         "title": "Discord community",
-        "description": "Ask questions and see how other people use Samma.",
+        "description": "Ask questions and see how other people use Sammā.",
         "action": "Join Discord"
       }
     }
   },
   "postMigration": {
-    "title": "Welcome back to Samma",
+    "title": "Welcome back to Sammā",
     "description": "Your notes and settings carried over from the previous version. macOS treats this as a new app though, so a few permissions need to be granted again.",
     "done": "Done",
     "remindLater": "Remind Me Later"
@@ -5612,14 +5612,14 @@
     "cudaDescription": "CUDA acceleration for supported NVIDIA GPUs. Requires a current compatible NVIDIA driver.",
     "vulkanDescription": "Vulkan acceleration for compatible AMD, Intel, and NVIDIA GPUs.",
     "activationFailed": "GPU acceleration unavailable",
-    "activationFailedDescription": "Samma switched to CPU transcription.",
-    "reasoningActivationFailedDescription": "Samma switched to CPU processing.",
+    "activationFailedDescription": "Sammā switched to CPU transcription.",
+    "reasoningActivationFailedDescription": "Sammā switched to CPU processing.",
     "retryActivation": "Retry GPU acceleration",
     "redownloadNeeded": "GPU pack needs re-downloading",
-    "redownloadNeededDescription": "This version of Samma can't use your installed GPU pack. Download it again to turn GPU acceleration back on.",
+    "redownloadNeededDescription": "This version of Sammā can't use your installed GPU pack. Download it again to turn GPU acceleration back on.",
     "redownloadButton": "Re-download GPU pack",
     "downloadFailed": "Couldn't download the GPU pack.",
-    "removeFailed": "Couldn't remove all {{backend}} files, so {{backend}} acceleration is now off. To free the space, quit Samma and delete this folder:",
+    "removeFailed": "Couldn't remove all {{backend}} files, so {{backend}} acceleration is now off. To free the space, quit Sammā and delete this folder:",
     "blockedByWindows": "Windows blocked this file. Smart App Control, an application control policy or antivirus software can block downloaded GPU packs.",
     "remove": "Remove",
     "dismiss": "Not now",
@@ -5642,11 +5642,11 @@
       "undo": "Undo",
       "accessibilityMissing": {
         "title": "Accessibility permissions required",
-        "description": "Samma needs accessibility permissions to detect your hotkey and paste text. Please enable them in the Control Panel."
+        "description": "Sammā needs accessibility permissions to detect your hotkey and paste text. Please enable them in the Control Panel."
       },
       "gpuFallback": {
         "title": "GPU acceleration unavailable",
-        "description": "Samma switched to CPU transcription.",
+        "description": "Sammā switched to CPU transcription.",
         "retry": "Retry GPU"
       },
       "gpuPackMigration": {
@@ -5689,7 +5689,7 @@
       "visionModelDescription": "Route commands that include a screenshot to a different, vision-capable model.",
       "permissionTitle": "Screen Recording",
       "permissionDescription": "macOS requires Screen Recording permission to capture your screen.",
-      "relaunchHint": "Screen Recording was granted while Samma was running. Quit and reopen Samma to start capturing screenshots."
+      "relaunchHint": "Screen Recording was granted while Sammā was running. Quit and reopen Sammā to start capturing screenshots."
     },
     "prompt": {
       "title": "Assistant prompt",
@@ -5767,15 +5767,15 @@
       "openNote": "Open note",
       "unknownTool": "Unknown tool: {{name}}",
       "invalidArgs": "Invalid tool arguments for {{name}}",
-      "search_samma_helpName": "Search Samma help",
-      "read_samma_helpName": "Read Samma help",
-      "get_samma_contextName": "Read Samma settings",
+      "search_samma_helpName": "Search Sammā help",
+      "read_samma_helpName": "Read Sammā help",
+      "get_samma_contextName": "Read Sammā settings",
       "load_skillName": "Load skill",
       "propose_skillName": "Propose skill",
       "update_skillName": "Update skill",
-      "search_samma_helpStatus": "Searching Samma help...",
-      "read_samma_helpStatus": "Reading Samma help...",
-      "get_samma_contextStatus": "Reading Samma settings...",
+      "search_samma_helpStatus": "Searching Sammā help...",
+      "read_samma_helpStatus": "Reading Sammā help...",
+      "get_samma_contextStatus": "Reading Sammā settings...",
       "ask_userName": "Question",
       "ask_userStatus": "Asking you...",
       "request_connectionName": "Connection",
@@ -5955,7 +5955,7 @@
       "disconnectConfirm": "Disconnect {{email}}?",
       "disconnectDescription": "Meeting notes will no longer be recorded from this calendar.",
       "systemAudioRequired": "System Audio Permission Required",
-      "systemAudioDescription": "To transcribe meetings, Samma needs the System Audio permission to capture other participants' audio. We never record your screen. You'll be taken to System Settings to enable it.",
+      "systemAudioDescription": "To transcribe meetings, Sammā needs the System Audio permission to capture other participants' audio. We never record your screen. You'll be taken to System Settings to enable it.",
       "openSettings": "Open System Settings",
       "connectFailed": "Connection Failed",
       "connectFailedDescription": "Something went wrong while connecting Google Calendar. Please try again."
@@ -5983,10 +5983,10 @@
       "disconnectConfirm": "Disconnect Apple Calendar?",
       "disconnectDescription": "Meeting notes will no longer be recorded from your Apple Calendar.",
       "permissionDenied": "Calendar Access Required",
-      "permissionDeniedDescription": "Samma needs calendar access to detect meetings. Enable Samma in System Settings under Privacy & Security → Calendars.",
+      "permissionDeniedDescription": "Sammā needs calendar access to detect meetings. Enable Sammā in System Settings under Privacy & Security → Calendars.",
       "openSettings": "Open System Settings",
       "connectFailed": "Connection Failed",
-      "connectFailedDescription": "Something went wrong while connecting to Calendar.app. Please restart Samma and try again."
+      "connectFailedDescription": "Something went wrong while connecting to Calendar.app. Please restart Sammā and try again."
     },
     "api": {
       "description": "Manage API keys for programmatic access",
@@ -5996,13 +5996,13 @@
     },
     "mcp": {
       "description": "Chat, search, and work with your notes inside Claude, ChatGPT, and Cursor.",
-      "step1": "In your AI tool, add Samma MCP using the public URL",
-      "proRequired": "Upgrade to a paid plan to connect Samma to Claude, ChatGPT, and Cursor.",
+      "step1": "In your AI tool, add Sammā MCP using the public URL",
+      "proRequired": "Upgrade to a paid plan to connect Sammā to Claude, ChatGPT, and Cursor.",
       "worksWith": "Works with",
       "copyUrl": "Copy MCP URL",
       "copied": "Copied",
       "oauthTitle": "Sign in with OAuth",
-      "oauthDescription": "In a client that supports OAuth, add the server URL, then sign in to Samma and approve access. No API key needed.",
+      "oauthDescription": "In a client that supports OAuth, add the server URL, then sign in to Sammā and approve access. No API key needed.",
       "apiKeyTitle": "Use an API key",
       "apiKeyDescription": "For clients that accept request headers, create a personal API key with the permissions you need and use the header below."
     },
@@ -6013,7 +6013,7 @@
       "local": {
         "label": "Local",
         "freeBadge": "Free",
-        "description": "Read your local notes directly. No login or API key — works while Samma is running."
+        "description": "Read your local notes directly. No login or API key — works while Sammā is running."
       },
       "cloud": {
         "label": "Cloud",
@@ -6033,7 +6033,7 @@
       "upgrade": "Upgrade"
     },
     "notABot": {
-      "description": "Samma captures audio directly from your system — it never joins your meetings as a participant. Just connect your calendar and take notes as normal."
+      "description": "Sammā captures audio directly from your system — it never joins your meetings as a participant. Just connect your calendar and take notes as normal."
     },
     "nav": {
       "label": "Integration sections",
@@ -6088,7 +6088,7 @@
         "reconnect_needed": "Slack needs to be reconnected in Settings.",
         "connection_changed": "The Slack connection changed before sending, so nothing was sent.",
         "rate_limited": "Slack is busy. Try again shortly.",
-        "missing_scope": "Samma doesn't have permission to post there. Reconnect Slack in Settings.",
+        "missing_scope": "Sammā doesn't have permission to post there. Reconnect Slack in Settings.",
         "msg_too_long": "The message is too long for Slack (12,000 characters at most, once formatted).",
         "no_text": "The message is empty.",
         "network": "Slack couldn't be reached. Nothing was sent.",
@@ -6107,9 +6107,9 @@
           "connection_changed": "The GitHub connection changed before posting, so nothing was posted.",
           "credential_save_failed": "The GitHub login couldn't be saved on this computer. Nothing was posted. Try again.",
           "generic": "Something went wrong. Nothing was posted to GitHub.",
-          "not_installed": "The Samma GitHub App isn't installed on this repository. Add it in Settings. Nothing was posted.",
-          "repo_unlisted": "Couldn't confirm the Samma GitHub App is installed on this repository. Check the repository name. Nothing was posted.",
-          "no_repositories": "No repositories are chosen for the Samma GitHub App yet. Choose them in Settings. Nothing was posted.",
+          "not_installed": "The Sammā GitHub App isn't installed on this repository. Add it in Settings. Nothing was posted.",
+          "repo_unlisted": "Couldn't confirm the Sammā GitHub App is installed on this repository. Check the repository name. Nothing was posted.",
+          "no_repositories": "No repositories are chosen for the Sammā GitHub App yet. Choose them in Settings. Nothing was posted.",
           "forbidden": "You don't have permission to do this in the repository. Nothing was posted.",
           "not_found": "The issue or pull request couldn't be found. Nothing was posted.",
           "issues_disabled": "Issues are turned off in this repository. Nothing was posted.",
@@ -6154,7 +6154,7 @@
           "wrong_workspace": "That issue is in another Linear workspace. Nothing was sent.",
           "invalid_reference": "That isn't a Linear issue. Nothing was sent.",
           "refused": "Linear refused the request. Nothing was sent.",
-          "unknown_action": "Samma can't do that in Linear. Nothing was sent.",
+          "unknown_action": "Sammā can't do that in Linear. Nothing was sent.",
           "generic": "Something went wrong. Nothing was sent to Linear."
         },
         "salesforce": {
@@ -6167,7 +6167,7 @@
           "invalid_input": "Salesforce couldn't accept this as written. Nothing was sent.",
           "too_long": "Too long for Salesforce. Nothing was sent.",
           "refused": "Salesforce refused the request. Nothing was sent.",
-          "unknown_action": "Samma can't do that in Salesforce. Nothing was sent.",
+          "unknown_action": "Sammā can't do that in Salesforce. Nothing was sent.",
           "generic": "Something went wrong. Nothing was sent to Salesforce.",
           "stale_record": "Salesforce changed since this review. Refresh and review again.",
           "source_unavailable": "The source note is missing or inaccessible.",
@@ -6314,19 +6314,19 @@
         "oauth_denied": "Slack wasn't connected because access wasn't allowed.",
         "oauth_timeout": "Connecting took too long. Try again.",
         "oauth_state_mismatch": "That sign-in link was out of date. Try again.",
-        "ports_busy": "Another app is using the ports Samma needs to connect. Close it and try again.",
+        "ports_busy": "Another app is using the ports Sammā needs to connect. Close it and try again.",
         "token_exchange_failed": "Slack didn't finish connecting. Try again.",
         "not_configured": "Slack isn't available in this build.",
         "connection_changed": "Your account or Slack connection changed while connecting. Try again.",
-        "signed_out": "Sign in to Samma to connect Slack.",
+        "signed_out": "Sign in to Sammā to connect Slack.",
         "policy_blocked": "Connectors are turned off by your organization.",
         "policy_unavailable": "Couldn't check your organization's settings. Try again."
       },
       "browser": {
         "connectedTitle": "Slack is connected",
-        "connectedBody": "You can close this tab and return to Samma.",
+        "connectedBody": "You can close this tab and return to Sammā.",
         "failedTitle": "Slack wasn't connected",
-        "failedBody": "Return to Samma to try again."
+        "failedBody": "Return to Sammā to try again."
       },
       "pickDestination": "Which “{{destination}}” did you mean?"
     },
@@ -6342,7 +6342,7 @@
       "connectedAs_unknown": "Connected as {{account}}",
       "needsReconnect": "GitHub needs to be reconnected.",
       "reviewOnGithub": "Review on GitHub",
-      "disconnectedHint": "Disconnected from this computer. GitHub keeps Samma's authorization until you remove it there.",
+      "disconnectedHint": "Disconnected from this computer. GitHub keeps Sammā's authorization until you remove it there.",
       "errors": {
         "connect_failed": "Couldn't connect GitHub. Try again.",
         "disconnect_failed": "Couldn't disconnect GitHub. Try again.",
@@ -6350,7 +6350,7 @@
         "token_exchange_failed": "GitHub didn't finish connecting. Try again.",
         "not_configured": "GitHub isn't available in this build.",
         "connection_changed": "Your account or GitHub connection changed while connecting. Try again.",
-        "signed_out": "Sign in to Samma to connect GitHub.",
+        "signed_out": "Sign in to Sammā to connect GitHub.",
         "policy_blocked": "Connectors are turned off by your organization.",
         "policy_unavailable": "Couldn't check your organization's settings. Try again.",
         "code_expired": "The code expired. Try again.",
@@ -6376,32 +6376,32 @@
       "connect": "Connect",
       "reconnect": "Reconnect",
       "disconnect": "Disconnect",
-      "connecting": "Finish connecting in your browser… If Google says access is blocked, your organization's Google admin needs to allow Samma.",
+      "connecting": "Finish connecting in your browser… If Google says access is blocked, your organization's Google admin needs to allow Sammā.",
       "connectedAs": "Connected as {{account}}",
       "needsReconnect": "Gmail needs to be reconnected.",
-      "grantKept": "Disconnected. Google Calendar uses the same Google permission, so Samma stays listed in your Google Account until you disconnect Google Calendar too.",
+      "grantKept": "Disconnected. Google Calendar uses the same Google permission, so Sammā stays listed in your Google Account until you disconnect Google Calendar too.",
       "errors": {
         "connect_failed": "Couldn't connect Gmail. Try again.",
         "disconnect_failed": "Couldn't disconnect Gmail. Try again.",
         "oauth_denied": "Gmail wasn't connected because access wasn't allowed.",
-        "oauth_timeout": "Connecting took too long. If Google said access is blocked, ask your organization's Google admin to allow Samma. Otherwise, try again.",
+        "oauth_timeout": "Connecting took too long. If Google said access is blocked, ask your organization's Google admin to allow Sammā. Otherwise, try again.",
         "oauth_state_mismatch": "That sign-in link was out of date. Try again.",
-        "ports_busy": "Another app is using the ports Samma needs to connect. Close it and try again.",
+        "ports_busy": "Another app is using the ports Sammā needs to connect. Close it and try again.",
         "token_exchange_failed": "Google didn't finish connecting. Try again.",
         "not_configured": "Gmail isn't available in this build.",
         "connection_changed": "Your account or Gmail connection changed while connecting. Try again.",
-        "signed_out": "Sign in to Samma to connect Gmail.",
+        "signed_out": "Sign in to Sammā to connect Gmail.",
         "policy_blocked": "Connectors are turned off by your organization.",
         "policy_unavailable": "Couldn't check your organization's settings. Try again.",
         "permission_not_granted": "Gmail wasn't connected because permission to send email wasn't granted. Connect again and leave that permission ticked.",
         "email_not_verified": "Google hasn't verified this account's email address, so Gmail wasn't connected.",
-        "domain_policy": "Your organization's Google admin blocked this app. Ask them to allow Samma."
+        "domain_policy": "Your organization's Google admin blocked this app. Ask them to allow Sammā."
       },
       "browser": {
         "connectedTitle": "Gmail is connected",
-        "connectedBody": "You can close this tab and return to Samma.",
+        "connectedBody": "You can close this tab and return to Sammā.",
         "failedTitle": "Gmail wasn't connected",
-        "failedBody": "Return to Samma to try again."
+        "failedBody": "Return to Sammā to try again."
       }
     },
     "linear": {
@@ -6419,20 +6419,20 @@
         "oauth_denied": "Linear wasn't connected because access wasn't allowed.",
         "oauth_timeout": "Connecting took too long. Try again.",
         "oauth_state_mismatch": "That sign-in link was out of date. Try again.",
-        "ports_busy": "Another app is using the ports Samma needs to connect. Close it and try again.",
+        "ports_busy": "Another app is using the ports Sammā needs to connect. Close it and try again.",
         "token_exchange_failed": "Linear didn't finish connecting. Try again.",
         "not_configured": "Linear isn't available in this build.",
         "connection_changed": "Your account or Linear connection changed while connecting. Try again.",
-        "signed_out": "Sign in to Samma to connect Linear.",
+        "signed_out": "Sign in to Sammā to connect Linear.",
         "policy_blocked": "Connectors are turned off by your organization.",
         "policy_unavailable": "Couldn't check your organization's settings. Try again.",
         "permission_not_granted": "Linear wasn't connected because not every permission was granted. Connect again and allow all of them."
       },
       "browser": {
         "connectedTitle": "Linear is connected",
-        "connectedBody": "You can close this tab and return to Samma.",
+        "connectedBody": "You can close this tab and return to Sammā.",
         "failedTitle": "Linear wasn't connected",
-        "failedBody": "Return to Samma to try again."
+        "failedBody": "Return to Sammā to try again."
       },
       "notes": {
         "priority": {
@@ -6520,8 +6520,8 @@
           "connection_changed": "The GitHub connection changed.",
           "credential_save_failed": "Couldn't save the GitHub login on this computer.",
           "generic": "That didn't work on GitHub.",
-          "not_installed": "The Samma GitHub App isn't installed there.",
-          "repo_unlisted": "Couldn't confirm the Samma GitHub App is installed there.",
+          "not_installed": "The Sammā GitHub App isn't installed there.",
+          "repo_unlisted": "Couldn't confirm the Sammā GitHub App is installed there.",
           "no_repositories": "No GitHub repositories chosen yet.",
           "forbidden": "No permission in that repository.",
           "not_found": "Couldn't find that issue or pull request.",
@@ -6622,11 +6622,11 @@
         "oauth_denied": "Salesforce wasn't connected because access wasn't allowed.",
         "oauth_timeout": "Connecting took too long. Try again.",
         "oauth_state_mismatch": "That sign-in link was out of date. Try again.",
-        "ports_busy": "Another app is using the ports Samma needs to connect. Close it and try again.",
+        "ports_busy": "Another app is using the ports Sammā needs to connect. Close it and try again.",
         "token_exchange_failed": "Salesforce didn't finish connecting. Try again.",
         "not_configured": "Salesforce isn't available in this build.",
         "connection_changed": "Your account or Salesforce connection changed while connecting. Try again.",
-        "signed_out": "Sign in to Samma to connect Salesforce.",
+        "signed_out": "Sign in to Sammā to connect Salesforce.",
         "policy_blocked": "Connectors are turned off by your organization.",
         "policy_unavailable": "Couldn't check your organization's settings. Try again.",
         "permission_not_granted": "Salesforce wasn't connected because not every permission was granted. Connect again and allow all of them.",
@@ -6634,19 +6634,19 @@
       },
       "browser": {
         "connectedTitle": "Salesforce is connected",
-        "connectedBody": "You can close this tab and return to Samma.",
+        "connectedBody": "You can close this tab and return to Sammā.",
         "failedTitle": "Salesforce wasn't connected",
-        "failedBody": "Return to Samma to try again."
+        "failedBody": "Return to Sammā to try again."
       },
       "notes": {
         "updateExisting": "Update the previously saved activity; this will not create another Task.",
         "earlierAttemptUncertain": "An earlier attempt may already have saved this to Salesforce. Check the record there before sending again.",
         "replacesMissing": "The activity saved earlier is no longer on this record in Salesforce, or you can no longer see it, so a new one will be created.",
-        "editedInSalesforce": "This activity was edited in Salesforce after Samma saved it. Sending replaces those edits.",
+        "editedInSalesforce": "This activity was edited in Salesforce after Sammā saved it. Sending replaces those edits.",
         "sourceNote": "From the note “{{title}}”.",
         "sourceNoteUntitled": "From an untitled note."
       },
-      "provenance": "Source: Samma — {{title}}{{date}}",
+      "provenance": "Source: Sammā — {{title}}{{date}}",
       "briefing": {
         "untitledRecord": "Selected Salesforce record",
         "retrieved": "Retrieved: {{time}}",
@@ -6762,7 +6762,7 @@
       "more": "More for {{name}}",
       "files": "Files",
       "copyFile": "Copy {{path}}",
-      "neverRun": "Samma never runs scripts",
+      "neverRun": "Sammā never runs scripts",
       "uninstall": "Uninstall",
       "uninstallConfirm": "Uninstall {{name}}? It's removed from this computer.",
       "uninstallConfirmSynced": "Uninstall {{name}}? It's removed from this computer and your other devices.",
@@ -6785,7 +6785,7 @@
       "revealFailed": "Couldn't find the skill's folder",
       "writeFailed": "Couldn't save the skill",
       "writeFailedNoSpace": "Your disk is full.",
-      "writeFailedPermission": "Samma can't write to its skills folder.",
+      "writeFailedPermission": "Sammā can't write to its skills folder.",
       "loadFailed": "Couldn't read your skills"
     },
     "manage": {
@@ -6872,7 +6872,7 @@
       "reservedWord": "Names with \"claude\" or \"anthropic\" can't be uploaded to Claude",
       "longBody": "The instructions are over 500 lines, which can slow the assistant down",
       "longDescription": "The description is over 300 characters; shorter ones are picked more reliably",
-      "unknownKeys": "It has extra details at the top that Samma keeps but doesn't use"
+      "unknownKeys": "It has extra details at the top that Sammā keeps but doesn't use"
     },
     "recommended": {
       "action-items-to-linear": {
@@ -6999,7 +6999,7 @@
         "invitationActions": "Invitation actions",
         "resendSent": "Invitation sent",
         "resendThrottled": "Invitation sent recently. Try again in a minute.",
-        "syncPrompt": "Sharing keeps a copy of this note in your Samma cloud. Only you can see it until you choose who to share it with.",
+        "syncPrompt": "Sharing keeps a copy of this note in your Sammā cloud. Only you can see it until you choose who to share it with.",
         "syncAndShare": "Sync note",
         "visibility": {
           "label": "Visibility",
@@ -7061,7 +7061,7 @@
   },
   "permissionsGate": {
     "title": "Permissions Required",
-    "description": "Samma needs a few permissions to work on this computer.",
+    "description": "Sammā needs a few permissions to work on this computer.",
     "continue": "Continue"
   },
   "embeddedChat": {
@@ -7266,20 +7266,20 @@
       }
     },
     "setup": {
-      "introTitle": "Make Samma\ntype the way you talk",
+      "introTitle": "Make Sammā\ntype the way you talk",
       "introDescription": "Set your tone and style across different apps.",
       "personalize": "Let's Personalize",
-      "cleanupOffTitle": "Teach Samma\nyour voice",
+      "cleanupOffTitle": "Teach Sammā\nyour voice",
       "cleanupOffDescription": "Turn on AI cleanup, then set your tone and style across different apps.",
       "stepDescription": "Pick the example that sounds most like you.",
       "progress": "Step {{current}} of {{total}}",
       "finish": "Finish"
     },
     "banner": {
-      "title": "Teach Samma how you write",
+      "title": "Teach Sammā how you write",
       "description": "Set your preferred tone for work, friends, and everything in between.",
       "start": "Start Now",
-      "cleanupOffTitle": "Teach Samma your voice",
+      "cleanupOffTitle": "Teach Sammā your voice",
       "cleanupOffDescription": "Turn on AI cleanup and pick a tone for messages, email, and more.",
       "notNow": "Not now",
       "decoration": "Your words should sound like you. Whatever you're writing, whoever it's for."
@@ -7373,7 +7373,7 @@
         "timeout": "The audio provider didn't respond in time. Check your network or VPN.",
         "credentialMissing": "A credential this connection needs isn't provisioned on this device.",
         "configChanged": "Your organization changed this audio configuration. Reopen setup and try again.",
-        "protocolFailed": "The audio provider answered in a format Samma doesn't support. Check the deployment and protocol.",
+        "protocolFailed": "The audio provider answered in a format Sammā doesn't support. Check the deployment and protocol.",
         "networkFailed": "The audio provider couldn't be reached. Check your network, VPN and DNS.",
         "secureStorageUnavailable": "This device has no secure credential storage. On Linux, install and unlock a keyring (such as GNOME Keyring or KWallet), then try again."
       },
@@ -7385,7 +7385,7 @@
         "rateLimited": "Too many test requests. Wait a few minutes and try again."
       },
       "bootstrapNotProtected": "The bootstrap file must be owned by you and readable only by you. Ask IT to redeliver it.",
-      "bootstrapUnreadable": "Samma can't read the bootstrap file. Ask IT to make it readable by your account.",
+      "bootstrapUnreadable": "Sammā can't read the bootstrap file. Ask IT to make it readable by your account.",
       "bootstrapMismatch": "The bootstrap file doesn't match your account, this workspace or its configured credentials.",
       "testLinkOtherWorkspace": "This test link is for a different workspace. Switch to that workspace and open the link again."
     }

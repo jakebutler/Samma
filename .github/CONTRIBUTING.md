@@ -1,6 +1,6 @@
-# Contributing to Samma
+# Contributing to Sammā
 
-Thanks for your interest in contributing. Samma is an open-source,
+Thanks for your interest in contributing. Sammā is an open-source,
 privacy-first voice-to-text app, and improvements from the community —
 bug reports, fixes, docs, features — are very welcome.
 
@@ -87,4 +87,4 @@ adding these workflow files does not configure them automatically.
 ## Thanks
 
 Thanks for taking the time to contribute — every issue, fix, and
-improvement helps make Samma better.
+improvement helps make Sammā better.

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="120" viewBox="0 0 720 120" role="img" aria-labelledby="title desc">
-  <title id="title">Samma local-first dictation flow</title>
+  <title id="title">Sammā local-first dictation flow</title>
   <desc id="desc">Hotkey triggers recording, local speech models transcribe on device, text is pasted into the active application.</desc>
   <defs>
     <style>

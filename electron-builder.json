@@ -1,10 +1,12 @@
 {
   "appId": "com.corvolabs.samma",
   "afterPack": "scripts/afterPack.js",
-  "productName": "Samma",
+  "productName": "Samm\u0101",
   "protocols": {
-    "name": "Samma Protocol",
-    "schemes": ["samma"]
+    "name": "Samm\u0101 Protocol",
+    "schemes": [
+      "samma"
+    ]
   },
   "directories": {
     "output": "dist"
@@ -94,7 +96,10 @@
     {
       "from": "src/assets",
       "to": "src/assets",
-      "filter": ["**/*", "!fonts/yowza/**"]
+      "filter": [
+        "**/*",
+        "!fonts/yowza/**"
+      ]
     },
     {
       "from": "resources/bin/",
@@ -138,7 +143,10 @@
   ],
   "mac": {
     "category": "public.app-category.productivity",
-    "target": ["dmg", "zip"],
+    "target": [
+      "dmg",
+      "zip"
+    ],
     "icon": "src/assets/icon.icns",
     "gatekeeperAssess": false,
     "hardenedRuntime": true,
@@ -155,15 +163,15 @@
     "extendInfo": {
       "LSUIElement": false,
       "CFBundleIconName": "samma",
-      "NSMicrophoneUsageDescription": "Samma uses the microphone to capture your voice for transcription.",
-      "NSAudioCaptureUsageDescription": "Samma uses system audio to capture other participants' audio from calls and meetings.",
-      "NSAccessibilityUsageDescription": "Samma needs accessibility permissions to paste transcribed text into other applications.",
-      "NSCalendarsUsageDescription": "Samma reads your calendar to detect upcoming meetings and link meeting notes to events.",
-      "NSCalendarsFullAccessUsageDescription": "Samma reads your calendar to detect upcoming meetings and link meeting notes to events."
+      "NSMicrophoneUsageDescription": "Samm\u0101 uses the microphone to capture your voice for transcription.",
+      "NSAudioCaptureUsageDescription": "Samm\u0101 uses system audio to capture other participants' audio from calls and meetings.",
+      "NSAccessibilityUsageDescription": "Samm\u0101 needs accessibility permissions to paste transcribed text into other applications.",
+      "NSCalendarsUsageDescription": "Samm\u0101 reads your calendar to detect upcoming meetings and link meeting notes to events.",
+      "NSCalendarsFullAccessUsageDescription": "Samm\u0101 reads your calendar to detect upcoming meetings and link meeting notes to events."
     }
   },
   "dmg": {
-    "title": "Samma",
+    "title": "Samm\u0101",
     "icon": "src/assets/icon.icns",
     "window": {
       "width": 540,
