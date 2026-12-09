@@ -1,8 +1,11 @@
 const http = require("http");
 const crypto = require("crypto");
 const { openExternalUrl } = require("./externalUrlOpener");
+const { sammaDesktopResultPage } = require("./connectors/oauthResultPage");
 
 const OAUTH_TIMEOUT_MS = 120000;
+// Hosted OpenWhispr interstitial; kept only for VITE_SAMMA_OAUTH_CALLBACK_URL
+// overrides. Loopback flows default to a local Sammā page instead.
 const DEFAULT_DESKTOP_CALLBACK_URL = "https://openwhispr.com/auth/desktop-callback";
 
 const PROTOCOL_BY_CHANNEL = {
@@ -77,7 +80,9 @@ function runOAuthLoopbackFlow({
   redirectHost = "127.0.0.1",
   ports = [0],
   callbackPath = "",
-  renderResultPage = null,
+  // Prefer a local Sammā page over the hosted OpenWhispr desktop-callback.
+  // Connectors pass their own copy; calendars and other loopbacks use this.
+  renderResultPage = sammaDesktopResultPage,
   publicRedirectUri = null,
   timeoutMs = OAUTH_TIMEOUT_MS,
   signal = null,

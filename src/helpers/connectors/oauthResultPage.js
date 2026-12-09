@@ -14,6 +14,17 @@ main{max-width:28rem;padding:2rem;text-align:center}h1{font-size:1.25rem;margin:
 <body><main dir="auto" data-ok="${ok ? "true" : "false"}"><h1>${escapeHtml(title)}</h1><p>${escapeHtml(body)}</p></main></body></html>`;
 }
 
+/** Default page for calendar / loopback OAuth that has no connector-specific copy. */
+function sammaDesktopResultPage({ ok }) {
+  return renderOAuthResultPage({
+    ok,
+    title: ok ? "Connected to Sammā" : "Couldn't connect to Sammā",
+    body: ok
+      ? "You can close this tab and return to Sammā."
+      : "You can close this tab and try again in Sammā.",
+  });
+}
+
 // The page after one connector's OAuth redirect, worded from
 // connectors.<id>.browser.* when it is shown (the language may change while
 // the browser is open, so the copy is read at render time, not build time).
@@ -30,4 +41,4 @@ function connectorResultPage(
     });
 }
 
-module.exports = { renderOAuthResultPage, connectorResultPage };
+module.exports = { renderOAuthResultPage, connectorResultPage, sammaDesktopResultPage };
