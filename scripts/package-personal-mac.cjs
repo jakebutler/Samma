@@ -74,7 +74,12 @@ function readKeychain() {
       try {
         const fingerprints = certificateFingerprints(pem);
         const sha1 = opensslSha1Fingerprint(pem);
-        if (!sha1) continue;
+        if (!sha1) {
+          process.stderr.write(
+            "Could not read the OpenSSL SHA-1 fingerprint of a personal certificate.\n"
+          );
+          continue;
+        }
         certificates.push({ ...fingerprints, sha1 });
       } catch {
         // An unreadable PEM is reported by the packaging decision.
