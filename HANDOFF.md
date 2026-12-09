@@ -19,13 +19,13 @@
 
 ## Branding landed (verify on device)
 
-Dock/app icons and the tray template use an **S** mark (`src/assets/icon.png`, `samma.icon`, `icon.icns`, `iconTemplate@3x.png`). User-facing copy uses **Sammā**; the macOS bundle path stays ASCII `Samma.app` via `productName`, with `CFBundleDisplayName`/`CFBundleName` set to Sammā.
+Dock/app icons and the tray template use an **S** mark (`src/assets/icon.png`, `samma.icon`, `icon.icns`, `iconTemplate@3x.png`). User-facing English copy and `app.setName` use **Sammā**. The on-disk macOS bundle stays ASCII `Samma.app` (`productName` + `scripts/rename-dev-bundle.js`); Dock/About display names are Sammā via `CFBundleDisplayName`/`CFBundleName` in both release `extendInfo` and the predev plist rewrite.
 
 ## Pending work (in priority order)
 
 ### 1. M1 live verification — Stages 1–5 (blocked on one human click, then executable)
 
-Stage 0 (merges) is done. The plan below is the approved sequence; **Stage 1 needs the owner to grant Accessibility permission to the dev build first** (System Settings → Privacy & Security → Accessibility → add the dev bundle at `~/GransperBuild/node_modules/electron/dist/Gransper.app`, then restart the dev app). The permission-guide card shown on first use is itself a test item — verify its copy.
+Stage 0 (merges) is done. The plan below is the approved sequence; **Stage 1 needs the owner to grant Accessibility permission to the dev build first** (System Settings → Privacy & Security → Accessibility → add the dev bundle at `~/GransperBuild/node_modules/electron/dist/Samma.app`, then restart the dev app). The permission-guide card shown on first use is itself a test item — verify its copy.
 
 **Setup (once):** in `~/GransperBuild` (space-free path, required for `better-sqlite3` native builds): `npm install`, `npm run compile:native`, `npm run dev`. Vite on `http://127.0.0.1:5183/`; OAuth bridge 5199; CLI bridge 8200; llama-server 8221; parakeet-ws 6006. Debug logging is already enabled via `OPENWHISPR_LOG_LEVEL=debug` in `~/Library/Application Support/Gransper-development/.env`; per-run logs land in `.../Gransper-development/logs/debug-*.log`. **Every Stage 4 row reads one line from this log.** Adopt the clipboard-canary habit: copy a known string (e.g. `clipboard-canary`) before each test; confirm it survived after.
 

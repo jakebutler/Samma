@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-// Gives the dev-run Electron bundle the Samma identity so macOS permission
-// prompts, the Dock, and the Activity Monitor show Samma instead of
+// Gives the dev-run Electron bundle the Sammā identity so macOS permission
+// prompts, the Dock, and the Activity Monitor show Sammā instead of
 // "Electron" / com.github.Electron. Idempotent: safe to run on every predev.
+// The on-disk bundle stays ASCII Samma.app (matches release productName).
 //
 // What it does to node_modules/electron/dist:
 //   1. renames Electron.app -> Samma.app
 //   2. rewrites CFBundleName/CFBundleDisplayName/CFBundleIdentifier via plutil
-//   3. replaces Resources/electron.icns with the Samma icon
+//   3. replaces Resources/electron.icns with the Sammā icon
 //   4. updates electron's path.txt, which hardcodes the app path
 //   5. ad-hoc re-signs the bundle (macOS only; an edited Info.plist breaks
 //      the original signature, and macOS refuses to launch an unsigned mod)
@@ -56,13 +57,13 @@ if (appPath === ELECTRON_APP) {
 //    binary Info.plist without a plist dependency.
 const plistPath = path.join(SAMMA_APP, "Contents", "Info.plist");
 for (const [key, value] of [
-  ["CFBundleName", "Samma"],
-  ["CFBundleDisplayName", "Samma"],
+  ["CFBundleName", "Sammā"],
+  ["CFBundleDisplayName", "Sammā"],
   ["CFBundleIdentifier", BUNDLE_ID],
 ]) {
   execFileSync("/usr/bin/plutil", ["-replace", key, "-string", value, plistPath]);
 }
-console.log(`dev-bundle-identity: Info.plist -> Samma / ${BUNDLE_ID}`);
+console.log(`dev-bundle-identity: Info.plist -> Sammā / ${BUNDLE_ID}`);
 
 // 3. Swap the app icon.
 if (fs.existsSync(ICON)) {

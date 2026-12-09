@@ -184,7 +184,7 @@ test("the description tells the model to explain how to enable each one", async 
   assert.match(text, /tell them how to enable it instead of attempting it/);
   assert.match(
     text,
-    /^- Web search: needs the user to sign in to Samma in Settings → Profile\.$/m
+    /^- Web search: needs the user to sign in to Sammā in Settings → Profile\.$/m
   );
   assert.match(
     text,
@@ -249,7 +249,7 @@ test("an expired paid connector keeps the reconnect closing line", async () => {
       `- Slack: the connection has expired; the user can reconnect it in ${LOCATIONS.connectors}.`
     )
   );
-  assert.doesNotMatch(text, /never on connecting it|paid Samma plan/);
+  assert.doesNotMatch(text, /never on connecting it|paid Sammā plan/);
 });
 
 test("signed-out connector guidance asks for sign-in instead of connecting", async () => {
@@ -260,7 +260,7 @@ test("signed-out connector guidance asks for sign-in instead of connecting", asy
   assert.match(text, /on what sending it needs, as its line below says, never on connecting it/);
   assert.ok(
     text.includes(
-      `- Integrations (Email, Slack, Linear, GitHub, Salesforce): needs the user to sign in to Samma in ${LOCATIONS.account}.`
+      `- Integrations (Email, Slack, Linear, GitHub, Salesforce): needs the user to sign in to Sammā in ${LOCATIONS.account}.`
     )
   );
   assert.doesNotMatch(text, /Connect Slack and I can post this/);

@@ -1123,7 +1123,7 @@ test("signed out, the model is told to point the user at signing in", async (t) 
   const prompt = systemPromptOf(sentMessages[0]);
   assert.match(
     prompt,
-    /- Web search: needs the user to sign in to Samma in Settings → Profile\./
+    /- Web search: needs the user to sign in to Sammā in Settings → Profile\./
   );
   assert.match(
     prompt,
@@ -1139,7 +1139,7 @@ test("on a free plan, the model still writes the email and says sending it needs
   const prompt = systemPromptOf(sentMessages[0]);
   assert.match(
     prompt,
-    /still write it in full in your reply, then end with one short sentence on what sending it needs, as its line below says, never on connecting it[^\n]*\n- Integrations \(Email, Slack, Linear, GitHub, Salesforce\): needs a paid Samma plan in Settings → Plan & Billing\./
+    /still write it in full in your reply, then end with one short sentence on what sending it needs, as its line below says, never on connecting it[^\n]*\n- Integrations \(Email, Slack, Linear, GitHub, Salesforce\): needs a paid Sammā plan in Settings → Plan & Billing\./
   );
   assert.doesNotMatch(prompt, /Connect Slack and I can post this/);
   assert.doesNotMatch(prompt, /- Web search: (needs|turned|not)/);
@@ -1190,7 +1190,7 @@ test("a surface without connectors (container chat) never names them", async (t)
   const { captured, sentMessages } = await renderChatStreaming(t, {}, { subscribed: false });
   await captured.sendToAI("Summarize this folder", []);
   const prompt = systemPromptOf(sentMessages[0]);
-  assert.doesNotMatch(prompt, /Integrations \(Email|Slack:|paid Samma plan/);
+  assert.doesNotMatch(prompt, /Integrations \(Email|Slack:|paid Sammā plan/);
   assert.match(
     prompt,
     /- Calendar: not connected; the user can connect it in Integrations → Calendars\./
