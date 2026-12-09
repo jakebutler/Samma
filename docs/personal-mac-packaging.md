@@ -75,6 +75,10 @@ security import "$HOME/.samma/personal-signing.p12" \
   -T /usr/bin/codesign
 ```
 
+If `security import` fails after the key and certificate already exist, do not
+re-run the whole block (the guard refuses to replace them). Re-run only the
+`security import` command against the existing `~/.samma/personal-signing.p12`.
+
 The certificate is valid for about ten years. Replacing it, including after it
 expires, starts a new series. Installed copies will not take that series as an
 update.
