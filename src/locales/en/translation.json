@@ -694,8 +694,9 @@
       "availableButton": "Update Available"
     },
     "limit": {
-      "weeklyTitle": "Weekly Cloud limit reached",
-      "weeklyDescription": "Your limit resets on a rolling basis. Upgrade to Pro or use your own API key for unlimited use."
+      "weeklyTitle": "Weekly cloud limit reached",
+      "weeklyDescription": "Hosted cloud transcription is paused until your limit resets. Use local models or add your API keys under Speech to Text.",
+      "openSpeechToText": "Speech to Text"
     },
     "accessibilityMissing": {
       "title": "Accessibility permissions needed",
@@ -1068,6 +1069,7 @@
       "errorDescriptions": {
         "sessionExpired": "Your Sammā Cloud session is unavailable. Please sign in again from Settings.",
         "offline": "You're offline. Cloud transcription requires an internet connection.",
+        "cloudLimitReached": "Hosted cloud transcription hit your weekly limit. Switch to a local model or add API keys in Settings → Speech to Text.",
         "dailyLimitReached": "You've reached today's transcription limit. Try again tomorrow or upgrade your plan.",
         "providerRateLimited": "Your transcription provider rate-limited the request. Wait a moment and try again.",
         "openRouterOutOfCredits": "Your OpenRouter account is out of credits. Top up at openrouter.ai, then try again.",

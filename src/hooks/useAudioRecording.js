@@ -1314,7 +1314,7 @@ export const useAudioRecording = (toast, options = {}) => {
 
           // Cloud usage: limit reached after this transcription
           if (result.source === "samma" && result.limitReached) {
-            // Notify control panel to show UpgradePrompt dialog
+            // Notify control panel to toast Speech to Text setup guidance
             window.electronAPI?.notifyLimitReached?.({
               wordsUsed: result.wordsUsed,
               limit:

@@ -1332,7 +1332,7 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
             byokMaxFileSizeMb={byokMaxFileSizeMb}
             requiresAccount={requiresAccount}
             isProUser={!!isProUser}
-            onUpgrade={() => usage?.openCheckout()}
+            onUpgrade={() => onOpenSettings?.("transcription")}
             onCreateAccount={requestSignIn}
             onSwitchToCloud={switchToCloud}
             onOpenSettings={onOpenSettings}

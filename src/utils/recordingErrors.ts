@@ -60,6 +60,9 @@ export function getRecordingErrorDescription(error: RecordingError, t: TFunction
   if (error.code === "ACCESSIBILITY_PERMISSION_REQUIRED") {
     return t("hooks.audioRecording.pastePermission.description");
   }
+  if (error.code === "LIMIT_REACHED") {
+    return t("hooks.audioRecording.errorDescriptions.cloudLimitReached");
+  }
   if (error.messageKey) return describeProviderError(error, t).description;
   return error.description ?? "";
 }
