@@ -19,9 +19,9 @@
 
 ## Pending work (in priority order)
 
-### 1. S icon artwork (unstarted)
+### 1. S icon artwork
 
-Replace the inherited G icon with the approved Samma mark. Spec:
+G→S glass swap is in the branding PR (`src/assets/icon.png`, `samma.icon`, `icon.icns`). Spot-check Dock + tray @16px. Spec reminder:
 
 - Single continuous **off-white glossy S-stroke** (`#F5F3EE`), drawn as one liquid stroke on a **matte charcoal rounded square** (`#1C1F24`) with **deep ink navy** background depth (`#10233A`).
 - The blue-to-teal accent lives **inside** the glyph as a gradient flowing along its length: flow blue `#2E7DD1` → flow teal `#2FC1B2`.

@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="src/assets/logo.svg" alt="Samma" width="120" />
+  <img src="docs/assets/samma-icon.png" alt="Sammā" width="120" />
 </p>
 
-<h1 align="center">Samma</h1>
+<h1 align="center">Sammā</h1>
 
 <p align="center">
   <strong>Local-first voice dictation, meeting transcription, and reports for macOS.</strong><br/>
@@ -17,13 +17,13 @@
 
 ---
 
-Samma turns your voice into text, notes, and actions from your desktop. Press a hotkey, speak, and your words appear at the cursor. Transcription runs locally with engines such as whisper.cpp, NVIDIA Parakeet, and Cohere Transcribe. Cloud speech APIs with **your own keys** (for example AssemblyAI or ElevenLabs) are optional. Sign-in and sync are optional when you want notes and settings across devices.
+Sammā turns your voice into text, notes, and actions from your desktop. Press a hotkey, speak, and your words appear at the cursor. Transcription runs locally with engines such as whisper.cpp, NVIDIA Parakeet, and Cohere Transcribe. Cloud speech APIs with **your own keys** (for example AssemblyAI or ElevenLabs) are optional. Sign-in and sync are optional when you want notes and settings across devices.
 
 <p align="center">
   <img src="docs/assets/readme-local-first.svg" alt="Diagram: hotkey, capture, local transcribe, paste at cursor" width="720" />
 </p>
 
-The name comes from **Sammā Vācā** — *Right Speech*: worthwhile words should be true, beneficial, and timely. Samma applies the same discipline to records you can keep on your machine. (Pronounced **SAH-muh**.)
+The name comes from **Sammā Vācā** — *Right Speech*: worthwhile words should be true, beneficial, and timely. Sammā applies the same discipline to records you can keep on your machine. (Pronounced **SAH-muh**.)
 
 ## What it does
 
@@ -47,7 +47,7 @@ flowchart LR
   HK[Hotkey] --> REC[Record audio]
   REC --> ROUTE{Route}
   ROUTE -->|Local mode| LOCAL[Local STT<br/>whisper.cpp · Parakeet · Cohere]
-  ROUTE -->|Default / optional BYOK| CLOUD[Samma Cloud or your API keys]
+  ROUTE -->|Default / optional BYOK| CLOUD[Sammā Cloud or your API keys]
   LOCAL --> OUT[Cleanup & paste]
   CLOUD --> OUT
   OUT --> APP[Active application]
@@ -91,7 +91,7 @@ Requires **Node.js 24+** (see [`.nvmrc`](.nvmrc)). The Electron app lives at the
 
 ## Acknowledgments
 
-Samma is a hard fork of [OpenWhispr](https://github.com/OpenWhispr/openwhispr) — thanks to the OpenWhispr team for the foundation.
+Sammā is a hard fork of [OpenWhispr](https://github.com/OpenWhispr/openwhispr) — thanks to the OpenWhispr team for the foundation.
 
 - **[OpenAI Whisper](https://github.com/openai/whisper)** — speech recognition model
 - **[whisper.cpp](https://github.com/ggerganov/whisper.cpp)** — high-performance local inference
