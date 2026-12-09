@@ -473,6 +473,78 @@ test("writer override confirms only this draft and a Settings round trip needs a
   assert.deepEqual(calls[1], ["run", { draftId: writerFailed.id, mode: "retry" }]);
 });
 
+test("saveFailed pill Retry save seals the session; abandon Keep vs Discard hit session IPC", async () => {
+  const sessionId = "pill-save-failed-session";
+  const stops = [];
+  const abandons = [];
+  let sealed = false;
+  browser.electronAPI.tutorialSessionStop = async (id, settings) => {
+    stops.push({ id, settings });
+    sealed = true;
+    return { success: true, draftId: sessionId };
+  };
+  browser.electronAPI.tutorialSessionAbandon = async (request) => {
+    abandons.push(request);
+    return { success: true };
+  };
+  browser.electronAPI.tutorialCaptureEnd = async () => ({ success: true });
+  browser.electronAPI.onTutorialFlushRequested = () => () => {};
+  browser.electronAPI.getDatabaseAccountScope = async () => ({ accountId: null });
+  browser.electronAPI.tutorialSessionStatus = async () => ({
+    success: true,
+    state: sealed ? "idle" : "saveFailed",
+    sessionId: sealed ? undefined : sessionId,
+    startedAt: 100,
+    canRetrySave: !sealed,
+    ownsCapture: false,
+  });
+  recorder.setState({
+    status: "saveFailed",
+    sessionId,
+    startedAt: 100,
+    ownsCapture: false,
+    captureCount: 0,
+    error: "stop_failed",
+    clickFallback: null,
+    savedDraftId: null,
+    narrationIncomplete: false,
+    screenshotsIncomplete: false,
+    captureWarningId: null,
+  });
+  await mount(Pill);
+  assert.match(browser.document.body.textContent, /Recording could not be saved/);
+  await click("Retry save");
+  await ui().settle();
+  assert.equal(stops.length, 1);
+  assert.equal(stops[0].id, sessionId);
+  assert.equal(recorder.getState().status, "idle");
+
+  recorder.setState({
+    status: "saveFailed",
+    sessionId,
+    startedAt: 100,
+    ownsCapture: false,
+    captureCount: 0,
+    error: "stop_failed",
+    clickFallback: null,
+    savedDraftId: null,
+    narrationIncomplete: false,
+    screenshotsIncomplete: false,
+    captureWarningId: null,
+  });
+  await mount(Pill);
+  await ui().settle();
+  await click("Discard recording");
+  assert.match(browser.document.body.textContent, /Discard the unsaved recording/);
+  await click("Keep recording", browser.document.querySelector('[role="dialog"]'));
+  assert.equal(abandons.length, 0);
+  await click("Discard recording");
+  await click("Discard recording", browser.document.querySelector('[role="dialog"]'));
+  await ui().settle();
+  assert.deepEqual(abandons, [{ sessionId }]);
+  assert.equal(recorder.getState().status, "idle");
+});
+
 test("Notes layout changes keep drafts reachable and do not invalidate a user initiated save", async () => {
   const result = deferred();
   run = () => result.promise;
