@@ -297,13 +297,13 @@ test("a signed-out chat never offers them", async (t) => {
   assert.equal(offersConnectors(offeredTools[0]), false);
 });
 
-test("a free plan never offers them", async (t) => {
+test("personal desktop still offers connectors without a paid plan", async (t) => {
   const { captured, offeredTools } = await renderChatStreaming(t, CONNECTOR_SURFACE, {
     subscribed: false,
   });
   await captured.sendToAI("Email Josh", []);
   assert.ok(offeredTools[0].length > 0);
-  assert.equal(offersConnectors(offeredTools[0]), false);
+  assert.equal(offersConnectors(offeredTools[0]), true);
 });
 
 test("an org that turns connectors off mid-session removes them from the next send", async (t) => {
@@ -817,14 +817,14 @@ test("a chat that offers no connector tools never looks up or lists attendees", 
   assert.match(prompts[0], /Title: Kickoff/, "the note itself is still there");
 });
 
-test("a free plan's note chat never looks up or lists attendees", async (t) => {
+test("personal desktop still lists note attendees without a paid plan", async (t) => {
   const { captured, lookups, prompts } = await renderNoteChat(t, CONNECTOR_SURFACE, {
     subscribed: false,
   });
   await captured.sendToAI("Draft a follow-up to everyone", []);
 
-  assert.deepEqual(lookups, []);
-  assert.doesNotMatch(prompts[0], /Meeting attendees/);
+  assert.deepEqual(lookups, [NOTE_MEETING]);
+  assert.match(prompts[0], /Meeting attendees/);
 });
 
 test("a chat that isn't about a note never looks up attendees", async (t) => {
@@ -1131,17 +1131,21 @@ test("signed out, the model is told to point the user at signing in", async (t) 
   );
 });
 
-test("on a free plan, the model still writes the email and says sending it needs a paid plan, not to connect", async (t) => {
+test("without a paid plan, the prompt never asks for Plan & Billing", async (t) => {
   const { captured, sentMessages } = await renderChatStreaming(t, CONNECTOR_SURFACE, {
     subscribed: false,
   });
   await captured.sendToAI("Email Josh", []);
   const prompt = systemPromptOf(sentMessages[0]);
-  assert.match(
+  assert.doesNotMatch(prompt, /paid Samma plan|Plan & Billing/);
+  assert.doesNotMatch(
     prompt,
+<<<<<<< HEAD
     /still write it in full in your reply, then end with one short sentence on what sending it needs, as its line below says, never on connecting it[^\n]*\n- Integrations \(Email, Slack, Linear, GitHub, Salesforce\): needs a paid Sammā plan in Settings → Plan & Billing\./
+=======
+    /still write it in full in your reply, then end with one short sentence on what sending it needs/
+>>>>>>> a6044833a (Expect unlocked connectors in chat streaming free-plan tests.)
   );
-  assert.doesNotMatch(prompt, /Connect Slack and I can post this/);
   assert.doesNotMatch(prompt, /- Web search: (needs|turned|not)/);
 });
 
@@ -2153,8 +2157,11 @@ test("an answer typed at another app's caret names nothing to connect", async (t
   await captured.sendToAI("Reply to this email", [], { plainTextResponse: true });
   await captured.sendToAI("Reply to this email", []);
 
+  // Caret replies omit unavailable-capability hints; the in-app reply still offers connectors.
   assert.doesNotMatch(configs[0].systemPrompt, /still write it in full in your reply/);
-  assert.match(configs[1].systemPrompt, /still write it in full in your reply/);
+  assert.doesNotMatch(configs[0].systemPrompt, /Not connected yet, but the user can connect/);
+  assert.match(configs[1].systemPrompt, /Email: find_contact, email_draft/);
+  assert.doesNotMatch(configs[1].systemPrompt, /paid Samma plan|Plan & Billing/);
 });
 
 const SMALL_VOICE_MODEL = {
