@@ -83,11 +83,15 @@ async function setup(
     version = "1.12.4",
     requestError,
     currentVersion = "1.12.3",
+    personal = false,
   } = {}
 ) {
   const resourcesPath = await fs.mkdtemp(path.join(os.tmpdir(), "samma-updater-feed-"));
   t.after(() => fs.rm(resourcesPath, { recursive: true, force: true }));
   await writePackagedConfig(resourcesPath, arch);
+  if (personal) {
+    await fs.writeFile(path.join(resourcesPath, "PERSONAL-UNNOTARIZED"), "PERSONAL / UNNOTARIZED\n");
+  }
   mockProperty(t, process, "platform", "darwin");
   mockProperty(t, process, "arch", arch);
   mockProperty(t, process, "resourcesPath", resourcesPath);
@@ -130,6 +134,10 @@ async function setup(
   t.after(() => manager.cleanup());
   const urls = [];
   const expectedArch = arch === "arm64" || translated ? "arm64" : "x64";
+  const channelPrefix = personal ? "personal-unnotarized" : "latest";
+  const zipName = personal
+    ? `Samma-${version}-${expectedArch}-PERSONAL-UNNOTARIZED.zip`
+    : `Samma-${version}-${expectedArch}.zip`;
   autoUpdater.httpExecutor = {
     async request(options) {
       const url = `${options.protocol}//${options.hostname}${options.path}`;
@@ -154,15 +162,15 @@ async function setup(
       }
       if (
         url ===
-        `https://github.com/jakebutler/Samma/releases/download/v1.12.4/latest-${expectedArch}-mac.yml`
+        `https://github.com/jakebutler/Samma/releases/download/v1.12.4/${channelPrefix}-${expectedArch}-mac.yml`
       ) {
         if (requestError === "manifest") throw new Error("missing architecture manifest");
-        return `version: ${version}\nfiles:\n  - url: Samma-${version}-${expectedArch}.zip\n    sha512: dGVzdA==\n`;
+        return `version: ${version}\nfiles:\n  - url: ${zipName}\n    sha512: dGVzdA==\n`;
       }
       assert.fail(`unexpected update request: ${url}`);
     },
   };
-  return { manager, autoUpdater, urls, expectedArch };
+  return { manager, autoUpdater, urls, expectedArch, channelPrefix, zipName };
 }
 
 for (const scenario of [
@@ -255,4 +263,28 @@ test("a prerelease app version does not enable prerelease feeds", async (t) => {
   const { manager, autoUpdater } = await setup(t, { currentVersion: "1.12.3-beta.1" });
   assert.equal(autoUpdater.allowPrerelease, false);
   assert.equal((await manager.checkForUpdates()).version, "1.12.4");
+});
+
+test("a personal build requests personal-unnotarized-<arch>-mac.yml, not latest-<arch>", async (t) => {
+  const { manager, autoUpdater, urls, expectedArch, zipName } = await setup(t, {
+    personal: true,
+  });
+  assert.equal(autoUpdater.channel, `personal-unnotarized-${expectedArch}`);
+  const result = await manager.checkForUpdates();
+  assert.equal(result.updateAvailable, true);
+  assert.ok(
+    urls.includes(
+      `https://github.com/jakebutler/Samma/releases/download/v1.12.4/personal-unnotarized-${expectedArch}-mac.yml`
+    )
+  );
+  assert.equal(
+    urls.some((url) => url.includes(`latest-${expectedArch}-mac.yml`)),
+    false
+  );
+  const provider = await autoUpdater.clientPromise;
+  const files = MacUpdater.filterFilesForArch(
+    provider.resolveFiles(autoUpdater.updateInfoAndProvider.info),
+    expectedArch === "arm64"
+  );
+  assert.equal(files[0].url.pathname.endsWith(`/${zipName}`), true);
 });
