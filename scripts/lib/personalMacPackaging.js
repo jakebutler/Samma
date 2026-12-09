@@ -3,6 +3,10 @@
 const { createHash } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
+const {
+  PERSONAL_UPDATE_MARKER,
+  personalMacUpdateChannel,
+} = require("../../src/helpers/macUpdateChannel");
 
 // ShipIt pins the installed app's leaf certificate, not the certificate name.
 // A second certificate with the same common name is rejected (OSStatus -67050).
@@ -81,7 +85,7 @@ function ownerIdentityCommands() {
     'security import "$HOME/.samma/personal-signing.p12" \\',
     '  -k "$HOME/Library/Keychains/login.keychain-db" \\',
     "  -f pkcs12 \\",
-    "  -t cert \\",
+    "  -t agg \\",
     "  -T /usr/bin/codesign",
   ].join("\n");
 }
@@ -123,6 +127,7 @@ function parsePersonalArgs(argv, defaultArch) {
         return { error: "Missing app path after --verify" };
     } else if (arg.startsWith("--verify=")) {
       verifyApp = arg.slice("--verify=".length);
+      if (!verifyApp) return { error: "Missing app path after --verify" };
     } else {
       return { error: `Unknown argument: ${arg}` };
     }
@@ -157,7 +162,7 @@ function splitCertificates(text) {
 function parseFindIdentity(stdout) {
   const identities = [];
   for (const line of String(stdout || "").split(/\r?\n/)) {
-    const match = line.match(/^\s*\d+\)\s+([0-9A-Fa-f]{40})\s+"([^"]+)"\s*$/);
+    const match = line.match(/^\s*\d+\)\s+([0-9A-Fa-f]{40})\s+"([^"]+)"(?:\s+\(.*\))?\s*$/);
     if (!match) continue;
     identities.push({ sha1: match[1].toUpperCase(), name: match[2] });
   }
@@ -179,7 +184,9 @@ function formatLeafFile(sha256) {
 }
 
 function assertReadOnlySecurityArgs(args) {
-  const identity = ["find-identity", "-v", "-p", "codesigning"];
+  // Omit -v: self-signed personal leaves are usable for codesign but are not
+  // "valid" under Apple trust policy, so -v would hide the only identity we need.
+  const identity = ["find-identity", "-p", "codesigning"];
   const certificate = ["find-certificate", "-a", "-c", PERSONAL_IDENTITY_NAME, "-p"];
   const same = (left, right) =>
     left.length === right.length && left.every((item, i) => item === right[i]);
@@ -200,7 +207,7 @@ function assertInspectCodesignArgs(args) {
   }
 }
 
-function personalElectronBuilderConfig(leafSha1) {
+function personalElectronBuilderConfig(leafSha1, arch = process.env.SAMMA_PERSONAL_UPDATE_ARCH) {
   const hash = String(leafSha1 || "")
     .replace(/:/g, "")
     .toUpperCase();
@@ -211,10 +218,27 @@ function personalElectronBuilderConfig(leafSha1) {
       "Personal packaging must select the signing leaf by SHA-1. Run npm run package:personal-mac."
     );
   }
+  const channel = personalMacUpdateChannel(arch);
   return {
     extends: "electron-builder.json",
     forceCodeSigning: true,
     directories: { output: PERSONAL_OUTPUT_DIR },
+    // Override the public latest-<arch> publish channel so the packaged
+    // app-update.yml and runtime updater request personal-unnotarized-<arch>-mac.yml.
+    publish: [
+      {
+        provider: "github",
+        owner: "jakebutler",
+        repo: "Samma",
+        channel,
+      },
+    ],
+    extraResources: [
+      {
+        from: `resources/personal-unnotarized/${PERSONAL_UPDATE_MARKER}`,
+        to: PERSONAL_UPDATE_MARKER,
+      },
+    ],
     mac: {
       identity: hash,
       // A CLI string of "false" does not disable notarization. This must be boolean false.
@@ -226,12 +250,13 @@ function personalElectronBuilderConfig(leafSha1) {
   };
 }
 
-function personalBuilderEnv(baseEnv, leafSha1) {
+function personalBuilderEnv(baseEnv, leafSha1, arch) {
   const env = { ...baseEnv };
   for (const key of STRIP_ENV) delete env[key];
   env.CSC_NAME = PERSONAL_IDENTITY_NAME;
   env.CSC_IDENTITY_AUTO_DISCOVERY = "true";
   env.SAMMA_PERSONAL_LEAF_SHA1 = String(leafSha1).replace(/:/g, "").toUpperCase();
+  env.SAMMA_PERSONAL_UPDATE_ARCH = arch === "x64" ? "x64" : "arm64";
   return env;
 }
 
@@ -248,7 +273,7 @@ function personalBuilderInvocation({ arch, leafSha1, baseEnv }) {
       "--config",
       PERSONAL_CONFIG,
     ],
-    env: personalBuilderEnv(baseEnv || {}, leafSha1),
+    env: personalBuilderEnv(baseEnv || {}, leafSha1, arch),
     outputDir: PERSONAL_OUTPUT_DIR,
   };
 }
@@ -384,7 +409,8 @@ function personalReleaseBanner({ version, arch, leafSha256 }) {
     "is rejected by ShipIt (OSStatus -67050). An ad-hoc signed copy cannot take",
     "this identity as an update; install the first personal build by hand.",
     "",
-    "Do not upload this feed as latest-arm64-mac.yml or latest-x64-mac.yml.",
+    "This feed is personal-unnotarized-<arch>-mac.yml. The personal app requests that channel.",
+    "Do not upload it as latest-arm64-mac.yml or latest-x64-mac.yml.",
     "Both of those Developer ID feeds are required before any public stable publish.",
     "",
     `Owner steps: ${DOC}`,
@@ -738,8 +764,10 @@ module.exports = {
   PERSONAL_IDENTITY_NAME,
   PERSONAL_OPENSSL_CONFIG,
   PERSONAL_OUTPUT_DIR,
+  PERSONAL_UPDATE_MARKER,
   PUBLIC_STABLE_FEEDS,
   SHIP_IT_RELATIVE,
+  personalMacUpdateChannel,
   applyPersonalPlan,
   assertInspectCodesignArgs,
   assertReadOnlySecurityArgs,

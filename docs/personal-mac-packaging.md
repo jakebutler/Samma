@@ -71,7 +71,7 @@ chmod 600 "$HOME/.samma/personal-signing.p12"
 security import "$HOME/.samma/personal-signing.p12" \
   -k "$HOME/Library/Keychains/login.keychain-db" \
   -f pkcs12 \
-  -t cert \
+  -t agg \
   -T /usr/bin/codesign
 ```
 
@@ -133,9 +133,14 @@ Package the next version with the same command. Do not create another
 certificate. Install with ShipIt only if the running app was signed by this
 same leaf. Otherwise replace the app by hand.
 
-The personal app still looks at the public GitHub feed (`latest-arm64-mac.yml`
-or `latest-x64-mac.yml`). A public stable build is signed by a different
-certificate, so ShipIt rejects it.
+A personal build embeds `PERSONAL-UNNOTARIZED` and sets the updater channel to
+`personal-unnotarized-arm64` or `personal-unnotarized-x64`. That requests
+`personal-unnotarized-<arch>-mac.yml`, not the public `latest-<arch>-mac.yml`
+Developer ID feed. Upload the labeled ZIP, blockmap, and
+`personal-unnotarized-<arch>-mac.yml` as assets on a published GitHub release
+the stable updater can select. Do not rename those files to `latest-*-mac.yml`.
+Until that personal feed is hosted, install later personal builds by replacing
+the app from the DMG.
 
 ## Public stable publish
 

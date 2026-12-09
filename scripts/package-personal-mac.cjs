@@ -43,7 +43,8 @@ function readKeychain() {
   if (process.platform !== "darwin") {
     return { available: false, identities: [], certificates: [] };
   }
-  const listed = runSecurity(["find-identity", "-v", "-p", "codesigning"]);
+  // Omit -v so a self-signed personal leaf is still listed for codesign.
+  const listed = runSecurity(["find-identity", "-p", "codesigning"]);
   if (listed.error || listed.status !== 0) {
     return { available: false, identities: [], certificates: [] };
   }

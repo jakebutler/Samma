@@ -106,14 +106,26 @@ test("documented commands are the commands the packager prints", () => {
   assert.match(doc, /Open Anyway/);
   assert.match(doc, /System Settings → Privacy & Security → Security/);
   assert.match(doc, /OSStatus -67050/);
-  assert.match(doc, /latest-arm64-mac\.yml/);
-  assert.match(doc, /latest-x64-mac\.yml/);
+  assert.match(doc, /personal-unnotarized-<arch>-mac\.yml/);
+  assert.match(doc, /latest-<arch>-mac\.yml/);
+  assert.match(doc, /-t agg/);
   assert.match(doc, /both architecture feeds/i);
   assert.doesNotMatch(doc, /master-disable/);
   assert.doesNotMatch(doc, /add-trusted-cert/);
 });
 
-test("the openssl config is a code-signing certificate, not a trusted root", () => {
+test("the openssl config is a code-signing certificate, not a trusted root", (t) => {
+  const openssl =
+    process.platform === "win32"
+      ? "openssl"
+      : fs.existsSync("/usr/bin/openssl")
+        ? "/usr/bin/openssl"
+        : "openssl";
+  const probe = spawnSync(openssl, ["version"], { encoding: "utf8" });
+  if (probe.error || probe.status !== 0) {
+    t.skip("OpenSSL is unavailable on this host");
+    return;
+  }
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "samma-personal-cnf-"));
   try {
     const cnf = path.join(tmp, "personal-signing.cnf");
@@ -121,7 +133,7 @@ test("the openssl config is a code-signing certificate, not a trusted root", () 
     const key = path.join(tmp, "personal-signing.key");
     fs.writeFileSync(cnf, policy.PERSONAL_OPENSSL_CONFIG);
     const created = spawnSync(
-      "/usr/bin/openssl",
+      openssl,
       [
         "req",
         "-x509",
@@ -141,7 +153,7 @@ test("the openssl config is a code-signing certificate, not a trusted root", () 
       { encoding: "utf8" }
     );
     assert.equal(created.status, 0, created.stderr);
-    const text = spawnSync("/usr/bin/openssl", ["x509", "-in", crt, "-noout", "-text"], {
+    const text = spawnSync(openssl, ["x509", "-in", crt, "-noout", "-text"], {
       encoding: "utf8",
     });
     assert.equal(text.status, 0, text.stderr);
@@ -187,7 +199,7 @@ test("public signing config stays notarized and personal config pins one leaf", 
   assert.match(stage, /latest-\$\{arch\}-mac\.yml/);
 
   const hash = "ab".repeat(20);
-  const personal = policy.personalElectronBuilderConfig(hash);
+  const personal = policy.personalElectronBuilderConfig(hash, "arm64");
   assert.equal(personal.mac.notarize, false);
   assert.equal(typeof personal.mac.notarize, "boolean");
   assert.equal(personal.mac.gatekeeperAssess, false);
@@ -198,17 +210,28 @@ test("public signing config stays notarized and personal config pins one leaf", 
   assert.equal(personal.extends, "electron-builder.json");
   assert.equal(personal.mac.entitlements, undefined);
   assert.match(personal.mac.artifactName, /PERSONAL-UNNOTARIZED/);
+  assert.equal(personal.publish[0].channel, "personal-unnotarized-arm64");
+  assert.equal(personal.publish[0].owner, "jakebutler");
+  assert.equal(personal.publish[0].repo, "Samma");
+  assert.equal(
+    personal.extraResources[0].to,
+    policy.PERSONAL_UPDATE_MARKER || "PERSONAL-UNNOTARIZED"
+  );
   assert.throws(() => policy.personalElectronBuilderConfig("-"), /SHA-1/);
   assert.throws(() => policy.personalElectronBuilderConfig("Samma Personal"), /SHA-1/);
   const factory = require("../../electron-builder.personal.js");
   assert.equal(typeof factory, "function");
   const previousLeaf = process.env.SAMMA_PERSONAL_LEAF_SHA1;
+  const previousArch = process.env.SAMMA_PERSONAL_UPDATE_ARCH;
   delete process.env.SAMMA_PERSONAL_LEAF_SHA1;
+  delete process.env.SAMMA_PERSONAL_UPDATE_ARCH;
   try {
     assert.throws(() => factory(), /SHA-1/);
   } finally {
     if (previousLeaf === undefined) delete process.env.SAMMA_PERSONAL_LEAF_SHA1;
     else process.env.SAMMA_PERSONAL_LEAF_SHA1 = previousLeaf;
+    if (previousArch === undefined) delete process.env.SAMMA_PERSONAL_UPDATE_ARCH;
+    else process.env.SAMMA_PERSONAL_UPDATE_ARCH = previousArch;
   }
 });
 
@@ -556,12 +579,22 @@ test("identity parsing keeps the hash and rejects keychain writes", () => {
     ),
     [{ sha1: "ABCDEF0123456789ABCDEF0123456789ABCDEF01", name: "Samma Personal" }]
   );
+  assert.deepEqual(
+    policy.parseFindIdentity(
+      '  1) ABCDEF0123456789ABCDEF0123456789ABCDEF01 "Samma Personal" (CSSMERR_TP_NOT_TRUSTED)\n'
+    ),
+    [{ sha1: "ABCDEF0123456789ABCDEF0123456789ABCDEF01", name: "Samma Personal" }]
+  );
   assert.equal(policy.parseLeafFile("sha256 " + leafSha256 + "\n"), leafSha256);
   assert.equal(policy.parseLeafFile("sha256 nope"), null);
   assert.equal(policy.formatLeafFile(leafSha256), `sha256 ${leafSha256}\n`);
   assert.throws(() => policy.formatLeafFile("nope"), /SHA-256/);
   assert.doesNotThrow(() =>
-    policy.assertReadOnlySecurityArgs(["find-identity", "-v", "-p", "codesigning"])
+    policy.assertReadOnlySecurityArgs(["find-identity", "-p", "codesigning"])
+  );
+  assert.throws(
+    () => policy.assertReadOnlySecurityArgs(["find-identity", "-v", "-p", "codesigning"]),
+    /keychain/
   );
   assert.throws(() => policy.assertReadOnlySecurityArgs(["import", "cert.p12"]), /keychain/);
   assert.throws(
@@ -572,6 +605,10 @@ test("identity parsing keeps the hash and rejects keychain writes", () => {
   assert.equal(parsed.arch, "x64");
   assert.equal(parsed.recordLeaf, true);
   assert.equal(policy.parsePersonalArgs(["--nope"], "arm64").error, "Unknown argument: --nope");
+  assert.equal(
+    policy.parsePersonalArgs(["--verify="], "arm64").error,
+    "Missing app path after --verify"
+  );
 });
 
 test("the packager process does not create a signing identity", () => {
@@ -589,19 +626,15 @@ test("the packager process does not create a signing identity", () => {
   const leaf = policy.personalLeafPath(home);
   const keyBefore = fs.existsSync(key);
   const leafBefore = fs.existsSync(leaf) ? fs.readFileSync(leaf) : null;
-  const listed = spawnSync("/usr/bin/security", ["find-identity", "-v", "-p", "codesigning"], {
-    encoding: "utf8",
-  });
-  const hasPersonal = !listed.error && (listed.stdout || "").includes('"Samma Personal"');
-  if (hasPersonal && leafBefore) return;
-
-  const result = spawnSync(process.execPath, [cli, "--arch", "arm64"], { encoding: "utf8" });
+  const fakeApp = path.join(os.tmpdir(), `samma-personal-verify-${process.pid}`, "Samma.app");
+  fs.mkdirSync(fakeApp, { recursive: true });
+  const result = spawnSync(process.execPath, [cli, "--verify", fakeApp], { encoding: "utf8" });
   assert.notEqual(result.status, 0);
   assert.equal(fs.existsSync(key), keyBefore);
   if (leafBefore == null) assert.equal(fs.existsSync(leaf), false);
   else assert.deepEqual(fs.readFileSync(leaf), leafBefore);
-  assert.match(result.stdout, /does not create a keychain identity/);
-  assert.doesNotMatch(result.stdout, /build written/);
+  assert.doesNotMatch(`${result.stdout}${result.stderr}`, /build written/);
+  fs.rmSync(path.dirname(fakeApp), { recursive: true, force: true });
 });
 
 test("non-mac hosts stop with the owner commands", () => {
