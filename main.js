@@ -163,7 +163,7 @@ const isLiveWindow = (window) => window && !window.isDestroyed();
 
 // Ensure macOS menus use the proper casing for the app name
 if (process.platform === "darwin" && app.getName() !== "Samma") {
-  app.setName("Samma");
+  app.setName("Sammā");
 }
 
 // Add global error handling for uncaught exceptions
@@ -945,7 +945,7 @@ async function confirmAccountSwitch({ currentEmail, incomingEmail }) {
     defaultId: 0,
     cancelId: 0,
     noLink: true,
-    title: "Switch Samma account?",
+    title: "Switch Sammā account?",
     message: "Replace your current Samma session?",
     detail,
   };
