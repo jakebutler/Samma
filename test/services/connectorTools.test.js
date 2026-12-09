@@ -1159,7 +1159,8 @@ test("find_contact reports an org policy refusal instead of an empty result", as
 });
 
 test("connector plan eligibility is unlocked on personal desktop", async () => {
-  const { hasConnectorPlan } = await loadEligibility();
+  const eligibility = await loadEligibility();
+  const hasConnectorPlan = eligibility.hasConnectorPlan ?? eligibility.default.hasConnectorPlan;
   const success = (isSubscribed, isTrial) => ({
     status: "success",
     accountId: "acct",
