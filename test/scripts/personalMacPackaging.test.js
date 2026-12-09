@@ -79,7 +79,7 @@ function labeledFiles(arch = "arm64") {
     `${base}.zip`,
     `${base}.dmg.blockmap`,
     `${base}.zip.blockmap`,
-    "latest-mac.yml",
+    policy.personalUpdateInfoFileName(arch),
   ];
 }
 
@@ -108,8 +108,11 @@ test("documented commands are the commands the packager prints", () => {
   assert.match(doc, /OSStatus -67050/);
   assert.match(doc, /personal-unnotarized-<arch>-mac\.yml/);
   assert.match(doc, /latest-<arch>-mac\.yml/);
+  assert.match(doc, /additional/);
   assert.match(doc, /-t agg/);
   assert.match(doc, /both architecture feeds/i);
+  assert.equal(policy.personalUpdateInfoFileName("arm64"), "personal-unnotarized-arm64-mac.yml");
+  assert.equal(policy.personalUpdateInfoFileName("x64"), "personal-unnotarized-x64-mac.yml");
   assert.doesNotMatch(doc, /master-disable/);
   assert.doesNotMatch(doc, /add-trusted-cert/);
 });
@@ -454,19 +457,22 @@ test("personal feeds stay out of the public stable release", () => {
   );
 });
 
-test("staged personal files drop the unlabeled feed", () => {
+test("staged personal files rewrite the channel feed and drop a leftover latest-mac.yml", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "samma-personal-stage-"));
   const output = path.join(dir, "personal-unnotarized");
   fs.mkdirSync(output);
+  const channelYml = policy.personalUpdateInfoFileName("arm64");
+  fs.writeFileSync(path.join(output, channelYml), labeledYml());
   fs.writeFileSync(path.join(output, "latest-mac.yml"), labeledYml());
   const plan = policy.planPersonalMacRelease({
     version,
     arch: "arm64",
     outputDir: output,
     latestMacYml: labeledYml(),
-    filesPresent: labeledFiles(),
+    filesPresent: [...labeledFiles(), "latest-mac.yml"],
     leafSha256,
   });
+  assert.equal(plan.manifestName, channelYml);
   policy.applyPersonalPlan(output, plan);
   assert.equal(fs.existsSync(path.join(output, "latest-mac.yml")), false);
   assert.equal(fs.existsSync(path.join(output, "latest-arm64-mac.yml")), false);
@@ -502,8 +508,14 @@ test("packaging stops, records, builds, or verifies without crossing those steps
     inspectApp() {
       return signatureFixture();
     },
-    readOutput() {
-      return { files: labeledFiles(), yml: labeledYml() };
+    readOutput(dir, arch) {
+      calls.push(["readOutput", arch, policy.personalUpdateInfoFileName(arch)]);
+      assert.notEqual(policy.personalUpdateInfoFileName(arch), "latest-mac.yml");
+      return {
+        files: labeledFiles(arch),
+        manifestName: policy.personalUpdateInfoFileName(arch),
+        yml: labeledYml(arch),
+      };
     },
     applyPlan(_dir, plan) {
       calls.push(["apply", plan.manifestName]);
@@ -520,10 +532,11 @@ test("packaging stops, records, builds, or verifies without crossing those steps
   assert.equal(policy.executePersonalPackaging(identity({ confirmLeaf: true }), deps), 0);
   assert.deepEqual(
     calls.map((call) => call[0]),
-    ["leaf", "build", "apply", "stdout"]
+    ["leaf", "build", "readOutput", "apply", "stdout"]
   );
   assert.match(calls.at(-1)[1], /build written/);
-  assert.equal(calls[2][1], "personal-unnotarized-arm64-mac.yml");
+  assert.deepEqual(calls[2], ["readOutput", "arm64", "personal-unnotarized-arm64-mac.yml"]);
+  assert.equal(calls[3][1], "personal-unnotarized-arm64-mac.yml");
 
   calls.length = 0;
   deps.build = () => {

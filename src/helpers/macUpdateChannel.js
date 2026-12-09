@@ -29,11 +29,7 @@ function isPersonalMacBuild(resourcesPath, existsSync = fs.existsSync) {
   }
 }
 
-function resolveMacUpdateChannel({
-  nativeArch,
-  resourcesPath,
-  existsSync = fs.existsSync,
-} = {}) {
+function resolveMacUpdateChannel({ nativeArch, resourcesPath, existsSync = fs.existsSync } = {}) {
   const arch = normalizeMacArch(nativeArch);
   if (isPersonalMacBuild(resourcesPath, existsSync)) {
     return personalMacUpdateChannel(arch);
