@@ -68,9 +68,17 @@ async function runEngine(engine, wavAbs) {
   throw new Error(`unknown engine ${engine}`);
 }
 
+function median(xs) {
+  if (!xs.length) return null;
+  const sorted = [...xs].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 1) return sorted[mid];
+  return (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
 function summarize(rows) {
   const scored = rows.filter((r) => r.wer != null);
-  if (!scored.length) return { n: 0, corpusWer: null, meanWer: null, meanElapsedMs: null };
+  if (!scored.length) return { n: 0, corpusWer: null, meanWer: null, meanElapsedMs: null, medianWer: null };
   const refWords = scored.reduce((s, r) => s + r.refWords, 0);
   const errors = scored.reduce((s, r) => s + r.errors, 0);
   const meanWer = scored.reduce((s, r) => s + r.wer, 0) / scored.length;
@@ -84,11 +92,20 @@ function summarize(rows) {
     meanWer,
     meanElapsedMs,
     totalAudioSec: audioSec,
-    medianWer: (() => {
-      const xs = scored.map((r) => r.wer).sort((a, b) => a - b);
-      return xs[Math.floor(xs.length / 2)];
-    })(),
+    medianWer: median(scored.map((r) => r.wer)),
   };
+}
+
+function fmtPct(x) {
+  return x == null ? "—" : `${(x * 100).toFixed(2)}%`;
+}
+
+function fmtMs(x) {
+  return x == null ? "—" : `${x.toFixed(0)} ms`;
+}
+
+function fmtMsShort(x) {
+  return x == null ? "—" : `${x.toFixed(0)}`;
 }
 
 function writeMarkdown(report) {
@@ -103,6 +120,7 @@ function writeMarkdown(report) {
   lines.push("- Engines: CrispASR Cohere Transcribe 2 Nano Q8_0 (local), sherpa-onnx Parakeet unified-en-0.6b int8 (local), Deepgram Nova-3 direct API");
   lines.push("- Scoring: same WER normalizer as AMI lab (`scripts/eval/lib/wer.js` — lowercase, strip punctuation)");
   lines.push("- Seed for subsamples: 47");
+  lines.push("- See also `SHARE-PACK.md` for content-ready narrative + caveats");
   lines.push("");
   lines.push("## Headline (corpus WER = total edits / total ref words)");
   lines.push("");
@@ -125,9 +143,13 @@ function writeMarkdown(report) {
     const s = report.overall[eng];
     if (!s) continue;
     lines.push(
-      `| ${eng} | ${s.n} | ${(s.corpusWer * 100).toFixed(2)}% | ${(s.meanWer * 100).toFixed(2)}% | ${(s.medianWer * 100).toFixed(2)}% | ${s.meanElapsedMs.toFixed(0)} ms |`
+      `| ${eng} | ${s.n} | ${fmtPct(s.corpusWer)} | ${fmtPct(s.meanWer)} | ${fmtPct(s.medianWer)} | ${fmtMs(s.meanElapsedMs)} |`
     );
   }
+  lines.push("");
+  lines.push(
+    "Latency caveat: mean ms is not like-for-like across engines — Nano cold-spawns CrispASR (process start + model load) per clip; Parakeet uses a warm WS server; Deepgram includes network RTT."
+  );
   lines.push("");
   if (report.deepgramSpendUsd != null) {
     lines.push(`Deepgram ledger spend after this run: **$${report.deepgramSpendUsd.toFixed(4)}**`);
@@ -148,17 +170,19 @@ function writeMarkdown(report) {
       const s = suite.engines[eng];
       if (!s) continue;
       lines.push(
-        `| ${eng} | ${(s.corpusWer * 100).toFixed(2)}% | ${(s.meanWer * 100).toFixed(2)}% | ${(s.medianWer * 100).toFixed(2)}% | ${s.meanElapsedMs.toFixed(0)} |`
+        `| ${eng} | ${fmtPct(s.corpusWer)} | ${fmtPct(s.meanWer)} | ${fmtPct(s.medianWer)} | ${fmtMsShort(s.meanElapsedMs)} |`
       );
     }
     lines.push("");
   }
   lines.push("## Artifacts");
   lines.push("");
-  lines.push("- Manifests: `eval/data/dictation/<suite>/manifest.json`");
-  lines.push("- Per-clip raw: `eval/bench/results/cohere-overnight/dictation-bakeoff/raw/<engine>/<suite>/<id>.json`");
-  lines.push("- Per-clip scores: `…/scores/<engine>/<suite>.jsonl`");
-  lines.push("- Machine report: `…/report.json`");
+  lines.push("- Manifests: `eval/data/dictation/<suite>/manifest.json` (local-only; gitignored under `eval/data/`)");
+  lines.push(
+    "- Per-clip raw: `eval/bench/results/cohere-overnight/dictation-bakeoff/raw/<engine>/<suite>/<id>.json` (local-only; not committed)"
+  );
+  lines.push("- Per-clip scores: `…/scores/<engine>/<suite>.jsonl` (tracked)");
+  lines.push("- Machine report: `…/report.json` (tracked)");
   lines.push("");
   return lines.join("\n");
 }
@@ -174,11 +198,11 @@ async function main() {
   };
   const overallRows = { nano: [], parakeet: [], deepgram: [] };
 
-  if (args.engines.includes("parakeet")) {
-    await ensureServer();
-  }
-
   try {
+    if (args.engines.includes("parakeet")) {
+      await ensureServer();
+    }
+
     for (const suiteName of args.suites) {
       const man = loadManifest(suiteName);
       console.error(`\n=== suite ${suiteName} n=${man.n} ===`);
@@ -274,8 +298,9 @@ async function main() {
         scoreFh.end();
         process.stderr.write("\n");
         suiteBlock.engines[engine] = summarize(rows);
+        const s = suiteBlock.engines[engine];
         console.error(
-          `  ${engine}: corpusWER=${(suiteBlock.engines[engine].corpusWer * 100).toFixed(2)}% mean=${(suiteBlock.engines[engine].meanWer * 100).toFixed(2)}% n=${suiteBlock.engines[engine].n}`
+          `  ${engine}: corpusWER=${s.corpusWer != null ? (s.corpusWer * 100).toFixed(2) + "%" : "—"} mean=${s.meanWer != null ? (s.meanWer * 100).toFixed(2) + "%" : "—"} n=${s.n}`
         );
       }
       report.suites.push(suiteBlock);
