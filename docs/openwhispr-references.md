@@ -18,11 +18,11 @@ Inventory at `8b4ce2592` (2026-12-10), updated when the site landed. Tests, `CLA
 | MCP docs link | `src/components/integrations/McpPane.tsx` (`/integrations/mcp`), `docs/product-help.md` (`/mcp`) | Docs URL done; hosted MCP endpoint is still B |
 | Contributing guide | `README.md`, `.github/CONTRIBUTING.md` | Done → site `/docs/contributing` |
 | Issue-template links | `.github/ISSUE_TEMPLATE/config.yml` | Done → site docs; `github.com/jakebutler/Samma/security/advisories/new` |
-| Support email `support@openwhispr.com` | `src/lib/support.ts`; `src/locales/en/translation.json` | **Owner:** our own address, or keep GitHub Issues |
-| Security email `security@openwhispr.com` | `SECURITY.md`; `.github/CONTRIBUTING.md` | **Owner:** our address or GitHub private advisories only |
+| Support email `support@openwhispr.com` | `src/lib/support.ts`; `src/locales/en/translation.json` | Done → `info@corvolabs.com` |
+| Security email `security@openwhispr.com` | `SECURITY.md`; `.github/CONTRIBUTING.md` | Done → `info@corvolabs.com` (private advisories still preferred) |
 | Repo link (`GITHUB_REPO_URL`, feedback and About) | `src/lib/support.ts` (from `siteOrigin`) | Done → `github.com/jakebutler/Samma` |
 | App menu → Learn More | `src/helpers/menuManager.js` | Done → `HOME_URL` / site home |
-| Discord invite (OpenWhispr's server) | `src/lib/support.ts` | **Owner:** our community link, or remove |
+| Discord invite (OpenWhispr's server) | `src/lib/support.ts` (`DISCORD_URL`); Help community copy in `translation.json` | Done → GitHub Issues; copy reworded (no Discord) |
 | "DNS isn't resolving …" | `src/locales/en/translation.json` | Done → `jakebutler.github.io` |
 | NixOS flake snippet (`github:OpenWhispr/openwhispr`, `programs.openwhispr`) | `src/components/ui/NixOsPasteInfo.tsx`; `src/locales/en/translation.json` | **Owner:** our flake if we ship one, else remove the card |
 | Download links | `CHANGELOG.md` (history) | Leave, or point at the site's download page |

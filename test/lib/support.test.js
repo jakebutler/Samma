@@ -60,11 +60,11 @@ test("the email draft carries only the version and OS, in mailto and Gmail form"
   const diagnostics = { appVersion: "1.12.3", os: "macOS 26.1 (arm64)", plan: "pro" };
 
   const mailto = new URL(supportMailto(diagnostics));
-  assert.equal(mailto.pathname, "support@openwhispr.com");
+  assert.equal(mailto.pathname, "info@corvolabs.com");
   const body = decodeURIComponent(mailto.search.split("&body=")[1]);
   assert.equal(body, "\n\n---\nApp version: 1.12.3\nOS: macOS 26.1 (arm64)");
 
   const gmail = new URL(supportGmailComposeUrl(diagnostics));
-  assert.equal(gmail.searchParams.get("to"), "support@openwhispr.com");
+  assert.equal(gmail.searchParams.get("to"), "info@corvolabs.com");
   assert.equal(gmail.searchParams.get("body"), body);
 });

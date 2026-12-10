@@ -25,7 +25,7 @@ along the way.
 **Please do not open public issues for security vulnerabilities.**
 Follow the process in [`SECURITY.md`](../SECURITY.md): use
 [GitHub's private vulnerability reporting](https://github.com/jakebutler/Samma/security/advisories/new)
-or email `security@openwhispr.com`.
+or email `info@corvolabs.com`.
 
 ## Contributing code
 

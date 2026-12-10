@@ -544,7 +544,7 @@
       "systemAudioDescription": "Lets the meeting recorder hear the other side of your calls — meetings, lectures, podcasts. You can turn this on later in Settings.",
       "optional": "Optional",
       "recommended": "Recommended",
-      "accessibilityTroubleshooting": "In System Settings → Accessibility, switch Sammā's toggle off and back on. If Sammā isn't in the list at all, click + and add it from your Applications folder. Still stuck? Email support@openwhispr.com."
+      "accessibilityTroubleshooting": "In System Settings → Accessibility, switch Sammā's toggle off and back on. If Sammā isn't in the list at all, click + and add it from your Applications folder. Still stuck? Email info@corvolabs.com."
     },
     "transcription": {
       "title": "Transcription Setup",
@@ -5557,15 +5557,15 @@
       "sendAnother": "Send another",
       "errors": {
         "failed": "We couldn't send that. Check your connection and try again.",
-        "rateLimited": "You've sent a lot of feedback today. Try again later, or email support@openwhispr.com.",
+        "rateLimited": "You've sent a lot of feedback today. Try again later, or email info@corvolabs.com.",
         "screenshotUnreadable": "That image couldn't be read. Try a PNG or JPEG.",
         "screenshotTooLarge": "That screenshot is too large to send. Try a smaller one."
       },
       "email": {
         "title": "Email us your feedback",
-        "description": "Sign in to send it from here, or write to support@openwhispr.com. Your app version and OS go into the draft for you.",
-        "localOnlyDescription": "Write to support@openwhispr.com. Your app version and OS go into the draft for you.",
-        "unverifiedDescription": "Verify your email address to send it from here, or write to support@openwhispr.com. Your app version and OS go into the draft for you.",
+        "description": "Sign in to send it from here, or write to info@corvolabs.com. Your app version and OS go into the draft for you.",
+        "localOnlyDescription": "Write to info@corvolabs.com. Your app version and OS go into the draft for you.",
+        "unverifiedDescription": "Verify your email address to send it from here, or write to info@corvolabs.com. Your app version and OS go into the draft for you.",
         "send": "Email support",
         "signIn": "Sign in"
       }
@@ -5578,9 +5578,9 @@
         "action": "New issue"
       },
       "discord": {
-        "title": "Discord community",
-        "description": "Ask questions and see how other people use Sammā.",
-        "action": "Join Discord"
+        "title": "Ask on GitHub Issues",
+        "description": "Questions and discussion happen on the public issue tracker — no Discord server.",
+        "action": "Open Issues"
       }
     }
   },
