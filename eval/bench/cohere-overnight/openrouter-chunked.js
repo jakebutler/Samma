@@ -7,6 +7,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
+const crypto = require("node:crypto");
 const { spawnSync } = require("node:child_process");
 const { transcribe, audioDurationSec } = require("./openrouter-stt.js");
 
@@ -40,6 +41,27 @@ function chop(src, dest, startSec, durSec, format) {
   if (r.status !== 0) throw new Error(`ffmpeg failed: ${(r.stderr || "").slice(-400)}`);
 }
 
+function chunkCacheKey({ audioPath, model, chunkSec, format, index, startSec, dur }) {
+  let st;
+  try {
+    st = fs.statSync(audioPath);
+  } catch {
+    st = { size: 0, mtimeMs: 0 };
+  }
+  const material = [
+    path.resolve(audioPath),
+    st.size,
+    Math.trunc(st.mtimeMs || 0),
+    model,
+    chunkSec,
+    format,
+    index,
+    startSec,
+    dur,
+  ].join("|");
+  return crypto.createHash("sha1").update(material).digest("hex");
+}
+
 async function main() {
   const argv = process.argv.slice(2);
   if (argv.length < 2) {
@@ -56,11 +78,20 @@ async function main() {
   for (const a of argv.slice(2)) {
     if (a.startsWith("--out=")) out = a.slice(6);
     else if (a.startsWith("--chunk-sec=")) chunkSec = Number(a.slice(12));
-    else if (a.startsWith("--format=")) format = a.slice(9);
+    else if (a.startsWith("--format=")) format = a.slice(9).toLowerCase();
+  }
+
+  if (format !== "wav" && format !== "mp3") {
+    throw new Error(`--format must be wav or mp3 (got ${JSON.stringify(format)})`);
+  }
+  if (!Number.isFinite(chunkSec) || chunkSec <= 0) {
+    throw new Error(`--chunk-sec must be a positive finite number (got ${JSON.stringify(chunkSec)})`);
   }
 
   const durationSec = ffprobeDuration(audioPath);
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "or-chunk-"));
+  const cacheDir = path.join(os.tmpdir(), "or-chunk-cache");
+  fs.mkdirSync(cacheDir, { recursive: true });
   const texts = [];
   const chunks = [];
   let estimatedUsd = 0;
@@ -72,10 +103,45 @@ async function main() {
       chop(audioPath, chunkPath, start, dur, format);
       const size = fs.statSync(chunkPath).size;
       console.error(`chunk ${i}: ${start.toFixed(1)}s +${dur.toFixed(1)}s (${(size / 1024 / 1024).toFixed(1)} MiB)`);
-      const r = await transcribe({ model, wavPath: chunkPath, language: "en" });
+
+      const key = chunkCacheKey({
+        audioPath,
+        model,
+        chunkSec,
+        format,
+        index: i,
+        startSec: start,
+        dur,
+      });
+      const cachePath = path.join(cacheDir, `${key}.json`);
+      let r;
+      if (fs.existsSync(cachePath)) {
+        const cached = JSON.parse(fs.readFileSync(cachePath, "utf8"));
+        if (cached && !cached.error && typeof cached.text === "string") {
+          console.error(`  reuse cached chunk ${i}`);
+          r = cached;
+        }
+      }
+      if (!r) {
+        r = await transcribe({ model, wavPath: chunkPath, language: "en" });
+        fs.writeFileSync(
+          cachePath,
+          JSON.stringify(
+            {
+              text: r.text || "",
+              estimatedUsd: r.estimatedUsd,
+              elapsedMs: r.elapsedMs,
+              model: r.model,
+            },
+            null,
+            2
+          )
+        );
+      }
+
       texts.push(r.text || "");
-      estimatedUsd += r.estimatedUsd;
-      elapsedMs += r.elapsedMs;
+      estimatedUsd += r.estimatedUsd || 0;
+      elapsedMs += r.elapsedMs || 0;
       chunks.push({
         index: i,
         startSec: start,
@@ -83,6 +149,7 @@ async function main() {
         textChars: (r.text || "").length,
         estimatedUsd: r.estimatedUsd,
         elapsedMs: r.elapsedMs,
+        cacheKey: key,
       });
     }
   } finally {

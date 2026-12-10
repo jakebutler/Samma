@@ -13,8 +13,25 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { decodeWav } = require("../../../scripts/eval/lib/wav.js");
 
+const ROOT = (() => {
+  let d = __dirname;
+  while (d !== path.parse(d).root && !fs.existsSync(path.join(d, "package.json"))) d = path.dirname(d);
+  return d;
+})();
+
 const LEDGER = path.join(__dirname, "spend-ledger.json");
-const SPEND_CAP_USD = Number(process.env.OR_SPEND_CAP_USD || 8);
+
+function parseSpendCap(envName, defaultUsd) {
+  const raw = process.env[envName];
+  if (raw == null || raw === "") return defaultUsd;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0) {
+    throw new Error(`${envName} must be a finite non-negative number (got ${JSON.stringify(raw)})`);
+  }
+  return n;
+}
+
+const SPEND_CAP_USD = parseSpendCap("OR_SPEND_CAP_USD", 8);
 
 // Posted OpenRouter per-second rates (USD). Update if catalog changes.
 const RATE_PER_SEC = {
@@ -29,6 +46,13 @@ const RATE_PER_SEC = {
   "deepgram/nova-3": 0.0000716666666667,
   "openai/gpt-transcribe": 0.000075,
 };
+
+function toRepoRel(p) {
+  if (!p || typeof p !== "string") return p;
+  const abs = path.resolve(p);
+  if (abs === ROOT || abs.startsWith(ROOT + path.sep)) return path.relative(ROOT, abs) || ".";
+  return p;
+}
 
 function loadLedger() {
   if (!fs.existsSync(LEDGER)) return { spentUsd: 0, calls: [] };
@@ -53,7 +77,10 @@ function audioDurationSec(audioPath) {
     { encoding: "utf8" }
   );
   const sec = Number((out.stdout || "").trim());
-  if (!Number.isFinite(sec) || sec <= 0) throw new Error(`ffprobe duration failed for ${audioPath}`);
+  if (!Number.isFinite(sec) || sec <= 0) {
+    const err = (out.error && out.error.message) || (out.stderr || "").trim() || "unknown";
+    throw new Error(`ffprobe duration failed for ${audioPath}: ${err}`);
+  }
   return sec;
 }
 
@@ -102,6 +129,7 @@ async function transcribe({ model, wavPath, language = "en", extra = {} }) {
       "X-Title": "Samma Cohere overnight eval",
     },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(120_000),
   });
   const elapsedMs = Date.now() - t0;
   const textBody = await res.text();
@@ -119,7 +147,7 @@ async function transcribe({ model, wavPath, language = "en", extra = {} }) {
   ledger.calls.push({
     at: new Date().toISOString(),
     model,
-    wavPath,
+    wavPath: toRepoRel(wavPath),
     durationSec,
     estimatedUsd: cost,
     elapsedMs,
@@ -129,7 +157,7 @@ async function transcribe({ model, wavPath, language = "en", extra = {} }) {
 
   return {
     model,
-    wavPath,
+    wavPath: toRepoRel(wavPath),
     durationSec,
     estimatedUsd: cost,
     elapsedMs,
