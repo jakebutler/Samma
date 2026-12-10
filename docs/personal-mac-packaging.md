@@ -27,6 +27,11 @@ that password. Do not put the password in the command or in the repo.
 When the first build signs, macOS may ask to allow `codesign` to use the
 private key. Choose Always Allow. That is the one-time authorization.
 
+electron-builder's identity lookup only lists *trusted* codesigning certs, so
+the deliberately untrusted Samma Personal leaf would otherwise be skipped.
+`electron-builder.personal.js` installs a narrow findIdentity fallback for that
+leaf SHA-1 so packaging still signs with it.
+
 Back up `~/.samma/personal-signing.key` and `personal-signing.crt` outside this
 repo. The key file is unencrypted. Losing it means the next certificate cannot
 update an installed copy. The commands refuse to replace a key that is already

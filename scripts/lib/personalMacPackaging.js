@@ -218,6 +218,48 @@ function assertInspectCodesignArgs(args) {
   }
 }
 
+/**
+ * electron-builder 26 resolves identities with `security find-identity -v -p
+ * codesigning`, which lists only trusted certs. The self-signed "Samma Personal"
+ * leaf is deliberately untrusted, so findIdentity returns null and a custom
+ * mac.sign hook then makes MacTargetHelper skip signing silently. Patch the
+ * lookup so the personal leaf SHA-1 still produces an Identity.
+ */
+function installPersonalFindIdentityFallback(leafSha1, deps = {}) {
+  const leaf = String(leafSha1 || "")
+    .replace(/:/g, "")
+    .toUpperCase();
+  if (!/^[0-9A-F]{40}$/.test(leaf)) {
+    throw new Error(
+      "Personal packaging must select the signing leaf by SHA-1. Run npm run package:personal-mac."
+    );
+  }
+  const macCodeSign =
+    deps.macCodeSign || require("app-builder-lib/out/codeSign/macCodeSign");
+  const loadIdentity =
+    deps.loadIdentity ||
+    (() => require("@electron/osx-sign/dist/cjs/util-identities").Identity);
+  const log = deps.log || ((message) => console.log(message));
+
+  if (macCodeSign.findIdentity && macCodeSign.findIdentity.__sammaPersonalFallback) {
+    return macCodeSign.findIdentity;
+  }
+
+  const original = macCodeSign.findIdentity;
+  async function findIdentity(certType, qualifier, keychain) {
+    const found = await original.call(this, certType, qualifier, keychain);
+    if (found || String(qualifier || "").toUpperCase() !== leaf) return found;
+    const Identity = loadIdentity();
+    log(
+      `Personal packaging: find-identity trusted list missed leaf ${leaf}; using Samma Personal fallback.`,
+    );
+    return new Identity(PERSONAL_IDENTITY_NAME, leaf);
+  }
+  findIdentity.__sammaPersonalFallback = true;
+  macCodeSign.findIdentity = findIdentity;
+  return findIdentity;
+}
+
 function personalElectronBuilderConfig(leafSha1, arch = process.env.SAMMA_PERSONAL_UPDATE_ARCH) {
   const hash = String(leafSha1 || "")
     .replace(/:/g, "")
@@ -816,6 +858,7 @@ module.exports = {
   personalBuilderEnv,
   personalBuilderInvocation,
   personalElectronBuilderConfig,
+  installPersonalFindIdentityFallback,
   personalLeafPath,
   personalReleaseBanner,
   planPersonalMacRelease,

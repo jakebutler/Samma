@@ -753,3 +753,87 @@ test("non-mac hosts stop with the owner commands", () => {
   assert.match(decision.message, /owner's Mac/);
   assert.match(decision.message, /security import/);
 });
+
+test("installPersonalFindIdentityFallback returns a found identity unchanged", async () => {
+  const found = { name: "Trusted", hash: "1".repeat(40) };
+  const macCodeSign = {
+    findIdentity: async () => found,
+  };
+  const logs = [];
+  policy.installPersonalFindIdentityFallback(leafSha1, {
+    macCodeSign,
+    loadIdentity: () => {
+      throw new Error("should not build a fallback identity");
+    },
+    log: (message) => logs.push(message),
+  });
+  assert.equal(await macCodeSign.findIdentity("Developer ID Application", leafSha1), found);
+  assert.deepEqual(logs, []);
+});
+
+test("installPersonalFindIdentityFallback synthesizes the personal leaf when trusted lookup misses", async () => {
+  const macCodeSign = {
+    findIdentity: async () => null,
+  };
+  class Identity {
+    constructor(name, hash) {
+      this.name = name;
+      this.hash = hash;
+    }
+  }
+  const logs = [];
+  policy.installPersonalFindIdentityFallback(leafSha1, {
+    macCodeSign,
+    loadIdentity: () => Identity,
+    log: (message) => logs.push(message),
+  });
+  const identity = await macCodeSign.findIdentity("Developer ID Application", leafSha1.toLowerCase());
+  assert.equal(identity.name, policy.PERSONAL_IDENTITY_NAME);
+  assert.equal(identity.hash, leafSha1.toUpperCase());
+  assert.equal(logs.length, 1);
+  assert.match(logs[0], /Samma Personal fallback/);
+});
+
+test("installPersonalFindIdentityFallback leaves other qualifiers as null misses", async () => {
+  const macCodeSign = {
+    findIdentity: async () => null,
+  };
+  policy.installPersonalFindIdentityFallback(leafSha1, {
+    macCodeSign,
+    loadIdentity: () => {
+      throw new Error("should not build a fallback for another qualifier");
+    },
+    log: () => {
+      throw new Error("should not log for another qualifier");
+    },
+  });
+  assert.equal(await macCodeSign.findIdentity("Developer ID Application", "B".repeat(40)), null);
+});
+
+test("installPersonalFindIdentityFallback is idempotent", async () => {
+  const macCodeSign = {
+    findIdentity: async () => null,
+  };
+  class Identity {
+    constructor(name, hash) {
+      this.name = name;
+      this.hash = hash;
+    }
+  }
+  const first = policy.installPersonalFindIdentityFallback(leafSha1, {
+    macCodeSign,
+    loadIdentity: () => Identity,
+    log: () => {},
+  });
+  const second = policy.installPersonalFindIdentityFallback(leafSha1, {
+    macCodeSign,
+    loadIdentity: () => {
+      throw new Error("should not wrap again");
+    },
+    log: () => {
+      throw new Error("should not log on second wrap");
+    },
+  });
+  assert.equal(second, first);
+  assert.equal(macCodeSign.findIdentity, first);
+});
