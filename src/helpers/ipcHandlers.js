@@ -13823,6 +13823,8 @@ class IPCHandlers {
         }
         // CrispASR reloads the GGUF for every decode; chunked preview would
         // stall the final pass. Keep the preview window empty until stop.
+        // Leave dictationPreviewMode on so policy retirement still clears the
+        // session; dictation-preview-audio skips the unused PCM buffer below.
         if (isCrispAsrModel(model)) return { success: true };
         startDictationPreviewTimer();
         return { success: true };
@@ -13849,6 +13851,9 @@ class IPCHandlers {
         }
         return;
       }
+      // CrispASR never starts the chunked timer or an online stream; buffering
+      // would only grow until stop discarded it.
+      if (isCrispAsrModel(dictationPreviewModel)) return;
       dictationPreviewBuffer.push(pcm);
     });
 
