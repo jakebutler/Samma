@@ -152,10 +152,10 @@ test("win32 fragment URLs go to shell.openExternal — explorer.exe mishandles t
   const { openExternalUrl, spawnCalls, openExternalCalls } = loadOpener();
   setPlatform("win32");
 
-  await openExternalUrl("https://docs.openwhispr.com/changelog#windows");
+  await openExternalUrl("https://jakebutler.github.io/Samma/docs/changelog#windows");
 
   assert.equal(spawnCalls.length, 0);
-  assert.deepEqual(openExternalCalls, ["https://docs.openwhispr.com/changelog#windows"]);
+  assert.deepEqual(openExternalCalls, ["https://jakebutler.github.io/Samma/docs/changelog#windows"]);
 });
 
 test("win32 URLs with explorer's = or , argv separators go to shell.openExternal", async () => {

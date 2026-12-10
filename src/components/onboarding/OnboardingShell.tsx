@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { getPlatform } from "../../utils/platform";
 import { useWindowControls } from "../../hooks/useWindowControls";
 import { DitheredHero } from "./DitheredHero";
+import { PRIVACY_URL, TERMS_URL } from "../../config/siteOrigin";
 // Imported (not referenced by path) so Vite fingerprints it and it resolves
 // under the packaged app's file:// origin. See .onboarding-canvas.
 import onboardingBackgroundLight from "@/assets/onboarding-bg-light.svg";
@@ -383,7 +384,7 @@ export function CompactOnboardingFrame({
         <p className="relative z-10 mx-auto mt-auto w-full max-w-sm shrink-0 px-2 pb-4 pt-5 text-center text-xs leading-[18px] text-[var(--onboarding-text-secondary)]">
           {t("auth.legal.prefix")}{" "}
           <a
-            href="https://openwhispr.com/terms"
+            href={TERMS_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="text-[var(--onboarding-link)] transition-colors hover:opacity-80"
@@ -392,7 +393,7 @@ export function CompactOnboardingFrame({
           </a>{" "}
           {t("auth.legal.and")}{" "}
           <a
-            href="https://openwhispr.com/privacy"
+            href={PRIVACY_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="text-[var(--onboarding-link)] transition-colors hover:opacity-80"

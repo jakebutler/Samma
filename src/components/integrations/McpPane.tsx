@@ -9,8 +9,10 @@ import claudeIcon from "../../assets/icons/providers/claude.svg";
 import openaiIcon from "../../assets/icons/providers/openai.svg";
 import cursorIcon from "../../assets/icons/providers/cursor.svg";
 
+import { DOCS_ORIGIN } from "../../config/siteOrigin";
+
 const MCP_URL = "https://mcp.openwhispr.com/mcp";
-const MCP_DOCS_URL = "https://docs.openwhispr.com/integrations/mcp";
+const MCP_DOCS_URL = `${DOCS_ORIGIN}/integrations/mcp`;
 
 const MCP_CLIENTS = [
   { name: "Claude", icon: claudeIcon },

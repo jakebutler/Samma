@@ -5,6 +5,9 @@
 const fs = require("node:fs");
 const { cases } = require("../test/help/cases");
 const topics = require("../src/config/productHelpTopics.json");
+const { DOCS_ORIGIN } = require("../src/config/siteOrigin.ts");
+const docsOriginUrl = new URL(DOCS_ORIGIN);
+const docsPathPrefix = docsOriginUrl.pathname.replace(/\/$/, "");
 const checks = {
   currentShortcut: (r) =>
     typeof r.expectedShortcut === "string" && r.content.includes(r.expectedShortcut),
@@ -62,8 +65,8 @@ function evaluateRecord(record) {
       try {
         const url = new URL(source.url);
         if (
-          url.origin !== "https://docs.openwhispr.com" ||
-          url.pathname !== source.path ||
+          url.origin !== docsOriginUrl.origin ||
+          url.pathname !== `${docsPathPrefix}${source.path}` ||
           !spec.topics.some((topic) => topics[topic].path === source.path) ||
           url.search ||
           url.hash ||

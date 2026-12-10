@@ -618,9 +618,9 @@ test("a managed restriction takes precedence over both free-plan upsells", async
 test("API, MCP and CLI use one docs label and open their own documentation", async (t) => {
   const { container, openedUrls } = await renderView(t, { section: "api" });
   for (const [section, url] of [
-    ["api", "https://docs.openwhispr.com/api/overview"],
-    ["mcp", "https://docs.openwhispr.com/integrations/mcp"],
-    ["cli", "https://docs.openwhispr.com/cli/install"],
+    ["api", "https://jakebutler.github.io/Samma/docs/api/overview"],
+    ["mcp", "https://jakebutler.github.io/Samma/docs/integrations/mcp"],
+    ["cli", "https://jakebutler.github.io/Samma/docs/cli/install"],
   ]) {
     await React.act(async () => click(navButton(container, section)));
     const pane = heading(container, `integrations.nav.sections.${section}`).parentNode.parentNode

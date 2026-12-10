@@ -5,7 +5,7 @@ privacy-first voice-to-text app, and improvements from the community —
 bug reports, fixes, docs, features — are very welcome.
 
 The canonical contributing guide lives at
-**[docs.openwhispr.com/contributing](https://docs.openwhispr.com/contributing)**.
+**[jakebutler.github.io/Samma/docs/contributing](https://jakebutler.github.io/Samma/docs/contributing)**.
 This file is a short pointer with the repo-local details you may need
 along the way.
 
@@ -29,7 +29,7 @@ or email `security@openwhispr.com`.
 
 ## Contributing code
 
-See the [contributing guide](https://docs.openwhispr.com/contributing)
+See the [contributing guide](https://jakebutler.github.io/Samma/docs/contributing)
 for the full workflow, coding conventions, and review expectations.
 The short version:
 

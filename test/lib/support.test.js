@@ -48,7 +48,7 @@ test("the GitHub issue form opens with version and OS filled in", async () => {
   const { githubIssueUrl } = await load();
 
   const url = new URL(githubIssueUrl({ appVersion: "1.12.3", os: "macOS 26.1 (arm64)" }));
-  assert.equal(url.origin + url.pathname, "https://github.com/OpenWhispr/openwhispr/issues/new");
+  assert.equal(url.origin + url.pathname, "https://github.com/jakebutler/Samma/issues/new");
   assert.equal(url.searchParams.get("template"), "bug_report.yml");
   assert.equal(url.searchParams.get("version"), "1.12.3");
   assert.equal(url.searchParams.get("os"), "macOS 26.1 (arm64)");

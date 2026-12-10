@@ -69,7 +69,7 @@ Requires **Node.js 24+** (see [`.nvmrc`](.nvmrc)). The Electron app lives at the
 
 | Topic | Location |
 | ----- | -------- |
-| Contributing | [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md) · [docs.openwhispr.com/contributing](https://docs.openwhispr.com/contributing) |
+| Contributing | [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md) · [Site contributing guide](https://jakebutler.github.io/Samma/docs/contributing) |
 | Troubleshooting | [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md) |
 | Debug logging | [`DEBUG.md`](DEBUG.md) |
 | Security | [`SECURITY.md`](SECURITY.md) |
