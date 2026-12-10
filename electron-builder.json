@@ -152,6 +152,7 @@
     "hardenedRuntime": true,
     "entitlements": "resources/mac/entitlements.mac.plist",
     "entitlementsInherit": "resources/mac/entitlements.mac.plist",
+    "sign": "scripts/macSign.js",
     "artifactName": "Samma-${version}-${arch}.${ext}",
     "notarize": true,
     "extraResources": [

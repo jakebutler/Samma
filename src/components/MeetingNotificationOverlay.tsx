@@ -551,21 +551,26 @@ export default function MeetingNotificationOverlay(): ReactElement {
             }
             onDismiss={presentation.dismissible ? dismiss : undefined}
             footer={
-              <MeetingPremiumPicker
-                options={premiumPickerOptions}
-                enabled={premiumEnabled}
-                onEnabledChange={setPremiumEnabled}
-                provider={premiumProvider}
-                onProviderChange={setPremiumProvider}
-                label={t("meetingPremium.overlayToggle")}
-                disabled={busy}
-                hint={
-                  <PremiumUsageMeter
-                    result={premiumUsage.usage[premiumProvider]}
-                    loaded={premiumUsage.ready}
-                  />
-                }
-              />
+              // Only mount when gated options exist. An always-passed element is
+              // truthy even when MeetingPremiumPicker returns null, and would
+              // leave an empty mt-1.5 wrapper under the card.
+              premiumPickerOptions.length > 0 ? (
+                <MeetingPremiumPicker
+                  options={premiumPickerOptions}
+                  enabled={premiumEnabled}
+                  onEnabledChange={setPremiumEnabled}
+                  provider={premiumProvider}
+                  onProviderChange={setPremiumProvider}
+                  label={t("meetingPremium.overlayToggle")}
+                  disabled={busy}
+                  hint={
+                    <PremiumUsageMeter
+                      result={premiumUsage.usage[premiumProvider]}
+                      loaded={premiumUsage.ready}
+                    />
+                  }
+                />
+              ) : undefined
             }
             ignoreLabel={
               appToIgnore

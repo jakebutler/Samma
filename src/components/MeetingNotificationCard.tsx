@@ -123,8 +123,10 @@ export function MeetingNotificationCard({
           </button>
           {picker}
         </div>
-        {footer && <div className="mt-1.5 w-full">{footer}</div>}
       </div>
+      {/* Must sit outside the row above: a w-full child in that flex row
+          claims the card width and squeezes the title/body into a sliver. */}
+      {footer ? <div className="mt-1.5 w-full">{footer}</div> : null}
     </div>
   );
 }
