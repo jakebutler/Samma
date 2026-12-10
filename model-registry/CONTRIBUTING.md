@@ -47,7 +47,7 @@ Some models need code in the app (a new reasoning control, a new adapter). Put b
 
 `lib/schema.cjs`, `lib/envelope.cjs` and `lib/registrySelection.js` are the reader every app carries. If your change alters one of them, add the new reader in the same pull request:
 
-1. Run `npm run model-registry:sync`, then create `compat/clients/<contract>/` with the three files copied from `lib/`, a `floor.json` holding the catalog the release bundles (`bundledRegistryFloorData` from `src/models/registryData.js`: `src/models/modelRegistryData.json` plus the providers `src/models/appTranscriptionProviders.js` adds — not app-local CrispASR engines from `appLocalSpeechModels.js`), and a `client.json` holding `{ "appVersion": "<the release that will carry it>", "source": "OpenWhispr/openwhispr@<commit>" }`. `<contract>` is the `clientContract` in `src/models/registryMetadata.json`.
+1. Run `npm run model-registry:sync`, then create `compat/clients/<contract>/` with the three files copied from `lib/`, a `floor.json` holding the catalog the release bundles (`bundledRegistryData` from `src/models/registryData.js`: `src/models/modelRegistryData.json` plus the providers `src/models/appTranscriptionProviders.js` adds), and a `client.json` holding `{ "appVersion": "<the release that will carry it>", "source": "OpenWhispr/openwhispr@<commit>" }`. `<contract>` is the `clientContract` in `src/models/registryMetadata.json`.
 2. CI proves the folder name matches the files and that the catalog works for that reader.
 
 A release build fails until its reader is listed there and a publication has been tested with it.
