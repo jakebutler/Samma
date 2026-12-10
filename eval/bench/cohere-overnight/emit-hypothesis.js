@@ -69,13 +69,30 @@ function wordsFromRaw(raw, durationSec) {
 function emit({ goldPath, text, rawPath, source, outPath }) {
   const gold = readTranscript(goldPath);
   let words = null;
-  let raw = null;
   if (rawPath) {
-    raw = JSON.parse(fs.readFileSync(rawPath, "utf8"));
+    const raw = JSON.parse(fs.readFileSync(rawPath, "utf8"));
     words = wordsFromRaw(raw.raw || raw.response || raw, gold.durationSec);
     if (!words && typeof raw.text === "string") words = wordsFromText(raw.text, gold.durationSec);
   }
   if (!words) words = wordsFromText(text || "", gold.durationSec);
+
+  // ASR-only engines have no diarization. Do NOT copy gold turn windows with
+  // SPEAKER_0 — that makes DER follow gold structure (often falseAlarmSec=0)
+  // rather than the hypothesis. Emit a single SPEAKER_0 span from hyp words so
+  // the scorer still gets segments, and treat asr-arm DER as non-comparable.
+  const segments =
+    words.length > 0
+      ? [
+          {
+            start: Math.max(0, Number(words[0].start) || 0),
+            end: Math.max(
+              Number(words[words.length - 1].end) || 0,
+              (Number(words[0].start) || 0) + 0.01
+            ),
+            speaker: "SPEAKER_0",
+          },
+        ]
+      : [{ start: 0, end: Math.max(gold.durationSec || 0, 0.01), speaker: "SPEAKER_0" }];
 
   const hyp = {
     case: gold.case,
@@ -83,9 +100,8 @@ function emit({ goldPath, text, rawPath, source, outPath }) {
     sampleRate: gold.sampleRate || 16000,
     durationSec: gold.durationSec,
     words,
-    segments: gold.segments?.length
-      ? gold.segments.map((s) => ({ start: s.start, end: s.end, speaker: "SPEAKER_0" }))
-      : [{ start: 0, end: gold.durationSec, speaker: "SPEAKER_0" }],
+    segments,
+    asrOnly: true,
   };
   fs.mkdirSync(require("node:path").dirname(outPath), { recursive: true });
   fs.writeFileSync(outPath, JSON.stringify(hyp, null, 2));
