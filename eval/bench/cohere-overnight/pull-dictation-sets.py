@@ -65,17 +65,39 @@ def stable_id(row, idx: int) -> str:
     return f"{safe}_{h}"
 
 
+def _windowed_sinc_resample(array: np.ndarray, sr_in: int, sr_out: int) -> np.ndarray:
+    """Anti-aliased resample with a windowed-sinc low-pass (numpy only; no scipy).
+
+    Clips pulled before this change used linear np.interp without a low-pass.
+    """
+    if sr_in == sr_out or len(array) == 0:
+        return array.astype(np.float32, copy=False)
+    # Low-pass cutoff at the Nyquist of the lower rate.
+    cutoff = 0.5 * min(sr_in, sr_out)
+    # Normalized to input sampling rate (cycles/sample).
+    fc = cutoff / sr_in
+    # Half-width of sinc kernel in input samples.
+    half = 32
+    n = np.arange(-half, half + 1, dtype=np.float64)
+    # Hamming-windowed sinc.
+    h = np.sinc(2.0 * fc * n) * (0.54 - 0.46 * np.cos(2.0 * np.pi * (n + half) / (2 * half)))
+    h /= h.sum()
+    filtered = np.convolve(array.astype(np.float64, copy=False), h, mode="same")
+    n_out = int(round(len(array) * sr_out / sr_in))
+    if n_out <= 0:
+        return np.zeros(0, dtype=np.float32)
+    x_old = np.arange(len(filtered), dtype=np.float64)
+    x_new = np.linspace(0.0, len(filtered) - 1, num=n_out, endpoint=True)
+    return np.interp(x_new, x_old, filtered).astype(np.float32)
+
+
 def write_wav_16k_mono(path: Path, array: np.ndarray, sr: int) -> float:
     """Resample to 16 kHz mono and write PCM wav. Returns duration seconds."""
     if array.ndim > 1:
         array = array.mean(axis=1)
     array = np.asarray(array, dtype=np.float32)
     if sr != 16000:
-        # Linear resample — fine for ASR eval clips; avoids torchcodec dependency.
-        n_out = int(round(len(array) * 16000 / sr))
-        x_old = np.linspace(0.0, 1.0, num=len(array), endpoint=False)
-        x_new = np.linspace(0.0, 1.0, num=n_out, endpoint=False)
-        array = np.interp(x_new, x_old, array).astype(np.float32)
+        array = _windowed_sinc_resample(array, sr, 16000)
         sr = 16000
     array = np.clip(array, -1.0, 1.0)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -123,14 +145,17 @@ def pull_suite(name: str, seed: int, force: bool) -> dict:
     pairs: list[tuple[int, dict]] = []
     if meta.get("streaming"):
         # Stream a deterministic prefix — avoids multi-GB shard downloads for a 150-clip sample.
+        # sourceIndex is the HF row position (enumerate), not the packed non-empty index,
+        # so stable_id hashes stay aligned with dataset position. Empty-text rows before a
+        # kept clip change that clip's id vs older pulls that used len(pairs).
         ds = load_dataset(meta["hf"], split=meta["split"], streaming=True)
         ds = ds.cast_column("audio", Audio(decode=False))
         want = meta["n"] or 150
-        for row in ds:
+        for src_idx, row in enumerate(ds):
             text = (row.get(meta["text_key"]) or "").strip()
             if not text:
                 continue
-            pairs.append((len(pairs), row))
+            pairs.append((int(src_idx), row))
             if len(pairs) >= want:
                 break
         print(f"  streamed selected={len(pairs)}")
@@ -198,11 +223,24 @@ def main():
         if name not in SUITES:
             raise SystemExit(f"unknown suite {name}; choose {list(SUITES)}")
         results[name] = pull_suite(name, args.seed, args.force)
-    summary = {
-        k: {"n": v["n"], "hours": round(v["totalDurationSec"] / 3600, 3), "hf": v["hf"], "split": v["split"]}
-        for k, v in results.items()
-    }
-    (OUT_ROOT / "pull-summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    summary_path = OUT_ROOT / "pull-summary.json"
+    summary = {}
+    if summary_path.exists():
+        try:
+            prev = json.loads(summary_path.read_text(encoding="utf-8"))
+            if isinstance(prev, dict):
+                summary.update(prev)
+        except json.JSONDecodeError:
+            pass
+    for k, v in results.items():
+        summary[k] = {
+            "n": v["n"],
+            "hours": round(v["totalDurationSec"] / 3600, 3),
+            "hf": v["hf"],
+            "split": v["split"],
+        }
+    OUT_ROOT.mkdir(parents=True, exist_ok=True)
+    summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(json.dumps(summary, indent=2))
 
 
