@@ -10,12 +10,38 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
+const ROOT = (() => {
+  let d = __dirname;
+  while (d !== path.parse(d).root && !fs.existsSync(path.join(d, "package.json"))) d = path.dirname(d);
+  return d;
+})();
+
 const LEDGER = path.join(__dirname, "deepgram-spend-ledger.json");
 // PAYG Nova-3 monolingual pre-recorded ~$0.0043/min = $0.00007167/sec
 const RATE_PER_SEC = {
   "nova-3": 0.0000716667,
   "nova-3-general": 0.0000716667,
 };
+
+function parseSpendCap(envName, defaultUsd) {
+  const raw = process.env[envName];
+  if (raw == null || raw === "") return defaultUsd;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0) {
+    throw new Error(`${envName} must be a finite non-negative number (got ${JSON.stringify(raw)})`);
+  }
+  return n;
+}
+
+// Match OpenRouter overnight default unless overridden.
+const SPEND_CAP_USD = parseSpendCap("DEEPGRAM_SPEND_CAP_USD", 8);
+
+function toRepoRel(p) {
+  if (!p || typeof p !== "string") return p;
+  const abs = path.resolve(p);
+  if (abs === ROOT || abs.startsWith(ROOT + path.sep)) return path.relative(ROOT, abs) || ".";
+  return p;
+}
 
 function loadLedger() {
   if (!fs.existsSync(LEDGER)) return { spentUsd: 0, calls: [] };
@@ -46,7 +72,10 @@ function durationSec(audioPath) {
     { encoding: "utf8" }
   );
   const sec = Number((out.stdout || "").trim());
-  if (!Number.isFinite(sec) || sec <= 0) throw new Error(`ffprobe failed for ${audioPath}`);
+  if (!Number.isFinite(sec) || sec <= 0) {
+    const err = (out.error && out.error.message) || (out.stderr || "").trim() || "unknown";
+    throw new Error(`ffprobe failed for ${audioPath}: ${err}`);
+  }
   return sec;
 }
 
@@ -68,9 +97,23 @@ async function transcribeDeepgram({
 }) {
   const key = apiKey();
   const dur = durationSec(audioPath);
-  const rate = RATE_PER_SEC[model] ?? RATE_PER_SEC["nova-3"];
+  if (!(model in RATE_PER_SEC)) {
+    throw new Error(
+      `no Deepgram rate table entry for model ${JSON.stringify(model)}; add RATE_PER_SEC before calling`
+    );
+  }
+  const rate = RATE_PER_SEC[model];
   const cost = dur * rate;
 
+  const ledger = loadLedger();
+  if (ledger.spentUsd + cost > SPEND_CAP_USD) {
+    throw new Error(
+      `Deepgram budget guard: would spend ~$${cost.toFixed(4)} (audio ${dur.toFixed(1)}s) ` +
+        `but ledger is $${ledger.spentUsd.toFixed(4)} / $${SPEND_CAP_USD}`
+    );
+  }
+
+  // Send the requested model even with language=multi (do not silently rewrite).
   const params = new URLSearchParams({
     model,
     language,
@@ -78,8 +121,6 @@ async function transcribeDeepgram({
     smart_format: String(smartFormat),
     utterances: "false",
   });
-  // English product path: monolingual nova-3 (not multi) unless language=multi
-  if (language === "multi") params.set("model", "nova-3");
 
   const body = fs.readFileSync(audioPath);
   const t0 = Date.now();
@@ -90,6 +131,7 @@ async function transcribeDeepgram({
       "Content-Type": mimeFor(audioPath),
     },
     body,
+    signal: AbortSignal.timeout(120_000),
   });
   const elapsedMs = Date.now() - t0;
   const textBody = await res.text();
@@ -106,12 +148,11 @@ async function transcribeDeepgram({
   const alt = json?.results?.channels?.[0]?.alternatives?.[0];
   const text = (alt?.transcript || "").trim();
 
-  const ledger = loadLedger();
   ledger.spentUsd += cost;
   ledger.calls.push({
     at: new Date().toISOString(),
     model,
-    audioPath,
+    audioPath: toRepoRel(audioPath),
     durationSec: dur,
     estimatedUsd: cost,
     elapsedMs,
@@ -123,7 +164,7 @@ async function transcribeDeepgram({
     engine: "deepgram-direct",
     model,
     language,
-    wavPath: audioPath,
+    wavPath: toRepoRel(audioPath),
     durationSec: dur,
     estimatedUsd: cost,
     elapsedMs,
@@ -178,4 +219,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { transcribeDeepgram, loadLedger };
+module.exports = { transcribeDeepgram, loadLedger, SPEND_CAP_USD, RATE_PER_SEC };
