@@ -30,10 +30,11 @@
       "label": "IS1001a",
       "durationSec": 909.056,
       "elapsedMs": 15759,
-      "rtf": 57.684878482137194,
+      "speedFactor": 57.684878482137194,
       "peakRssMb": 1089.609375,
       "words": 1671,
-      "memoryGatePass": true
+      "memoryGatePass": true,
+      "latencyNote": "speedFactor includes CrispASR process start and model load (cold spawn per call)."
     },
     "ami": {
       "nanoTimings": [
@@ -296,7 +297,21 @@
           "words": 10790
         }
       ],
-      "note": "WER scale follows harness (fraction 0–1). Gate: Nano mean ≤ Parakeet mean + 0.01."
+      "note": "WER scale follows harness (fraction 0–1). Gate: Nano mean ≤ Parakeet mean + 0.01. ASR-arm DER on emit-hypothesis outputs is not engine-comparable (ASR-only, no diarization).",
+      "scoredCases": [
+        "IS1001a",
+        "ES2004a",
+        "ES2002a",
+        "ES2003a",
+        "ES2005a",
+        "ES2006a",
+        "IS1002b",
+        "IS1003b",
+        "IS1004b",
+        "IS1005a",
+        "TS3005a",
+        "TS3006a"
+      ]
     },
     "dictation": {
       "nano": [
@@ -330,7 +345,8 @@
             738
           ]
         }
-      ]
+      ],
+      "latencyNote": "Each sample cold-spawns CrispASR; medians/p95 include process start and model load, not resident-model decode only."
     },
     "openrouter": {
       "meetings": [
@@ -353,7 +369,7 @@
           {
             "at": "2026-12-10T06:24:29.501Z",
             "model": "cohere/transcribe-2-nano",
-            "wavPath": "/Users/jacobbutler/Documents/GitHub/gransper/eval/fixtures/asr-single-speaker/audio.wav",
+            "wavPath": "eval/fixtures/asr-single-speaker/audio.wav",
             "durationSec": 3.423,
             "estimatedUsd": 0.00002851359,
             "elapsedMs": 1080,
@@ -362,7 +378,7 @@
           {
             "at": "2026-12-10T06:24:29.988Z",
             "model": "cohere/transcribe-2",
-            "wavPath": "/Users/jacobbutler/Documents/GitHub/gransper/eval/fixtures/asr-single-speaker/audio.wav",
+            "wavPath": "eval/fixtures/asr-single-speaker/audio.wav",
             "durationSec": 3.423,
             "estimatedUsd": 0.000085575,
             "elapsedMs": 480,
@@ -371,7 +387,7 @@
           {
             "at": "2026-12-10T06:24:30.559Z",
             "model": "elevenlabs/scribe-v2",
-            "wavPath": "/Users/jacobbutler/Documents/GitHub/gransper/eval/fixtures/asr-single-speaker/audio.wav",
+            "wavPath": "eval/fixtures/asr-single-speaker/audio.wav",
             "durationSec": 3.423,
             "estimatedUsd": 0.00020918333333329528,
             "elapsedMs": 569,
@@ -380,7 +396,7 @@
           {
             "at": "2026-12-10T06:35:49.144Z",
             "model": "elevenlabs/scribe-v2",
-            "wavPath": "/Users/jacobbutler/Documents/GitHub/gransper/eval/data/ami/audio/IS1001a.Mix-Headset.wav",
+            "wavPath": "eval/data/ami/audio/IS1001a.Mix-Headset.wav",
             "durationSec": 909.056,
             "estimatedUsd": 0.05555342222221212,
             "elapsedMs": 22494,
@@ -389,7 +405,7 @@
           {
             "at": "2026-12-10T06:36:36.397Z",
             "model": "mistralai/voxtral-mini-transcribe-3-0",
-            "wavPath": "/Users/jacobbutler/Documents/GitHub/gransper/eval/data/ami/audio/IS1001a.Mix-Headset.wav",
+            "wavPath": "eval/data/ami/audio/IS1001a.Mix-Headset.wav",
             "durationSec": 909.056,
             "estimatedUsd": 0.0530282363648,
             "elapsedMs": 37703,
@@ -398,7 +414,7 @@
           {
             "at": "2026-12-10T06:37:34.024Z",
             "model": "elevenlabs/scribe-v2",
-            "wavPath": "/Users/jacobbutler/Documents/GitHub/gransper/eval/data/ami/audio/ES2004a.Mix-Headset.wav",
+            "wavPath": "eval/data/ami/audio/ES2004a.Mix-Headset.wav",
             "durationSec": 1049.3546875,
             "estimatedUsd": 0.0641272309027661,
             "elapsedMs": 26426,
@@ -407,7 +423,7 @@
           {
             "at": "2026-12-10T06:40:47.329Z",
             "model": "mistralai/voxtral-mini-transcribe-3-0",
-            "wavPath": "/Users/jacobbutler/Documents/GitHub/gransper/eval/data/ami/audio/ES2004a.Mix-Headset.wav",
+            "wavPath": "eval/data/ami/audio/ES2004a.Mix-Headset.wav",
             "durationSec": 1049.3546875,
             "estimatedUsd": 0.061212321792343746,
             "elapsedMs": 37998,
@@ -416,7 +432,7 @@
           {
             "at": "2026-12-10T06:42:35.672Z",
             "model": "elevenlabs/scribe-v2",
-            "wavPath": "/Users/jacobbutler/Documents/GitHub/gransper/eval/data/ami/audio/ES2003a.Mix-Headset.wav",
+            "wavPath": "eval/data/ami/audio/ES2003a.Mix-Headset.wav",
             "durationSec": 1139.765375,
             "estimatedUsd": 0.06965232847220955,
             "elapsedMs": 28227,
@@ -425,7 +441,7 @@
           {
             "at": "2026-12-10T06:44:42.688Z",
             "model": "mistralai/voxtral-mini-transcribe-3-0",
-            "wavPath": "/Users/jacobbutler/Documents/GitHub/gransper/eval/data/ami/audio/ES2003a.Mix-Headset.wav",
+            "wavPath": "eval/data/ami/audio/ES2003a.Mix-Headset.wav",
             "durationSec": 1139.765375,
             "estimatedUsd": 0.0664862755494875,
             "elapsedMs": 39137,
@@ -434,7 +450,7 @@
           {
             "at": "2026-12-10T06:44:52.812Z",
             "model": "cohere/transcribe-2-nano",
-            "wavPath": "/Users/jacobbutler/Documents/GitHub/gransper/eval/data/ami/audio/ES2005a.Mix-Headset.wav",
+            "wavPath": "eval/data/ami/audio/ES2005a.Mix-Headset.wav",
             "durationSec": 477.877375,
             "estimatedUsd": 0.003980718533749999,
             "elapsedMs": 9976,
@@ -443,7 +459,7 @@
           {
             "at": "2026-12-10T06:45:03.992Z",
             "model": "cohere/transcribe-2",
-            "wavPath": "/Users/jacobbutler/Documents/GitHub/gransper/eval/data/ami/audio/ES2005a.Mix-Headset.wav",
+            "wavPath": "eval/data/ami/audio/ES2005a.Mix-Headset.wav",
             "durationSec": 477.877375,
             "estimatedUsd": 0.011946934375,
             "elapsedMs": 11056,
@@ -452,7 +468,7 @@
           {
             "at": "2026-12-10T06:45:20.338Z",
             "model": "elevenlabs/scribe-v2",
-            "wavPath": "/Users/jacobbutler/Documents/GitHub/gransper/eval/data/ami/audio/ES2005a.Mix-Headset.wav",
+            "wavPath": "eval/data/ami/audio/ES2005a.Mix-Headset.wav",
             "durationSec": 477.877375,
             "estimatedUsd": 0.029203617361105796,
             "elapsedMs": 16243,
@@ -461,7 +477,7 @@
           {
             "at": "2026-12-10T06:46:01.958Z",
             "model": "mistralai/voxtral-mini-transcribe-3-0",
-            "wavPath": "/Users/jacobbutler/Documents/GitHub/gransper/eval/data/ami/audio/ES2005a.Mix-Headset.wav",
+            "wavPath": "eval/data/ami/audio/ES2005a.Mix-Headset.wav",
             "durationSec": 477.877375,
             "estimatedUsd": 0.027876164279087498,
             "elapsedMs": 31806,
@@ -470,7 +486,7 @@
           {
             "at": "2026-12-10T06:51:37.961Z",
             "model": "elevenlabs/scribe-v2",
-            "wavPath": "/Users/jacobbutler/Documents/GitHub/gransper/eval/data/ami/audio/IS1005a.Mix-Headset.wav",
+            "wavPath": "eval/data/ami/audio/IS1005a.Mix-Headset.wav",
             "durationSec": 1024.8333125,
             "estimatedUsd": 0.06262870243054416,
             "elapsedMs": 25241,
@@ -479,7 +495,7 @@
           {
             "at": "2026-12-10T06:52:47.138Z",
             "model": "mistralai/voxtral-mini-transcribe-3-0",
-            "wavPath": "/Users/jacobbutler/Documents/GitHub/gransper/eval/data/ami/audio/IS1005a.Mix-Headset.wav",
+            "wavPath": "eval/data/ami/audio/IS1005a.Mix-Headset.wav",
             "durationSec": 1024.8333125,
             "estimatedUsd": 0.05978190906805624,
             "elapsedMs": 38060,
@@ -498,7 +514,13 @@
             }
           ],
           "meanWer": 0.252,
-          "primaryMeanWer": null
+          "primaryMeanWer": null,
+          "cases": [
+            "ES2005a"
+          ],
+          "meanWerCases": [
+            "ES2005a"
+          ]
         },
         "cohere/transcribe-2": {
           "rows": [
@@ -510,7 +532,13 @@
             }
           ],
           "meanWer": 0.27,
-          "primaryMeanWer": null
+          "primaryMeanWer": null,
+          "cases": [
+            "ES2005a"
+          ],
+          "meanWerCases": [
+            "ES2005a"
+          ]
         },
         "elevenlabs/scribe-v2": {
           "rows": [
@@ -546,7 +574,21 @@
             }
           ],
           "meanWer": 0.1984,
-          "primaryMeanWer": 0.1945
+          "primaryMeanWer": 0.1945,
+          "cases": [
+            "IS1001a",
+            "ES2004a",
+            "ES2003a",
+            "ES2005a",
+            "IS1005a"
+          ],
+          "meanWerCases": [
+            "IS1001a",
+            "ES2004a",
+            "ES2003a",
+            "ES2005a",
+            "IS1005a"
+          ]
         },
         "mistralai/voxtral-mini-transcribe-3-0": {
           "rows": [
@@ -564,15 +606,25 @@
             }
           ],
           "meanWer": 0.193,
-          "primaryMeanWer": null
+          "primaryMeanWer": null,
+          "cases": [
+            "ES2003a",
+            "IS1005a"
+          ],
+          "meanWerCases": [
+            "ES2003a",
+            "IS1005a"
+          ]
         }
       },
-      "scribeNote": "Compared against elevenlabs/scribe-v2 (OpenRouter product path). Scribe v3 is not on OpenRouter as of this run."
+      "scribeNote": "Compared against elevenlabs/scribe-v2 (OpenRouter product path). Scribe v3 is not on OpenRouter as of this run.",
+      "derNote": "ASR-arm DER from emit-hypothesis ASR-only hyps is not comparable across engines; use WER for ranking.",
+      "scoreFileNote": "phases.openrouter.scores come from the overnight OR phase (scores-or-*.json). Separate scores-or-all-* and scores-or-mp3-* files are other runs; WER means are not interchangeable without matching case sets. scores-or-mp3-mistralai_voxtral-mini-transcribe-3-0.json lacks IS1001a asr while sibling mp3 files include it."
     },
     "memo": {
-      "path": "/Users/jacobbutler/Documents/GitHub/gransper/eval/bench/results/cohere-overnight/DECISION-DRAFT.md"
+      "path": "eval/bench/results/cohere-overnight/DECISION-DRAFT.md"
     }
   },
   "startedAt": "2026-12-10T06:24:28.060Z",
-  "updatedAt": "2026-12-10T06:54:36.541Z"
+  "updatedAt": "2026-12-10T22:00:46.684Z"
 }

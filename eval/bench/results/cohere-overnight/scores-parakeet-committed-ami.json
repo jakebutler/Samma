@@ -546,5 +546,13 @@
       "hypWords": 1844,
       "scoredSec": 821.3
     }
-  ]
+  ],
+  "provenance": {
+    "hypothesisDir": "eval/bench/results/parakeet",
+    "engine": "sherpa-onnx parakeet-unified-en-0.6b int8",
+    "model": "parakeet-unified-en-0.6b",
+    "source": "bench-parakeet",
+    "scorer": "scripts/eval/run-transcription-eval.js",
+    "suite": "ami"
+  }
 }
