@@ -549,3 +549,99 @@ test("ElevenLabs' quota_exceeded is an exhausted quota, not a refused key or a b
   });
   assert.equal(invalid.code, "PROVIDER_AUTH_FAILED");
 });
+
+// OpenRouter's wording for its own free-model limits, which no other model escapes.
+const freeLimitBody = (window, reset) => ({
+  error: {
+    code: 429,
+    message: `Rate limit exceeded: free-models-per-${window}. Add 10 credits to unlock 1000 free model requests per day`,
+    metadata: {
+      headers: {
+        "X-RateLimit-Limit": window === "day" ? "50" : "20",
+        "X-RateLimit-Remaining": "0",
+        ...(reset ? { "X-RateLimit-Reset": String(reset) } : {}),
+      },
+    },
+  },
+});
+
+test("OpenRouter's free-model limit is the account's, with its own sentence and reset time", async () => {
+  const { accountRateLimit } = await load();
+  const day = await classify({
+    provider: "OpenRouter",
+    status: 429,
+    body: freeLimitBody("day", 1797033600000),
+    surface: "llm",
+  });
+  assert.equal(day.code, "PROVIDER_RATE_LIMITED");
+  assert.equal(day.messageKey, "providerErrors.freeDailyLimit");
+  assert.deepEqual(day.accountLimit, { window: "day", resetAt: 1797033600000 });
+  const minute = await classify({
+    provider: "OpenRouter",
+    status: 429,
+    body: freeLimitBody("min"),
+    surface: "llm",
+  });
+  assert.equal(minute.messageKey, "providerErrors.freeMinuteLimit");
+  assert.deepEqual(minute.accountLimit, { window: "minute" });
+  // A reset given in seconds is the same moment.
+  assert.deepEqual(accountRateLimit(429, freeLimitBody("day", 1797033600)), {
+    window: "day",
+    resetAt: 1797033600000,
+  });
+  assert.equal(accountRateLimit(503, freeLimitBody("day")), null);
+});
+
+test("a rate limit from one model's provider is not the account's", async () => {
+  const upstream = await classify({
+    provider: "OpenRouter",
+    status: 429,
+    body: {
+      error: {
+        code: 429,
+        message: "Provider returned error",
+        metadata: { raw: "google/gemma-4-31b-it:free is temporarily rate-limited upstream" },
+      },
+    },
+    surface: "llm",
+  });
+  assert.equal(upstream.code, "PROVIDER_RATE_LIMITED");
+  assert.equal(upstream.messageKey, "providerErrors.rateLimited");
+  assert.equal(upstream.accountLimit, undefined);
+});
+
+test("a model ruled out by the account's data policy is access denied, not a missing model", async () => {
+  const body = {
+    error: {
+      code: 404,
+      message:
+        "No endpoints found matching your data policy (Free model publication). Configure: https://openrouter.ai/settings/privacy",
+    },
+  };
+  const denied = await classify({ provider: "OpenRouter", status: 404, body, surface: "llm" });
+  assert.equal(denied.code, "PROVIDER_ACCESS_DENIED");
+  assert.equal(denied.messageKey, "providerErrors.dataPolicy");
+  assert.equal(denied.dataPolicy, true);
+  const missing = await classify({
+    provider: "OpenRouter",
+    status: 404,
+    body: { error: { code: 404, message: "No endpoints found for vendor/gone:free." } },
+    surface: "llm",
+  });
+  assert.equal(missing.code, "PROVIDER_MODEL_NOT_FOUND");
+  assert.equal(missing.dataPolicy, undefined);
+  // A self-hosted server has no such policy.
+  const selfHosted = await classify({ status: 404, body, surface: "llm", selfHosted: true });
+  assert.notEqual(selfHosted.code, "PROVIDER_ACCESS_DENIED");
+});
+
+test("OpenRouter's 400 for an id it doesn't know is a missing model, not a bad request", async () => {
+  const { providerHttpError } = await load();
+  const error = providerHttpError({
+    provider: "OpenRouter",
+    status: 400,
+    body: { error: { message: "vendor/gone:free is not a valid model ID", code: 400 } },
+    surface: "llm",
+  });
+  assert.equal(error.code, "PROVIDER_MODEL_NOT_FOUND");
+});

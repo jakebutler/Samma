@@ -26,6 +26,7 @@ import {
   offersOpenRouterModel,
   openRouterModelList,
 } from "../utils/openRouterModels";
+import { OPENROUTER_FREE_MODEL } from "../utils/openRouterFreeModels";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import type { ModelCapability } from "../config/inferenceScopes";
 
@@ -252,6 +253,17 @@ export default function OpenAICompatiblePanel({
               const rawValue = item?.id ?? item?.name;
               if (rawValue === undefined || rawValue === null || rawValue === "") return null;
               const value = String(rawValue);
+              // OpenRouter's free router is this app's Free mode: the ranked free models,
+              // with fallbacks. It is offered on both lists, first.
+              if (provider === "openrouter" && value === OPENROUTER_FREE_MODEL) {
+                return {
+                  value,
+                  label: t("reasoning.openrouter.freeModeLabel"),
+                  description: t("reasoning.openrouter.freeModeDescription"),
+                  tested: false,
+                  capable: true,
+                };
+              }
               const ownedBy = typeof item?.owned_by === "string" ? item.owned_by : undefined;
               const description =
                 typeof item?.description === "string" && item.description
@@ -277,6 +289,7 @@ export default function OpenAICompatiblePanel({
           // Tested models lead in their tested order; a saved pick that is off that list
           // comes first, and the rest of the catalog keeps OpenRouter's order after them.
           const rank = (option: ModelOption) => {
+            if (option.value === OPENROUTER_FREE_MODEL) return -2;
             if (option.tested) return testedModels.indexOf(option.value);
             return option.value === modelRef.current ? -1 : testedModels.length;
           };
@@ -416,7 +429,9 @@ export default function OpenAICompatiblePanel({
         ? []
         : modelOptions.filter(
             (option): boolean =>
-              (showAllModels ? option.capable : option.tested) || option.value === model
+              (showAllModels ? option.capable : option.tested) ||
+              option.value === model ||
+              option.value === OPENROUTER_FREE_MODEL
           ),
     [isDraftDirty, modelOptions, model, showAllModels]
   );
