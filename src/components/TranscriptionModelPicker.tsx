@@ -3,6 +3,10 @@ import { SARVAM_MODES } from "../utils/sarvam.js";
 import { useRegistryVersion } from "../hooks/useRegistryVersion";
 import { isAwaitingCatalog } from "../models/modelLifecycle.js";
 import { getRegistryData } from "../models/registryData.js";
+import {
+  isLocalSpeechModelAvailable,
+  localProviderForModelType,
+} from "../models/appLocalSpeechModels.js";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
@@ -1333,10 +1337,9 @@ export default function TranscriptionModelPicker({
       const organization = getASRModelOrganization(modelId);
       // The engine, not the publisher, decides the route: a streaming model published by
       // Cohere still runs on the NVIDIA/sherpa streaming path.
-      const provider =
-        getRegistryData().parakeetModels[modelId]?.modelType === "cohere-transcribe"
-          ? "cohere"
-          : "nvidia";
+      const provider = localProviderForModelType(
+        getRegistryData().parakeetModels[modelId]?.modelType
+      );
       setInternalLocalProvider(organization);
       onLocalProviderSelect?.(provider);
       onLocalModelSelect(modelId, provider);
@@ -1661,14 +1664,20 @@ export default function TranscriptionModelPicker({
 
   // Organization tabs share the sherpa-onnx inventory and installation backend.
   const renderParakeetModels = () => {
+    const systemInfo = window.electronAPI?.getSystemInfo?.() ?? {
+      platform: getCachedPlatform(),
+      arch: "",
+    };
     const modelsToRender: LocalModel[] = (
       parakeetModels.length === 0
-        ? Object.entries(PARAKEET_MODEL_INFO).map(([modelId, info]) => ({
-            model: modelId,
-            downloaded: false,
-            success: false,
-            size_mb: info.sizeMb,
-          }))
+        ? Object.entries(PARAKEET_MODEL_INFO)
+            .filter(([, info]) => isLocalSpeechModelAvailable(info, systemInfo))
+            .map(([modelId, info]) => ({
+              model: modelId,
+              downloaded: false,
+              success: false,
+              size_mb: info.sizeMb,
+            }))
         : parakeetModels
     ).filter((model) => getASRModelOrganization(model.model) === internalLocalProvider);
 

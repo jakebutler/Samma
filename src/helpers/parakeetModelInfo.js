@@ -2,6 +2,8 @@ const { getRunnableSpeechModel } = require("../models/registryData.js");
 const { resolveSherpaModelLanguage } = require("./sherpaModelLanguage.js");
 
 const { files: qwenFiles } = require("./qwen3AsrBundle");
+const { CRISPASR_MODEL_TYPE } = require("../models/appLocalSpeechModels.js");
+const { getCrispAsrModelFiles } = require("./crispAsrArtifacts");
 
 const TRANSDUCER_MODEL_FILES = [
   "encoder.int8.onnx",
@@ -39,8 +41,13 @@ function getSherpaModelType(modelName) {
     : null;
 }
 
+function isCrispAsrModel(modelName) {
+  return getModelType(modelName) === CRISPASR_MODEL_TYPE;
+}
+
 function getRequiredModelFiles(modelName) {
   if (getModelType(modelName) === "qwen3-asr") return qwenFiles;
+  if (isCrispAsrModel(modelName)) return getCrispAsrModelFiles(modelName);
   return getModelType(modelName) === "cohere-transcribe"
     ? COHERE_TRANSCRIBE_MODEL_FILES
     : TRANSDUCER_MODEL_FILES;
@@ -60,6 +67,7 @@ module.exports = {
   getModelType,
   getSherpaModelType,
   getRequiredModelFiles,
+  isCrispAsrModel,
   isSherpaLocalProvider,
   resolveModelLanguage,
 };

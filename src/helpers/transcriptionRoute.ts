@@ -105,19 +105,26 @@ export function batchTranscriptionHttpError(
 }
 
 // Deepgram and AssemblyAI have no OpenAI-compatible /audio/transcriptions, so
-// they exist only as realtime providers. A batch/upload/retry request for them
-// has to fail closed: the fall-through at the end of resolveTranscriptionRoute
+// they exist only as realtime providers by default. A batch/upload/retry request
+// for them has to fail closed: the fall-through at the end of resolveTranscriptionRoute
 // would otherwise POST the user's audio to api.openai.com with their OpenAI key.
 // Hand-maintained rather than derived from the registry: Corti's only model is
 // realtime too, yet it batches through the proxy. Audio Upload's list and selector
 // read this set; dictation and voice takes ask isStreamingOnlySelection, which
-// knows the one exception.
+// knows the AssemblyAI Dictation exception. Deepgram Nova still streams live
+// (isStreamingOnlySelection stays true) but resolveTranscriptionRoute below
+// opens a proxied /listen path for retry, upload, and streaming fallback.
 export const STREAMING_ONLY_PROVIDERS = new Set(["deepgram", "assemblyai"]);
 
 // AssemblyAI's Dictation API is the one batch model on a realtime-only provider:
 // it transcribes and cleans up a finished recording in one request, through
 // main. The upload picker still leaves AssemblyAI out.
 export { ASSEMBLYAI_DICTATION_MODEL };
+
+/** Deepgram Nova batch /listen — Flux and other realtime-only models stay out. */
+export function isDeepgramBatchModel(model?: string | null): boolean {
+  return typeof model === "string" && model.startsWith("nova-");
+}
 
 export function isStreamingOnlySelection(provider: string, model?: string | null): boolean {
   if (provider === "assemblyai" && model === ASSEMBLYAI_DICTATION_MODEL) return false;
@@ -181,7 +188,15 @@ export type TranscriptionRoute =
   | {
       transport: "proxied";
       provider:
-        "tinfoil" | "mistral" | "sarvam" | "xai" | "corti" | "gemini" | "assemblyai" | "elevenlabs";
+        | "tinfoil"
+        | "mistral"
+        | "sarvam"
+        | "xai"
+        | "corti"
+        | "gemini"
+        | "assemblyai"
+        | "elevenlabs"
+        | "deepgram";
       model: string | null;
       language?: string;
       sizeCapBytes: number | null;
@@ -538,7 +553,9 @@ export function resolveTranscriptionRoute({
         PROVIDER_KEY_MISSING_MESSAGE_KEY
       );
     }
-    if (!isStreamingOnlySelection(provider, model)) {
+    // AssemblyAI Dictation is batch-only (isStreamingOnlySelection false).
+    // Deepgram Nova still streams live, but retry/upload need /listen here.
+    if (provider === "assemblyai" && !isStreamingOnlySelection(provider, model)) {
       if (managed && !isAssemblyAiRewriteAllowedByPolicy(policy)) {
         return error(
           "Transcription is restricted by your organization.",
@@ -551,6 +568,15 @@ export function resolveTranscriptionRoute({
         provider: "assemblyai",
         model,
         language: language && ASSEMBLYAI_DICTATION_LANGUAGES.has(language) ? language : undefined,
+        sizeCapBytes: BYOK_FILE_SIZE_LIMIT,
+      };
+    }
+    if (provider === "deepgram" && isDeepgramBatchModel(model)) {
+      return {
+        transport: "proxied",
+        provider: "deepgram",
+        model,
+        language: language && language !== "auto" ? language : undefined,
         sizeCapBytes: BYOK_FILE_SIZE_LIMIT,
       };
     }

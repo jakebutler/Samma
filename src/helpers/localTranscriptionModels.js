@@ -1,6 +1,10 @@
 const fs = require("node:fs");
 const { registryData, listRunnableLocalModels } = require("../models/registryData.js");
 const { getModelType } = require("./parakeetModelInfo");
+const {
+  isLocalSpeechModelAvailable,
+  localProviderForModelType,
+} = require("../models/appLocalSpeechModels.js");
 
 function failedStatus(model, error) {
   return { model, success: false, downloaded: false, error: error.message, code: error.code };
@@ -36,13 +40,10 @@ function listLocalTranscriptionModels({ whisperManager, parakeetManager, env = p
     ["whisperModels", whisperManager],
     ["parakeetModels", parakeetManager],
   ]) {
-    for (const [model] of listRunnableLocalModels(section)) {
+    for (const [model, info] of listRunnableLocalModels(section)) {
+      if (!isLocalSpeechModelAvailable(info, process)) continue;
       const provider =
-        section === "whisperModels"
-          ? "whisper"
-          : getModelType(model) === "cohere-transcribe"
-            ? "cohere"
-            : "nvidia";
+        section === "whisperModels" ? "whisper" : localProviderForModelType(getModelType(model));
       const row = {
         provider,
         model,

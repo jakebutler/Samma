@@ -144,15 +144,16 @@ export interface ParakeetModelInfo {
   language: string;
   supportedLanguages: string[];
   runtime?: "offline" | "online";
-  modelType?: "transducer" | "cohere-transcribe" | "qwen3-asr";
+  modelType?: "transducer" | "cohere-transcribe" | "qwen3-asr" | "crispasr";
   /** Verified sherpa decoder type; skips redundant encoder loading during detection. */
   sherpaModelType?: "nemo_transducer";
   organization?: { id: string; name: string };
   license?: string;
   modelCardUrl?: string;
   recommended?: boolean;
-  downloadUrl: string;
-  extractDir: string;
+  /** Absent for app-owned models (appLocalSpeechModels.js), whose manager pins the download. */
+  downloadUrl?: string;
+  extractDir?: string;
   sha256?: string;
   minAppVersion?: string;
 }

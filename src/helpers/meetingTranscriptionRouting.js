@@ -1,5 +1,6 @@
 import { resolveSarvamMode, sarvamKeyterms } from "../utils/sarvam.js";
 import { getProviderLanguageHint } from "../utils/languageSupport.ts";
+import { getRunnableSpeechModel } from "../models/registryData.js";
 
 // Note recording only offers providers the main process will actually run:
 // meeting prepare/start check ALLOWED_MEETING_PROVIDERS (derived from the
@@ -39,7 +40,14 @@ export function resolveMeetingLocalModel({
   cohereModel,
 }) {
   if (localProvider === "nvidia") return parakeetModel || "parakeet-tdt-0.6b-v3";
-  if (localProvider === "cohere") return cohereModel || "cohere-transcribe-03-2026";
+  if (localProvider === "cohere") {
+    const model = cohereModel || "cohere-transcribe-03-2026";
+    // CrispASR reloads its GGUF per call — dictation only, not 5 s meeting chunks.
+    if (getRunnableSpeechModel("parakeetModels", model)?.modelType === "crispasr") {
+      return "cohere-transcribe-03-2026";
+    }
+    return model;
+  }
   return whisperModel || "base";
 }
 

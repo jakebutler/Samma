@@ -70,10 +70,12 @@ const isPinnedUrl = (value) =>
   /^https:\/\/huggingface\.co\/[^/]+\/[^/]+\/resolve\/[a-f0-9]{40}\//.test(value);
 const modelUrl = z.string().max(2048).refine(isModelUrl, "Unsupported model download URL");
 function matchesNativeArtifact(model) {
+  // App-local CrispASR engines pin downloads in their manager, not the catalog.
+  if (model.modelType === "crispasr") return !model.downloadUrl && !model.extractDir;
   if (model.modelType === "qwen3-asr")
     return model.runtime === "offline" && !!model.sha256 && !!model.expectedSizeBytes &&
       !model.sherpaModelType && isPinnedUrl(model.downloadUrl) && model.downloadUrl.endsWith("/SHA256SUMS");
-  return model.downloadUrl.endsWith(".tar.bz2");
+  return typeof model.downloadUrl === "string" && model.downloadUrl.endsWith(".tar.bz2");
 }
 
 // Lifecycle (both flags optional): legacy still works but is hidden unless selected or
@@ -152,11 +154,12 @@ const parakeetModel = {
   expectedSizeBytes: positive.optional(),
   language: text,
   supportedLanguages: z.array(z.string().min(1).max(20)).max(1000),
-  downloadUrl: modelUrl,
-  extractDir: safeName,
+  // Required for registry-managed engines; omitted for app-local CrispASR (see refine).
+  downloadUrl: modelUrl.optional(),
+  extractDir: safeName.optional(),
   manifestUrl: modelUrl.optional(),
   runtime: z.enum(["offline", "online"]).optional(),
-  modelType: z.enum(["transducer", "cohere-transcribe", "qwen3-asr"]).optional(),
+  modelType: z.enum(["transducer", "cohere-transcribe", "qwen3-asr", "crispasr"]).optional(),
   sherpaModelType: z.literal("nemo_transducer").optional(),
   recommended: z.boolean().optional(),
   sha256: sha256.optional(),
@@ -166,6 +169,10 @@ const parakeetModel = {
     .url()
     .refine((value) => value.startsWith("https://huggingface.co/"))
     .optional(),
+};
+const completeParakeetModel = (model) => {
+  if (model.modelType === "crispasr") return !model.downloadUrl && !model.extractDir;
+  return !!model.downloadUrl && !!model.extractDir && matchesNativeArtifact(model);
 };
 const providerShape = (extra, model) => ({
   id: safeName,
@@ -190,7 +197,10 @@ function buildSchemas(strict) {
     transcription: object(transcriptionModel),
     local: object(localModel).refine(completeDraft, "Incomplete draft artifact"),
     whisper: object(whisperModel),
-    parakeet: object({ ...parakeetModel, organization: object(organizationShape).optional() }).refine(matchesNativeArtifact, "Expected a .tar.bz2 archive or a pinned Qwen3 ASR SHA256SUMS manifest with hash and bundle size"),
+    parakeet: object({ ...parakeetModel, organization: object(organizationShape).optional() }).refine(
+      completeParakeetModel,
+      "Expected a .tar.bz2 archive, a pinned Qwen3 ASR SHA256SUMS manifest, or an app-local CrispASR entry without a registry download"
+    ),
   };
   const providers = {
     cloudProviders: object(providerShape({}, models.cloud)),
