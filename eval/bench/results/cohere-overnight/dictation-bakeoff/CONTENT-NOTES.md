@@ -25,6 +25,8 @@ Generated: 2026-12-10T08:31:49.944Z
 | parakeet | 390 | 7.12% | 6.90% | 0.00% | 202 ms |
 | deepgram | 390 | 8.41% | 8.18% | 0.00% | 154 ms |
 
+Latency caveat: mean ms is not like-for-like across engines — Nano cold-spawns CrispASR (process start + model load) per clip; Parakeet uses a warm WS server; Deepgram includes network RTT.
+
 Deepgram ledger spend after this run: **$1.2567**
 
 ## Per-suite detail
@@ -50,8 +52,8 @@ Deepgram ledger spend after this run: **$1.2567**
 | Engine | Corpus WER | Mean WER | Median WER | Mean ms |
 | --- | ---: | ---: | ---: | ---: |
 | nano | 6.14% | 6.22% | 0.00% | 367 |
-| parakeet | 7.55% | 8.18% | 6.25% | 183 |
-| deepgram | 7.94% | 8.85% | 7.14% | 148 |
+| parakeet | 7.55% | 8.18% | 5.69% | 183 |
+| deepgram | 7.94% | 8.85% | 6.90% | 148 |
 
 ### tech
 
@@ -61,13 +63,13 @@ Deepgram ledger spend after this run: **$1.2567**
 
 | Engine | Corpus WER | Mean WER | Median WER | Mean ms |
 | --- | ---: | ---: | ---: | ---: |
-| nano | 6.92% | 7.23% | 5.56% | 374 |
+| nano | 6.92% | 7.23% | 2.78% | 374 |
 | parakeet | 7.03% | 7.13% | 5.88% | 261 |
 | deepgram | 9.30% | 9.58% | 7.14% | 155 |
 
 ## Artifacts
 
-- Manifests: `eval/data/dictation/<suite>/manifest.json`
-- Per-clip raw: `eval/bench/results/cohere-overnight/dictation-bakeoff/raw/<engine>/<suite>/<id>.json`
-- Per-clip scores: `…/scores/<engine>/<suite>.jsonl`
-- Machine report: `…/report.json`
+- Manifests: `eval/data/dictation/<suite>/manifest.json` (local-only; gitignored under `eval/data/`)
+- Per-clip raw: `eval/bench/results/cohere-overnight/dictation-bakeoff/raw/<engine>/<suite>/<id>.json` (local-only; not committed)
+- Per-clip scores: `…/scores/<engine>/<suite>.jsonl` (tracked)
+- Machine report: `…/report.json` (tracked)

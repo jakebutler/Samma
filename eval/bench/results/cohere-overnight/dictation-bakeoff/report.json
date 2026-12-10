@@ -67,7 +67,7 @@
           "meanWer": 0.08175923754718817,
           "meanElapsedMs": 183.11333333333334,
           "totalAudioSec": 676.6510625000001,
-          "medianWer": 0.0625
+          "medianWer": 0.05689102564102564
         },
         "deepgram": {
           "n": 150,
@@ -77,7 +77,7 @@
           "meanWer": 0.08845065723860786,
           "meanElapsedMs": 148.00666666666666,
           "totalAudioSec": 676.6510625000001,
-          "medianWer": 0.07142857142857142
+          "medianWer": 0.06904761904761905
         }
       }
     },
@@ -97,7 +97,7 @@
           "meanWer": 0.0723164085369967,
           "meanElapsedMs": 374.22,
           "totalAudioSec": 709.5452500000001,
-          "medianWer": 0.05555555555555555
+          "medianWer": 0.027777777777777776
         },
         "parakeet": {
           "n": 150,
@@ -166,5 +166,7 @@
       "deepgram"
     ]
   },
-  "deepgramSpendUsd": 1.2566872303387495
+  "deepgramSpendUsd": 1.2566872303387495,
+  "medianRecomputedAt": "2026-12-10T22:00:35.565Z",
+  "medianNote": "medianWer averages the two middle values on even n (offline recompute from scores/*.jsonl)"
 }

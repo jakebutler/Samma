@@ -6,7 +6,7 @@
 
 ## One-liner
 
-On **390 real phone-dictation clips** (short fragments + everyday sentences + tech vocab), **local Cohere Nano wins accuracy** (6.3% corpus WER), Parakeet is close (7.1%), Deepgram Nova-3 direct is slightly behind (8.4%) but fastest (~154 ms mean). This lands in the “pretty good / industry folklore” band — unlike AMI meetings (~20%).
+On **390 real phone-dictation clips** (short fragments + everyday sentences + tech vocab), **local Cohere Nano leads corpus WER** (6.3%), Parakeet is close (7.1%), Deepgram Nova-3 direct is slightly behind (8.4%) but fastest (~154 ms mean). This lands in the “pretty good / industry folklore” band — unlike AMI meetings (~20%).
 
 ## Protocol (cite this)
 
@@ -18,7 +18,7 @@ On **390 real phone-dictation clips** (short fragments + everyday sentences + te
 | Metric | Corpus WER = Σ edits / Σ ref words; same normalizer as AMI lab (lowercase, strip punctuation) |
 | Hours | ~0.45 h audio total; DG spend this run ≈ **$0.12** incremental (ledger ~$1.26 cumulative with AMI) |
 
-**Caveats for honesty:** single speaker; read-aloud not spontaneous push-to-talk; tech/general are first-150 streaming prefixes (not random); number/casing disagreements (e.g. `Q2U` → `Q to U`, `AT2020` → `AT twenty twenty`) inflate WER without blocking comprehension.
+**Caveats for honesty:** single speaker; read-aloud not spontaneous push-to-talk; tech/general are first-150 streaming prefixes (not random); number/casing disagreements (e.g. `Q2U` → `Q to U`, `AT2020` → `AT twenty twenty`) inflate WER without blocking comprehension. Clips in this bake-off were pulled with the older linear resampler (pre anti-alias fix in `pull-dictation-sets.py`).
 
 ## Headline table
 
@@ -35,14 +35,24 @@ On **390 real phone-dictation clips** (short fragments + everyday sentences + te
 | --- | ---: | --- |
 | Deepgram Nova-3 | **154** | Network RTT; cold API |
 | Parakeet local | 202 | Warm WS server |
-| Nano local | 375 | Per-clip CrispASR spawn (not resident) |
+| Nano local | 375 | Per-clip CrispASR spawn (process start + model load; not resident) |
 
-Median clip WER is **0%** for all three on fragments/general — most short clips are exact after normalization.
+Mean latency is **not like-for-like** across engines for the reasons above.
+
+Median clip WER (even-n average of the two middle values, from `report.json`):
+
+| Suite | Nano | Parakeet | Deepgram |
+| --- | ---: | ---: | ---: |
+| Fragments | 0% | 0% | 0% |
+| General | 0% | 5.69% | 6.90% |
+| Tech | 2.78% | 5.88% | 7.14% |
+
+Fragments are mostly exact after normalization; general is **not** 0% for Parakeet/Deepgram.
 
 ## Story angles
 
 1. **AMI looked “bad” (~20%); dictation looks “good” (~6%).** Same engines, same scorer — difficulty of the audio, not broken models.
-2. **Nano beats the current local default (Parakeet) on dictation-shaped data**, including tech vocab — supports replacing Parakeet for English local.
+2. **Nano leads corpus WER on dictation-shaped data**, with tech vocab a near-tie vs Parakeet (6.9% vs 7.0% corpus WER) — not by itself a mandate to replace Parakeet.
 3. **Deepgram still earns the cloud seat:** competitive accuracy, best latency here, BYOK credits, streaming/cleanup path — not because it wins raw WER on this set.
 4. **Errors that matter for builders:** brand/model tokens (`Qwen3`, `Q2U`, `CAMEL-AI`, `busylight`) — dictionary / keyterms / cleanup still matter even at 6% WER.
 
@@ -59,18 +69,18 @@ Deepgram struggled more on `Qwen3` → `Quen three` / `QUEN three` in this sampl
 ## Artifact map (for writers / reproducibility)
 
 ```
-eval/data/dictation/
+eval/data/dictation/                         # local-only (gitignored)
   pull-summary.json
   fragment|general|tech/manifest.json
   …/audio/*.wav
   …/refs/*.txt
 
 eval/bench/results/cohere-overnight/dictation-bakeoff/
-  CONTENT-NOTES.md          # auto tables
-  SHARE-PACK.md             # this file
-  report.json               # machine-readable
-  scores/<engine>/<suite>.jsonl
-  raw/<engine>/<suite>/<id>.json
+  CONTENT-NOTES.md          # auto tables (tracked)
+  SHARE-PACK.md             # this file (tracked)
+  report.json               # machine-readable (tracked)
+  scores/<engine>/<suite>.jsonl  # tracked
+  raw/<engine>/<suite>/<id>.json # local-only (not committed)
 
 eval/bench/cohere-overnight/
   pull-dictation-sets.py
@@ -82,7 +92,7 @@ eval/bench/cohere-overnight/
 
 | Layer | Pick | Evidence |
 | --- | --- | --- |
-| Local default | **Cohere Nano** | Best corpus WER on dictation suites + AMI win vs Parakeet |
+| Local default | **Cohere Nano** (candidate) | Best corpus WER on these dictation suites + AMI win vs Parakeet; tech vocab near-tie |
 | Cloud / API | **Deepgram Nova-3 direct** | Close enough on dictation; faster; credits; meeting/cleanup path |
 | Keep measuring | Private user dictation + dictionary hit-rate | Public sets still one-speaker / read-aloud |
 
