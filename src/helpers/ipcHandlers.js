@@ -27,6 +27,7 @@ const debugLogger = require("./debugLogger");
 const { ANALYTICS_HISTORY_BACKFILL_VERSION } = require("./analytics");
 const { PARAKEET_UNSUPPORTED_OS_CODE } = require("./parakeetCapability");
 const { getModelType, isCrispAsrModel, isSherpaLocalProvider } = require("./parakeetModelInfo");
+const { localProviderForModelType } = require("../models/appLocalSpeechModels.js");
 const { resolveMeetingLocalModel } = require("./meetingTranscriptionRouting");
 const { broadcastToWindows } = require("./windowBroadcast");
 const { isFromWindow } = require("./ipcSender");
@@ -6014,8 +6015,9 @@ class IPCHandlers {
       // Persisting a provider that failed to start would wedge every launch
       // into a failing pre-warm.
       if (result.success) {
-        process.env.LOCAL_TRANSCRIPTION_PROVIDER =
-          getModelType(modelName) === "cohere-transcribe" ? "cohere" : "nvidia";
+        process.env.LOCAL_TRANSCRIPTION_PROVIDER = localProviderForModelType(
+          getModelType(modelName)
+        );
         process.env.PARAKEET_MODEL = modelName;
         await this.environmentManager.saveAllKeysToEnvFile();
       }
