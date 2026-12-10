@@ -121,7 +121,9 @@ async function transcribeWithDeepgram({
     throw providerError(PROVIDER_ERROR_CODES.ERROR, {
       provider: "Deepgram",
       surface: "transcription",
-      technicalDetails: redactProviderBody(textBody).slice(0, 200),
+      technicalDetails: {
+        underlyingError: redactProviderBody(textBody).slice(0, 200),
+      },
     });
   }
 

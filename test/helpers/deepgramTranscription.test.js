@@ -112,3 +112,28 @@ test("Deepgram listen refuses a missing key before any request", async () => {
     (err) => err.code === "API_KEY_MISSING"
   );
 });
+
+test("Deepgram listen keeps a non-JSON 200 body as an underlyingError string", async () => {
+  await assert.rejects(
+    () =>
+      transcribeWithDeepgram({
+        audioBuffer: Buffer.from("x"),
+        apiKey: "k",
+        fetchImpl: async () => ({
+          ok: true,
+          status: 200,
+          headers: new Headers(),
+          text: async () => "<html>not json</html>",
+        }),
+      }),
+    (err) => {
+      assert.equal(err.code, "PROVIDER_ERROR");
+      // redactProviderBody collapses HTML; the important part is that the value
+      // stays a string field rather than being spread into "0","1",… keys.
+      assert.equal(typeof err.technicalDetails?.underlyingError, "string");
+      assert.ok(err.technicalDetails.underlyingError.length > 0);
+      assert.equal(err.technicalDetails["0"], undefined);
+      return true;
+    }
+  );
+});
