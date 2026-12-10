@@ -204,10 +204,11 @@ test("realtime-only providers fail closed instead of falling through to OpenAI",
 
   for (const provider of STREAMING_ONLY_PROVIDERS) {
     // Deepgram's default (and nova-*) open a proxied /listen path — covered
-    // separately. Flux / foreign ids must still refuse rather than hit OpenAI.
+    // separately. Foreign ids remap to nova-3 via resolveByokModel, so only a
+    // Flux-style id still refuses rather than falling through to OpenAI.
     const models =
       provider === "deepgram"
-        ? ["flux-general-en", "gpt-4o-mini-transcribe"]
+        ? ["flux-general-en"]
         : [undefined, "nova-3", "gpt-4o-mini-transcribe"];
     for (const model of models) {
       const route = await resolve({
