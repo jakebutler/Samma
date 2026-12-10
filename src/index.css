@@ -10,51 +10,58 @@
 @custom-variant agent (&:where(.agent-window *));
 
 @theme {
-  /* Samma Theme — registers color tokens with Tailwind v4.
-     These are the light-mode defaults; .dark overrides them below. */
-  /* Midpoint of the brand glass gradient (#5588F0 → #3466E2) so tints, rings and links match it. */
-  --color-primary: #4577e9;
+  /* Samma theme, drawn from the app icon: an ink-navy tile, a pearl letter and a
+     wave that runs tide blue into teal. These are the light-mode defaults;
+     .dark overrides them below. */
+  /* Midpoint of the brand glass gradient (#3F83EA → #2460D0) so tints, rings and links match it. */
+  --color-primary: #2f6fdc;
   --color-primary-foreground: #ffffff;
-  --color-secondary: #f5f5f5;
-  --color-secondary-foreground: #171717;
-  --color-muted: #f5f5f5;
-  --color-muted-foreground: #525252;
-  --color-accent: oklch(0.55 0.22 285);
+  --color-secondary: #f1f3f7;
+  --color-secondary-foreground: #171d2b;
+  --color-muted: #f1f3f7;
+  --color-muted-foreground: #556072;
+  /* The wave's teal end. Marks the assistant and anything the app is working on. */
+  --color-accent: #0b7d80;
   --color-accent-foreground: #ffffff;
-  /* Agent Mode identity, sourced from the supplied sparkle/leaf mark. */
-  --color-agent-brand: #8787ff;
-  --color-destructive: #dc2626;
+  --color-agent-brand: #0e9a9a;
+  --color-destructive: #d92d2d;
   --color-destructive-foreground: #ffffff;
-  --color-border: #e5e5e5;
-  --color-input: #f9f6f1;
-  --color-ring: #4577e9;
+  --color-border: #e1e5ec;
+  --color-input: #f6f7fa;
+  --color-ring: #2f6fdc;
   --color-background: #ffffff;
-  --color-foreground: #171717;
+  --color-foreground: #171d2b;
   --color-card: #ffffff;
-  --color-card-foreground: #171717;
+  --color-card-foreground: #171d2b;
   --color-popover: #ffffff;
-  --color-popover-foreground: #171717;
-  --color-link: #4577e9;
-  --color-success: #16a34a;
+  --color-popover-foreground: #171d2b;
+  --color-link: #2a66cf;
+  --color-success: #12925a;
   --color-success-foreground: #ffffff;
-  --color-warning: #d97706;
+  --color-warning: #c2700a;
   --color-warning-foreground: #ffffff;
-  --color-info: #4577e9;
+  --color-info: #2f6fdc;
   --color-info-foreground: #ffffff;
+
+  /* The wave itself. The only place the blue-to-teal run appears; controls stay
+     one colour. */
+  --color-wave-from: #2f8cf0;
+  --color-wave-to: #22b3ae;
+  --color-wave-crest: rgb(255 255 255 / 0.7);
 
   /* Surface hierarchy — light mode equivalents */
   --color-surface-0: #ffffff;
-  --color-surface-1: #fafafa;
+  --color-surface-1: #f9fafc;
   --color-surface-2: #ffffff;
-  --color-surface-3: #f5f5f5;
-  --color-surface-raised: #f0f0f0;
+  --color-surface-3: #f1f3f7;
+  --color-surface-raised: #e9ecf2;
   /* Main-window backdrop behind the sidebar and the inset content container. */
-  --color-surface-window: #f7f7f7;
+  --color-surface-window: #f3f5f9;
 
   /* Border states — light mode equivalents */
-  --color-border-subtle: #e5e5e5;
-  --color-border-hover: #d4d4d4;
-  --color-border-active: #4577e9;
+  --color-border-subtle: #e6e9ef;
+  --color-border-hover: #cdd3de;
+  --color-border-active: #2f6fdc;
 }
 
 :root {
@@ -67,140 +74,152 @@
      name and silently retimes every `ease-out` utility app-wide. */
   --onboarding-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
-  /* Typography. Yowza is the brand face (Latin only, registered by brandFonts.ts
-     when the licensed files are in the build); Noto Sans carries CJK and
-     everything else, and is the fallback when Yowza is absent. */
+  /* Typography. Onest (variable weight, bundled in assets/fonts) carries
+     Latin; Noto Sans carries CJK and everything else. */
   --font-family-sans:
-    "Yowza", "Noto Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+    "Onest", "Noto Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
     Arial, sans-serif;
-  --font-family-display: "Yowza Soft", var(--font-family-sans);
+  --font-family-display: var(--font-family-sans);
 
   /* Opacities */
   --opacity-subtle: 0.1;
   --opacity-medium: 0.5;
   --opacity-high: 0.9;
 
-  /* Border Radius — ultra-tight, premium macOS-style rounding */
-  --radius: 0.375rem; /* 6px - default for buttons, inputs */
-  --radius-sm: 0.25rem; /* 4px - minimal rounding */
-  --radius-md: 0.375rem; /* 6px - standard */
-  --radius-lg: 0.5rem; /* 8px - cards, panels */
-  --radius-xl: 0.625rem; /* 10px - large cards */
-  --radius-shell: 0.75rem; /* 12px - the inset content container in the main window */
+  /* Border radius — soft, after the icon's rounded tile. */
+  --radius: 0.5rem; /* 8px - default for buttons, inputs */
+  --radius-sm: 0.375rem; /* 6px - chips, small controls */
+  --radius-md: 0.5rem; /* 8px - standard */
+  --radius-lg: 0.75rem; /* 12px - cards, panels */
+  --radius-xl: 0.875rem; /* 14px - large cards */
+  --radius-shell: 1rem; /* 16px - the inset content container in the main window */
 
-  /* Custom Light Mode Brand Colors (Parchment Theme) */
-  --color-parchment-bg: #f9f6f1;
-  --color-parchment-border: #ddd4c7;
-  --color-parchment-text: #2b1f14;
-  --color-parchment-accent: #c0a77d;
-  --color-brand-primary: #2b1f14;
-  --color-brand-accent: #4b2e2b;
-  --color-brand-highlight: #c0a77d;
-  --color-brand-link: #2e3659;
-  --color-pattern: #e7e5e4;
+  /* Legacy names from the parchment theme, kept for the components that still
+     read them and pointed at the ink palette. */
+  --color-parchment-bg: #f6f7fa;
+  --color-parchment-border: #d6dbe5;
+  --color-parchment-text: #171d2b;
+  --color-parchment-accent: #7f8ba1;
+  --color-brand-primary: #171d2b;
+  --color-brand-accent: #222a3b;
+  --color-brand-highlight: #22b3ae;
+  --color-brand-link: #2a66cf;
+  --color-pattern: #e6e9ef;
 
-  --shadow-modal: 0 24px 48px -12px oklch(0 0 0 / 0.18);
+  /* The brand tile is the same ink in both themes, as the app icon is. */
+  --tile-ink-top: #2a3348;
+  --tile-ink-bottom: #121723;
+  --tile-wave-from: #3d9bff;
+  --tile-wave-to: #34c8c1;
+
+  --shadow-modal: 0 24px 48px -12px rgb(18 26 46 / 0.22);
 
   /* Model picker premium effects (light mode) */
-  --shadow-metallic-light: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 3px rgba(0, 0, 0, 0.08);
-  --shadow-card-hover-subtle: 0 2px 8px -2px rgba(0, 0, 0, 0.1);
+  --shadow-metallic-light:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 3px rgba(18, 26, 46, 0.08);
+  --shadow-card-hover-subtle: 0 2px 8px -2px rgba(18, 26, 46, 0.12);
 
   /* Liquid-glass edge — bright inner rim + top highlight + soft lift */
   --shadow-glass:
     inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 0 0 1px rgba(255, 255, 255, 0.45),
-    0 2px 10px rgba(15, 23, 42, 0.06);
+    0 2px 10px rgba(18, 26, 46, 0.07);
   /* The open note chat: the glass rim over a deep, soft lift. */
   --shadow-chat-card:
     inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 0 0 1px rgba(255, 255, 255, 0.5),
-    0 28px 64px -24px rgba(15, 23, 42, 0.3), 0 2px 10px rgba(15, 23, 42, 0.06);
+    0 28px 64px -24px rgba(18, 26, 46, 0.32), 0 2px 10px rgba(18, 26, 46, 0.07);
   /* Same rim on brand-blue surfaces (mic/send buttons): the app icon's glass.
      Softer than --shadow-glass because it sits on colour. */
   --shadow-brand-glass:
-    inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.16),
-    inset 0 -1px 1px rgba(0, 0, 0, 0.12);
-  /* The fill under that rim: Button default, mic/send circles, the onboarding brand tile. */
-  --gradient-brand-glass: linear-gradient(180deg, #5588f0 0%, #3466e2 100%);
-  /* Today's upcoming-events card: a brand-blue band lit at both ends, crossed by two soft
-     diagonal highlights, as in the Home design. */
-  --gradient-calendar-today:
-    linear-gradient(
-      115deg,
-      transparent 36%,
-      rgb(255 255 255 / 0.12) 42%,
-      transparent 50%,
-      transparent 58%,
-      rgb(255 255 255 / 0.08) 64%,
-      transparent 72%
-    ),
-    linear-gradient(90deg, #58a7fe 0%, #1a7bff 22%, #1f80ff 55%, #2a88ff 72%, #62afff 100%);
-  /* The brand tile floats over the onboarding hero, so it adds a soft coloured lift. */
-  --shadow-brand-tile: var(--shadow-brand-glass), 0 10px 24px -8px rgb(52 102 226 / 0.45);
+    inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    inset 0 -1px 1px rgba(8, 20, 54, 0.22);
+  /* The fill under that rim: Button default, mic/send circles. */
+  --gradient-brand-glass: linear-gradient(180deg, #3f83ea 0%, #2460d0 100%);
+  /* Today's upcoming-events card: the wave's own run, tide blue into teal. */
+  --gradient-calendar-today: linear-gradient(90deg, #2f6fdc 0%, #2a80d6 42%, #1b97a6 100%);
+  /* The brand tile floats over the onboarding hero, so it adds a soft lift. */
+  --shadow-brand-tile: 0 12px 28px -10px rgb(10 16 32 / 0.55), 0 2px 6px rgb(10 16 32 / 0.18);
+  /* A floating card over someone else's desktop (the meeting prompt). */
+  --shadow-float:
+    inset 0 1px 0 rgb(255 255 255 / 0.6), 0 18px 40px -16px rgb(10 16 32 / 0.4),
+    0 4px 12px rgb(10 16 32 / 0.12);
 }
 
 .dark {
-  /* Dark mode — charcoal surfaces with clear elevation hierarchy
-     Base L=0.22 (charcoal) with 0.05 steps between layers.
-     Hue 260 (neutral blue) with minimal chroma for sophistication. */
-  --color-background: oklch(0.22 0.006 260);
-  --color-foreground: oklch(0.93 0 0);
-  --color-card: oklch(0.27 0.008 260);
-  --color-card-foreground: oklch(0.93 0 0);
-  --color-popover: oklch(0.29 0.009 260);
-  --color-popover-foreground: oklch(0.93 0 0);
-  --color-primary: oklch(0.65 0.2 260);
+  /* Dark mode — the icon's ink: deep navy surfaces (hue 262) that step up in
+     lightness with elevation, pearl text, tide-blue controls. */
+  --color-background: oklch(0.195 0.024 262);
+  --color-foreground: oklch(0.95 0.008 85);
+  --color-card: oklch(0.245 0.026 262);
+  --color-card-foreground: oklch(0.95 0.008 85);
+  --color-popover: oklch(0.265 0.027 262);
+  --color-popover-foreground: oklch(0.95 0.008 85);
+  --color-primary: oklch(0.66 0.16 254);
   --color-primary-foreground: oklch(0.99 0 0);
-  --color-secondary: oklch(0.28 0.007 260);
-  --color-secondary-foreground: oklch(0.9 0 0);
-  --color-muted: oklch(0.24 0.006 260);
-  --color-muted-foreground: oklch(0.65 0 0);
-  --color-accent: oklch(0.68 0.18 285);
-  --color-accent-foreground: oklch(0.99 0 0);
-  --color-destructive: oklch(0.62 0.22 25);
+  --color-secondary: oklch(0.265 0.026 262);
+  --color-secondary-foreground: oklch(0.92 0.008 85);
+  --color-muted: oklch(0.23 0.024 262);
+  --color-muted-foreground: oklch(0.72 0.025 258);
+  --color-accent: oklch(0.78 0.11 190);
+  --color-accent-foreground: oklch(0.2 0.03 220);
+  --color-agent-brand: oklch(0.78 0.11 190);
+  --color-destructive: oklch(0.64 0.21 25);
   --color-destructive-foreground: oklch(0.99 0 0);
-  --color-border: oklch(0.35 0.007 260);
-  --color-input: oklch(0.19 0.005 260);
-  --color-ring: oklch(0.65 0.2 260);
-  --color-success: oklch(0.7 0.18 145);
-  --color-success-foreground: oklch(0.99 0 0);
-  --color-warning: oklch(0.75 0.15 70);
-  --color-warning-foreground: oklch(0.15 0 0);
-  --color-info: oklch(0.68 0.18 240);
+  --color-border: oklch(0.33 0.028 262);
+  --color-input: oklch(0.17 0.022 262);
+  --color-ring: oklch(0.66 0.16 254);
+  --color-success: oklch(0.74 0.15 160);
+  --color-success-foreground: oklch(0.18 0.03 170);
+  --color-warning: oklch(0.78 0.14 72);
+  --color-warning-foreground: oklch(0.18 0.02 70);
+  --color-info: oklch(0.7 0.14 245);
   --color-info-foreground: oklch(0.99 0 0);
 
-  /* Surface hierarchy — charcoal depth system (0.22 → 0.33) */
-  --color-surface-0: oklch(0.22 0.006 260);
-  --color-surface-1: oklch(0.25 0.007 260);
-  --color-surface-2: oklch(0.27 0.008 260);
-  --color-surface-3: oklch(0.3 0.009 260);
-  --color-surface-raised: oklch(0.33 0.01 260);
-  --color-surface-window: oklch(0.19 0.005 260);
+  --color-wave-from: #3d9bff;
+  --color-wave-to: #34c8c1;
+  --color-wave-crest: rgb(255 255 255 / 0.5);
+
+  /* Surface hierarchy — ink depth system (0.165 → 0.31) */
+  --color-surface-0: oklch(0.195 0.024 262);
+  --color-surface-1: oklch(0.225 0.025 262);
+  --color-surface-2: oklch(0.245 0.026 262);
+  --color-surface-3: oklch(0.28 0.028 262);
+  --color-surface-raised: oklch(0.31 0.03 262);
+  --color-surface-window: oklch(0.165 0.022 262);
 
   /* Border states */
-  --color-border-subtle: oklch(0.33 0.006 260);
-  --color-border-hover: oklch(0.42 0.01 260);
-  --color-border-active: oklch(0.5 0.15 260);
-  --color-link: oklch(0.67 0.1 250);
+  --color-border-subtle: oklch(0.3 0.026 262);
+  --color-border-hover: oklch(0.42 0.032 262);
+  --color-border-active: oklch(0.56 0.14 254);
+  --color-link: oklch(0.74 0.11 245);
 
-  /* Card depth shadows — softer for charcoal, with top highlight for premium depth */
-  --shadow-card: 0 1px 3px oklch(0 0 0 / 0.2), inset 0 1px 0 oklch(1 0 0 / 0.03);
-  --shadow-card-hover: 0 4px 12px oklch(0 0 0 / 0.25), inset 0 1px 0 oklch(1 0 0 / 0.04);
-  --shadow-elevated: 0 8px 24px oklch(0 0 0 / 0.3);
-  --shadow-modal: 0 24px 48px -12px oklch(0 0 0 / 0.4);
+  /* Card depth shadows — a top highlight for depth on ink */
+  --shadow-card: 0 1px 3px oklch(0.1 0.03 262 / 0.3), inset 0 1px 0 oklch(1 0 0 / 0.04);
+  --shadow-card-hover: 0 4px 12px oklch(0.1 0.03 262 / 0.35), inset 0 1px 0 oklch(1 0 0 / 0.05);
+  --shadow-elevated: 0 8px 24px oklch(0.1 0.03 262 / 0.4);
+  --shadow-modal: 0 24px 48px -12px oklch(0.08 0.03 262 / 0.55);
 
   /* Premium effects */
-  --shadow-metallic-dark: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 2px 8px rgba(0, 0, 0, 0.2);
+  --shadow-metallic-dark: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 2px 8px rgba(6, 10, 22, 0.3);
   --shadow-selected-glow:
-    inset 0 0 0 1px oklch(0.65 0.2 260 / 0.2), 0 0 16px -4px oklch(0.65 0.2 260 / 0.2);
-  --shadow-card-hover-subtle: 0 2px 8px -2px rgba(0, 0, 0, 0.12);
+    inset 0 0 0 1px oklch(0.66 0.16 254 / 0.25), 0 0 16px -4px oklch(0.66 0.16 254 / 0.25);
+  --shadow-card-hover-subtle: 0 2px 8px -2px rgba(6, 10, 22, 0.25);
 
-  /* Liquid-glass edge — faint rim on charcoal, deeper lift */
+  /* Liquid-glass edge — faint rim on ink, deeper lift */
   --shadow-glass:
     inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 0 1px rgba(255, 255, 255, 0.05),
-    0 2px 12px rgba(0, 0, 0, 0.35);
+    0 2px 12px rgba(6, 10, 22, 0.4);
   --shadow-chat-card:
     inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.06),
-    0 32px 72px -24px rgba(0, 0, 0, 0.8), 0 2px 12px rgba(0, 0, 0, 0.35);
-  --shadow-brand-tile: var(--shadow-brand-glass), 0 10px 24px -8px rgb(0 0 0 / 0.6);
+    0 32px 72px -24px rgba(4, 8, 18, 0.85), 0 2px 12px rgba(6, 10, 22, 0.4);
+  --shadow-brand-tile: 0 12px 28px -10px rgb(2 5 12 / 0.8), 0 2px 6px rgb(2 5 12 / 0.4);
+  --shadow-float:
+    inset 0 1px 0 rgb(255 255 255 / 0.09), 0 18px 40px -16px rgb(2 5 12 / 0.8),
+    0 4px 12px rgb(2 5 12 / 0.35);
+
+  --color-parchment-bg: oklch(0.17 0.022 262);
+  --color-parchment-border: oklch(0.33 0.028 262);
+  --color-parchment-text: oklch(0.95 0.008 85);
+  --color-pattern: oklch(0.3 0.026 262);
 }
 
 @layer base {
@@ -312,6 +331,55 @@
   }
 }
 
+/* ---- The Samma wave (components/brand) ---- */
+
+/* Each layer is twice as wide as one period of the wave; a shift of half its own
+   width is one period, so the drift loops without a seam. */
+@keyframes samma-wave-drift {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+/* In the components layer so a caller's utilities (position, size, opacity)
+   win: unlayered rules here would override them. The caller positions the
+   wave; its layers fill it. */
+@layer components {
+  .samma-wave-layer {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    height: 100%;
+    will-change: transform;
+  }
+}
+
+/* The tile's ribbon and its mirror are 48 units wide together. */
+@keyframes samma-tile-drift {
+  to {
+    transform: translateX(-48px);
+  }
+}
+
+.samma-tile-wave {
+  animation: samma-tile-drift 14s linear infinite;
+}
+
+/* The aurora from the icon's top corner, for hero bands over the page colour. */
+.samma-aurora {
+  background-image:
+    radial-gradient(
+      90% 120% at 18% 0%,
+      color-mix(in oklab, var(--color-wave-from) 46%, transparent) 0%,
+      transparent 62%
+    ),
+    radial-gradient(
+      80% 110% at 78% 0%,
+      color-mix(in oklab, var(--color-wave-to) 34%, transparent) 0%,
+      transparent 60%
+    );
+}
+
 /* Font stack and design tokens apply to the onboarding canvas AND to the whole
    document while onboarding is mounted. The second selector is what covers
    portalled UI: Radix renders select/popover/tooltip content into document.body,
@@ -320,12 +388,12 @@
    tokens are shared — the canvas keeps its own painted background below. */
 .onboarding-canvas,
 body:has(.onboarding-canvas) {
-  /* Inter sits behind Yowza as the onboarding fallback: both are Latin-only, so
-     zh-CN/zh-TW/ja glyphs must still fall through to Noto Sans. Overriding the
-     variable as well covers descendants that re-declare font-family from it. */
+  /* Onest is Latin-only, so zh-CN/zh-TW/ja glyphs must still fall through to
+     Noto Sans. Overriding the variable as well covers descendants that
+     re-declare font-family from it. */
   --font-family-sans:
-    "Yowza", "Inter Variable", "Noto Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
+    "Onest", "Noto Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, sans-serif;
   font-family: var(--font-family-sans);
   font-optical-sizing: auto;
 
@@ -336,44 +404,44 @@ body:has(.onboarding-canvas) {
   /* Hover on a filled accent means "darker" on light and "lighter" on dark, so the
      mix target is a token rather than a literal `black` in the utility class. */
   --onboarding-accent-hover: color-mix(in srgb, var(--onboarding-accent) 88%, black);
-  --onboarding-text-primary: #000000;
-  --onboarding-text-secondary: #656565;
-  --onboarding-text-tertiary: #969393;
-  --onboarding-control-border: #e3e3e3;
+  --onboarding-text-primary: #171d2b;
+  --onboarding-text-secondary: #556072;
+  --onboarding-text-tertiary: #8590a3;
+  --onboarding-control-border: #e1e5ec;
   /* The page/card fill everything else sits on. Split from surface-secondary so
      the dark theme can move the base without dragging the filled greys with it. */
   --onboarding-surface: #ffffff;
   /* light/surface-secondary and light/surface-tertiary: the two filled greys the
      onboarding frames use (capture surfaces and the inline hint pills). */
-  --onboarding-surface-secondary: #f7f7f7;
-  --onboarding-surface-tertiary: #e6e6e6;
+  --onboarding-surface-secondary: #f3f5f9;
+  --onboarding-surface-tertiary: #e4e8ef;
   /* Hover step above the base surface (ghost rows, outline buttons) and above
      surface-tertiary (the neutral "Enable" pill). */
-  --onboarding-surface-hover: #fafafa;
-  --onboarding-surface-tertiary-hover: #d4d4d4;
+  --onboarding-surface-hover: #f9fafc;
+  --onboarding-surface-tertiary-hover: #d2d8e2;
   /* The row hover slab, which is a fill painted *behind* a row's content rather
      than a control's own background — so it needs more separation from the base
      surface than surface-hover gives a bordered button, and it gets its own token
      instead of leaning on that one. */
-  --onboarding-row-hover: #f5f5f5;
+  --onboarding-row-hover: #f1f3f7;
   /* Inverted HUD: keycaps and the dictation pill preview, which are near-black on
      light and have to lift off the background rather than sink into it on dark. */
-  --onboarding-inverse-surface: #0a0a0a;
-  --onboarding-inverse-surface-secondary: #262626;
+  --onboarding-inverse-surface: #121723;
+  --onboarding-inverse-surface-secondary: #2a3348;
   --onboarding-inverse-text: #ffffff;
   /* Status. Kept separate from the accent so a failed provider test never reads
      as a brand colour. */
   --onboarding-link: var(--color-link);
   --onboarding-danger: #ef4444;
-  --onboarding-success: #22c55e;
-  --onboarding-success-foreground: #0a0a0a;
+  --onboarding-success: #16a36a;
+  --onboarding-success-foreground: #ffffff;
   /* Keycap. The cap is lit from above, so it needs its own top/bottom pair rather
      than reusing the surface tokens: in dark it has to sit *above* the page fill
      while still reading as a physical key. */
-  --onboarding-keycap-top: #eeeeee;
-  --onboarding-keycap-bottom: #dddddd;
-  --onboarding-keycap-bevel: #f8f8f8;
-  --onboarding-keycap-shadow: #0a0a0a;
+  --onboarding-keycap-top: #eef0f4;
+  --onboarding-keycap-bottom: #dce0e8;
+  --onboarding-keycap-bevel: #f8f9fb;
+  --onboarding-keycap-shadow: #121723;
   /* Provider marks ship as full-colour SVGs; the onboarding rows want them
      monochrome. brightness(0) collapses to black, so dark has to invert after. */
   --onboarding-mark-monochrome: grayscale(1) brightness(0);
@@ -394,28 +462,28 @@ body.dark:has(.onboarding-canvas) {
      different component. */
   --onboarding-accent-foreground: #ffffff;
   --onboarding-accent-hover: color-mix(in srgb, var(--onboarding-accent) 88%, white);
-  --onboarding-text-primary: #f5f5f5;
-  --onboarding-text-secondary: #a1a1a1;
-  --onboarding-text-tertiary: #7c7c7c;
-  --onboarding-control-border: #2e2e2e;
-  --onboarding-surface: #141414;
-  --onboarding-surface-secondary: #1c1c1c;
-  --onboarding-surface-tertiary: #292929;
-  --onboarding-surface-hover: #202020;
-  --onboarding-surface-tertiary-hover: #363636;
-  --onboarding-row-hover: #202020;
+  --onboarding-text-primary: #f2f0eb;
+  --onboarding-text-secondary: #a3adbf;
+  --onboarding-text-tertiary: #7a859a;
+  --onboarding-control-border: #2b3446;
+  --onboarding-surface: #131825;
+  --onboarding-surface-secondary: #1a2030;
+  --onboarding-surface-tertiary: #262e40;
+  --onboarding-surface-hover: #1e2536;
+  --onboarding-surface-tertiary-hover: #323b50;
+  --onboarding-row-hover: #1e2536;
   /* The HUD inverts: on dark it is the one thing that gets *lighter* than the
      page, or the keycaps disappear into it. */
-  --onboarding-inverse-surface: #f5f5f5;
-  --onboarding-inverse-surface-secondary: #d4d4d4;
-  --onboarding-inverse-text: #0a0a0a;
+  --onboarding-inverse-surface: #f2f0eb;
+  --onboarding-inverse-surface-secondary: #d3d6dd;
+  --onboarding-inverse-text: #121723;
   --onboarding-danger: #f87171;
   --onboarding-success: #4ade80;
   --onboarding-success-foreground: #0a0a0a;
-  --onboarding-keycap-top: #3a3a3a;
-  --onboarding-keycap-bottom: #262626;
-  --onboarding-keycap-bevel: #4d4d4d;
-  --onboarding-keycap-shadow: #000000;
+  --onboarding-keycap-top: #38425a;
+  --onboarding-keycap-bottom: #242c3e;
+  --onboarding-keycap-bevel: #4a556f;
+  --onboarding-keycap-shadow: #070a12;
   --onboarding-mark-monochrome: grayscale(1) brightness(0) invert(1);
   --onboarding-scrim: rgb(0 0 0 / 0.55);
 }
@@ -453,19 +521,21 @@ body.dark:has(.onboarding-canvas) {
   --color-border: var(--onboarding-control-border);
   --color-ring: var(--onboarding-accent);
   background-color: var(--onboarding-surface);
-  /* Supplied full-width artwork replaces the generated corner washes. Keeping
-     its natural aspect ratio preserves the authored violet-to-blue composition
-     while the surface token fills the transparent lower portion of the panel. */
-  background-image: var(--onboarding-background-light);
-  background-position: top center;
+  /* The icon's aurora, low in the top corners: tide blue on the left running to
+     teal on the right, fading into the surface. */
+  background-image:
+    radial-gradient(
+      60% 46% at 12% 0%,
+      color-mix(in oklab, var(--color-wave-from) 16%, transparent) 0%,
+      transparent 100%
+    ),
+    radial-gradient(
+      56% 42% at 88% 0%,
+      color-mix(in oklab, var(--color-wave-to) 13%, transparent) 0%,
+      transparent 100%
+    );
   background-repeat: no-repeat;
-  background-size: 100% auto;
   color: var(--onboarding-text-primary);
-}
-
-.dark .onboarding-canvas,
-.dark.onboarding-canvas {
-  background-image: var(--onboarding-background-dark);
 }
 
 /* Nested list surface + rows, per Figma "Onboarding / Frame 37".
@@ -780,7 +850,7 @@ body.dark:has(.onboarding-canvas) {
   animation: onboarding-typing-dot 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
-/* The UA stylesheet gives <kbd> a monospace family; onboarding is on Inter, so
+/* The UA stylesheet gives <kbd> a monospace family; onboarding is on Onest, so
    every keycap and inline key has to opt back in to the inherited stack. */
 .onboarding-canvas kbd,
 body:has(.onboarding-canvas) kbd {
@@ -870,7 +940,7 @@ body:has(.onboarding-canvas) kbd {
 }
 
 .brand-script {
-  /* Figma binds this to Caveat Regular 400. Self-hosted like Inter so it works
+  /* Figma binds this to Caveat Regular 400. Self-hosted like Onest so it works
      offline; Snell Roundhand stays as the fallback for the same handwritten feel
      if the face ever fails to load. Not italic — Caveat is already slanted. */
   font-family: "Caveat Variable", "Snell Roundhand", "Segoe Script", cursive;
@@ -1138,8 +1208,8 @@ a:hover {
   height: 1px;
   background: linear-gradient(
     90deg,
-    oklch(0.65 0.2 260 / 0.5),
-    oklch(0.7 0.18 280 / 0.3),
+    oklch(0.66 0.16 254 / 0.5),
+    oklch(0.78 0.11 190 / 0.3),
     transparent 80%
   );
   pointer-events: none;
@@ -1335,24 +1405,6 @@ a:hover {
   }
 }
 
-/* Action processing scanner sweep */
-@keyframes scanner-sweep {
-  0% {
-    top: 0%;
-    opacity: 0;
-  }
-  5% {
-    opacity: 1;
-  }
-  95% {
-    opacity: 1;
-  }
-  100% {
-    top: 100%;
-    opacity: 0;
-  }
-}
-
 /* ---- Referral Modal v2 ---- */
 
 /* Animated mesh gradient — slow-drifting color blobs */
@@ -1376,8 +1428,8 @@ a:hover {
 .referral-mesh-bg::before {
   width: 300px;
   height: 300px;
-  background: oklch(0.65 0.2 260);
-  opacity: 0.04;
+  background: var(--color-wave-from);
+  opacity: 0.05;
   top: -80px;
   right: -60px;
 }
@@ -1385,8 +1437,8 @@ a:hover {
 .referral-mesh-bg::after {
   width: 250px;
   height: 250px;
-  background: oklch(0.6 0.18 180);
-  opacity: 0.04;
+  background: var(--color-wave-to);
+  opacity: 0.05;
   bottom: -60px;
   left: -40px;
   animation-delay: -12s;
@@ -1528,17 +1580,6 @@ a:hover {
   .spectrogram-play {
     animation: none;
     opacity: 0;
-  }
-
-  .scanner-sweep-line {
-    animation: none !important;
-    top: 50% !important;
-    opacity: 0.5 !important;
-  }
-
-  [data-scanner-progress] {
-    animation: none !important;
-    width: 60% !important;
   }
 }
 

@@ -3,6 +3,13 @@
    index.css ahead of its own rules; nothing here shares selectors with the
    app-wide styles that remain there. */
 
+/* The pill takes the app icon's rounded-tile corner instead of a full
+   capsule. VOICE_PILL_RADIUS in voicePillPresentation.js is the same number
+   for the cancel skin's geometry: change them together. */
+:root {
+  --voice-pill-radius: 13px;
+}
+
 /* Shared pill-to-panel surface. Each mode chooses the pill corner it grows from. */
 .expanding-panel-surface {
   clip-path: inset(calc(100% - 52px) 0 0 calc(100% - 114px) round 24px);
@@ -76,7 +83,7 @@
     (var(--live-transcript-footer-height) - var(--live-transcript-speaking-pill-height)) / 2
   );
   border: 1px solid var(--color-border-hover);
-  border-radius: 9999px;
+  border-radius: var(--voice-pill-radius);
   opacity: 0;
   pointer-events: none;
   transition:
@@ -146,17 +153,15 @@
   box-shadow: none;
 }
 
-/* The SVG geometry itself moves between identities: the listening ring opens
-   into the leaf contour, while its bars bend into the leaf spine and spark. */
+/* The SVG geometry itself moves between identities: the tide mark's ring
+   grows a speech-bubble corner and a spark for the assistant, and takes the
+   assistant's teal over the same beat. */
 .voice-identity-svg {
   color: inherit;
+  transition: color 320ms ease-out;
 }
 
 .voice-identity-icon[data-agent-mode="true"] .voice-identity-svg {
-  color: var(--color-agent-brand);
-}
-
-.voice-identity-final-agent {
   color: var(--color-agent-brand);
 }
 
@@ -216,11 +221,11 @@
 
 /* The Signal glow: a comet orbiting a breathing ambient halo around the
    pill. Both identities light it for the thinking state only — brand blue
-   for dictation processing, the agent's purple for agent thinking. */
+   for dictation processing, the agent's teal for agent thinking. */
 .voice-pill-glow-anchor {
   position: relative;
   display: inline-flex;
-  border-radius: 9999px;
+  border-radius: var(--voice-pill-radius);
 }
 
 /* The orbit animates the conic gradients' start angle instead of rotating
@@ -233,26 +238,26 @@
 }
 
 .processing-signal-glow {
-  --signal-bright: #38bdf8;
-  --signal-core: #2563eb;
-  --signal-deep: #6366f1;
+  --signal-bright: #5fb4ff;
+  --signal-core: #2f6fdc;
+  --signal-deep: #22b3ae;
   --signal-head: #eaf6ff;
   --signal-halo-opacity: 0.8;
   --signal-comet-opacity: 0.95;
   position: absolute;
   inset: 0;
-  border-radius: 9999px;
+  border-radius: var(--voice-pill-radius);
   opacity: 0;
   pointer-events: none;
   transition: opacity 220ms ease-out;
 }
 
-/* Agent Mode keeps the identical glow in its purple identity. */
+/* Agent Mode keeps the identical glow in its teal identity. */
 .processing-signal-glow[data-agent="true"] {
-  --signal-bright: #a78bfa;
-  --signal-core: #8787ff;
-  --signal-deep: #7c3aed;
-  --signal-head: #f2edff;
+  --signal-bright: #6fe0d8;
+  --signal-core: #22b3ae;
+  --signal-deep: #0b7d80;
+  --signal-head: #eafffb;
 }
 
 :root:not(.dark) .processing-signal-glow {
@@ -271,7 +276,7 @@
   content: "";
   position: absolute;
   inset: -4px;
-  border-radius: 9999px;
+  border-radius: calc(var(--voice-pill-radius) + 4px);
   background: radial-gradient(
     closest-side,
     color-mix(in srgb, var(--signal-core) 90%, transparent) 45%,
@@ -287,7 +292,7 @@
   content: "";
   position: absolute;
   inset: -4px;
-  border-radius: 9999px;
+  border-radius: calc(var(--voice-pill-radius) + 4px);
   background: conic-gradient(
     from var(--signal-angle),
     transparent 0 55%,
@@ -303,7 +308,7 @@
 .processing-signal-ring {
   position: absolute;
   inset: -2px;
-  border-radius: 9999px;
+  border-radius: calc(var(--voice-pill-radius) + 2px);
   padding: 2.5px;
   background: conic-gradient(
     from var(--signal-angle),

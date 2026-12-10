@@ -1016,7 +1016,23 @@ export default function PersonalNotesView({
   // the store — this view can be unmounted when an auto-end stop fires.
   const isActiveNoteRecording = isTranscribing && recordingNoteId === activeNote?.id;
 
+  // Every way a run can fail to start says so: the summary button must never be a
+  // dead end, and a throw while the transcript is prepared would otherwise vanish
+  // as an unhandled rejection.
   const runNoteAction = async (action: ActionItem) => {
+    try {
+      await startNoteAction(action);
+    } catch (error) {
+      logger.warn("Failed to start note action", { error: (error as Error)?.message }, "notes");
+      toast({
+        title: t("notes.enhance.title"),
+        description: t("notes.actions.errors.couldNotStart"),
+        variant: "destructive",
+      });
+    }
+  };
+
+  const startNoteAction = async (action: ActionItem) => {
     if (!editorNote) return;
     const {
       recordingNoteId: liveNoteId,
@@ -1028,7 +1044,13 @@ export default function PersonalNotesView({
       activeNoteRawTranscript;
     const noteContent = editorNote.content;
     const hasNotes = !!noteContent.trim();
-    if (!hasNotes && !rawTranscript) return;
+    if (!hasNotes && !rawTranscript) {
+      toast({
+        title: t("notes.enhance.title"),
+        description: t("notes.actions.errors.nothingToSummarize"),
+      });
+      return;
+    }
     // Uploads made before their text moved into the transcript keep it as the
     // note's text with no transcript; newer ones whose provider named no
     // speakers store it as segments without any. Either way nothing shows who

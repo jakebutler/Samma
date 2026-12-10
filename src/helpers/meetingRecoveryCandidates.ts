@@ -1,5 +1,5 @@
 import { getRunnableSpeechModel } from "../models/registryData";
-import { CRISPASR_MODEL_TYPE, localProviderForModelType } from "../models/appLocalSpeechModels.js";
+import { localProviderForModelType } from "../models/appLocalSpeechModels.js";
 import { resolveMeetingLocalModel } from "./meetingTranscriptionRouting";
 import { resolveSherpaModelLanguage } from "./sherpaModelLanguage.js";
 import { getManagedTranscriptionResolution } from "../services/managedTranscription";
@@ -57,8 +57,6 @@ function describeCandidate(
   const sherpa = engine === "parakeet" ? getRunnableSpeechModel("parakeetModels", modelId) : null;
   const info = engine === "whisper" ? getRunnableSpeechModel("whisperModels", modelId) : sherpa;
   if (!info || !capability.working || capability.supported === false) return null;
-  // CrispASR loads the full GGUF per call — unfit for 5 s meeting chunks.
-  if (sherpa?.modelType === CRISPASR_MODEL_TYPE) return null;
   if (sherpa && capability.runtimes?.[sherpa.runtime ?? "offline"] === false) return null;
   if (!isLocalModelAllowedByPolicy(policy, "transcription", modelId)) return null;
 

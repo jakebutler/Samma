@@ -78,13 +78,31 @@ export const OPENROUTER_VISION_MODELS = [
 interface OpenRouterCatalogModel {
   id?: unknown;
   supported_parameters?: unknown;
+  architecture?: unknown;
 }
 
 // The tested list a scope with `needs` offers, in the order it is shown.
 export const openRouterModelList = (needs: readonly ModelCapability[] = []) =>
   needs.includes("image") ? OPENROUTER_VISION_MODELS : OPENROUTER_TEXT_MODELS;
 
-// Whether a /models entry is offered to a scope with `needs`: it is on that scope's
+// Whether a /models entry says it can serve a scope with `needs`: tool calls where the
+// scope sends tools, image input where it sends screenshots. This is what the catalog
+// reports, not something the app has tested.
+export function canRunOpenRouterModel(
+  model: OpenRouterCatalogModel,
+  needs: readonly ModelCapability[] = []
+): boolean {
+  if (!String(model.id ?? "")) return false;
+  const supportsTools =
+    Array.isArray(model.supported_parameters) && model.supported_parameters.includes("tools");
+  if (needs.includes("tools") && !supportsTools) return false;
+  if (!needs.includes("image")) return true;
+  const inputs = (model.architecture as { input_modalities?: unknown } | null | undefined)
+    ?.input_modalities;
+  return Array.isArray(inputs) && inputs.includes("image");
+}
+
+// Whether a /models entry is one of the scope's tested models: it is on that scope's
 // tested list, and still lists tool support where the scope sends tools.
 export function offersOpenRouterModel(
   model: OpenRouterCatalogModel,

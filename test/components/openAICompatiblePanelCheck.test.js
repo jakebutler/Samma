@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
+const React = require("react");
 const { mountSettingsPanel } = require("../lib/settingsPanelHarness");
 
 const PANEL = "/components/OpenAICompatiblePanel.tsx";
@@ -364,4 +365,49 @@ test("OpenRouter lists only the tested models the scope's requests can use", asy
       assert.deepEqual(list.modelRanking, tested, "the searchable list ranks provider groups too");
     });
   }
+});
+
+test("OpenRouter's All models switch lists the untested catalog the scope can use", async (t) => {
+  const FREE = "meta/muse-spark:free";
+  const NO_TOOLS = "example/plain-chat";
+  const panel = await mount(t, {
+    fetch: respond(200, {
+      data: [
+        { id: NO_TOOLS, supported_parameters: [] },
+        { id: FREE, supported_parameters: ["tools"] },
+        { id: HAIKU, supported_parameters: ["tools"] },
+      ],
+    }),
+    overrides: {
+      provider: "openrouter",
+      baseUrl: "https://openrouter.ai/api/v1",
+      lockedBaseUrl: true,
+      apiKeyRequired: true,
+      apiKey: "sk-or-saved",
+      modelNeeds: ["tools"],
+    },
+  });
+  await panel.wait(0);
+  const list = () => panel.find((node) => Array.isArray(node.props?.models))[0].props;
+  const scope = (all) => panel.find((node) => node.props?.role === "radio")[all ? 1 : 0];
+  assert.deepEqual(
+    list().models.map((option) => option.value),
+    [HAIKU],
+    "the tested list is the default"
+  );
+  assert.equal(scope(false).props["aria-checked"], true);
+
+  await React.act(async () => scope(true).props.onClick());
+  assert.deepEqual(
+    list().models.map((option) => option.value),
+    [HAIKU, FREE],
+    "tested models lead; a model without tool calls stays out of a scope that sends tools"
+  );
+  assert.equal(list().modelRanking, undefined, "the whole catalog is grouped by provider");
+
+  await React.act(async () => scope(false).props.onClick());
+  assert.deepEqual(
+    list().models.map((option) => option.value),
+    [HAIKU]
+  );
 });

@@ -837,6 +837,14 @@
       "selectModelHint": "No model selected yet — choose one from the list below.",
       "keyRequiredHint": "An API key is required for inference — add one to use this provider."
     },
+    "openrouter": {
+      "listScope": "Which OpenRouter models to list",
+      "tested": "Tested",
+      "all": "All models",
+      "testedHint": "Models we've tested with this feature. Switch to All models for the rest of OpenRouter's catalog, including free models.",
+      "allHint": "Everything OpenRouter lists. These are untested here, so results can vary. Search \":free\" to see free models.",
+      "allHintTools": "Everything OpenRouter lists that supports tool calls, which this feature needs. These are untested here, so results can vary. Search \":free\" to see free models."
+    },
     "effort": {
       "title": "Reasoning effort",
       "description": "How much the model thinks before it answers.",
@@ -5073,7 +5081,8 @@
         "outputSpentThinkingDisabled": "The AI model spent its whole output limit thinking and wrote no notes, even with \"Disable thinking output\" on, so the note was left as it was. Choose another model in Settings → Language Model → Note Formatting.",
         "outputSpentThinkingOtherModel": "The AI model spent its whole output limit thinking and wrote no notes, so the note was left as it was. Choose a model that thinks less in Settings → Language Model → Note Formatting.",
         "nothingToSummarize": "There's nothing to summarize in this note yet, so the AI summary was left as it was.",
-        "saveFailed": "Couldn't save. Check that nothing is too long and try again."
+        "saveFailed": "Couldn't save. Check that nothing is too long and try again.",
+        "couldNotStart": "The AI summary couldn't start. Try again, and if it keeps happening, check the model in Settings → Language Model → Note Formatting."
       },
       "tab": "Actions",
       "output": {

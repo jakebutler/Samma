@@ -23,12 +23,12 @@ import gmailMark from "../../assets/icons/gmail.svg";
  * The dictation success celebration: one soft burst from each side edge, angled
  * inward and up so the middle of the screen stays readable.
  *
- * One volley of ~70 small pieces in the onboarding blues plus one warm accent,
+ * One volley of ~70 small pieces in the wave's blues and teal plus the icon's pearl,
  * settling in about a second: an acknowledgement, not a continuous stream.
  */
 const CONFETTI_BASE = {
-  // --color-primary and two lighter tints of it, plus one warm accent.
-  colors: ["#4577e9", "#7da2f2", "#b9cdf8", "#f5c518"],
+  // The wave: --color-primary, its two ends, and the icon's pearl.
+  colors: ["#2f6fdc", "#3d9bff", "#34c8c1", "#f2f0eb"],
   shapes: ["circle", "square"] as ("circle" | "square")[],
   particleCount: 36,
   scalar: 0.85,

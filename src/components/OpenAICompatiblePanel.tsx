@@ -21,7 +21,12 @@ import { isWindowSwitchBlur, useFocusHold } from "../hooks/useFocusHold";
 import { useConnectionAutoCheck } from "../hooks/useConnectionAutoCheck";
 import { useCredentialDraft } from "../hooks/useCredentialDraft";
 import { useTypingPause } from "../hooks/useTypingPause";
-import { offersOpenRouterModel, openRouterModelList } from "../utils/openRouterModels";
+import {
+  canRunOpenRouterModel,
+  offersOpenRouterModel,
+  openRouterModelList,
+} from "../utils/openRouterModels";
+import { useLocalStorage } from "../hooks/useLocalStorage";
 import type { ModelCapability } from "../config/inferenceScopes";
 
 interface ModelOption {
@@ -29,7 +34,10 @@ interface ModelOption {
   label: string;
   description?: string;
   ownedBy?: string;
-  eligibleForScope: boolean;
+  // On the scope's tested list (always true off OpenRouter).
+  tested: boolean;
+  // The catalog says the scope's requests can use it (always true off OpenRouter).
+  capable: boolean;
 }
 
 interface OpenAICompatiblePanelProps {
@@ -84,6 +92,12 @@ export default function OpenAICompatiblePanel({
   const apiKey = keyDraft.value("apiKey", savedApiKey);
   // OpenRouter's tested list supplies the recommendation ranking for this scope.
   const testedModels = provider === "openrouter" ? openRouterModelList(modelNeeds) : null;
+  // OpenRouter opens on the tested models; the whole catalog is one click away.
+  const [showAllOpenRouterModels, setShowAllOpenRouterModels] = useLocalStorage(
+    "openRouterShowAllModels",
+    false
+  );
+  const showAllModels = provider === "openrouter" && showAllOpenRouterModels;
   // The list reads the key, the model and the address setter through refs, so neither a key
   // change, a pick nor a parent's new setter on each render reloads it.
   const apiKeyRef = useRef(apiKey);
@@ -250,18 +264,23 @@ export default function OpenAICompatiblePanel({
                 label: value,
                 description,
                 ownedBy,
-                eligibleForScope:
-                  provider !== "openrouter" || offersOpenRouterModel(item, modelNeeds),
+                tested: provider !== "openrouter" || offersOpenRouterModel(item, modelNeeds),
+                capable: provider !== "openrouter" || canRunOpenRouterModel(item, modelNeeds),
               };
             })
             .filter(
               (option): option is ModelOption =>
-                option !== null && (option.eligibleForScope || option.value === modelRef.current)
+                option !== null &&
+                (option.tested || option.capable || option.value === modelRef.current)
             );
-          // A saved pick that is off the list ranks -1, so it leads.
-          return testedModels
-            ? options.sort((a, b) => testedModels.indexOf(a.value) - testedModels.indexOf(b.value))
-            : options;
+          if (!testedModels) return options;
+          // Tested models lead in their tested order; a saved pick that is off that list
+          // comes first, and the rest of the catalog keeps OpenRouter's order after them.
+          const rank = (option: ModelOption) => {
+            if (option.tested) return testedModels.indexOf(option.value);
+            return option.value === modelRef.current ? -1 : testedModels.length;
+          };
+          return options.sort((a, b) => rank(a) - rank(b));
         };
 
         // When the entered base yields no models, fall back through sibling
@@ -396,9 +415,18 @@ export default function OpenAICompatiblePanel({
       isDraftDirty
         ? []
         : modelOptions.filter(
-            (option): boolean => option.eligibleForScope || option.value === model
+            (option): boolean =>
+              (showAllModels ? option.capable : option.tested) || option.value === model
           ),
-    [isDraftDirty, modelOptions, model]
+    [isDraftDirty, modelOptions, model, showAllModels]
+  );
+  const testedCount = useMemo(
+    () => modelOptions.filter((option) => option.tested).length,
+    [modelOptions]
+  );
+  const capableCount = useMemo(
+    () => modelOptions.filter((option) => option.capable).length,
+    [modelOptions]
   );
   const queryUrl = buildApiUrl(hasBase ? normalizedBase : baseUrlPlaceholder, "/models");
 
@@ -519,13 +547,56 @@ export default function OpenAICompatiblePanel({
             )}
           </>
         )}
+        {provider === "openrouter" && modelOptions.length > 0 && !isDraftDirty && (
+          <div className="space-y-1.5">
+            <div
+              role="radiogroup"
+              aria-label={t("reasoning.openrouter.listScope")}
+              className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5"
+            >
+              {(
+                [
+                  [false, "reasoning.openrouter.tested", testedCount],
+                  [true, "reasoning.openrouter.all", capableCount],
+                ] as const
+              ).map(([all, labelKey, count]) => (
+                <button
+                  key={labelKey}
+                  type="button"
+                  role="radio"
+                  aria-checked={showAllModels === all}
+                  onClick={() => setShowAllOpenRouterModels(all)}
+                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 ${
+                    showAllModels === all
+                      ? "bg-background text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {t(labelKey)}{" "}
+                  <span className="tabular-nums text-muted-foreground/70">{count}</span>
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {t(
+                showAllModels
+                  ? modelNeeds?.includes("tools")
+                    ? "reasoning.openrouter.allHintTools"
+                    : "reasoning.openrouter.allHint"
+                  : "reasoning.openrouter.testedHint"
+              )}
+            </p>
+          </div>
+        )}
         {displayedModels.length > MODEL_SEARCH_THRESHOLD ||
         (testedModels && displayedModels.length > 0) ? (
           <SearchableModelList
             models={displayedModels}
             selectedModel={model}
             onModelSelect={setModel}
-            modelRanking={testedModels ?? undefined}
+            // The whole catalog is grouped by provider, alphabetically; only the tested
+            // list has a ranking.
+            modelRanking={showAllModels ? undefined : (testedModels ?? undefined)}
           />
         ) : (
           <ModelCardList
