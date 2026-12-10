@@ -1,0 +1,142 @@
+---
+import { GITHUB_RELEASES, GITHUB_REPO } from "../site.config";
+---
+
+<div
+  id="download-panel"
+  class="rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] p-6 shadow-[var(--shadow-float)]"
+  data-releases-url="https://api.github.com/repos/jakebutler/Samma/releases?per_page=15"
+  data-releases-page={GITHUB_RELEASES}
+  data-repo={GITHUB_REPO}
+>
+  <div id="download-status" class="text-sm text-[var(--color-muted-foreground)]" role="status">
+    Checking GitHub releases…
+  </div>
+  <div id="download-buttons" class="mt-4 hidden flex-wrap gap-3"></div>
+  <div id="download-source" class="mt-2">
+    <h2 class="text-lg font-semibold tracking-[-0.02em]">Build from source</h2>
+    <p class="mt-2 text-sm leading-relaxed text-[var(--color-muted-foreground)]">
+      There is no packaged app release with installers yet — current GitHub releases are helper binaries only.
+      Until a <code>.dmg</code>, <code>.exe</code>, or <code>.AppImage</code> appears on
+      <a href={GITHUB_RELEASES} class="text-[var(--color-link)]" rel="noopener noreferrer">Releases</a>,
+      run Sammā from a checkout:
+    </p>
+    <pre class="mt-4 overflow-x-auto rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-3)] p-4 text-sm"><code>git clone https://github.com/jakebutler/Samma.git
+cd Samma
+npm install
+npm run dev</code></pre>
+    <p class="mt-3 text-sm text-[var(--color-muted-foreground)]">
+      Requires <strong>Node.js 24+</strong> (see <code>.nvmrc</code>). Sammā is positioned for <strong>macOS</strong> first.
+    </p>
+    <p class="mt-4">
+      <a
+        href={GITHUB_RELEASES}
+        class="inline-flex rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-medium no-underline hover:border-[var(--color-border-hover)]"
+        rel="noopener noreferrer"
+      >
+        Watch releases on GitHub
+      </a>
+    </p>
+  </div>
+</div>
+
+<script>
+  const APP_ASSET = /\.(dmg|exe|AppImage)$/i;
+
+  type GhAsset = {
+    name: string;
+    browser_download_url: string;
+    size: number;
+  };
+
+  type GhRelease = {
+    tag_name: string;
+    name: string;
+    html_url: string;
+    prerelease: boolean;
+    draft: boolean;
+    assets: GhAsset[];
+  };
+
+  function labelFor(name: string): string {
+    if (/\.dmg$/i.test(name)) return "macOS (.dmg)";
+    if (/\.exe$/i.test(name)) return "Windows (.exe)";
+    if (/\.AppImage$/i.test(name)) return "Linux (.AppImage)";
+    return name;
+  }
+
+  function formatBytes(n: number): string {
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
+    return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  async function loadDownloads() {
+    const root = document.getElementById("download-panel");
+    const status = document.getElementById("download-status");
+    const buttons = document.getElementById("download-buttons");
+    const source = document.getElementById("download-source");
+    if (!root || !status || !buttons || !source) return;
+
+    const url = root.getAttribute("data-releases-url");
+    if (!url) return;
+
+    try {
+      const res = await fetch(url, {
+        headers: { Accept: "application/vnd.github+json" },
+      });
+      if (!res.ok) throw new Error(`GitHub API ${res.status}`);
+      const releases = (await res.json()) as GhRelease[];
+      const appAssets: { release: GhRelease; asset: GhAsset }[] = [];
+
+      for (const release of releases) {
+        if (release.draft) continue;
+        for (const asset of release.assets || []) {
+          if (APP_ASSET.test(asset.name)) {
+            appAssets.push({ release, asset });
+          }
+        }
+      }
+
+      if (appAssets.length === 0) {
+        status.textContent =
+          "No app installers on GitHub yet. Build from source below, or watch Releases for a .dmg / .exe / .AppImage.";
+        return;
+      }
+
+      // Prefer the newest non-prerelease that has app assets; else newest with assets.
+      const preferred =
+        appAssets.find((a) => !a.release.prerelease) ?? appAssets[0];
+      const sameRelease = appAssets.filter((a) => a.release.tag_name === preferred.release.tag_name);
+
+      status.innerHTML = `Latest app release: <strong>${preferred.release.name || preferred.release.tag_name}</strong>`;
+      buttons.classList.remove("hidden");
+      buttons.classList.add("flex");
+      buttons.replaceChildren();
+
+      for (const { asset } of sameRelease) {
+        const a = document.createElement("a");
+        a.href = asset.browser_download_url;
+        a.rel = "noopener noreferrer";
+        a.className =
+          "inline-flex items-center gap-2 rounded-xl bg-[var(--color-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--color-primary-foreground)] no-underline";
+        a.textContent = `${labelFor(asset.name)} · ${formatBytes(asset.size)}`;
+        buttons.appendChild(a);
+      }
+
+      const notes = document.createElement("a");
+      notes.href = preferred.release.html_url;
+      notes.rel = "noopener noreferrer";
+      notes.className = "inline-flex items-center rounded-xl border border-[var(--color-border)] px-4 py-2.5 text-sm no-underline";
+      notes.textContent = "Release notes";
+      buttons.appendChild(notes);
+
+      source.classList.add("mt-8", "border-t", "border-[var(--color-border-subtle)]", "pt-6");
+    } catch {
+      status.textContent =
+        "Could not reach the GitHub API. Use Build from source, or open Releases directly.";
+    }
+  }
+
+  loadDownloads();
+</script>

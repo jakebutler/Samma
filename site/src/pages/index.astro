@@ -1,0 +1,190 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import ProductFlow from "../components/ProductFlow.astro";
+import SammaWave from "../components/brand/SammaWave.astro";
+import { GITHUB_REPO, OPENWHISPR_REPO, PRONUNCIATION, SITE_NAME } from "../site.config";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+---
+
+<BaseLayout>
+  <section class="relative overflow-hidden">
+    <div class="samma-aurora absolute inset-0"></div>
+    <SammaWave class="absolute inset-x-0 bottom-0 h-36 opacity-60" variant="tide" speed={30} />
+    <div class="relative mx-auto grid max-w-6xl gap-10 px-4 pb-16 pt-14 sm:px-6 sm:pb-20 sm:pt-20 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
+      <div>
+        <div class="animate-fade-up mb-5 flex items-center gap-3">
+          <img
+            src={`${base}samma-icon.png`}
+            alt=""
+            width="56"
+            height="56"
+            class="h-14 w-14 rounded-[0.9rem] shadow-[var(--shadow-brand-tile)]"
+          />
+          <div>
+            <p class="text-3xl font-semibold tracking-[-0.04em] text-[var(--color-foreground)] sm:text-4xl">
+              {SITE_NAME}
+            </p>
+            <p class="text-sm text-[var(--color-muted-foreground)]">Pronounced {PRONUNCIATION}</p>
+          </div>
+        </div>
+        <h1 class="animate-fade-up-delay max-w-xl text-balance text-3xl font-semibold tracking-[-0.035em] text-[var(--color-foreground)] sm:text-5xl sm:leading-[1.08]">
+          Speak. Your words land where you work.
+        </h1>
+        <p class="animate-fade-up-delay-2 mt-4 max-w-xl text-pretty text-base leading-relaxed text-[var(--color-muted-foreground)] sm:text-lg">
+          Local-first voice dictation, meeting transcription, and notes for macOS.
+          Press a hotkey, speak, and text pastes at the cursor — on your machine, with your keys when you opt in.
+        </p>
+        <div class="animate-fade-up-delay-2 mt-7 flex flex-wrap gap-3">
+          <a
+            href={`${base}download`}
+            class="inline-flex items-center justify-center rounded-xl bg-[var(--color-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--color-primary-foreground)] no-underline shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]"
+          >
+            Download
+          </a>
+          <a
+            href={`${base}docs`}
+            class="inline-flex items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] px-5 py-2.5 text-sm font-medium text-[var(--color-foreground)] no-underline"
+          >
+            Read the docs
+          </a>
+          <a
+            href={GITHUB_REPO}
+            class="inline-flex items-center justify-center rounded-xl px-3 py-2.5 text-sm font-medium text-[var(--color-muted-foreground)] no-underline hover:text-[var(--color-foreground)]"
+            rel="noopener noreferrer"
+          >
+            View source
+          </a>
+        </div>
+      </div>
+      <ProductFlow />
+    </div>
+  </section>
+
+  <section class="border-t border-[var(--color-border-subtle)] bg-[var(--color-surface-1)]">
+    <div class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+      <h2 class="text-2xl font-semibold tracking-[-0.03em]">How it works</h2>
+      <p class="mt-2 max-w-2xl text-[var(--color-muted-foreground)]">
+        One loop: hotkey → capture → local (or BYOK) transcription → cleanup → paste into the frontmost app.
+      </p>
+      <img
+        src={`${base}readme-local-first.svg`}
+        alt="Diagram: hotkey, capture, local transcribe, paste at cursor"
+        class="mt-8 w-full max-w-3xl rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-4"
+        width="720"
+        height="280"
+      />
+    </div>
+  </section>
+
+  <section class="border-t border-[var(--color-border-subtle)]">
+    <div class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+      <h2 class="text-2xl font-semibold tracking-[-0.03em]">Built for people who write with their voice</h2>
+      <p class="mt-2 max-w-2xl text-[var(--color-muted-foreground)]">
+        Developers, founders, and anyone who wants accurate speech on their own Mac without sending every word to a vendor by default.
+      </p>
+      <div class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {
+          [
+            {
+              title: "Voice dictation",
+              body: "Global hotkey. Tap or Hold. Transcript pastes into whatever app is focused.",
+            },
+            {
+              title: "Meeting notes",
+              body: "Record with consent, transcribe with speaker labels, and keep notes beside the calendar event you link.",
+            },
+            {
+              title: "Voice assistant",
+              body: "A floating panel for questions and in-place edits, powered by local LLMs or providers you configure.",
+            },
+            {
+              title: "Local models",
+              body: "whisper.cpp, NVIDIA Parakeet, and Cohere Transcribe on-device. Download what you need from the in-app catalog.",
+            },
+            {
+              title: "Bring your own keys",
+              body: "Optional cloud speech and reasoning with keys you paste in Settings — AssemblyAI, ElevenLabs, OpenRouter, and more.",
+            },
+            {
+              title: "Open source",
+              body: "MIT-licensed. Inspect the pipeline, build from source, and file issues on GitHub.",
+            },
+          ].map((item) => (
+            <div class="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-card)] p-5">
+              <h3 class="text-base font-semibold tracking-[-0.02em]">{item.title}</h3>
+              <p class="mt-2 text-sm leading-relaxed text-[var(--color-muted-foreground)]">{item.body}</p>
+            </div>
+          ))
+        }
+      </div>
+      <div
+        class="mt-8"
+        data-screenshot-slot="features-gallery"
+        data-slots="dictation-pill,meeting-note,assistant-panel,settings-models,demo-reel"
+        aria-hidden="true"
+      >
+      </div>
+    </div>
+  </section>
+
+  <section class="border-t border-[var(--color-border-subtle)] bg-[var(--color-surface-1)]">
+    <div class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+      <h2 class="text-2xl font-semibold tracking-[-0.03em]">Privacy by default</h2>
+      <p class="mt-3 max-w-2xl text-pretty leading-relaxed text-[var(--color-muted-foreground)]">
+        In local mode, audio stays on your Mac. Optional cloud paths use credentials you configure.
+        Model downloads, update checks, and calendars you connect are explicit network calls — see the
+        <a href={`${base}privacy`} class="text-[var(--color-link)]">privacy policy</a>
+        and
+        <a href="https://github.com/jakebutler/Samma/blob/main/docs/network-allowlist.md" class="text-[var(--color-link)]" rel="noopener noreferrer">network allowlist</a>.
+      </p>
+    </div>
+  </section>
+
+  <section class="relative overflow-hidden border-t border-[var(--color-border-subtle)]">
+    <SammaWave class="absolute inset-x-0 top-0 h-24 opacity-40" variant="ribbon" speed={32} />
+    <div class="relative mx-auto max-w-6xl px-4 py-16 sm:px-6">
+      <p class="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-accent)]">Coming to the app</p>
+      <h2 class="mt-2 text-2xl font-semibold tracking-[-0.03em]">OpenRouter Free mode</h2>
+      <p class="mt-3 max-w-2xl text-pretty leading-relaxed text-[var(--color-muted-foreground)]">
+        A per-feature switch that runs AI cleanup, notes, chat, and the assistant on whichever models
+        are free on OpenRouter at the moment, with automatic fallback when one stops answering.
+        A free OpenRouter key is enough (OpenRouter allows 50 free requests a day, or 1,000 once the
+        account has bought 10 credits). Paired with local transcription, the whole app can run without a paid AI plan.
+      </p>
+      <a
+        href={`${base}docs/features/openrouter-free`}
+        class="mt-5 inline-flex text-sm font-medium text-[var(--color-link)]"
+      >
+        Read how OpenRouter Free works →
+      </a>
+    </div>
+  </section>
+
+  <section class="border-t border-[var(--color-border-subtle)] bg-[var(--color-surface-window)]">
+    <div class="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-16 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div>
+        <h2 class="text-2xl font-semibold tracking-[-0.03em]">Get Sammā</h2>
+        <p class="mt-2 max-w-xl text-[var(--color-muted-foreground)]">
+          macOS first. Download a release when one ships, or build from source today.
+        </p>
+      </div>
+      <a
+        href={`${base}download`}
+        class="inline-flex items-center justify-center rounded-xl bg-[var(--color-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--color-primary-foreground)] no-underline"
+      >
+        Go to download
+      </a>
+    </div>
+  </section>
+
+  <section class="border-t border-[var(--color-border-subtle)]">
+    <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+      <p class="text-sm leading-relaxed text-[var(--color-muted-foreground)]">
+        {SITE_NAME} is a hard fork of
+        <a href={OPENWHISPR_REPO} class="text-[var(--color-link)]" rel="noopener noreferrer">OpenWhispr</a>.
+        Thanks to that project for the foundation. Sammā is independently maintained and not affiliated with OpenWhispr.
+      </p>
+    </div>
+  </section>
+</BaseLayout>

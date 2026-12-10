@@ -1,0 +1,20 @@
+---
+import DocsLayout from "../../../../layouts/DocsLayout.astro";
+---
+
+<DocsLayout title="Hold or Tap" description="Choose whether Sammā dictation starts on tap or while you hold the hotkey.">
+  <h1>Hold or Tap</h1>
+  <p>Activation Mode sits under Dictation Hotkey in Settings → Account → Hotkeys.</p>
+  <ul>
+    <li><strong>Tap:</strong> press once to start recording and again to stop.</li>
+    <li><strong>Hold:</strong> hold while speaking and release to stop.</li>
+  </ul>
+  <p>
+    Hold applies to dictation only. Whether a shortcut supports Hold depends on your platform
+    (for example modifier-only chords and desktop shortcut backends on Linux). If Hold is not available
+    for your shortcut, Sammā falls back or explains why in Settings.
+  </p>
+  <p>
+    Activation mode is not a privacy control — it only decides when capture starts and stops.
+  </p>
+</DocsLayout>

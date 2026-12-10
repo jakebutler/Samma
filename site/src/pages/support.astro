@@ -1,0 +1,53 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { GITHUB_ISSUES, GITHUB_REPO, GITHUB_SECURITY } from "../site.config";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+---
+
+<BaseLayout title="Support" description="Get help with Sammā, report bugs, and disclose security issues.">
+  <div class="mx-auto max-w-3xl px-4 py-14 sm:px-6">
+    <h1 class="text-3xl font-semibold tracking-[-0.03em]">Support, community &amp; security</h1>
+    <p class="mt-3 text-[var(--color-muted-foreground)]">
+      Until a public email or community server is published, GitHub is the supported channel.
+    </p>
+
+    <section class="mt-10 space-y-4">
+      <h2 class="text-xl font-semibold tracking-[-0.02em]">Help</h2>
+      <ul class="list-disc space-y-2 pl-5 text-[var(--color-muted-foreground)]">
+        <li><a class="text-[var(--color-link)]" href={`${base}docs`}>Documentation</a></li>
+        <li>
+          <a class="text-[var(--color-link)]" href="https://github.com/jakebutler/Samma/blob/main/TROUBLESHOOTING.md" rel="noopener noreferrer"
+            >Troubleshooting guide</a
+          >
+        </li>
+        <li>
+          <a class="text-[var(--color-link)]" href={GITHUB_ISSUES} rel="noopener noreferrer">GitHub Issues</a>
+        </li>
+      </ul>
+    </section>
+
+    <section class="mt-10 space-y-4">
+      <h2 class="text-xl font-semibold tracking-[-0.02em]">Community</h2>
+      <p class="text-[var(--color-muted-foreground)]">
+        No Sammā Discord or forum is linked yet. Discussion happens on
+        <a class="text-[var(--color-link)]" href={GITHUB_ISSUES} rel="noopener noreferrer">GitHub Issues</a>
+        and pull requests.
+        <!-- OWNER: add community URL in site.config.ts when ready -->
+      </p>
+    </section>
+
+    <section class="mt-10 space-y-4">
+      <h2 class="text-xl font-semibold tracking-[-0.02em]">Security</h2>
+      <p class="text-[var(--color-muted-foreground)]">
+        Please do not open public issues for security vulnerabilities. Use
+        <a class="text-[var(--color-link)]" href={GITHUB_SECURITY} rel="noopener noreferrer">GitHub private vulnerability reporting</a>.
+      </p>
+      <p class="text-sm text-[var(--color-muted-foreground)]">
+        Full policy:
+        <a class="text-[var(--color-link)]" href={`${GITHUB_REPO}/blob/main/SECURITY.md`} rel="noopener noreferrer">SECURITY.md</a>.
+        Owner to-do: replace leftover <code>security@openwhispr.com</code> references with a Sammā address or rely solely on GitHub advisories.
+      </p>
+    </section>
+  </div>
+</BaseLayout>

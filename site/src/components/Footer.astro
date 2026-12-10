@@ -1,0 +1,49 @@
+---
+import { GITHUB_REPO, OPENWHISPR_REPO, SITE_NAME } from "../site.config";
+import SammaMark from "./brand/SammaMark.astro";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const year = new Date().getFullYear();
+---
+
+<footer class="mt-auto border-t border-[var(--color-border-subtle)] bg-[var(--color-surface-1)]">
+  <div class="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr]">
+    <div>
+      <div class="mb-3 flex items-center gap-2 text-[var(--color-foreground)]">
+        <SammaMark size={22} />
+        <span class="font-semibold tracking-[-0.02em]">{SITE_NAME}</span>
+      </div>
+      <p class="max-w-sm text-sm leading-relaxed text-[var(--color-muted-foreground)]">
+        Local-first voice dictation, meeting transcription, and notes for macOS. MIT-licensed.
+        Pronounced SAH-muh.
+      </p>
+    </div>
+    <div>
+      <h2 class="mb-3 text-sm font-semibold text-[var(--color-foreground)]">Product</h2>
+      <ul class="space-y-2 text-sm text-[var(--color-muted-foreground)]">
+        <li><a class="no-underline hover:text-[var(--color-foreground)]" href={`${base}download`}>Download</a></li>
+        <li><a class="no-underline hover:text-[var(--color-foreground)]" href={`${base}docs`}>Docs</a></li>
+        <li><a class="no-underline hover:text-[var(--color-foreground)]" href={`${base}docs/features/openrouter-free`}>OpenRouter Free</a></li>
+        <li><a class="no-underline hover:text-[var(--color-foreground)]" href={GITHUB_REPO} rel="noopener noreferrer">Source on GitHub</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2 class="mb-3 text-sm font-semibold text-[var(--color-foreground)]">Legal & support</h2>
+      <ul class="space-y-2 text-sm text-[var(--color-muted-foreground)]">
+        <li><a class="no-underline hover:text-[var(--color-foreground)]" href={`${base}privacy`}>Privacy</a></li>
+        <li><a class="no-underline hover:text-[var(--color-foreground)]" href={`${base}terms`}>Terms</a></li>
+        <li><a class="no-underline hover:text-[var(--color-foreground)]" href={`${base}support`}>Support & security</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="border-t border-[var(--color-border-subtle)]">
+    <div class="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-5 text-xs text-[var(--color-muted-foreground)] sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <p>© {year} {SITE_NAME}. MIT License.</p>
+      <p>
+        Hard fork of{" "}
+        <a class="underline" href={OPENWHISPR_REPO} rel="noopener noreferrer">OpenWhispr</a>
+        — not affiliated.
+      </p>
+    </div>
+  </div>
+</footer>

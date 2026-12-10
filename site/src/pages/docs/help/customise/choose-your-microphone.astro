@@ -1,0 +1,23 @@
+---
+import DocsLayout from "../../../../layouts/DocsLayout.astro";
+---
+
+<DocsLayout title="Choose your microphone" description="Select and verify the input device Sammā uses for dictation.">
+  <h1>Choose your microphone</h1>
+  <p>Choose an input, then check that it picks up your voice.</p>
+  <ol>
+    <li>
+      <strong>Choose your microphone.</strong> Open Settings → Account → Preferences → Input Device. Choose a microphone or System Default.
+    </li>
+    <li>
+      <strong>Check the input.</strong> Speak and check the input level. “Waiting for microphone” can mean the device is unavailable, still opening, or recovering; it does not necessarily mean permission was denied.
+    </li>
+    <li>
+      <strong>Review permission.</strong> If access is denied, check Settings → System → Privacy &amp; Data, and your operating system’s microphone privacy settings.
+    </li>
+  </ol>
+  <p>
+    <strong>Keep in mind:</strong> System Default follows your operating system’s input choice. A saved device choice or granted permission does not prove recording works.
+    If something still fails, see <a href="../../fix/microphone-not-working">Microphone not working</a>.
+  </p>
+</DocsLayout>

@@ -1,0 +1,47 @@
+---
+/**
+ * Honest product illustration built from brand pieces — not a fake screenshot.
+ * OWNER_SCREENSHOT_SLOT: replace or accompany with a real dictation-pill capture.
+ */
+import SammaWave from "./brand/SammaWave.astro";
+---
+
+<figure
+  class="relative overflow-hidden rounded-[1.25rem] border border-[var(--color-border)] bg-[var(--color-surface-window)] shadow-[var(--shadow-float)]"
+  data-screenshot-slot="hero-product"
+  aria-label="Illustration of Sammā dictation flow"
+>
+  <div class="samma-aurora absolute inset-0 opacity-80"></div>
+  <SammaWave class="absolute inset-x-0 bottom-0 h-28 opacity-70" variant="tide" speed={28} />
+  <div class="relative grid gap-4 p-5 sm:p-8">
+    <ol class="grid gap-3 sm:grid-cols-3">
+      <li class="rounded-xl border border-[var(--color-border-subtle)] bg-[color-mix(in_oklab,var(--color-card)_88%,transparent)] p-4 backdrop-blur-sm">
+        <p class="mb-1 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-accent)]">1 · Hotkey</p>
+        <p class="text-sm text-[var(--color-foreground)]">Hold or tap your shortcut.</p>
+      </li>
+      <li class="rounded-xl border border-[var(--color-border-subtle)] bg-[color-mix(in_oklab,var(--color-card)_88%,transparent)] p-4 backdrop-blur-sm">
+        <p class="mb-1 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-primary)]">2 · Transcribe</p>
+        <p class="text-sm text-[var(--color-foreground)]">Local STT on your Mac — or your keys.</p>
+      </li>
+      <li class="rounded-xl border border-[var(--color-border-subtle)] bg-[color-mix(in_oklab,var(--color-card)_88%,transparent)] p-4 backdrop-blur-sm">
+        <p class="mb-1 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-wave-to)]">3 · Paste</p>
+        <p class="text-sm text-[var(--color-foreground)]">Text lands at the cursor.</p>
+      </li>
+    </ol>
+    <div class="mx-auto mt-2 flex w-full max-w-md items-center gap-3 rounded-full border border-white/20 bg-[linear-gradient(180deg,#3f83ea_0%,#2460d0_100%)] px-4 py-3 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]">
+      <span class="flex h-8 w-8 items-center justify-center rounded-full bg-white/15" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V7a3 3 0 1 0-6 0v4a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"></path></svg>
+      </span>
+      <div class="min-w-0 flex-1">
+        <p class="truncate text-sm font-medium">Listening…</p>
+        <div class="mt-1 flex h-1.5 overflow-hidden rounded-full bg-white/20">
+          <span class="w-2/3 rounded-full bg-white/80"></span>
+        </div>
+      </div>
+      <span class="rounded-full bg-white/15 px-2.5 py-1 text-xs">Globe</span>
+    </div>
+    <figcaption class="sr-only">
+      Product illustration. Owner screenshot slot: hero-product.
+    </figcaption>
+  </div>
+</figure>

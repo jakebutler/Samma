@@ -1,0 +1,20 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import DownloadPanel from "../components/DownloadPanel.astro";
+---
+
+<BaseLayout
+  title="Download"
+  description="Download Sammā for macOS when a release ships, or build from source today."
+>
+  <div class="mx-auto max-w-3xl px-4 py-14 sm:px-6">
+    <h1 class="text-3xl font-semibold tracking-[-0.03em]">Download Sammā</h1>
+    <p class="mt-3 text-[var(--color-muted-foreground)]">
+      Packaged installers appear here only when a GitHub release includes a real app asset
+      (<code>.dmg</code>, <code>.exe</code>, or <code>.AppImage</code>). Helper-binary releases are ignored.
+    </p>
+    <div class="mt-8">
+      <DownloadPanel />
+    </div>
+  </div>
+</BaseLayout>
