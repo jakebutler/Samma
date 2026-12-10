@@ -49,6 +49,20 @@ function childError(proc) {
   return new Promise((_, reject) => proc.once("error", reject));
 }
 
+/** True while the child has not exited (killed alone is not enough after a crash). */
+function isProcAlive(proc) {
+  return Boolean(proc) && proc.exitCode === null && proc.signalCode === null;
+}
+
+function killProc(proc) {
+  if (!isProcAlive(proc)) return;
+  try {
+    proc.kill("SIGTERM");
+  } catch {
+    /* ignore */
+  }
+}
+
 function parakeetChunk(wsUrl, f32, sampleRate) {
   const WebSocket = require("ws");
   const bytes = Buffer.from(f32.buffer, f32.byteOffset, f32.byteLength);
@@ -95,7 +109,8 @@ function parakeetChunk(wsUrl, f32, sampleRate) {
 let shared = null; // { proc, port, dir }
 
 async function ensureServer() {
-  if (shared?.proc && !shared.proc.killed) return shared;
+  if (shared?.proc && isProcAlive(shared.proc)) return shared;
+  shared = null;
   const dir = resolveDir();
   const bin = resolveBin();
   const port = Number(process.env.PARAKEET_PORT || 8178);
@@ -112,34 +127,50 @@ async function ensureServer() {
   let stderr = "";
   proc.stderr.on("data", (d) => (stderr += d));
   const failed = childError(proc);
+  const exited = new Promise((_, reject) => {
+    proc.once("exit", (code, signal) => {
+      reject(
+        new Error(
+          `parakeet ws exited during startup (code=${code}, signal=${signal}): ${stderr.slice(-400)}`
+        )
+      );
+    });
+  });
   const t0 = Date.now();
-  for (;;) {
-    const up = await Promise.race([
-      new Promise((resolve) => {
-        const WebSocket = require("ws");
-        const ws = new WebSocket(`ws://127.0.0.1:${port}`);
-        ws.on("open", () => {
-          ws.close();
-          resolve(true);
-        });
-        ws.on("error", () => resolve(false));
-      }),
-      failed.then(() => {
-        throw new Error(`parakeet ws failed to start: ${stderr.slice(-400)}`);
-      }),
-    ]);
-    if (up) break;
-    if (Date.now() - t0 > 60000) throw new Error(`parakeet ws timeout; stderr: ${stderr.slice(-400)}`);
-    await new Promise((r) => setTimeout(r, 300));
+  try {
+    for (;;) {
+      const up = await Promise.race([
+        new Promise((resolve) => {
+          const WebSocket = require("ws");
+          const ws = new WebSocket(`ws://127.0.0.1:${port}`);
+          ws.on("open", () => {
+            ws.close();
+            resolve(true);
+          });
+          ws.on("error", () => resolve(false));
+        }),
+        failed.then(() => {
+          throw new Error(`parakeet ws failed to start: ${stderr.slice(-400)}`);
+        }),
+        exited,
+      ]);
+      if (up) break;
+      if (Date.now() - t0 > 60000) {
+        killProc(proc);
+        throw new Error(`parakeet ws timeout; stderr: ${stderr.slice(-400)}`);
+      }
+      await new Promise((r) => setTimeout(r, 300));
+    }
+  } catch (e) {
+    killProc(proc);
+    throw e;
   }
   shared = { proc, port, dir, stderr: () => stderr };
   return shared;
 }
 
 async function stopServer() {
-  if (shared?.proc && !shared.proc.killed) {
-    shared.proc.kill("SIGTERM");
-  }
+  if (shared?.proc) killProc(shared.proc);
   shared = null;
 }
 
@@ -164,7 +195,8 @@ async function transcribeParakeet({ wavPath }) {
     wavPath,
     durationSec,
     elapsedMs,
-    rtf: durationSec / (elapsedMs / 1000),
+    // duration / wall — speed factor (RTFx), not real-time fraction.
+    speedFactor: durationSec / (elapsedMs / 1000),
     text,
   };
 }
@@ -192,7 +224,7 @@ async function main() {
           engine: result.engine,
           durationSec: result.durationSec,
           elapsedMs: result.elapsedMs,
-          rtf: result.rtf,
+          speedFactor: result.speedFactor,
           words: result.text ? result.text.split(/\s+/).length : 0,
           textPreview: result.text.slice(0, 160),
         },
