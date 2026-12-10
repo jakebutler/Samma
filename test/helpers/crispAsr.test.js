@@ -1,6 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
+const { PassThrough } = require("node:stream");
+const fs = require("node:fs");
+const fsPromises = require("node:fs").promises;
+const os = require("node:os");
+const path = require("node:path");
 
 const {
   COHERE_NANO_MODEL_ID,
@@ -12,6 +17,7 @@ const {
 } = require("../../src/models/appLocalSpeechModels.js");
 const { getRegistryData } = require("../../src/models/registryData.js");
 const {
+  CRISPASR_BINARY,
   CRISPASR_MODELS,
   CRISPASR_RUNTIMES,
   buildCrispAsrArgs,
@@ -113,8 +119,9 @@ function fakeSpawn(behavior) {
   const calls = [];
   const spawnImpl = (binary, args, options) => {
     const proc = new EventEmitter();
-    proc.stdout = new EventEmitter();
-    proc.stderr = new EventEmitter();
+    // PassThrough honours setEncoding("utf8") so multi-byte splits decode like a real child.
+    proc.stdout = new PassThrough();
+    proc.stderr = new PassThrough();
     proc.exitCode = null;
     proc.killed = false;
     proc.kill = () => {
@@ -129,9 +136,46 @@ function fakeSpawn(behavior) {
   return { spawnImpl, calls };
 }
 
+async function withTempModelDir(run) {
+  const modelDir = await fsPromises.mkdtemp(path.join(os.tmpdir(), "crispasr-install-"));
+  try {
+    return await run(modelDir);
+  } finally {
+    await fsPromises.rm(modelDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+function installTestManager(overrides = {}) {
+  const runtime = CRISPASR_RUNTIMES["darwin-arm64"];
+  const tarCalls = [];
+  const manager = new CrispAsrManager({
+    platform: "darwin",
+    arch: "arm64",
+    checkDiskSpace: async () => ({ ok: true, availableBytes: 1e12 }),
+    canLaunchSpeechDecoder: async () => true,
+    downloadFile: async (_url, dest) => {
+      await fsPromises.mkdir(path.dirname(dest), { recursive: true });
+      await fsPromises.writeFile(dest, "downloaded");
+    },
+    runSystemTar: async (archivePath, stagingDir, options = {}) => {
+      tarCalls.push({ archivePath, stagingDir, options });
+      const extracted = path.join(stagingDir, runtime.dir);
+      await fsPromises.mkdir(extracted, { recursive: true });
+      for (const file of runtime.files) {
+        await fsPromises.writeFile(
+          path.join(extracted, file),
+          file === CRISPASR_BINARY ? "bin" : "lib"
+        );
+      }
+    },
+    ...overrides,
+  });
+  return { manager, tarCalls, runtime };
+}
+
 test("a clean exit returns the CLI's stdout", async () => {
   const { spawnImpl, calls } = fakeSpawn((proc) => {
-    proc.stdout.emit("data", Buffer.from("Hello there.\n"));
+    proc.stdout.end("Hello there.\n");
     proc.emit("close", 0);
   });
   const manager = new CrispAsrManager({ platform: "darwin", arch: "arm64", spawnImpl });
@@ -140,9 +184,23 @@ test("a clean exit returns the CLI's stdout", async () => {
   assert.deepEqual(calls[0].options.stdio, ["ignore", "pipe", "pipe"]);
 });
 
+test("stdout reassembles a multi-byte UTF-8 character split across chunks", async () => {
+  const { spawnImpl } = fakeSpawn((proc) => {
+    // "café" — é is C3 A9; split after the first byte of the accented character.
+    const bytes = Buffer.from("café", "utf8");
+    const split = bytes.indexOf(0xc3) + 1;
+    proc.stdout.write(bytes.subarray(0, split));
+    proc.stdout.write(bytes.subarray(split));
+    proc.stdout.end();
+    proc.emit("close", 0);
+  });
+  const manager = new CrispAsrManager({ platform: "darwin", arch: "arm64", spawnImpl });
+  assert.equal(await manager._run("/bin/crispasr", [], { timeoutMs: 1000 }), "café");
+});
+
 test("a failed run rejects with CRISPASR_FAILED", async () => {
   const { spawnImpl } = fakeSpawn((proc) => {
-    proc.stderr.emit("data", Buffer.from("model load failed"));
+    proc.stderr.end("model load failed");
     proc.emit("close", 3);
   });
   const manager = new CrispAsrManager({ platform: "darwin", arch: "arm64", spawnImpl });
@@ -166,8 +224,73 @@ test("an abort kills the run and rejects as cancelled", async () => {
   const controller = new AbortController();
   const run = manager._run("/bin/crispasr", [], { timeoutMs: 5000, signal: controller.signal });
   setImmediate(() => controller.abort());
-  await assert.rejects(run, (error) => error.name === "AbortError" || error.isAbort === true);
+  // createAbortError sets name "AbortError" (no isAbort flag).
+  await assert.rejects(run, { name: "AbortError", message: "CrispASR transcription cancelled" });
   assert.equal(calls[0].proc.killed, true);
+});
+
+test("an abort after the runtime archive downloads removes the tarball", async () => {
+  await withTempModelDir(async (modelDir) => {
+    const controller = new AbortController();
+    const { manager, runtime } = installTestManager({
+      downloadFile: async (_url, dest) => {
+        await fsPromises.mkdir(path.dirname(dest), { recursive: true });
+        await fsPromises.writeFile(dest, "downloaded");
+        if (dest.endsWith(`${runtime.dir}.tar.gz`)) controller.abort();
+      },
+    });
+    const archivePath = path.join(modelDir, `${runtime.dir}.tar.gz`);
+    await assert.rejects(
+      manager.install(COHERE_NANO_MODEL_ID, modelDir, { signal: controller.signal }),
+      (error) => error.isAbort === true
+    );
+    assert.equal(fs.existsSync(archivePath), false);
+    assert.equal(fs.existsSync(path.join(modelDir, runtime.dir)), false);
+  });
+});
+
+test("a beforePublish refusal removes the runtime archive", async () => {
+  await withTempModelDir(async (modelDir) => {
+    const { manager, runtime, tarCalls } = installTestManager();
+    const archivePath = path.join(modelDir, `${runtime.dir}.tar.gz`);
+    await assert.rejects(
+      manager.install(COHERE_NANO_MODEL_ID, modelDir, {
+        beforePublish: () => {
+          throw Object.assign(new Error("blocked"), { code: "POLICY_MODEL_BLOCKED" });
+        },
+      }),
+      { code: "POLICY_MODEL_BLOCKED" }
+    );
+    assert.equal(fs.existsSync(archivePath), false);
+    assert.equal(tarCalls.length, 0);
+    assert.equal(fs.existsSync(path.join(modelDir, runtime.dir)), false);
+  });
+});
+
+test("install passes the abort signal to tar and skips publish after cancel", async () => {
+  await withTempModelDir(async (modelDir) => {
+    const controller = new AbortController();
+    let tarSawSignal = null;
+    const { manager, runtime } = installTestManager({
+      runSystemTar: async (_archivePath, stagingDir, { signal } = {}) => {
+        tarSawSignal = signal;
+        const extracted = path.join(stagingDir, runtime.dir);
+        await fsPromises.mkdir(extracted, { recursive: true });
+        for (const file of runtime.files) {
+          await fsPromises.writeFile(path.join(extracted, file), "x");
+        }
+        // Cancel after a successful unpack so the pre-rename abort check refuses publish.
+        controller.abort();
+      },
+    });
+    await assert.rejects(
+      manager.install(COHERE_NANO_MODEL_ID, modelDir, { signal: controller.signal }),
+      (error) => error.isAbort === true
+    );
+    assert.equal(tarSawSignal, controller.signal);
+    assert.equal(fs.existsSync(path.join(modelDir, runtime.dir)), false);
+    assert.equal(fs.existsSync(path.join(modelDir, `${runtime.dir}.tar.gz`)), false);
+  });
 });
 
 test("the workspace policy gate knows Nano as a local transcription model", async () => {

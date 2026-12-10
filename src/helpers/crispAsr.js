@@ -3,13 +3,17 @@ const fsPromises = require("fs").promises;
 const path = require("path");
 const { spawn } = require("child_process");
 const debugLogger = require("./debugLogger");
-const { downloadFile, verifyFileSha256, checkDiskSpace } = require("./downloadUtils");
-const { runSystemTar } = require("./systemTar");
+const {
+  downloadFile: defaultDownloadFile,
+  verifyFileSha256,
+  checkDiskSpace: defaultCheckDiskSpace,
+} = require("./downloadUtils");
+const { runSystemTar: defaultRunSystemTar } = require("./systemTar");
 const { convertToWav, isPcm16Mono16kWav } = require("./ffmpegUtils");
 const { getSafeTempDir } = require("./safeTempDir");
 const { createAbortError } = require("./abortError");
 const { killProcess } = require("../utils/process");
-const { canLaunchSpeechDecoder } = require("../utils/serverUtils");
+const { canLaunchSpeechDecoder: defaultCanLaunchSpeechDecoder } = require("../utils/serverUtils");
 const {
   CRISPASR_BINARY,
   getCrispAsrRuntime,
@@ -43,10 +47,22 @@ async function hasVerifiedFile(filePath, artifact, signal) {
 
 /** Runs CrispASR models: the pinned CLI and GGUF install into the model's directory. */
 class CrispAsrManager {
-  constructor({ platform = process.platform, arch = process.arch, spawnImpl = spawn } = {}) {
+  constructor({
+    platform = process.platform,
+    arch = process.arch,
+    spawnImpl = spawn,
+    downloadFile: downloadFileImpl = defaultDownloadFile,
+    runSystemTar: runSystemTarImpl = defaultRunSystemTar,
+    checkDiskSpace: checkDiskSpaceImpl = defaultCheckDiskSpace,
+    canLaunchSpeechDecoder: canLaunchSpeechDecoderImpl = defaultCanLaunchSpeechDecoder,
+  } = {}) {
     this.platform = platform;
     this.arch = arch;
     this.spawnImpl = spawnImpl;
+    this.downloadFile = downloadFileImpl;
+    this.runSystemTar = runSystemTarImpl;
+    this.checkDiskSpace = checkDiskSpaceImpl;
+    this.canLaunchSpeechDecoder = canLaunchSpeechDecoderImpl;
     // One decode at a time: each run loads the whole model, and preview chunks would
     // otherwise stack copies of it beside the final pass.
     this.queue = Promise.resolve();
@@ -79,7 +95,7 @@ class CrispAsrManager {
     const ggufReady = await hasVerifiedFile(ggufPath, model, signal);
     const requiredSpace =
       ((ggufReady ? 0 : model.sizeBytes) + runtime.sizeBytes) * CRISPASR_DISK_SPACE_FACTOR;
-    const spaceCheck = await checkDiskSpace(modelDir, requiredSpace);
+    const spaceCheck = await this.checkDiskSpace(modelDir, requiredSpace);
     if (!spaceCheck.ok) {
       throw new Error(
         `Not enough disk space to download the model. Need ~${Math.round(requiredSpace / 1_000_000)}MB, ` +
@@ -88,7 +104,7 @@ class CrispAsrManager {
     }
 
     if (!ggufReady) {
-      await downloadFile(model.url, ggufPath, {
+      await this.downloadFile(model.url, ggufPath, {
         expectedSha256: model.sha256,
         timeout: 600000,
         signal,
@@ -96,40 +112,50 @@ class CrispAsrManager {
       });
     }
 
+    // Any exit after the archive download starts must drop archivePath. downloadFile
+    // itself writes to `${archivePath}.tmp` and unlinks that temp on abort/failure,
+    // so a cancelled download never leaves the final archive name behind — only a
+    // finished archive (abort after download, beforePublish throw, extract fail)
+    // needs this outer cleanup.
     const archivePath = path.join(modelDir, `${runtime.dir}.tar.gz`);
-    await downloadFile(runtime.url, archivePath, {
-      expectedSha256: runtime.sha256,
-      timeout: 600000,
-      signal,
-      onProgress: (downloaded) => onProgress?.(model.sizeBytes + downloaded, totalBytes),
-    });
-    if (signal?.aborted) throw Object.assign(new Error("Download cancelled"), { isAbort: true });
-
-    await beforePublish?.();
-    const stagingDir = path.join(modelDir, `temp-extract-${runtime.dir}`);
     try {
-      await fsPromises.rm(stagingDir, { recursive: true, force: true });
-      await fsPromises.mkdir(stagingDir, { recursive: true });
-      await runSystemTar(archivePath, stagingDir);
-      const extracted = path.join(stagingDir, runtime.dir);
-      const missing = runtime.files.filter((file) => !fs.existsSync(path.join(extracted, file)));
-      if (missing.length > 0) {
-        throw Object.assign(
-          new Error(`CrispASR archive is missing required files: ${missing.join(", ")}`),
-          { code: "EXTRACTION_FAILED" }
-        );
+      await this.downloadFile(runtime.url, archivePath, {
+        expectedSha256: runtime.sha256,
+        timeout: 600000,
+        signal,
+        onProgress: (downloaded) => onProgress?.(model.sizeBytes + downloaded, totalBytes),
+      });
+      if (signal?.aborted) throw Object.assign(new Error("Download cancelled"), { isAbort: true });
+
+      await beforePublish?.();
+      const stagingDir = path.join(modelDir, `temp-extract-${runtime.dir}`);
+      try {
+        await fsPromises.rm(stagingDir, { recursive: true, force: true });
+        await fsPromises.mkdir(stagingDir, { recursive: true });
+        await this.runSystemTar(archivePath, stagingDir, { signal });
+        const extracted = path.join(stagingDir, runtime.dir);
+        const missing = runtime.files.filter((file) => !fs.existsSync(path.join(extracted, file)));
+        if (missing.length > 0) {
+          throw Object.assign(
+            new Error(`CrispASR archive is missing required files: ${missing.join(", ")}`),
+            { code: "EXTRACTION_FAILED" }
+          );
+        }
+        await fsPromises.chmod(path.join(extracted, CRISPASR_BINARY), 0o755);
+        if (signal?.aborted)
+          throw Object.assign(new Error("Download cancelled"), { isAbort: true });
+        const runtimeDir = path.join(modelDir, runtime.dir);
+        await fsPromises.rm(runtimeDir, { recursive: true, force: true });
+        await fsPromises.rename(extracted, runtimeDir);
+      } finally {
+        await fsPromises.rm(stagingDir, { recursive: true, force: true }).catch(() => {});
       }
-      await fsPromises.chmod(path.join(extracted, CRISPASR_BINARY), 0o755);
-      const runtimeDir = path.join(modelDir, runtime.dir);
-      await fsPromises.rm(runtimeDir, { recursive: true, force: true });
-      await fsPromises.rename(extracted, runtimeDir);
     } finally {
-      await fsPromises.rm(stagingDir, { recursive: true, force: true }).catch(() => {});
       await fsPromises.unlink(archivePath).catch(() => {});
     }
 
     const binaryPath = this.getBinaryPath(modelDir);
-    if (!(await canLaunchSpeechDecoder(binaryPath))) {
+    if (!(await this.canLaunchSpeechDecoder(binaryPath))) {
       // The weights stay for the next attempt; only the runtime that won't start goes.
       await fsPromises.rm(path.dirname(binaryPath), { recursive: true, force: true });
       throw Object.assign(new Error("The CrispASR runtime could not be started on this Mac."), {
@@ -199,6 +225,11 @@ class CrispAsrManager {
         return;
       }
 
+      // Decode as a stream so a multi-byte UTF-8 character split across chunks
+      // (common for non-ASCII languages) is not corrupted by per-chunk toString().
+      proc.stdout.setEncoding("utf8");
+      proc.stderr.setEncoding("utf8");
+
       let stdout = "";
       let stderr = "";
       let settled = false;
@@ -226,10 +257,10 @@ class CrispAsrManager {
       signal?.addEventListener("abort", onAbort, { once: true });
 
       proc.stdout.on("data", (data) => {
-        stdout += data.toString();
+        stdout += data;
       });
       proc.stderr.on("data", (data) => {
-        stderr = (stderr + data.toString()).slice(-STDERR_TAIL_CHARS);
+        stderr = (stderr + data).slice(-STDERR_TAIL_CHARS);
       });
       proc.on("error", (error) => {
         finish(reject, new Error(`Failed to start CrispASR: ${error.message}`));
