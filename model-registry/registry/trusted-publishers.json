@@ -1,14 +1,16 @@
 {
   "huggingFace": [
-    "LiquidAI",
-    "Qwen",
     "bartowski",
     "ggerganov",
     "ggml-org",
     "google",
+    "LiquidAI",
     "mistralai",
     "mradermacher",
+    "OpenWhispr",
     "oruk",
-    "unsloth"
+    "Qwen",
+    "unsloth",
+    "whisperian"
   ]
 }

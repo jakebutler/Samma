@@ -146,7 +146,8 @@ export interface ParakeetModelInfo {
   language: string;
   supportedLanguages: string[];
   runtime?: "offline" | "online";
-  modelType?: "transducer" | "cohere-transcribe" | "qwen3-asr" | "crispasr";
+  modelType?:
+    "transducer" | "cohere-transcribe" | "cohere-transcribe-v2" | "qwen3-asr" | "crispasr";
   /** Verified sherpa decoder type; skips redundant encoder loading during detection. */
   sherpaModelType?: "nemo_transducer";
   organization?: { id: string; name: string };
