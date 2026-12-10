@@ -14833,7 +14833,9 @@ class IPCHandlers {
             }
 
             if (route.transport === "proxied" && route.provider === "deepgram") {
-              // No language hint on uploads: a file is often not in the dictation language.
+              // Kept for a proxied Nova /listen route. Audio Upload's picker and
+              // selector never choose Deepgram today (STREAMING_ONLY_PROVIDERS).
+              // No language hint: a file is often not in the dictation language.
               const { text } = await transcribeWithDeepgram({
                 audioBuffer: fs.readFileSync(realByok),
                 signal,

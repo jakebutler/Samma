@@ -110,10 +110,13 @@ export function batchTranscriptionHttpError(
 // would otherwise POST the user's audio to api.openai.com with their OpenAI key.
 // Hand-maintained rather than derived from the registry: Corti's only model is
 // realtime too, yet it batches through the proxy. Audio Upload's list and selector
-// read this set; dictation and voice takes ask isStreamingOnlySelection, which
-// knows the AssemblyAI Dictation exception. Deepgram Nova still streams live
-// (isStreamingOnlySelection stays true) but resolveTranscriptionRoute below
-// opens a proxied /listen path for retry, upload, and streaming fallback.
+// read this set (getUploadTranscriptionProviders filters it out, and
+// selectResolvedUploadTranscription will not inherit a streaming-only dictation
+// provider), so Deepgram never appears in the upload picker. Dictation and voice
+// takes ask isStreamingOnlySelection, which knows the AssemblyAI Dictation
+// exception. Deepgram Nova still streams live (isStreamingOnlySelection stays
+// true) but resolveTranscriptionRoute below opens a proxied /listen path for
+// dictation retry and streaming-fallback batch — not Audio Upload.
 export const STREAMING_ONLY_PROVIDERS = new Set(["deepgram", "assemblyai"]);
 
 // AssemblyAI's Dictation API is the one batch model on a realtime-only provider:
@@ -554,7 +557,10 @@ export function resolveTranscriptionRoute({
       );
     }
     // AssemblyAI Dictation is batch-only (isStreamingOnlySelection false).
-    // Deepgram Nova still streams live, but retry/upload need /listen here.
+    // Deepgram Nova still streams live; dictation retry and streaming-fallback
+    // batch use /listen here. Audio Upload never selects Deepgram (see the
+    // STREAMING_ONLY_PROVIDERS comment above), so its BYOK handler's deepgram
+    // branch is unused today.
     if (provider === "assemblyai" && !isStreamingOnlySelection(provider, model)) {
       if (managed && !isAssemblyAiRewriteAllowedByPolicy(policy)) {
         return error(

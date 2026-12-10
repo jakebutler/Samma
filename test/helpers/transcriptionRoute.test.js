@@ -336,7 +336,8 @@ test("Deepgram Nova batches through the proxy; Flux stays streaming-only", async
   );
   assert.equal(missingKey.code, "API_KEY_MISSING", "a missing key is named before any request");
 
-  // Live dictation still streams: Nova is batch-capable for retry/upload only.
+  // Live dictation still streams: Nova is batch-capable for dictation retry /
+  // streaming fallback only (Audio Upload does not offer Deepgram).
   assert.equal(isStreamingOnlySelection("deepgram", "nova-3"), true);
   assert.equal(isDeepgramBatchModel("nova-3"), true);
   assert.equal(isDeepgramBatchModel("nova-2"), true);

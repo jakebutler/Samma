@@ -817,7 +817,8 @@ const PROXY_TRANSCRIPTION_PROVIDERS = {
     echoPrompt: ({ keyterms }) => keyterms.join(", "),
   },
   // Live dictation still uses STREAMING_PROVIDERS.deepgram; this path covers
-  // retry, upload, and streaming-fallback batch via Deepgram /listen.
+  // dictation retry and streaming-fallback batch via Deepgram /listen. Audio
+  // Upload does not offer Deepgram (STREAMING_ONLY_PROVIDERS).
   deepgram: {
     displayName: "Deepgram",
     ipc: () => window.electronAPI?.proxyDeepgramTranscription,
@@ -3325,7 +3326,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
         throw err;
       }
     } else if (provider === "deepgram") {
-      // Batch /listen (retry, upload, streaming fallback) reads the key in main.
+      // Batch /listen (dictation retry, streaming fallback) reads the key in main.
       apiKey = s.deepgramApiKey;
       if (!apiKey?.trim()) {
         apiKey = await window.electronAPI.getDeepgramKey?.();
