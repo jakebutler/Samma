@@ -67,6 +67,14 @@ function textFromCrispasrJson(parsed) {
 
 /**
  * Run CrispASR once on a wav. -ojf writes <stem>.json beside the input file.
+ *
+ * Deliberately not using production `buildCrispAsrArgs` / `parseCrispAsrOutput`
+ * (src/helpers/crispAsrArtifacts.js): production emits plain text on stdout with
+ * `-np -nt` (no JSON, no timestamps) and hard-codes `--transcript-mode verbatim`.
+ * This harness needs `-ojf` JSON for emit-hypothesis word timing, optional
+ * `clean` mode, and peak-RSS sampling around the child. Shared flags still match
+ * (`-m`, `-f`, `-l`, `-t=4`, `--transcript-mode`); the JSON vs stdout path is the
+ * intentional eval divergence.
  */
 function transcribeLocal({
   wavPath,
@@ -74,6 +82,9 @@ function transcribeLocal({
   language = "en",
   timeoutMs = 30 * 60 * 1000,
 }) {
+  if (mode !== "verbatim" && mode !== "clean") {
+    throw new Error(`--mode must be verbatim or clean (got ${JSON.stringify(mode)})`);
+  }
   const bin = resolveBin();
   const gguf = resolveGguf();
   const { sampleRate, samples } = decodeWav(fs.readFileSync(wavPath));
@@ -85,8 +96,7 @@ function transcribeLocal({
   fs.copyFileSync(wavPath, workWav);
 
   const args = ["-m", gguf, "-f", workWav, "-l", language, "-ojf", "-t", "4"];
-  if (mode === "clean") args.push("--transcript-mode", "clean");
-  else args.push("--transcript-mode", "verbatim");
+  args.push("--transcript-mode", mode);
 
   return new Promise((resolve, reject) => {
     const proc = spawn(bin, args, { stdio: ["ignore", "ignore", "pipe"] });
@@ -166,6 +176,10 @@ async function main() {
     else if (a.startsWith("--mode=")) mode = a.slice(7);
     else if (a.startsWith("--language=")) language = a.slice(11);
   }
+  if (mode !== "verbatim" && mode !== "clean") {
+    console.error(`--mode must be verbatim or clean (got ${JSON.stringify(mode)})`);
+    process.exit(2);
+  }
   const result = await transcribeLocal({ wavPath, mode, language });
   if (out) {
     fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
@@ -178,7 +192,8 @@ async function main() {
         mode: result.mode,
         durationSec: result.durationSec,
         elapsedMs: result.elapsedMs,
-        rtf: result.durationSec / (result.elapsedMs / 1000),
+        // duration / wall — speed factor (RTFx), includes process start + model load.
+        speedFactor: result.durationSec / (result.elapsedMs / 1000),
         peakRssMb: result.peakRssMb,
         words: result.text ? result.text.split(/\s+/).length : 0,
         textPreview: result.text.slice(0, 160),
