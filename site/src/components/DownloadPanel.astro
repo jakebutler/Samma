@@ -1,5 +1,5 @@
 ---
-import { GITHUB_RELEASES, GITHUB_REPO } from "../site.config";
+import { APP_BRANCH, GITHUB_RELEASES, GITHUB_REPO } from "../site.config";
 ---
 
 <div
@@ -9,35 +9,73 @@ import { GITHUB_RELEASES, GITHUB_REPO } from "../site.config";
   data-releases-page={GITHUB_RELEASES}
   data-repo={GITHUB_REPO}
 >
-  <div id="download-status" class="text-sm text-[var(--color-muted-foreground)]" role="status">
-    Checking GitHub releases…
-  </div>
-  <div id="download-buttons" class="mt-4 hidden flex-wrap gap-3"></div>
-  <div id="download-source" class="mt-2">
-    <h2 class="text-lg font-semibold tracking-[-0.02em]">Build from source</h2>
+  <div id="download-source">
+    <h2 class="text-lg font-semibold tracking-[-0.02em]">Install from the repository</h2>
     <p class="mt-2 text-sm leading-relaxed text-[var(--color-muted-foreground)]">
-      There is no packaged app release with installers yet — current GitHub releases are helper binaries only.
-      Until a <code>.dmg</code>, <code>.exe</code>, or <code>.AppImage</code> appears on
-      <a href={GITHUB_RELEASES} class="text-[var(--color-link)]" rel="noopener noreferrer">Releases</a>,
-      run Sammā from a checkout:
+      There is no notarized App Store or Developer ID release, and none is planned until there is demand.
+      Build Sammā on your Mac from source. Personal builds are <strong>self-signed and unnotarized</strong>:
+      Gatekeeper will block the first open until you use <strong>Open Anyway</strong> in
+      System Settings → Privacy &amp; Security. That allows this app only; it does not turn Gatekeeper off.
     </p>
-    <pre class="mt-4 overflow-x-auto rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-3)] p-4 text-sm"><code>git clone https://github.com/jakebutler/Samma.git
+    <p class="mt-3 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-3)] px-3 py-2 text-sm text-[var(--color-muted-foreground)]">
+      The features this site describes (rebrand, OpenRouter Free mode, Cohere Nano, Deepgram batch)
+      currently live on branch <code>{APP_BRANCH}</code> until that pull request merges.
+      Check that branch out today; when it lands on <code>main</code>, the site’s
+      <code>APP_BRANCH</code> constant flips and these steps stay the same.
+    </p>
+
+    <h3 class="mt-6 text-base font-semibold">1 · Prerequisites</h3>
+    <ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-[var(--color-muted-foreground)]">
+      <li><strong>Node.js 24+</strong> (see <code>.nvmrc</code>). <code>nvm use</code> in the repo root is enough if you use nvm.</li>
+      <li>
+        <strong>Xcode Command Line Tools</strong> — native helpers (Swift listeners, paste helpers, and related binaries)
+        compile during <code>npm run compile:native</code> / packaging. Install with
+        <code>xcode-select --install</code> if <code>swiftc</code> or <code>clang</code> is missing.
+      </li>
+    </ul>
+
+    <h3 class="mt-6 text-base font-semibold">2 · Run from source (development)</h3>
+    <pre class="mt-3 overflow-x-auto rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-3)] p-4 text-sm"><code>git clone https://github.com/jakebutler/Samma.git
 cd Samma
+git checkout {APP_BRANCH}
+nvm use   # or install Node 24+
 npm install
 npm run dev</code></pre>
     <p class="mt-3 text-sm text-[var(--color-muted-foreground)]">
-      Requires <strong>Node.js 24+</strong> (see <code>.nvmrc</code>). Sammā is positioned for <strong>macOS</strong> first.
+      <code>npm run dev</code> starts the Vite renderer and Electron main together. The first run downloads
+      whisper.cpp and related binaries via the <code>predev:main</code> hooks.
     </p>
+
+    <h3 class="mt-6 text-base font-semibold">3 · Package a personal macOS app (optional)</h3>
+    <p class="mt-2 text-sm text-[var(--color-muted-foreground)]">
+      For a double-clickable <code>.app</code> on one Mac, create the persistent self-signed
+      “Samma Personal” identity once (commands are printed by the packager and documented in
+      <a class="text-[var(--color-link)]" href="https://github.com/jakebutler/Samma/blob/main/docs/personal-mac-packaging.md" rel="noopener noreferrer">docs/personal-mac-packaging.md</a>),
+      then:
+    </p>
+    <pre class="mt-3 overflow-x-auto rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-3)] p-4 text-sm"><code>npm run package:personal-mac -- --arch arm64 --record-leaf</code></pre>
+    <p class="mt-3 text-sm text-[var(--color-muted-foreground)]">
+      Output lands under <code>dist/personal-unnotarized/</code> — including
+      <code>mac-arm64/Samma.app</code> (or the x64 twin), a PERSONAL-UNNOTARIZED DMG/zip, and an update feed.
+      Copy the app to Applications, open it once, then use <strong>Open Anyway</strong> when Gatekeeper blocks it.
+      First launch still asks for microphone (and other) permissions like any new macOS app.
+    </p>
+
     <p class="mt-4">
       <a
-        href={GITHUB_RELEASES}
-        class="inline-flex rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-medium no-underline hover:border-[var(--color-border-hover)]"
+        href={GITHUB_REPO}
+        class="inline-flex rounded-lg bg-[var(--color-primary)] px-3 py-2 text-sm font-semibold text-[var(--color-primary-foreground)] no-underline"
         rel="noopener noreferrer"
       >
-        Watch releases on GitHub
+        Open the repository
       </a>
     </p>
   </div>
+
+  <div id="download-status" class="mt-8 border-t border-[var(--color-border-subtle)] pt-6 text-sm text-[var(--color-muted-foreground)]" role="status">
+    Checking GitHub releases for packaged installers…
+  </div>
+  <div id="download-buttons" class="mt-4 hidden flex-wrap gap-3"></div>
 </div>
 
 <script>
@@ -75,10 +113,10 @@ npm run dev</code></pre>
     const root = document.getElementById("download-panel");
     const status = document.getElementById("download-status");
     const buttons = document.getElementById("download-buttons");
-    const source = document.getElementById("download-source");
-    if (!root || !status || !buttons || !source) return;
+    if (!root || !status || !buttons) return;
 
     const url = root.getAttribute("data-releases-url");
+    const releasesPage = root.getAttribute("data-releases-page") || "";
     if (!url) return;
 
     try {
@@ -99,17 +137,14 @@ npm run dev</code></pre>
       }
 
       if (appAssets.length === 0) {
-        status.textContent =
-          "No app installers on GitHub yet. Build from source below, or watch Releases for a .dmg / .exe / .AppImage.";
+        status.innerHTML = `No packaged <code>.dmg</code> / <code>.exe</code> / <code>.AppImage</code> on GitHub yet. Build from source above, or <a class="text-[var(--color-link)]" href="${releasesPage}" rel="noopener noreferrer">watch Releases</a> — installers appear here automatically if one is published.`;
         return;
       }
 
-      // Prefer the newest non-prerelease that has app assets; else newest with assets.
-      const preferred =
-        appAssets.find((a) => !a.release.prerelease) ?? appAssets[0];
+      const preferred = appAssets.find((a) => !a.release.prerelease) ?? appAssets[0];
       const sameRelease = appAssets.filter((a) => a.release.tag_name === preferred.release.tag_name);
 
-      status.innerHTML = `Latest app release: <strong>${preferred.release.name || preferred.release.tag_name}</strong>`;
+      status.innerHTML = `Packaged release available: <strong>${preferred.release.name || preferred.release.tag_name}</strong> (still verify signatures yourself; community releases may be unsigned).`;
       buttons.classList.remove("hidden");
       buttons.classList.add("flex");
       buttons.replaceChildren();
@@ -127,14 +162,13 @@ npm run dev</code></pre>
       const notes = document.createElement("a");
       notes.href = preferred.release.html_url;
       notes.rel = "noopener noreferrer";
-      notes.className = "inline-flex items-center rounded-xl border border-[var(--color-border)] px-4 py-2.5 text-sm no-underline";
+      notes.className =
+        "inline-flex items-center rounded-xl border border-[var(--color-border)] px-4 py-2.5 text-sm no-underline";
       notes.textContent = "Release notes";
       buttons.appendChild(notes);
-
-      source.classList.add("mt-8", "border-t", "border-[var(--color-border-subtle)]", "pt-6");
     } catch {
       status.textContent =
-        "Could not reach the GitHub API. Use Build from source, or open Releases directly.";
+        "Could not reach the GitHub API. Use Install from the repository above, or open Releases directly.";
     }
   }
 

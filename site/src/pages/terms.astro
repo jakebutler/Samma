@@ -1,25 +1,15 @@
 ---
-/**
- * DRAFT FOR OWNER REVIEW
- * Blanks to fill before treating this as final legal text:
- * - [LEGAL_NAME]
- * - [CONTACT_EMAIL]
- * - [JURISDICTION]
- * Confirm MIT license notice restoration (upstream OpenWhispr copyright) before launch.
- * Account/cloud features: these Terms cover the local desktop app and this site only —
- * not OpenWhispr-operated auth or APIs that may still be reachable from leftover UI.
- */
 import BaseLayout from "../layouts/BaseLayout.astro";
-import { GITHUB_ISSUES, GITHUB_REPO, OWNER_BLANKS } from "../site.config";
+import { GITHUB_ISSUES, GITHUB_REPO, PUBLISHER } from "../site.config";
 ---
 
 <BaseLayout title="Terms of Use" description="Terms for using Sammā and this website.">
   <article class="prose mx-auto max-w-3xl px-4 py-14 sm:px-6">
     <h1>Terms of Use</h1>
-    <p><em>Last updated: 10 December 2026. Draft pending owner review.</em></p>
+    <p><em>Last updated: 10 December 2026.</em></p>
 
     <p>
-      These Terms govern your use of the Sammā desktop application and this website, published by {OWNER_BLANKS.legalName}.
+      These Terms govern your use of the Sammā desktop application and this website, published by {PUBLISHER.legalName}.
       The software is also offered under the <a href={`${GITHUB_REPO}/blob/main/LICENSE`}>MIT License</a>; where the MIT License and these Terms overlap on software rights, the MIT License controls for the code.
     </p>
 
@@ -28,10 +18,11 @@ import { GITHUB_ISSUES, GITHUB_REPO, OWNER_BLANKS } from "../site.config";
       Sammā is a local-first desktop dictation and notes app. You are responsible for complying with laws that apply to recording audio (including meeting participants’ consent) and to content you generate or send to third-party providers.
     </p>
 
-    <h2>No Sammā-operated account service</h2>
+    <h2>No Sammā accounts or servers</h2>
     <p>
-      These Terms do not cover third-party account, sync, or API services that may still be linked from leftover upstream UI.
-      If you use another provider’s keys or services, that provider’s terms apply to the data you send them.
+      Sammā does not offer accounts and does not operate product cloud servers. Onboarding is guest-only.
+      These Terms do not cover leftover upstream sign-in UI or any third-party account, sync, or API service
+      you choose to use with your own keys — that provider’s terms apply to the data you send them.
     </p>
 
     <h2>Acceptable use</h2>
@@ -49,7 +40,7 @@ import { GITHUB_ISSUES, GITHUB_REPO, OWNER_BLANKS } from "../site.config";
 
     <h2>Limitation of liability</h2>
     <p>
-      To the maximum extent permitted by law in {OWNER_BLANKS.jurisdiction}, {OWNER_BLANKS.legalName} is not liable for indirect, incidental, special, consequential, or punitive damages, or any loss of data, profits, or business, arising from your use of Sammā.
+      To the maximum extent permitted by law in {PUBLISHER.jurisdiction}, {PUBLISHER.legalName} is not liable for indirect, incidental, special, consequential, or punitive damages, or any loss of data, profits, or business, arising from your use of Sammā.
     </p>
 
     <h2>Open-source attribution</h2>
@@ -57,14 +48,16 @@ import { GITHUB_ISSUES, GITHUB_REPO, OWNER_BLANKS } from "../site.config";
       Sammā is a hard fork of OpenWhispr and incorporates other open-source components listed in the repository acknowledgments. Those projects are not affiliated with Sammā and do not endorse this fork.
     </p>
 
+    <h2>Governing law</h2>
+    <p>These Terms are governed by the laws of {PUBLISHER.jurisdiction}, without regard to conflict-of-law rules.</p>
+
     <h2>Changes</h2>
     <p>We may update these Terms by posting a new version on this page.</p>
 
     <h2>Contact</h2>
     <p>
-      <a href={GITHUB_ISSUES}>GitHub Issues</a>
-      {OWNER_BLANKS.contactEmail !== "[CONTACT_EMAIL]" ? ` · ${OWNER_BLANKS.contactEmail}` : ""}.
-      Governing law: {OWNER_BLANKS.jurisdiction}.
+      <a href={`mailto:${PUBLISHER.contactEmail}`}>{PUBLISHER.contactEmail}</a>
+      · <a href={GITHUB_ISSUES}>GitHub Issues</a>.
     </p>
   </article>
 </BaseLayout>

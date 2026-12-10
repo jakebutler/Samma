@@ -118,12 +118,44 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
           ))
         }
       </div>
-      <div
-        class="mt-8"
-        data-screenshot-slot="features-gallery"
-        data-slots="dictation-pill,meeting-note,assistant-panel,settings-models,demo-reel"
-        aria-hidden="true"
-      >
+      <div class="mt-10 grid gap-4 sm:grid-cols-2" id="features-gallery">
+        {
+          [
+            {
+              src: "screenshots/meeting-note.webp",
+              alt: "Meeting note with AI summary and speaker transcript (demo content)",
+              w: 1200,
+              h: 900,
+            },
+            {
+              src: "screenshots/openrouter-free.webp",
+              alt: "Settings showing OpenRouter Free mode for a language-model feature",
+              w: 1200,
+              h: 900,
+            },
+            {
+              src: "screenshots/local-models.webp",
+              alt: "Speech-to-text settings with local models available to download",
+              w: 1200,
+              h: 900,
+            },
+            {
+              src: "screenshots/dictation-pill.webp",
+              alt: "Idle floating dictation control on a calm tide backdrop",
+              w: 900,
+              h: 360,
+            },
+          ].map((shot) => (
+            <img
+              src={`${base}${shot.src}`}
+              alt={shot.alt}
+              width={shot.w}
+              height={shot.h}
+              class="w-full rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-card)] object-cover shadow-[var(--shadow-float)]"
+              loading="lazy"
+            />
+          ))
+        }
       </div>
     </div>
   </section>
@@ -144,13 +176,14 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
   <section class="relative overflow-hidden border-t border-[var(--color-border-subtle)]">
     <SammaWave class="absolute inset-x-0 top-0 h-24 opacity-40" variant="ribbon" speed={32} />
     <div class="relative mx-auto max-w-6xl px-4 py-16 sm:px-6">
-      <p class="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-accent)]">Coming to the app</p>
+      <p class="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-accent)]">In Settings</p>
       <h2 class="mt-2 text-2xl font-semibold tracking-[-0.03em]">OpenRouter Free mode</h2>
       <p class="mt-3 max-w-2xl text-pretty leading-relaxed text-[var(--color-muted-foreground)]">
-        A per-feature switch that runs AI cleanup, notes, chat, and the assistant on whichever models
-        are free on OpenRouter at the moment, with automatic fallback when one stops answering.
-        A free OpenRouter key is enough (OpenRouter allows 50 free requests a day, or 1,000 once the
-        account has bought 10 credits). Paired with local transcription, the whole app can run without a paid AI plan.
+        Flip a per-feature switch under Language Model to run cleanup, notes, chat, or the assistant
+        on ranked free OpenRouter models, with automatic failover when one stops answering.
+        Transcription stays on whatever speech model you chose — pair Free mode with local STT to keep
+        dictation on-device. A free OpenRouter key is enough (OpenRouter allows 50 free requests a day,
+        or 1,000 once the account has bought 10 credits).
       </p>
       <a
         href={`${base}docs/features/openrouter-free`}
@@ -166,7 +199,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
       <div>
         <h2 class="text-2xl font-semibold tracking-[-0.03em]">Get Sammā</h2>
         <p class="mt-2 max-w-xl text-[var(--color-muted-foreground)]">
-          macOS first. Download a release when one ships, or build from source today.
+          macOS first. Install by building from the public repo — there is no notarized release yet.
         </p>
       </div>
       <a

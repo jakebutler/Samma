@@ -5,13 +5,15 @@ import DownloadPanel from "../components/DownloadPanel.astro";
 
 <BaseLayout
   title="Download"
-  description="Download Sammā for macOS when a release ships, or build from source today."
+  description="Install Sammā by building from the public repository on macOS."
 >
   <div class="mx-auto max-w-3xl px-4 py-14 sm:px-6">
     <h1 class="text-3xl font-semibold tracking-[-0.03em]">Download Sammā</h1>
     <p class="mt-3 text-[var(--color-muted-foreground)]">
-      Packaged installers appear here only when a GitHub release includes a real app asset
-      (<code>.dmg</code>, <code>.exe</code>, or <code>.AppImage</code>). Helper-binary releases are ignored.
+      The supported path is <strong>build it yourself</strong> from
+      <a class="text-[var(--color-link)]" href="https://github.com/jakebutler/Samma">github.com/jakebutler/Samma</a>.
+      If a future GitHub release ever includes a real app asset (<code>.dmg</code>, <code>.exe</code>, or <code>.AppImage</code>),
+      download buttons appear below automatically. Helper-binary-only releases are ignored.
     </p>
     <div class="mt-8">
       <DownloadPanel />

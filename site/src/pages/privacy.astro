@@ -1,34 +1,29 @@
 ---
-/**
- * DRAFT FOR OWNER REVIEW
- * Blanks to fill before treating this as final legal text:
- * - [LEGAL_NAME] — legal name of the person or entity publishing Sammā
- * - [CONTACT_EMAIL] — privacy contact address (until then: GitHub Issues only)
- * - [JURISDICTION] — governing law / venue
- * Confirm model-download hosts, update channel, and any analytics before publish.
- * Do not put a personal email on the public page until the owner supplies one.
- */
 import BaseLayout from "../layouts/BaseLayout.astro";
-import { GITHUB_ISSUES, OWNER_BLANKS } from "../site.config";
+import { GITHUB_ISSUES, PUBLISHER } from "../site.config";
 ---
 
 <BaseLayout title="Privacy Policy" description="How Sammā handles audio, notes, and network requests.">
   <article class="prose mx-auto max-w-3xl px-4 py-14 sm:px-6">
     <h1>Privacy Policy</h1>
-    <p><em>Last updated: 10 December 2026. Draft pending owner review.</em></p>
+    <p><em>Last updated: 10 December 2026.</em></p>
 
     <p>
       This policy describes the Sammā desktop application published at
       <a href="https://github.com/jakebutler/Samma">github.com/jakebutler/Samma</a>
-      and this website. Publisher: {OWNER_BLANKS.legalName}.
+      and this website. Publisher: {PUBLISHER.legalName} (contact: {PUBLISHER.contactPerson}).
     </p>
 
     <h2>Summary</h2>
     <ul>
       <li>Local speech-to-text keeps audio on your device.</li>
       <li>Optional cloud speech and AI use API keys <strong>you</strong> provide; those providers receive the content you send them.</li>
-      <li>This open-source product does not operate a Sammā Cloud account service. Do not treat leftover sign-in UI as a Sammā-hosted account.</li>
-      <li>Contact for privacy questions: <a href={GITHUB_ISSUES}>GitHub Issues</a>{OWNER_BLANKS.contactEmail !== "[CONTACT_EMAIL]" ? ` or ${OWNER_BLANKS.contactEmail}` : ""}.</li>
+      <li>Sammā offers no accounts and operates no product servers. Onboarding is guest-only. Leftover sign-in UI from the upstream fork is not a Sammā service.</li>
+      <li>
+        Contact:
+        <a href={`mailto:${PUBLISHER.contactEmail}`}>{PUBLISHER.contactEmail}</a>
+        or <a href={GITHUB_ISSUES}>GitHub Issues</a>.
+      </li>
     </ul>
 
     <h2>Data stored on your device</h2>
@@ -45,6 +40,7 @@ import { GITHUB_ISSUES, OWNER_BLANKS } from "../site.config";
       <li><strong>Calendar connections</strong> — OAuth tokens and calendar reads for Google, Microsoft, or Apple integrations you enable.</li>
       <li><strong>URL audio import</strong> — fetching a media URL you paste.</li>
       <li><strong>Connectors</strong> — actions you approve (email, Slack, Linear, GitHub, Salesforce, and others) send only what that action requires after you confirm.</li>
+      <li><strong>OpenRouter Free mode</strong> — when enabled for a language-model feature, prompts for that feature go to OpenRouter’s free models (see the Free mode docs).</li>
     </ul>
     <h3>Background / maintenance traffic</h3>
     <ul>
@@ -64,15 +60,16 @@ import { GITHUB_ISSUES, OWNER_BLANKS } from "../site.config";
     </p>
 
     <h2>Children</h2>
-    <p>Sammā is not directed at children under 13 (or the equivalent age in {OWNER_BLANKS.jurisdiction}).</p>
+    <p>Sammā is not directed at children under 13 (or the equivalent age in {PUBLISHER.jurisdiction}).</p>
 
     <h2>Changes</h2>
     <p>We may update this policy; the “Last updated” date will change when we do.</p>
 
     <h2>Contact</h2>
     <p>
-      Prefer <a href={GITHUB_ISSUES}>GitHub Issues</a> until a dedicated address is published.
-      Legal entity: {OWNER_BLANKS.legalName}. Governing region: {OWNER_BLANKS.jurisdiction}.
+      <a href={`mailto:${PUBLISHER.contactEmail}`}>{PUBLISHER.contactEmail}</a>
+      · <a href={GITHUB_ISSUES}>GitHub Issues</a>.
+      Legal entity: {PUBLISHER.legalName}. Governing region: {PUBLISHER.jurisdiction}.
     </p>
   </article>
 </BaseLayout>

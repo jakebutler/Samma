@@ -65,8 +65,11 @@ const checked = new Set();
 for (const file of htmlFiles) {
   const pageUrl = fileToUrlPath(file);
   const html = await readFile(file, "utf8");
-  const hrefs = [...html.matchAll(/\b(?:href|src)="([^"]+)"/g)].map((m) => m[1]);
+  // Ignore client script bodies — minified templates like href="${c}" are not real links.
+  const markup = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+  const hrefs = [...markup.matchAll(/\b(?:href|src)="([^"]+)"/g)].map((m) => m[1]);
   for (const href of hrefs) {
+    if (href.includes("${")) continue;
     const resolved = resolveHref(pageUrl, href);
     if (!resolved) continue;
     const key = `${pageUrl}::${resolved}`;

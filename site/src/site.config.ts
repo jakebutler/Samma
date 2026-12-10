@@ -15,12 +15,19 @@ export const GITHUB_SECURITY = `${GITHUB_REPO}/security/advisories/new`;
 export const OPENWHISPR_REPO = "https://github.com/OpenWhispr/openwhispr";
 export const PRONUNCIATION = "SAH-muh";
 
-/** Owner blanks — fill before publishing legal pages as final. */
-export const OWNER_BLANKS = {
-  legalName: "[LEGAL_NAME]",
-  contactEmail: "[CONTACT_EMAIL]",
-  jurisdiction: "[JURISDICTION]",
-  communityUrl: null as string | null,
+/**
+ * App branch to check out for the features this site describes (rebrand, Free mode,
+ * Cohere Nano, Deepgram batch). Flip to `"main"` once that work merges; leave the
+ * Download page note as the only other copy change.
+ */
+export const APP_BRANCH = "feat/nano-local-deepgram-byok";
+
+/** Publisher details for legal pages and support. */
+export const PUBLISHER = {
+  legalName: "Corvo Labs",
+  contactPerson: "Jake Butler",
+  contactEmail: "info@corvolabs.com",
+  jurisdiction: "State of California, USA",
 } as const;
 
 export const NAV = [
