@@ -837,3 +837,63 @@ test("installPersonalFindIdentityFallback is idempotent", async () => {
   assert.equal(second, first);
   assert.equal(macCodeSign.findIdentity, first);
 });
+
+test("removeFailedPersonalArtifacts deletes installers but keeps the .app", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "samma-personal-artifacts-"));
+  try {
+    fs.mkdirSync(path.join(tmp, "mac-arm64", "Samma.app"), { recursive: true });
+    fs.writeFileSync(path.join(tmp, "Samma-1.0.0-arm64-PERSONAL-UNNOTARIZED.dmg"), "dmg");
+    fs.writeFileSync(path.join(tmp, "Samma-1.0.0-arm64-PERSONAL-UNNOTARIZED.zip"), "zip");
+    fs.writeFileSync(path.join(tmp, "Samma-1.0.0-arm64-PERSONAL-UNNOTARIZED.dmg.blockmap"), "bm");
+    fs.writeFileSync(path.join(tmp, "personal-unnotarized-arm64-mac.yml"), "yml");
+    fs.writeFileSync(path.join(tmp, "PERSONAL-UNNOTARIZED.txt"), "txt");
+    fs.writeFileSync(path.join(tmp, "keep-notes.txt"), "notes");
+    const removed = policy.removeFailedPersonalArtifacts(tmp);
+    assert.deepEqual(removed.sort(), [
+      "PERSONAL-UNNOTARIZED.txt",
+      "Samma-1.0.0-arm64-PERSONAL-UNNOTARIZED.dmg",
+      "Samma-1.0.0-arm64-PERSONAL-UNNOTARIZED.dmg.blockmap",
+      "Samma-1.0.0-arm64-PERSONAL-UNNOTARIZED.zip",
+      "personal-unnotarized-arm64-mac.yml",
+    ]);
+    assert.equal(fs.existsSync(path.join(tmp, "mac-arm64", "Samma.app")), true);
+    assert.equal(fs.existsSync(path.join(tmp, "keep-notes.txt")), true);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("executePersonalPackaging removes unpackaged artifacts when the signature check fails", () => {
+  const removedCalls = [];
+  const stderr = [];
+  const deps = {
+    writeStdout() {},
+    writeStderr(text) {
+      stderr.push(text);
+    },
+    writeLeaf() {},
+    build() {
+      return { status: 0 };
+    },
+    locateApp() {
+      return "/tmp/Samma.app";
+    },
+    inspectApp() {
+      return signatureFixture({ deepVerifyOk: false });
+    },
+    readOutput() {
+      throw new Error("should not read output after a failed signature");
+    },
+    applyPlan() {
+      throw new Error("should not apply a plan after a failed signature");
+    },
+    removeFailedArtifacts(dir) {
+      removedCalls.push(dir);
+      return ["Samma-1.0.0-arm64-PERSONAL-UNNOTARIZED.dmg", "personal-unnotarized-arm64-mac.yml"];
+    },
+  };
+  assert.equal(policy.executePersonalPackaging(identity({ confirmLeaf: true }), deps), 1);
+  assert.deepEqual(removedCalls, [policy.PERSONAL_OUTPUT_DIR]);
+  assert.match(stderr.join(""), /Removed unpackaged artifacts/);
+  assert.match(stderr.join(""), /Kept the \.app/);
+});

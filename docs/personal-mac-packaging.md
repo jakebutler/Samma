@@ -113,8 +113,12 @@ Output goes to `dist/personal-unnotarized/`:
 - `personal-unnotarized-<arch>-mac.yml`
 - `PERSONAL-UNNOTARIZED.txt`
 
-The feed file is labeled PERSONAL / UNNOTARIZED and names the leaf. Check a
-bundle again without rebuilding:
+The feed file is labeled PERSONAL / UNNOTARIZED and names the leaf. If the
+final signature check fails after packaging, the packager deletes the DMG,
+zip, blockmaps, and feed files so they cannot be mistaken for a good install,
+and keeps the `.app` for inspection.
+
+Check a bundle again without rebuilding:
 
 ```bash
 npm run package:personal-mac -- --verify /absolute/path/to/Samma.app

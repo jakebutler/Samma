@@ -773,6 +773,44 @@ function successMessage(decision, plan) {
   ].join("\n");
 }
 
+/** Packaged installers that look installable even when the .app failed its signature check. */
+function isRemovablePersonalArtifact(name) {
+  return (
+    /\.dmg$/i.test(name) ||
+    /\.zip$/i.test(name) ||
+    /\.blockmap$/i.test(name) ||
+    /PERSONAL-UNNOTARIZED\.txt$/i.test(name) ||
+    /^personal-unnotarized-.*-mac\.yml$/i.test(name) ||
+    /^latest-.*-mac\.yml$/i.test(name)
+  );
+}
+
+/**
+ * Delete DMG/zip/blockmap/feed artifacts after a failed signature check.
+ * Keeps .app directories for inspection.
+ */
+function removeFailedPersonalArtifacts(outputDir, deps = {}) {
+  const list = deps.readdirSync || ((dir) => fs.readdirSync(dir));
+  const stat = deps.statSync || ((target) => fs.statSync(target));
+  const remove = deps.rmSync || ((target) => fs.rmSync(target, { force: true }));
+  const removed = [];
+  if (!outputDir || !fs.existsSync(outputDir)) return removed;
+  for (const name of list(outputDir)) {
+    const full = path.join(outputDir, name);
+    let info;
+    try {
+      info = stat(full);
+    } catch {
+      continue;
+    }
+    if (info.isDirectory()) continue;
+    if (!isRemovablePersonalArtifact(name)) continue;
+    remove(full);
+    removed.push(name);
+  }
+  return removed;
+}
+
 function executePersonalPackaging(input, deps) {
   const decision = decidePersonalPackaging(input);
   if (decision.action === "stop") {
@@ -807,7 +845,15 @@ function executePersonalPackaging(input, deps) {
     ...deps.inspectApp(appPath),
   });
   if (!assessment.ok) {
+    const removed = (deps.removeFailedArtifacts || removeFailedPersonalArtifacts)(
+      decision.outputDir,
+    );
     deps.writeStderr(assessment.message);
+    if (removed.length) {
+      deps.writeStderr(
+        `Removed unpackaged artifacts that would look installable (${removed.join(", ")}). Kept the .app for inspection.\n`,
+      );
+    }
     return 1;
   }
   const output = deps.readOutput(decision.outputDir, decision.arch);
@@ -859,6 +905,8 @@ module.exports = {
   personalBuilderInvocation,
   personalElectronBuilderConfig,
   installPersonalFindIdentityFallback,
+  isRemovablePersonalArtifact,
+  removeFailedPersonalArtifacts,
   personalLeafPath,
   personalReleaseBanner,
   planPersonalMacRelease,
