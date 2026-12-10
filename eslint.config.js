@@ -12,6 +12,7 @@ module.exports = [
       "samma-mobile/**", // mobile has its own ESLint configuration
       "src/**", // src has its own config
       "model-registry/compat/**", // frozen copies of released catalog readers
+      "eval/**", // gitignored / local bench artifacts; eslint . still walks them
     ],
   },
   // Main process files (CommonJS)
