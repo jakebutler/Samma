@@ -7,7 +7,9 @@ import type { ApiAccessRestriction } from "../../stores/policyRules";
 import { ApiAccessNotice } from "./ApiAccessNotice";
 import { IntegrationsPane } from "./IntegrationsPane";
 
-const CLI_DOCS_URL = "https://docs.openwhispr.com/cli/install";
+import { DOCS_ORIGIN } from "../../config/siteOrigin";
+
+const CLI_DOCS_URL = `${DOCS_ORIGIN}/cli/install`;
 const INSTALL_CMD = "npm install -g @samma/cli";
 const LOCAL_EXAMPLE = "samma --local notes list";
 const CLOUD_LOGIN_CMD = "samma auth login";

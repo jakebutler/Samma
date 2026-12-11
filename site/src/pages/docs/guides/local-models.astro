@@ -1,0 +1,42 @@
+---
+import DocsLayout from "../../../layouts/DocsLayout.astro";
+---
+
+<DocsLayout title="Local models" description="Configure on-device speech-to-text and language models in Sammā.">
+  <h1>Local models</h1>
+  <p>
+    Speech-to-text turns audio into words. Language models handle cleanup, Voice Assistant, and Chat answers.
+    Local selections keep that work on your machine.
+  </p>
+
+  <h2>Offline dictation</h2>
+  <ol>
+    <li>Open <strong>Settings → AI Models → Speech to Text → Dictation → Local</strong>.</li>
+    <li>Choose and download a local speech model (whisper.cpp, Parakeet, or Cohere Transcribe, depending on what the catalog offers).</li>
+  </ol>
+
+  <h2>Local Chat</h2>
+  <ol>
+    <li>Separately choose and download a supported local language model under <strong>Settings → AI Models → Language Model → Chat → Local</strong>.</li>
+    <li>Before going offline, use the in-app catalog and download the models you need.</li>
+  </ol>
+
+  <h2>Keep in mind</h2>
+  <ul>
+    <li>
+      <strong>Separate selections:</strong> Dictation, Note Recording, and Audio Upload each have their own speech-to-text choice. Cleanup and Voice Assistant have independent language-model selections too.
+    </li>
+    <li>
+      <strong>Privacy:</strong> A local speech model alone does not make Chat local. Hold is an activation mode, not a processing or privacy control. Connected tools are separate network features; these selections do not guarantee the whole app is offline.
+    </li>
+  </ul>
+
+  <h2>whisper.cpp tips</h2>
+  <p>
+    For model sizes, GPU acceleration, and running from a git checkout, see
+    <a href="https://github.com/jakebutler/Samma/blob/main/LOCAL_WHISPER_SETUP.md" rel="noopener noreferrer"
+      >LOCAL_WHISPER_SETUP.md</a
+    >
+    in the repository.
+  </p>
+</DocsLayout>

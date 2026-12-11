@@ -544,7 +544,7 @@
       "systemAudioDescription": "Lets the meeting recorder hear the other side of your calls — meetings, lectures, podcasts. You can turn this on later in Settings.",
       "optional": "Optional",
       "recommended": "Recommended",
-      "accessibilityTroubleshooting": "In System Settings → Accessibility, switch Sammā's toggle off and back on. If Sammā isn't in the list at all, click + and add it from your Applications folder. Still stuck? Email support@openwhispr.com."
+      "accessibilityTroubleshooting": "In System Settings → Accessibility, switch Sammā's toggle off and back on. If Sammā isn't in the list at all, click + and add it from your Applications folder. Still stuck? Email info@corvolabs.com."
     },
     "transcription": {
       "title": "Transcription Setup",
@@ -666,7 +666,7 @@
       "cloudUnreachable": {
         "title": "Can't reach Sammā Cloud",
         "generic": "Network request failed. Check your connection.",
-        "dnsBlocked": "DNS isn't resolving openwhispr.com — an ad blocker or filter may be blocking it.",
+        "dnsBlocked": "DNS isn't resolving the server's address — an ad blocker or filter may be blocking it.",
         "refused": "Connection was refused — likely a firewall or VPN.",
         "timeout": "Network timed out — VPN, captive portal, or unstable connection.",
         "tls": "TLS handshake failed — check your system clock or for a corporate proxy.",
@@ -836,6 +836,16 @@
       "noSearchResults": "No models match \"{{query}}\"",
       "selectModelHint": "No model selected yet — choose one from the list below.",
       "keyRequiredHint": "An API key is required for inference — add one to use this provider."
+    },
+    "openrouter": {
+      "listScope": "Which OpenRouter models to list",
+      "tested": "Tested",
+      "all": "All models",
+      "testedHint": "Models we've tested with this feature. Switch to All models for the rest of OpenRouter's catalog, including free models.",
+      "allHint": "Everything OpenRouter lists. These are untested here, so results can vary. Search \":free\" to see free models.",
+      "allHintTools": "Everything OpenRouter lists that supports tool calls, which this feature needs. These are untested here, so results can vary. Search \":free\" to see free models.",
+      "freeModeLabel": "Free mode (automatic)",
+      "freeModeDescription": "The app's ranked list of free models, with fallbacks when one stops answering."
     },
     "effort": {
       "title": "Reasoning effort",
@@ -3106,6 +3116,86 @@
         "dictationTranslation": "Translation"
       }
     },
+    "freeMode": {
+      "title": "OpenRouter Free mode",
+      "description": "Run {{feature}} on the models that are free on OpenRouter right now. When one stops answering, the next takes over.",
+      "toggleLabel": "Use OpenRouter Free mode for {{feature}}",
+      "policyBlocked": "Your organization doesn't allow OpenRouter, so Free mode is off.",
+      "alsoOn": "Also on for {{features}}.",
+      "shared": "This list and the settings below apply to every feature on Free mode.",
+      "keyMissing": "Add an OpenRouter API key to use Free mode. A free account is enough.",
+      "keyLabel": "OpenRouter API key",
+      "usage": {
+        "title": "Free requests today",
+        "count": "{{used}} of {{limit}} used",
+        "raise": "OpenRouter allows 50 free requests a day, and 1,000 once the account has bought 10 credits ($10). Each cleanup, translation, note or chat step uses one, across every feature on Free mode.",
+        "raised": "Your account has OpenRouter's higher daily limit. Each cleanup, translation, note or chat step uses one request."
+      },
+      "limit": {
+        "day": "Today's free requests are used up. They reset at {{time}}.",
+        "minute": "OpenRouter is holding back free requests for a minute."
+      },
+      "chains": {
+        "label": "Which requests to show the model order for",
+        "text": "Text",
+        "tools": "Tools",
+        "vision": "Screenshots",
+        "textHint": "Cleanup, translation and note summaries. Models are tried from the top; one that fails is skipped for a while.",
+        "toolsHint": "Chat and the assistant, which call tools. Models are tried from the top; one that fails is skipped for a while.",
+        "visionHint": "Assistant requests that carry a screenshot. Models are tried from the top; one that fails is skipped for a while."
+      },
+      "role": {
+        "primary": "Primary",
+        "fallback": "Fallback {{n}}",
+        "standby": "Standby",
+        "excluded": "Not used"
+      },
+      "capability": {
+        "tools": "Calls tools",
+        "image": "Reads images"
+      },
+      "uptime": "{{percent}}% uptime",
+      "cooling": {
+        "until": "{{reason}}. Tried again {{when}}.",
+        "PROVIDER_RATE_LIMITED": "Rate limited",
+        "PROVIDER_UNAVAILABLE": "Not answering",
+        "PROVIDER_TIMEOUT": "Too slow to answer",
+        "PROVIDER_MODEL_NOT_FOUND": "No longer offered",
+        "PROVIDER_ACCESS_DENIED": "Ruled out by your OpenRouter privacy settings",
+        "other": "Paused"
+      },
+      "actions": {
+        "pin": "Try {{model}} first",
+        "unpin": "Stop trying {{model}} first",
+        "exclude": "Don't use {{model}}",
+        "include": "Use {{model}} again"
+      },
+      "empty": "No free model fits these requests right now, so OpenRouter picks one itself.",
+      "noRoster": "The list of free models hasn't loaded yet. Until it does, OpenRouter picks a free model itself.",
+      "refreshing": "Updating…",
+      "refreshFailed": "Couldn't update the list. The last one is still in use.",
+      "updated": "List updated {{when}}.",
+      "lastAnswer": "Last answered by {{model}}, {{when}}.",
+      "lastAnswerInstead": "Last answered by {{model}}, {{when}}, in place of {{primary}}.",
+      "denyCollection": {
+        "label": "Only providers that don't keep prompts",
+        "description": "Fewer free models qualify, and at times none do."
+      },
+      "transcription": {
+        "local": "Transcription runs on this computer, so dictation costs nothing.",
+        "cloud": "Transcription still uses a cloud service. Pick a local model to keep everything free.",
+        "open": "Open Speech-to-Text"
+      },
+      "privacy": {
+        "body": "Free models may keep your prompts or train on them, depending on the provider, and a feature on Free mode sends them what it works on: your dictations, notes or chats. OpenRouter routes to free models only when your account's privacy settings allow it.",
+        "link": "OpenRouter privacy settings"
+      },
+      "confirm": {
+        "title": "Turn on Free mode for {{feature}}?",
+        "restore": "Its current model comes back when you turn Free mode off.",
+        "confirm": "Turn on"
+      }
+    },
     "noteFormatting": {
       "autoGenerateTitle": "Auto-generate note titles",
       "autoGenerateTitleDescription": "Use AI to generate a short title for notes after transcription or enhancement"
@@ -3601,7 +3691,8 @@
     "legacyHint": "No longer offered. Once you switch to another model, it won't be listed again.",
     "descriptions": {
       "cohere": {
-        "cohere_transcribe_03_2026": "Most accurate local ASR (5.42% avg WER, 14 languages). No auto language detection"
+        "cohere_transcribe_03_2026": "Most accurate local ASR (5.42% avg WER, 14 languages). No auto language detection",
+        "cohere_transcribe_2_nano": "Small, fast Cohere model for Apple Silicon Macs (14 languages). Runs on CrispASR"
       },
       "parakeet": {
         "parakeet_tdt_0_6b_v3": "Fast multilingual ASR with auto language detection (25 languages)",
@@ -5072,7 +5163,8 @@
         "outputSpentThinkingDisabled": "The AI model spent its whole output limit thinking and wrote no notes, even with \"Disable thinking output\" on, so the note was left as it was. Choose another model in Settings → Language Model → Note Formatting.",
         "outputSpentThinkingOtherModel": "The AI model spent its whole output limit thinking and wrote no notes, so the note was left as it was. Choose a model that thinks less in Settings → Language Model → Note Formatting.",
         "nothingToSummarize": "There's nothing to summarize in this note yet, so the AI summary was left as it was.",
-        "saveFailed": "Couldn't save. Check that nothing is too long and try again."
+        "saveFailed": "Couldn't save. Check that nothing is too long and try again.",
+        "couldNotStart": "The AI summary couldn't start. Try again, and if it keeps happening, check the model in Settings → Language Model → Note Formatting."
       },
       "tab": "Actions",
       "output": {
@@ -5557,15 +5649,15 @@
       "sendAnother": "Send another",
       "errors": {
         "failed": "We couldn't send that. Check your connection and try again.",
-        "rateLimited": "You've sent a lot of feedback today. Try again later, or email support@openwhispr.com.",
+        "rateLimited": "You've sent a lot of feedback today. Try again later, or email info@corvolabs.com.",
         "screenshotUnreadable": "That image couldn't be read. Try a PNG or JPEG.",
         "screenshotTooLarge": "That screenshot is too large to send. Try a smaller one."
       },
       "email": {
         "title": "Email us your feedback",
-        "description": "Sign in to send it from here, or write to support@openwhispr.com. Your app version and OS go into the draft for you.",
-        "localOnlyDescription": "Write to support@openwhispr.com. Your app version and OS go into the draft for you.",
-        "unverifiedDescription": "Verify your email address to send it from here, or write to support@openwhispr.com. Your app version and OS go into the draft for you.",
+        "description": "Sign in to send it from here, or write to info@corvolabs.com. Your app version and OS go into the draft for you.",
+        "localOnlyDescription": "Write to info@corvolabs.com. Your app version and OS go into the draft for you.",
+        "unverifiedDescription": "Verify your email address to send it from here, or write to info@corvolabs.com. Your app version and OS go into the draft for you.",
         "send": "Email support",
         "signIn": "Sign in"
       }
@@ -5578,9 +5670,9 @@
         "action": "New issue"
       },
       "discord": {
-        "title": "Discord community",
-        "description": "Ask questions and see how other people use Sammā.",
-        "action": "Join Discord"
+        "title": "Ask on GitHub Issues",
+        "description": "Questions and discussion happen on the public issue tracker — no Discord server.",
+        "action": "Open Issues"
       }
     }
   },
@@ -7178,6 +7270,9 @@
     "unreachable": "Couldn't reach {{provider}}. Check your connection.",
     "noResponse": "Couldn't get a response from {{provider}}. Check your API key and connection.",
     "unknown": "{{provider}} returned an unexpected error.",
+    "freeDailyLimit": "You've used today's free {{provider}} requests. They reset at midnight UTC.",
+    "freeMinuteLimit": "{{provider}} allows free models a set number of requests a minute. Wait a moment and try again.",
+    "dataPolicy": "Your {{provider}} privacy settings don't allow this model's providers.",
     "keyMissing": "No API key is set for {{provider}}. Add it in Settings → Language Model.",
     "credentialChanged": "Your {{provider}} API key changed before transcription finished. Try again to use the new key.",
     "settingsChanged": "Your transcription settings changed before transcription finished. Try again.",

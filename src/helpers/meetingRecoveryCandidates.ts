@@ -1,4 +1,5 @@
 import { getRunnableSpeechModel } from "../models/registryData";
+import { localProviderForModelType } from "../models/appLocalSpeechModels.js";
 import { resolveMeetingLocalModel } from "./meetingTranscriptionRouting";
 import { resolveSherpaModelLanguage } from "./sherpaModelLanguage.js";
 import { getManagedTranscriptionResolution } from "../services/managedTranscription";
@@ -72,11 +73,7 @@ function describeCandidate(
     })
   )
     return null;
-  const provider = sherpa
-    ? sherpa.modelType === "cohere-transcribe"
-      ? "cohere"
-      : "nvidia"
-    : "whisper";
+  const provider = sherpa ? localProviderForModelType(sherpa.modelType) : "whisper";
   return {
     modelId,
     provider,

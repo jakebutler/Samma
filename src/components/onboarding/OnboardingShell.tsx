@@ -2,16 +2,14 @@ import type { CSSProperties, ReactNode } from "react";
 import type { OnboardingProgressState } from "./flow";
 import { ArrowLeft, Copy, Minus, Square, X } from "../icons";
 import { Button } from "../ui/button";
-import { BRAND_GLASS_SURFACE } from "../ui/gradientCircle";
-import { cn } from "../lib/utils";
 import { useTranslation } from "react-i18next";
 import { getPlatform } from "../../utils/platform";
 import { useWindowControls } from "../../hooks/useWindowControls";
-import { DitheredHero } from "./DitheredHero";
+import { SammaMark, SammaTile } from "../brand/SammaMark";
+import { SammaWave } from "../brand/SammaWave";
+import { PRIVACY_URL, TERMS_URL } from "../../config/siteOrigin";
 // Imported (not referenced by path) so Vite fingerprints it and it resolves
 // under the packaged app's file:// origin. See .onboarding-canvas.
-import onboardingBackgroundLight from "@/assets/onboarding-bg-light.svg";
-import onboardingBackgroundDark from "@/assets/onboarding-bg-dark.svg";
 
 interface OnboardingShellProps {
   compact?: boolean;
@@ -208,12 +206,6 @@ export default function OnboardingShell({
   return (
     <main
       className={`onboarding-canvas relative flex h-screen flex-col overflow-hidden ${compact ? "compact" : ""}`}
-      style={
-        {
-          "--onboarding-background-light": `url(${onboardingBackgroundLight})`,
-          "--onboarding-background-dark": `url(${onboardingBackgroundDark})`,
-        } as CSSProperties
-      }
     >
       {/* This is the frameless window's only title bar, so it has to be a
           target someone can actually grab. Interactive overlays in this band
@@ -358,17 +350,21 @@ export function CompactOnboardingFrame({
 
   return (
     <section className="relative flex h-full min-h-screen w-full flex-col overflow-hidden bg-[var(--onboarding-surface)] text-[var(--onboarding-text-primary)]">
-      <DitheredHero className="onboarding-compact-hero pointer-events-none absolute inset-x-0 top-0 h-33 w-full" />
+      {/* The icon's aurora over the page colour, with its wave drifting along the
+          band's lower edge. */}
+      <div className="onboarding-compact-hero pointer-events-none absolute inset-x-0 top-0 h-33 w-full">
+        <div className="samma-aurora absolute inset-0" />
+        <SammaWave
+          variant="ribbon"
+          speed={32}
+          className="absolute inset-x-0 bottom-3 h-12 opacity-80 [mask-image:linear-gradient(90deg,transparent,black_22%,black_78%,transparent)]"
+        />
+      </div>
       {showBrandMark && (
-        <div
-          className={cn(
-            "pointer-events-none absolute left-1/2 top-23 z-10 flex size-19 -translate-x-1/2 items-center justify-center rounded-[20px]",
-            BRAND_GLASS_SURFACE,
-            "shadow-(--shadow-brand-tile)"
-          )}
-        >
-          <BrandMark className="size-13" />
-        </div>
+        <SammaTile
+          animated
+          className="pointer-events-none absolute left-1/2 top-23 z-10 size-19 -translate-x-1/2 rounded-[20px] shadow-(--shadow-brand-tile)"
+        />
       )}
 
       {/* The compact BrowserWindow is the authored 480x624 surface. This layer
@@ -383,7 +379,7 @@ export function CompactOnboardingFrame({
         <p className="relative z-10 mx-auto mt-auto w-full max-w-sm shrink-0 px-2 pb-4 pt-5 text-center text-xs leading-[18px] text-[var(--onboarding-text-secondary)]">
           {t("auth.legal.prefix")}{" "}
           <a
-            href="https://openwhispr.com/terms"
+            href={TERMS_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="text-[var(--onboarding-link)] transition-colors hover:opacity-80"
@@ -392,7 +388,7 @@ export function CompactOnboardingFrame({
           </a>{" "}
           {t("auth.legal.and")}{" "}
           <a
-            href="https://openwhispr.com/privacy"
+            href={PRIVACY_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="text-[var(--onboarding-link)] transition-colors hover:opacity-80"
@@ -407,18 +403,6 @@ export function CompactOnboardingFrame({
 }
 
 export function BrandMark({ className = "" }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 1024 1024"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-    >
-      <circle cx="512" cy="512" r="314" stroke="currentColor" strokeWidth="74" />
-      <path d="M512 383V641" stroke="currentColor" strokeWidth="74" strokeLinecap="round" />
-      <path d="M627 457V568" stroke="currentColor" strokeWidth="74" strokeLinecap="round" />
-      <path d="M397 457V568" stroke="currentColor" strokeWidth="74" strokeLinecap="round" />
-    </svg>
-  );
+  // Sized by `className`; the width and height attributes only reserve a box.
+  return <SammaMark className={className} />;
 }

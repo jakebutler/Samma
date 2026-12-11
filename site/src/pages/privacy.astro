@@ -1,0 +1,75 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { GITHUB_ISSUES, PUBLISHER } from "../site.config";
+---
+
+<BaseLayout title="Privacy Policy" description="How Sammā handles audio, notes, and network requests.">
+  <article class="prose mx-auto max-w-3xl px-4 py-14 sm:px-6">
+    <h1>Privacy Policy</h1>
+    <p><em>Last updated: 10 December 2026.</em></p>
+
+    <p>
+      This policy describes the Sammā desktop application published at
+      <a href="https://github.com/jakebutler/Samma">github.com/jakebutler/Samma</a>
+      and this website. Publisher: {PUBLISHER.legalName} (contact: {PUBLISHER.contactPerson}).
+    </p>
+
+    <h2>Summary</h2>
+    <ul>
+      <li>Local speech-to-text keeps audio on your device.</li>
+      <li>Optional cloud speech and AI use API keys <strong>you</strong> provide; those providers receive the content you send them.</li>
+      <li>Sammā offers no accounts and operates no product servers. Onboarding is guest-only. Leftover sign-in UI from the upstream fork is not a Sammā service.</li>
+      <li>
+        Contact:
+        <a href={`mailto:${PUBLISHER.contactEmail}`}>{PUBLISHER.contactEmail}</a>
+        or <a href={GITHUB_ISSUES}>GitHub Issues</a>.
+      </li>
+    </ul>
+
+    <h2>Data stored on your device</h2>
+    <p>
+      Notes, transcription history, settings, dictionary words, snippets, and local databases live under the app’s user-data directory on your computer.
+      API keys you enter are stored via Electron <code>safeStorage</code> (OS keychain where available).
+      Local model files you download are cached on disk (for example Whisper models under a cache directory such as <code>~/.cache/samma/</code>).
+    </p>
+
+    <h2>What leaves your device</h2>
+    <h3>Only when you opt in</h3>
+    <ul>
+      <li><strong>Bring-your-own-key providers</strong> — audio, transcripts, or prompts you send to OpenAI, Anthropic, AssemblyAI, ElevenLabs, OpenRouter, Deepgram, Sarvam, and similar hosts listed in the network allowlist.</li>
+      <li><strong>Calendar connections</strong> — OAuth tokens and calendar reads for Google, Microsoft, or Apple integrations you enable.</li>
+      <li><strong>URL audio import</strong> — fetching a media URL you paste.</li>
+      <li><strong>Connectors</strong> — actions you approve (email, Slack, Linear, GitHub, Salesforce, and others) send only what that action requires after you confirm.</li>
+      <li><strong>OpenRouter Free mode</strong> — when enabled for a language-model feature, prompts for that feature go to OpenRouter’s free models (see the Free mode docs).</li>
+    </ul>
+    <h3>Background / maintenance traffic</h3>
+    <ul>
+      <li><strong>App updates</strong> — GitHub release checks via electron-updater.</li>
+      <li><strong>Model catalog</strong> — signed model-list fetches from GitHub raw content unless disabled.</li>
+      <li><strong>Local model downloads</strong> — Hugging Face and GitHub asset hosts when you download a model.</li>
+    </ul>
+    <p>
+      A detailed host list ships in
+      <a href="https://github.com/jakebutler/Samma/blob/main/docs/network-allowlist.md">docs/network-allowlist.md</a>.
+      Some allowlist rows still name upstream OpenWhispr hosts for features this fork does not operate; those are not Sammā Cloud services.
+    </p>
+
+    <h2>This website</h2>
+    <p>
+      The static GitHub Pages site does not set analytics cookies. The Download page may call the public GitHub Releases API from your browser to list installers.
+    </p>
+
+    <h2>Children</h2>
+    <p>Sammā is not directed at children under 13 (or the equivalent age in {PUBLISHER.jurisdiction}).</p>
+
+    <h2>Changes</h2>
+    <p>We may update this policy; the “Last updated” date will change when we do.</p>
+
+    <h2>Contact</h2>
+    <p>
+      <a href={`mailto:${PUBLISHER.contactEmail}`}>{PUBLISHER.contactEmail}</a>
+      · <a href={GITHUB_ISSUES}>GitHub Issues</a>.
+      Legal entity: {PUBLISHER.legalName}. Governing region: {PUBLISHER.jurisdiction}.
+    </p>
+  </article>
+</BaseLayout>

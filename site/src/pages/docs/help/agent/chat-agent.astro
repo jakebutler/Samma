@@ -1,0 +1,24 @@
+---
+import DocsLayout from "../../../../layouts/DocsLayout.astro";
+---
+
+<DocsLayout title="Chat &amp; voice assistant" description="Configure Chat and the Voice Assistant models in Sammā.">
+  <h1>Chat &amp; voice assistant</h1>
+  <p>Chat has its own language-model selection.</p>
+  <ol>
+    <li>
+      <strong>Choose the Chat model.</strong> Open Settings → AI Models → Language Model → Chat. Speech-to-text, cleanup, and Voice Assistant use separate selections.
+    </li>
+    <li>
+      <strong>If a provider request fails.</strong> Retry or review the selected Chat provider and model. Prefer a local model or your own OpenRouter / provider key.
+    </li>
+  </ol>
+  <ul>
+    <li>
+      <strong>Tools:</strong> Availability depends on the model, connections, and any organization policy. Small or unrecognized local models may run without tools.
+    </li>
+    <li>
+      <strong>Product help:</strong> When the selected model supports tools, Chat can retrieve official documentation and read-only current settings to answer product questions. Help answers require a working model; open this documentation site if lookup is unavailable. Help cannot verify credentials or service availability from saved settings.
+    </li>
+  </ul>
+</DocsLayout>

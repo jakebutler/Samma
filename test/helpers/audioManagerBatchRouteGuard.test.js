@@ -57,7 +57,8 @@ test("batch dictation on a keyless realtime-only provider reports the missing ke
 test("batch dictation on a keyed realtime-only provider fails closed on the transport", async (t) => {
   const { createManager } = await loadManager(t);
   const manager = createManager();
-  setSettings({ deepgramApiKey: "dg-test" });
+  // Nova-3 batches through /listen when keyed; Flux stays streaming-only.
+  setSettings({ deepgramApiKey: "dg-test", cloudTranscriptionModel: "flux-general-en" });
   globalThis.window.electronAPI.getOpenAIKey = async () => {
     throw new Error("must not read the OpenAI key");
   };
@@ -67,6 +68,23 @@ test("batch dictation on a keyed realtime-only provider fails closed on the tran
     assert.equal(error.messageKey, "hooks.audioRecording.errorDescriptions.streamingOnlyProvider");
     return true;
   });
+});
+
+test("batch dictation on keyed Deepgram Nova proxies /listen instead of OpenAI", async (t) => {
+  const { createManager, window } = await loadManager(t);
+  setSettings({ deepgramApiKey: "dg-test", cloudTranscriptionModel: "nova-3" });
+  window.electronAPI.getOpenAIKey = async () => {
+    throw new Error("must not read the OpenAI key");
+  };
+  const proxy = t.mock.fn(async () => ({ text: "Nova batch." }));
+  window.electronAPI.proxyDeepgramTranscription = proxy;
+  const manager = createManager({
+    processTranscription: async (text) => text,
+    isReasoningAvailable: async () => false,
+  });
+
+  assert.equal((await manager.processWithOpenAIAPI(audioBlob())).text, "Nova batch.");
+  assert.equal(proxy.mock.callCount(), 1);
 });
 
 for (const savedKey of ["assemblyai-test", null]) {

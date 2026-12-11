@@ -29,7 +29,9 @@ import {
   type SectionMeta,
 } from "./integrations/integrationsSections";
 
-const API_DOCS_URL = "https://docs.openwhispr.com/api/overview";
+import { DOCS_ORIGIN } from "../config/siteOrigin";
+
+const API_DOCS_URL = `${DOCS_ORIGIN}/api/overview`;
 const { mcp: McpIcon, cli: CliIcon } = INTEGRATIONS_SECTION_ICONS;
 
 interface IntegrationsViewProps {

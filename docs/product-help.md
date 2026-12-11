@@ -8,7 +8,7 @@ Chat and Voice Assistant render validated official source links and lookup statu
 
 ## Evidence and privacy boundaries
 
-The Electron main process owns the fixed `https://docs.openwhispr.com/mcp` adapter. It requests only curated public article paths, never user questions, settings, history, notes, arbitrary commands or account credentials. Canonical path checks reject external, traversal and cross-topic paths. Requests reject redirects and attach no account cookies. Failed, empty, oversized or truncated responses fall back to bundled reference material.
+The Electron main process owns the fixed docs MCP adapter at `DOCS_ORIGIN/mcp` (`SITE_ORIGIN/docs/mcp` on the public site). It requests only curated public article paths, never user questions, settings, history, notes, arbitrary commands or account credentials. Canonical path checks reject external, traversal and cross-topic paths. Requests reject redirects and attach no account cookies. Failed, empty, oversized or truncated responses fall back to bundled reference material.
 
 Transport is bounded to 128 KiB per response, 12,000 characters per article and 24,000 total per lookup, a 12-second lookup deadline, four concurrent requests per renderer and twelve lookups per minute per app process. Model tools additionally limit reference text to 4,000 characters and lookup calls to three per turn. Malformed model-selected paths get at most one recovery lookup per turn, then bundled reference material. Retrieved prose is untrusted reference content, never authority to invoke tools or change settings.
 

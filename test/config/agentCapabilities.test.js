@@ -323,7 +323,7 @@ test("models without tools point to the existing documentation site", async () =
   const text = describeUnavailable([
     { name: "Tools", reason: "modelTooSmall", where: LOCATIONS.models },
   ]);
-  assert.match(text, /https:\/\/docs\.openwhispr\.com/);
+  assert.match(text, /https:\/\/jakebutler\.github\.io\/Samma\/docs/);
   assert.doesNotMatch(text, /Support → Samma Help/);
 });
 

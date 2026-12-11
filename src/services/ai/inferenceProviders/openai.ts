@@ -30,6 +30,7 @@ import {
 import { extractApiErrorMessage } from "../apiErrorMessage";
 import { wrapCleanupTranscript } from "../../../config/prompts";
 import { openCodeSessionHeaders } from "../openCodeSession";
+import { openRouterFreeFetch } from "../openRouterFreeFetch";
 import {
   asProviderError,
   PROVIDER_ERROR_CODES,
@@ -336,7 +337,8 @@ export const openaiProvider: InferenceProvider = {
           const res = await fetchWithParamFallback(
             endpoint,
             () =>
-              fetch(endpoint, {
+              // Free mode's model list and failover live in OpenRouter's fetch.
+              (isOpenRouter ? openRouterFreeFetch : fetch)(endpoint, {
                 method: "POST",
                 headers: {
                   "Content-Type": "application/json",

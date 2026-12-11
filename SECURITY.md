@@ -12,7 +12,7 @@
 **Please do not open public issues for security vulnerabilities.**
 
 Use [GitHub's private vulnerability reporting](https://github.com/jakebutler/Samma/security/advisories/new)
-to submit a report. You can also email security@openwhispr.com.
+to submit a report. You can also email info@corvolabs.com.
 
 We will acknowledge your report within **48 hours** and aim to release a fix
 within **7 days** for critical issues.
@@ -56,7 +56,7 @@ Out of scope:
 
 [`.oss-scanner/`](.oss-scanner/) holds the build image and threat model for Anthropic's
 [OSS Scanner](https://github.com/anthropics/oss-scanner), which sends its model-generated
-vulnerability reports for both the desktop and mobile apps to security@openwhispr.com.
+vulnerability reports for both the desktop and mobile apps to info@corvolabs.com.
 
 ## Disclosure Policy
 

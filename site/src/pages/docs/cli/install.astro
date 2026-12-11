@@ -1,0 +1,33 @@
+---
+import DocsLayout from "../../../layouts/DocsLayout.astro";
+---
+
+<DocsLayout title="CLI" description="Use Sammā’s local CLI bridge while the desktop app is running.">
+  <h1>CLI</h1>
+  <p>
+    While the desktop app is running, Sammā exposes a small loopback HTTP bridge on
+    <code>127.0.0.1</code> (ports <code>8200–8219</code>) with a bearer token stored at
+    <code>~/.samma/cli-bridge.json</code>. It never listens on the public network.
+  </p>
+  <h2>What it can do</h2>
+  <ul>
+    <li>
+      <code>POST /v1/transcribe</code> — pass a file <strong>path</strong> (not raw audio bytes). Transcription uses your downloaded local model, subject to workspace local-model policy.
+    </li>
+    <li>
+      <code>GET /v1/transcribe/models</code> — list local models with download state and the app default.
+    </li>
+    <li>
+      <code>PATCH /v1/notes/:id</code> — update note content fields and folder placement for a note the app already knows.
+    </li>
+  </ul>
+  <h2>Install / use</h2>
+  <ol>
+    <li>Build and run the desktop app (<a href="../../../download">Download</a> or <code>npm run dev</code>).</li>
+    <li>Confirm the bridge token file exists at <code>~/.samma/cli-bridge.json</code>.</li>
+    <li>Call the loopback API with the bearer token. Only <code>127.0.0.1</code> is accepted.</li>
+  </ol>
+  <p>
+    There is no separate global npm CLI package documented for this fork yet — the bridge is part of the running app.
+  </p>
+</DocsLayout>

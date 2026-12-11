@@ -11,6 +11,8 @@ import { pickDefaultModelId } from "./providerDefaultModel";
 import { filterMeetingStreamingProviders } from "../helpers/meetingTranscriptionRouting";
 import { STREAMING_ONLY_PROVIDERS } from "../helpers/transcriptionRoute";
 import type { InferenceMode } from "../types/electron";
+import { freeRosterSupportsVision, OPENROUTER_FREE_MODEL } from "../utils/openRouterFreeModels";
+import { readFreeModeSettings, readFreeRoster } from "../services/ai/openRouterFreeState";
 
 export interface ModelDefinition {
   id: string;
@@ -144,15 +146,16 @@ export interface ParakeetModelInfo {
   language: string;
   supportedLanguages: string[];
   runtime?: "offline" | "online";
-  modelType?: "transducer" | "cohere-transcribe" | "qwen3-asr";
+  modelType?: "transducer" | "cohere-transcribe" | "qwen3-asr" | "crispasr";
   /** Verified sherpa decoder type; skips redundant encoder loading during detection. */
   sherpaModelType?: "nemo_transducer";
   organization?: { id: string; name: string };
   license?: string;
   modelCardUrl?: string;
   recommended?: boolean;
-  downloadUrl: string;
-  extractDir: string;
+  /** Absent for app-owned models (appLocalSpeechModels.js), whose manager pins the download. */
+  downloadUrl?: string;
+  extractDir?: string;
   sha256?: string;
   minAppVersion?: string;
 }
@@ -542,6 +545,15 @@ export function getCloudModel(
       .getCloudProviders()
       .find(({ id }) => id === "anthropic")
       ?.models.find(({ id }) => id === alias);
+  }
+  // Free mode stands for a list of models, so it sees when one of them does.
+  if (providerId === "openrouter" && modelId === OPENROUTER_FREE_MODEL) {
+    return {
+      id: modelId,
+      name: "OpenRouter Free",
+      description: "",
+      supportsVision: freeRosterSupportsVision(readFreeRoster(), readFreeModeSettings()),
+    };
   }
   // OpenRouter ids carry a vendor prefix (google/gemini-3.5-flash-lite) that the
   // registry stores without, so retry on the upstream id. Its Claude versions

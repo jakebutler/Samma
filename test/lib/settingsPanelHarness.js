@@ -91,7 +91,7 @@ async function mountSettingsPanel(
       "react-i18next": `
         // Interpolation values ride along, so a test can see what a string names.
         const t = (key, options) => (options ? key + " " + JSON.stringify(options) : key);
-        export function useTranslation() { return { t }; }
+        export function useTranslation() { return { t, i18n: { language: "en" } }; }
         export const initReactI18next = { type: "3rdParty", init() {} };
       `,
       "/ui/ProviderIcon": `export function ProviderIcon() { return null; }`,

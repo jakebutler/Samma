@@ -753,3 +753,147 @@ test("non-mac hosts stop with the owner commands", () => {
   assert.match(decision.message, /owner's Mac/);
   assert.match(decision.message, /security import/);
 });
+
+test("installPersonalFindIdentityFallback returns a found identity unchanged", async () => {
+  const found = { name: "Trusted", hash: "1".repeat(40) };
+  const macCodeSign = {
+    findIdentity: async () => found,
+  };
+  const logs = [];
+  policy.installPersonalFindIdentityFallback(leafSha1, {
+    macCodeSign,
+    loadIdentity: () => {
+      throw new Error("should not build a fallback identity");
+    },
+    log: (message) => logs.push(message),
+  });
+  assert.equal(await macCodeSign.findIdentity("Developer ID Application", leafSha1), found);
+  assert.deepEqual(logs, []);
+});
+
+test("installPersonalFindIdentityFallback synthesizes the personal leaf when trusted lookup misses", async () => {
+  const macCodeSign = {
+    findIdentity: async () => null,
+  };
+  class Identity {
+    constructor(name, hash) {
+      this.name = name;
+      this.hash = hash;
+    }
+  }
+  const logs = [];
+  policy.installPersonalFindIdentityFallback(leafSha1, {
+    macCodeSign,
+    loadIdentity: () => Identity,
+    log: (message) => logs.push(message),
+  });
+  const identity = await macCodeSign.findIdentity("Developer ID Application", leafSha1.toLowerCase());
+  assert.equal(identity.name, policy.PERSONAL_IDENTITY_NAME);
+  assert.equal(identity.hash, leafSha1.toUpperCase());
+  assert.equal(logs.length, 1);
+  assert.match(logs[0], /Samma Personal fallback/);
+});
+
+test("installPersonalFindIdentityFallback leaves other qualifiers as null misses", async () => {
+  const macCodeSign = {
+    findIdentity: async () => null,
+  };
+  policy.installPersonalFindIdentityFallback(leafSha1, {
+    macCodeSign,
+    loadIdentity: () => {
+      throw new Error("should not build a fallback for another qualifier");
+    },
+    log: () => {
+      throw new Error("should not log for another qualifier");
+    },
+  });
+  assert.equal(await macCodeSign.findIdentity("Developer ID Application", "B".repeat(40)), null);
+});
+
+test("installPersonalFindIdentityFallback is idempotent", async () => {
+  const macCodeSign = {
+    findIdentity: async () => null,
+  };
+  class Identity {
+    constructor(name, hash) {
+      this.name = name;
+      this.hash = hash;
+    }
+  }
+  const first = policy.installPersonalFindIdentityFallback(leafSha1, {
+    macCodeSign,
+    loadIdentity: () => Identity,
+    log: () => {},
+  });
+  const second = policy.installPersonalFindIdentityFallback(leafSha1, {
+    macCodeSign,
+    loadIdentity: () => {
+      throw new Error("should not wrap again");
+    },
+    log: () => {
+      throw new Error("should not log on second wrap");
+    },
+  });
+  assert.equal(second, first);
+  assert.equal(macCodeSign.findIdentity, first);
+});
+
+test("removeFailedPersonalArtifacts deletes installers but keeps the .app", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "samma-personal-artifacts-"));
+  try {
+    fs.mkdirSync(path.join(tmp, "mac-arm64", "Samma.app"), { recursive: true });
+    fs.writeFileSync(path.join(tmp, "Samma-1.0.0-arm64-PERSONAL-UNNOTARIZED.dmg"), "dmg");
+    fs.writeFileSync(path.join(tmp, "Samma-1.0.0-arm64-PERSONAL-UNNOTARIZED.zip"), "zip");
+    fs.writeFileSync(path.join(tmp, "Samma-1.0.0-arm64-PERSONAL-UNNOTARIZED.dmg.blockmap"), "bm");
+    fs.writeFileSync(path.join(tmp, "personal-unnotarized-arm64-mac.yml"), "yml");
+    fs.writeFileSync(path.join(tmp, "PERSONAL-UNNOTARIZED.txt"), "txt");
+    fs.writeFileSync(path.join(tmp, "keep-notes.txt"), "notes");
+    const removed = policy.removeFailedPersonalArtifacts(tmp);
+    assert.deepEqual(removed.sort(), [
+      "PERSONAL-UNNOTARIZED.txt",
+      "Samma-1.0.0-arm64-PERSONAL-UNNOTARIZED.dmg",
+      "Samma-1.0.0-arm64-PERSONAL-UNNOTARIZED.dmg.blockmap",
+      "Samma-1.0.0-arm64-PERSONAL-UNNOTARIZED.zip",
+      "personal-unnotarized-arm64-mac.yml",
+    ]);
+    assert.equal(fs.existsSync(path.join(tmp, "mac-arm64", "Samma.app")), true);
+    assert.equal(fs.existsSync(path.join(tmp, "keep-notes.txt")), true);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("executePersonalPackaging removes unpackaged artifacts when the signature check fails", () => {
+  const removedCalls = [];
+  const stderr = [];
+  const deps = {
+    writeStdout() {},
+    writeStderr(text) {
+      stderr.push(text);
+    },
+    writeLeaf() {},
+    build() {
+      return { status: 0 };
+    },
+    locateApp() {
+      return "/tmp/Samma.app";
+    },
+    inspectApp() {
+      return signatureFixture({ deepVerifyOk: false });
+    },
+    readOutput() {
+      throw new Error("should not read output after a failed signature");
+    },
+    applyPlan() {
+      throw new Error("should not apply a plan after a failed signature");
+    },
+    removeFailedArtifacts(dir) {
+      removedCalls.push(dir);
+      return ["Samma-1.0.0-arm64-PERSONAL-UNNOTARIZED.dmg", "personal-unnotarized-arm64-mac.yml"];
+    },
+  };
+  assert.equal(policy.executePersonalPackaging(identity({ confirmLeaf: true }), deps), 1);
+  assert.deepEqual(removedCalls, [policy.PERSONAL_OUTPUT_DIR]);
+  assert.match(stderr.join(""), /Removed unpackaged artifacts/);
+  assert.match(stderr.join(""), /Kept the \.app/);
+});

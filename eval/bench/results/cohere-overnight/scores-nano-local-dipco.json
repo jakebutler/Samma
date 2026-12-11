@@ -1,0 +1,145 @@
+{
+  "generatedAt": "2026-12-10T06:34:53.731Z",
+  "collarSec": 0.25,
+  "frameSec": 0.01,
+  "suites": [
+    "dipco"
+  ],
+  "cases": [
+    {
+      "case": "S01",
+      "arm": "oracle",
+      "wer": 0,
+      "der": 0,
+      "derBreakdown": {
+        "confusionSec": 0,
+        "missedSec": 0,
+        "falseAlarmSec": 0,
+        "scoredSec": 2068.9
+      },
+      "refWords": 8509,
+      "hypWords": 8509,
+      "scoredSec": 2068.9
+    },
+    {
+      "case": "S01",
+      "arm": "noise",
+      "wer": 0.242,
+      "der": 0.561,
+      "derBreakdown": {
+        "confusionSec": 535.65,
+        "missedSec": 586.37,
+        "falseAlarmSec": 38.91,
+        "scoredSec": 2068.9
+      },
+      "refWords": 8509,
+      "hypWords": 8285,
+      "scoredSec": 2068.9
+    },
+    {
+      "case": "S01",
+      "arm": "asr",
+      "wer": 0.894,
+      "der": 1.174,
+      "derBreakdown": {
+        "confusionSec": 1109.91,
+        "missedSec": 1317.97,
+        "falseAlarmSec": 0,
+        "scoredSec": 2068.9
+      },
+      "refWords": 8509,
+      "hypWords": 7078,
+      "scoredSec": 2068.9
+    },
+    {
+      "case": "S07",
+      "arm": "oracle",
+      "wer": 0,
+      "der": 0,
+      "derBreakdown": {
+        "confusionSec": 0,
+        "missedSec": 0,
+        "falseAlarmSec": 0,
+        "scoredSec": 1406.82
+      },
+      "refWords": 4852,
+      "hypWords": 4852,
+      "scoredSec": 1406.82
+    },
+    {
+      "case": "S07",
+      "arm": "noise",
+      "wer": 0.243,
+      "der": 0.515,
+      "derBreakdown": {
+        "confusionSec": 349.32,
+        "missedSec": 371.31,
+        "falseAlarmSec": 4.14,
+        "scoredSec": 1406.82
+      },
+      "refWords": 4852,
+      "hypWords": 4738,
+      "scoredSec": 1406.82
+    },
+    {
+      "case": "S07",
+      "arm": "asr",
+      "wer": 0.837,
+      "der": 1.122,
+      "derBreakdown": {
+        "confusionSec": 639.54,
+        "missedSec": 939.29,
+        "falseAlarmSec": 0,
+        "scoredSec": 1406.82
+      },
+      "refWords": 4852,
+      "hypWords": 3809,
+      "scoredSec": 1406.82
+    },
+    {
+      "case": "S08",
+      "arm": "oracle",
+      "wer": 0,
+      "der": 0,
+      "derBreakdown": {
+        "confusionSec": 0,
+        "missedSec": 0,
+        "falseAlarmSec": 0,
+        "scoredSec": 611.56
+      },
+      "refWords": 2559,
+      "hypWords": 2559,
+      "scoredSec": 611.56
+    },
+    {
+      "case": "S08",
+      "arm": "noise",
+      "wer": 0.24,
+      "der": 0.525,
+      "derBreakdown": {
+        "confusionSec": 143.9,
+        "missedSec": 163.2,
+        "falseAlarmSec": 13.7,
+        "scoredSec": 611.56
+      },
+      "refWords": 2559,
+      "hypWords": 2501,
+      "scoredSec": 611.56
+    },
+    {
+      "case": "S08",
+      "arm": "asr",
+      "wer": 0.878,
+      "der": 1.269,
+      "derBreakdown": {
+        "confusionSec": 349.88,
+        "missedSec": 426.37,
+        "falseAlarmSec": 0,
+        "scoredSec": 611.56
+      },
+      "refWords": 2559,
+      "hypWords": 1929,
+      "scoredSec": 611.56
+    }
+  ]
+}

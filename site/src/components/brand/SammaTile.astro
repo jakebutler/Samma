@@ -1,0 +1,74 @@
+---
+interface Props {
+  class?: string;
+  animated?: boolean;
+  speed?: number;
+  rounding?: number;
+}
+const { class: className = "", animated = false, speed, rounding = 0.26 } = Astro.props;
+const id = `tile-${Math.random().toString(36).slice(2, 9)}`;
+const radius = 24 * rounding;
+const RIBBON =
+  "M0 14.2C1.6 14.2 2.4 9.6 4.6 9.6S7.4 13.4 9.4 13.4 12 6.4 14.6 6.4 17.4 12 19.4 12 22.4 9.4 24 9.4V16.6C20.4 18.6 16.6 15.8 12.6 17.2S4.4 16.6 0 18.2Z";
+const CREST =
+  "M0 14.2C1.6 14.2 2.4 9.6 4.6 9.6S7.4 13.4 9.4 13.4 12 6.4 14.6 6.4 17.4 12 19.4 12 22.4 9.4 24 9.4";
+---
+
+<svg viewBox="0 0 24 24" class={`samma-tile shrink-0 ${className}`} aria-hidden="true">
+  <defs>
+    <linearGradient id={`${id}-ink`} x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="var(--tile-ink-top)"></stop>
+      <stop offset="1" stop-color="var(--tile-ink-bottom)"></stop>
+    </linearGradient>
+    <radialGradient id={`${id}-aurora`} cx="0.2" cy="0.05" r="0.8">
+      <stop offset="0" stop-color="var(--color-wave-from)" stop-opacity="0.75"></stop>
+      <stop offset="0.45" stop-color="var(--color-wave-to)" stop-opacity="0.4"></stop>
+      <stop offset="1" stop-color="var(--color-wave-to)" stop-opacity="0"></stop>
+    </radialGradient>
+    <linearGradient
+      id={`${id}-wave`}
+      gradientUnits="userSpaceOnUse"
+      x1="0"
+      y1="0"
+      x2="24"
+      y2="0"
+      spreadMethod="reflect"
+    >
+      <stop offset="0" stop-color="var(--tile-wave-from)"></stop>
+      <stop offset="1" stop-color="var(--tile-wave-to)"></stop>
+    </linearGradient>
+    <clipPath id={`${id}-clip`}>
+      <rect width="24" height="24" rx={radius}></rect>
+    </clipPath>
+  </defs>
+  <g clip-path={`url(#${id}-clip)`}>
+    <rect width="24" height="24" fill={`url(#${id}-ink)`}></rect>
+    <rect width="24" height="24" fill={`url(#${id}-aurora)`}></rect>
+    <g
+      class={animated ? "samma-tile-wave" : undefined}
+      style={animated && speed ? `animation-duration: ${speed}s` : undefined}
+    >
+      <path d={RIBBON} fill={`url(#${id}-wave)`}></path>
+      <path d={CREST} stroke="#ffffff" stroke-opacity="0.55" stroke-width="0.7" fill="none"></path>
+      <g transform="translate(48 0) scale(-1 1)">
+        <path d={RIBBON} fill={`url(#${id}-wave)`}></path>
+        <path d={CREST} stroke="#ffffff" stroke-opacity="0.55" stroke-width="0.7" fill="none"></path>
+      </g>
+      <g transform="translate(48 0)">
+        <path d={RIBBON} fill={`url(#${id}-wave)`}></path>
+        <path d={CREST} stroke="#ffffff" stroke-opacity="0.55" stroke-width="0.7" fill="none"></path>
+      </g>
+    </g>
+  </g>
+  <rect
+    x="0.3"
+    y="0.3"
+    width="23.4"
+    height="23.4"
+    rx={radius - 0.3}
+    fill="none"
+    stroke="#ffffff"
+    stroke-opacity="0.14"
+    stroke-width="0.6"
+  ></rect>
+</svg>

@@ -13,6 +13,10 @@ export const VOICE_PILL_FOOTPRINT = Object.freeze({
   recording: Object.freeze({ width: 98, height: 36 }),
 });
 
+// The pill's corner radius (px): the app icon's rounded tile, not a capsule.
+// Mirrored by --voice-pill-radius in dictation-panel.css; change together.
+export const VOICE_PILL_RADIUS = 13;
+
 // The hover cancel control that emerges beside the pill (px). Same contract:
 // WINDOW_SIZES.RECORDING must fit pill + gap + cancel inside its dock insets,
 // or the control clips at the native window bounds.
