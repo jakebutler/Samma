@@ -116,7 +116,6 @@ const DRAGON_ERROR_KEYS: Record<string, string> = {
 const SORT_STORAGE_KEY = "dictionarySort";
 const ADD_TARGET_STORAGE_KEY = "dictionaryAddTarget";
 // A burst of changes (a sync pass, a bulk action in the other window) rereads the mirror once.
-const CHANGED_RELOAD_DELAY_MS = 250;
 
 function readStorage(key: string): string | null {
   try {
@@ -264,27 +263,6 @@ function DictionaryPage({
   // rereads the local mirror whenever it opens.
   useEffect(() => {
     void useSharedDictionaryStore.getState().reload();
-  }, []);
-
-  // The other window, or a sync pass, changed the mirror: reread it. Row keys
-  // are stable across the reread, so the selection and an open editor survive.
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const dispose = window.electronAPI?.onSyncEvent?.(({ name, payload }) => {
-      if (name !== "shared-dictionary-changed") return;
-      const changed = (payload as { workspaceId?: unknown } | undefined)?.workspaceId;
-      const store = useSharedDictionaryStore.getState();
-      if (changed !== undefined && changed !== store.workspaceId) return;
-      clearTimeout(timer);
-      timer = setTimeout(
-        () => void useSharedDictionaryStore.getState().reload(),
-        CHANGED_RELOAD_DELAY_MS
-      );
-    });
-    return () => {
-      clearTimeout(timer);
-      dispose?.();
-    };
   }, []);
 
   // The arrival toast's "View words" can ask for a list while the page is open,

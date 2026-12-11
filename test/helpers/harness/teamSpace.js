@@ -1,3 +1,4 @@
+const { seedTeamSpace } = require("./legacyRows");
 // Private notes stay on the device (D2), so tests of the note and folder sync
 // machinery run it on the notes that still sync whole: a teamspace's. This
 // mirrors one into a test device and its fake cloud.
@@ -30,8 +31,7 @@ const TEAM_SPACE = Object.freeze({
 function joinTeamSpace(db, cloud, { accountId = TEAM_ACCOUNT, fileRowsHere = true } = {}) {
   if (db.activeAccountId !== accountId) db.setActiveAccountId(accountId);
   cloud?.seedSpace(TEAM_SPACE, fileRowsHere ? { fileRowsHere, ownerId: accountId } : {});
-  const space = db.upsertSpaceFromCloud(TEAM_SPACE);
-  db.setSpaceSyncStatus(space.id, "synced");
+  const space = seedTeamSpace(db, TEAM_SPACE);
   localStorage.setItem("teamSpacesCapability", "true");
   return db.getSpace(space.id);
 }

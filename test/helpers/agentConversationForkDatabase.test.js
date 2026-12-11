@@ -2,14 +2,6 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createDb } = require("./harness/db.js");
 
-// As SyncService pulls: with the row its lookup found for that chat, or null.
-const pull = (db, cloudConv, messages) =>
-  db.upsertConversationFromCloud(
-    cloudConv,
-    messages,
-    db.getConversationByClientId(cloudConv.client_conversation_id)
-  );
-
 function seedConversation(db, title = "Plan the launch") {
   const conversation = db.createAgentConversation(title);
   const rows = [
@@ -98,150 +90,20 @@ test("a fork knows how much of its history came from its parent", (t) => {
   assert.equal(db.getAgentConversation(conversation.id).fork_message_count, null);
 });
 
-test("a fork keeps how much it copied when its parent is pulled again", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const { conversation, rows } = seedConversation(db);
-  const fork = db.forkAgentConversation(conversation.id, rows[1].id, null);
-
-  // A newer cloud copy of the parent replaces its messages with new rows.
-  pull(
-    db,
-    {
-      id: "cloud-parent",
-      client_conversation_id: conversation.client_conversation_id,
-      title: "Renamed in the cloud",
-      updated_at: new Date().toISOString(),
-    },
-    rows.map((row) => ({ role: row.role, content: row.content }))
-  );
-
-  assert.equal(db.getAgentConversation(fork.id).fork_message_count, 2);
-});
-
-function pullFork(db, clientId, parentClientId) {
-  return pull(
-    db,
-    {
-      id: `cloud-${clientId}`,
-      client_conversation_id: clientId,
-      title: "Plan the launch",
-      updated_at: new Date().toISOString(),
-      parent_client_conversation_id: parentClientId,
-      fork_message_count: 1,
-      fork_context: "Draft",
-    },
-    [{ role: "user", content: "Draft the launch email" }]
-  );
-}
-
-test("a pulled fork links to its parent by client id, whichever arrives first", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const fork = pullFork(db, "fork-chat", "parent-chat");
-  assert.equal(db.getAgentConversation(fork.id).parent_conversation_id, null);
-
-  const parent = pull(
-    db,
-    {
-      id: "cloud-parent-chat",
-      client_conversation_id: "parent-chat",
-      title: "Plan the launch",
-      updated_at: new Date().toISOString(),
-    },
-    [{ role: "user", content: "Draft the launch email" }]
-  );
-
-  const linked = db.getAgentConversation(fork.id);
-  assert.equal(linked.parent_conversation_id, parent.id);
-  assert.equal(linked.parent_title, "Plan the launch");
-  assert.equal(linked.fork_message_count, 1);
-  assert.equal(linked.fork_context, "Draft");
-  const later = pullFork(db, "second-fork", "parent-chat");
-  assert.equal(db.getAgentConversation(later.id).parent_conversation_id, parent.id);
-});
-
-test("a pulled chat isn't its own parent, and its copied count fits its messages", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const self = pullFork(db, "loop-chat", "loop-chat");
-  const own = db.getAgentConversation(self.id);
-  assert.equal(own.parent_client_conversation_id, null);
-  assert.equal(own.fork_message_count, null);
-
-  const tooMany = pull(
-    db,
-    {
-      id: "cloud-big",
-      client_conversation_id: "big-fork",
-      title: "Plan the launch",
-      updated_at: new Date().toISOString(),
-      parent_client_conversation_id: "parent-chat",
-      fork_message_count: 9,
-    },
-    [{ role: "user", content: "Draft the launch email" }]
-  );
-  assert.equal(db.getAgentConversation(tooMany.id).fork_message_count, 1);
-  for (const count of [0, -2, 1.5, "three", null]) {
-    const odd = pull(
-      db,
-      {
-        id: `cloud-odd-${count}`,
-        client_conversation_id: `odd-${count}`,
-        title: "Plan the launch",
-        updated_at: new Date().toISOString(),
-        parent_client_conversation_id: "parent-chat",
-        fork_message_count: count,
-      },
-      [{ role: "user", content: "Draft the launch email" }]
-    );
-    assert.equal(db.getAgentConversation(odd.id).fork_message_count, null, String(count));
-  }
-  // An integer column can arrive as a string.
-  const asText = pull(
-    db,
-    {
-      id: "cloud-text",
-      client_conversation_id: "text-fork",
-      title: "Plan the launch",
-      updated_at: new Date().toISOString(),
-      parent_client_conversation_id: "parent-chat",
-      fork_message_count: "1",
-    },
-    [{ role: "user", content: "Draft the launch email" }]
-  );
-  assert.equal(db.getAgentConversation(asText.id).fork_message_count, 1);
-});
-
-test("two chats that name each other as parent don't both link", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const first = pullFork(db, "chat-a", "chat-b");
-  const second = pullFork(db, "chat-b", "chat-a");
-  const linked = [first, second].map((chat) => db.getAgentConversation(chat.id));
-  assert.equal(linked.filter((chat) => chat.parent_conversation_id != null).length, 1);
-});
-
 // A pulled message's time is ISO ("…T…Z"), a local one SQLite's ("… …"):
 // compared as text, a later local message of the same day would sort first,
 // and the fork view (which hides its copied messages) would hide it instead.
 test("messages added to a pulled chat stay after the pulled ones", (t) => {
   const db = createDb(t);
   if (!db) return;
-  const pulled = pull(
-    db,
-    {
-      id: "cloud-fork-chat",
-      client_conversation_id: "fork-chat",
-      title: "Plan the launch",
-      updated_at: "2026-10-23T09:00:00.000Z",
-      fork_message_count: 2,
-    },
-    [
-      { role: "user", content: "Draft the launch email", created_at: "2026-10-23T09:00:00.000Z" },
-      { role: "assistant", content: "Here is a draft.", created_at: "2026-10-23T09:00:05.000Z" },
-    ]
-  );
+  const pulled = db.createAgentConversation("Plan the launch");
+  for (const [role, text, time] of [
+    ["user", "Draft the launch email", "2026-10-23T09:00:00.000Z"],
+    ["assistant", "Here is a draft.", "2026-10-23T09:00:05.000Z"],
+  ]) {
+    const message = db.addAgentMessage(pulled.id, role, text);
+    db.db.prepare("UPDATE agent_messages SET created_at = ? WHERE id = ?").run(time, message.id);
+  }
   const mine = db.addAgentMessage(pulled.id, "user", "Make it shorter");
   db.db
     .prepare("UPDATE agent_messages SET created_at = ? WHERE id = ?")
@@ -253,46 +115,6 @@ test("messages added to a pulled chat stay after the pulled ones", (t) => {
   assert.deepEqual(order(db.getAgentMessages(pulled.id)), expected);
   const preview = db.getAgentConversationsWithPreview().find((row) => row.id === pulled.id);
   assert.equal(preview.last_message, "Make it shorter");
-});
-
-test("a pulled copy of a fork brings its copied count with its messages", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const { conversation, rows } = seedConversation(db);
-  const fork = db.forkAgentConversation(conversation.id, rows[1].id, null);
-  assert.equal(db.getAgentConversation(fork.id).fork_message_count, 2);
-
-  // The cloud's copy left out an empty copied reply, so it copied one message.
-  pull(
-    db,
-    {
-      id: "cloud-fork",
-      client_conversation_id: fork.client_conversation_id,
-      title: "Plan the launch",
-      updated_at: new Date().toISOString(),
-      parent_client_conversation_id: conversation.client_conversation_id,
-      fork_message_count: 1,
-    },
-    [
-      { role: "user", content: "Draft the launch email" },
-      { role: "user", content: "Only in the fork" },
-    ]
-  );
-
-  const pulled = db.getAgentConversation(fork.id);
-  assert.equal(pulled.fork_message_count, 1);
-  assert.equal(pulled.parent_conversation_id, conversation.id, "the origin stays");
-});
-
-test("a pulled fork whose parent was deleted here stays a plain chat", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const { conversation } = seedConversation(db);
-  db.deleteAgentConversation(conversation.id);
-
-  const fork = pullFork(db, "fork-chat", conversation.client_conversation_id);
-
-  assert.equal(db.getAgentConversation(fork.id).parent_conversation_id, null);
 });
 
 test("a fork refuses a message from another chat, and a deleted chat", (t) => {
@@ -316,7 +138,6 @@ test("a fork is an ordinary chat in the list, marked with its parent", (t) => {
   const listed = list.find((c) => c.id === fork.id);
   assert.equal(listed.parent_conversation_id, conversation.id);
   assert.equal(list.find((c) => c.id === conversation.id).parent_conversation_id, null);
-  assert.ok(db.getPendingConversations().some((c) => c.id === fork.id));
   assert.ok(db.searchAgentConversations("launch").some((c) => c.id === fork.id));
 });
 
@@ -330,29 +151,6 @@ test("a deleted parent leaves the fork without a parent title", (t) => {
   const loaded = db.getAgentConversation(fork.id);
   assert.equal(loaded.parent_conversation_id, conversation.id);
   assert.equal(loaded.parent_title, null);
-});
-
-test("a pull from the cloud keeps a fork's local link", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const { conversation, rows } = seedConversation(db);
-  const fork = db.forkAgentConversation(conversation.id, rows[1].id, "context");
-
-  pull(
-    db,
-    {
-      id: "cloud-fork",
-      client_conversation_id: fork.client_conversation_id,
-      title: "Renamed in the cloud",
-      updated_at: new Date().toISOString(),
-    },
-    [{ role: "user", content: "Draft the launch email" }]
-  );
-
-  const pulled = db.getAgentConversation(fork.id);
-  assert.equal(pulled.title, "Renamed in the cloud");
-  assert.equal(pulled.parent_conversation_id, conversation.id);
-  assert.equal(pulled.fork_context, "context");
 });
 
 test("updating a message replaces its content and metadata in place", (t) => {
@@ -408,7 +206,6 @@ test("a fork belongs to the account that made it, and no other account can fork 
   db.setActiveAccountId("account-b");
   assert.equal(db.getAgentConversation(fork.id), null, "B can't open A's fork");
   assert.deepEqual(db.getAgentConversationsWithPreview(), [], "or list it");
-  assert.deepEqual(db.getPendingConversations(), [], "or upload it");
   assert.equal(
     db.forkAgentConversation(conversation.id, rows[1].id, null),
     null,
@@ -425,6 +222,17 @@ test("a fork belongs to the account that made it, and no other account can fork 
 
   db.setActiveAccountId("account-a");
   assert.equal(db.getAgentConversation(fork.id).fork_context, "A's selection");
+});
+
+test("a fork hides a legacy parent link when the parent belongs to another account", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  db.setActiveAccountId("account-a");
+  const { conversation } = seedConversation(db, "A's private title");
+  db.setActiveAccountId("account-b");
+  const fork = db.createAgentConversation("B's fork");
+  db.db.prepare("UPDATE agent_conversations SET parent_conversation_id = ? WHERE id = ?").run(conversation.id, fork.id);
+  assert.equal(db.getAgentConversation(fork.id).parent_title, null);
 });
 
 test("another account can't rewrite a saved message", (t) => {
@@ -444,69 +252,6 @@ test("another account can't rewrite a saved message", (t) => {
   assert.equal(db.updateAgentMessage(rows[0].id, "A's edit", null).content, "A's edit");
 });
 
-test("a fork names its parent only to an account that can open the parent", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  db.setActiveAccountId("account-a");
-  const { conversation } = seedConversation(db, "A's private title");
-
-  // B's cloud holds a fork that names A's chat as its parent: the same client
-  // id reached both clouds before rows carried an owner.
-  db.setActiveAccountId("account-b");
-  const fork = pull(
-    db,
-    {
-      id: "b-fork",
-      client_conversation_id: "b-fork-client",
-      title: "B's fork",
-      parent_client_conversation_id: conversation.client_conversation_id,
-      fork_message_count: 1,
-    },
-    [{ role: "user", content: "copied" }]
-  );
-  const opened = db.getAgentConversation(fork.id);
-  assert.equal(opened.parent_conversation_id, null, "A's row is not B's parent");
-  assert.equal(opened.parent_title, null);
-
-  // Even a link left from before owners were recorded shows no title.
-  db.db
-    .prepare("UPDATE agent_conversations SET parent_conversation_id = ? WHERE id = ?")
-    .run(conversation.id, fork.id);
-  assert.equal(db.getAgentConversation(fork.id).parent_title, null);
-});
-
-test("a replaced chat identity is for the account whose cloud holds the tombstone", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  db.setActiveAccountId("account-a");
-  const { conversation } = seedConversation(db);
-  db.markConversationCreateAttempted(conversation.id);
-  const clientId = conversation.client_conversation_id;
-  const identity = () =>
-    db.db
-      .prepare(
-        "SELECT client_conversation_id, cloud_create_attempted FROM agent_conversations WHERE id = ?"
-      )
-      .get(conversation.id);
-
-  // B became active while A's create was in flight; B's own late answer for
-  // the same row changes nothing.
-  db.setActiveAccountId("account-b");
-  assert.equal(db.replaceConversationClientId(conversation.id, clientId).success, false);
-  assert.deepEqual(
-    { ...identity() },
-    { client_conversation_id: clientId, cloud_create_attempted: 1 }
-  );
-
-  // A's answer still lands for A.
-  assert.equal(
-    db.replaceConversationClientId(conversation.id, clientId, "account-a").success,
-    true
-  );
-  assert.notEqual(identity().client_conversation_id, clientId);
-  assert.equal(identity().cloud_create_attempted, 0);
-});
-
 // The Chat list hides a chat whose note sits outside the active workspace, so each row names
 // the space its note is in (M6).
 test("the Chat list rows name the space their note sits in", (t) => {
@@ -521,7 +266,7 @@ test("the Chat list rows name the space their note sits in", (t) => {
   assert.equal(list.find((c) => c.id === plain.id).note_space_id, null);
 });
 
-test("privacy survives forks, acknowledgements, source removal and account changes", (t) => {
+test("privacy survives forks, source removal and account changes", (t) => {
   const db = createDb(t);
   if (!db) return;
   db.setActiveAccountId("owner");
@@ -532,24 +277,15 @@ test("privacy survives forks, acknowledgements, source removal and account chang
   });
   assert.equal(db.protectConversation(conversation.id, [note], false, "owner").success, true);
   const before = db.getAgentConversation(conversation.id);
-  db.markConversationSynced(conversation.id, "old-cloud");
   assert.equal(db.getAgentConversation(conversation.id).device_only, 1);
   assert.equal(db.forkAgentConversation(conversation.id, rows[1].id).device_only, 1);
   db.db.prepare("DELETE FROM notes WHERE id = ?").run(note.id);
-  assert.equal(
-    db.getPendingConversations().some((row) => row.id === conversation.id),
-    false
-  );
   db.setActiveAccountId("other");
   assert.deepEqual(db.protectConversation(conversation.id, [], true, "owner"), { success: false });
   db.setActiveAccountId("owner");
   assert.equal(db.getAgentConversation(before.id).device_only, 1);
   const ordinary = db.createAgentConversation("ordinary new root");
-  db.addAgentMessage(ordinary.id, "user", "hello");
-  assert.equal(
-    db.getPendingConversations().some((row) => row.id === ordinary.id),
-    true
-  );
+  assert.equal(db.getAgentConversation(ordinary.id).device_only, 0);
 });
 
 test("historical root privacy migration runs once and survives reopen", (t) => {
@@ -577,8 +313,4 @@ test("historical root privacy migration runs once and survives reopen", (t) => {
   db.initDatabase();
   assert.equal(db.getAgentConversation(conversation.id).device_only, 1);
   assert.equal(db.getAgentConversation(newer.id).device_only, 0);
-  assert.equal(
-    db.getPendingConversations().some((row) => row.id === newer.id),
-    true
-  );
 });

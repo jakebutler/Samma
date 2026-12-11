@@ -1,3 +1,4 @@
+const { linkNote, linkRow } = require("./harness/legacyRows");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -136,28 +137,6 @@ test("createAgentConversation stores container scope", (t) => {
   assert.equal(globalConv.space_id, null);
   assert.equal(globalConv.folder_id, null);
   assert.equal(globalConv.note_id, null);
-});
-
-test("getPendingConversations excludes scopes the cloud contract cannot preserve", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const space = createTestTeamSpace(db, { name: "Eng" }).space;
-  const folder = db.createFolder("Docs", space.id).folder;
-  const note = db.saveNote("Note", "body", "personal", null, null, null, space.id).note;
-  const privateNote = db.saveNote("Private", "body").note;
-
-  const global = db.createAgentConversation("Global");
-  const noteScoped = db.createAgentConversation("Note chat", note.id);
-  db.createAgentConversation("Space chat", null, space.id);
-  db.createAgentConversation("Folder chat", null, space.id, folder.id);
-  // A private note's chat stays where the note does (D11).
-  db.createAgentConversation("Private note chat", privateNote.id);
-
-  assert.deepEqual(
-    db.getPendingConversations().map((conversation) => conversation.id),
-    [global.id, noteScoped.id],
-    "space/folder chats must remain local until the cloud API carries their scope"
-  );
 });
 
 test("getConversationsForContainer separates folder and space-root scopes", (t) => {
@@ -355,7 +334,7 @@ test("getNotesForSpace includes foldered notes, unlike the root-only getNotes", 
 
   const rootNote = db.saveNote("Root", "", "personal", null, null, null, space.id).note;
   const folderNote = db.saveNote("Foldered", "", "personal", null, null, folder.id, space.id).note;
-  db.markNoteSynced(folderNote.id, "cloud-note-foldered");
+  linkNote(db, folderNote.id, "cloud-note-foldered");
   db.deleteNote(folderNote.id);
   const keptNote = db.saveNote("Kept", "", "personal", null, null, folder.id, space.id).note;
 
@@ -377,7 +356,7 @@ test("getNoteIdsInFolder excludes deleted notes", (t) => {
 
   const kept = db.saveNote("Kept", "", "personal", null, null, folder.id, space.id).note;
   const removed = db.saveNote("Removed", "", "personal", null, null, folder.id, space.id).note;
-  db.markNoteSynced(removed.id, "cloud-note-removed");
+  linkNote(db, removed.id, "cloud-note-removed");
   db.deleteNote(removed.id);
 
   assert.deepEqual(db.getNoteIdsInFolder(folder.id), [kept.id]);
@@ -394,7 +373,7 @@ test("getNoteIdsInScope validates vector candidates against the current SQLite s
   const engFiled = db.saveNote("Eng filed", "", "personal", null, null, engFolder.id, eng.id).note;
   const designRoot = db.saveNote("Design root", "", "personal", null, null, null, design.id).note;
   const deleted = db.saveNote("Deleted", "", "personal", null, null, null, eng.id).note;
-  db.markNoteSynced(deleted.id, "cloud-note-deleted");
+  linkNote(db, deleted.id, "cloud-note-deleted");
   db.deleteNote(deleted.id);
 
   assert.deepEqual(new Set(db.getNoteIdsInScope(eng.id)), new Set([engRoot.id, engFiled.id]));
@@ -465,7 +444,7 @@ test("purgeSpace retires the space's container conversations", (t) => {
   const folder = db.createFolder("Docs", space.id).folder;
 
   const syncedConv = db.createAgentConversation("Synced", null, space.id);
-  db.markConversationSynced(syncedConv.id, "cloud-conv-1");
+  linkRow(db, "agent_conversations", syncedConv.id, "cloud-conv-1");
   const localConv = db.createAgentConversation("Local only", null, space.id, folder.id);
   db.addAgentMessage(localConv.id, "user", "hello");
   const globalConv = db.createAgentConversation("Global");
@@ -493,89 +472,15 @@ test("purgeSpace retires the space's container conversations", (t) => {
   assert.equal(global.deleted_at, null, "unscoped conversations are untouched");
 });
 
-test("live cloud upserts never rehydrate local conversation tombstones", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const space = createTestTeamSpace(db, { name: "Secret" }).space;
-
-  const purged = db.createAgentConversation("Purged chat", null, space.id);
-  db.markConversationSynced(purged.id, "cloud-conv-purged");
-  db.addAgentMessage(purged.id, "user", "sensitive team content");
-  assert.equal(db.purgeSpace(space.id).success, true);
-  assert.equal(db.getAgentMessages(purged.id).length, 0);
-
-  const ignored = db.upsertConversationFromCloud(
-    {
-      id: "cloud-conv-purged",
-      client_conversation_id: purged.client_conversation_id,
-      title: "Newer cloud copy",
-      updated_at: "2099-01-01T00:00:00.000Z",
-    },
-    [{ role: "assistant", content: "must not come back" }]
-  );
-  assert.equal(ignored.id, purged.id);
-  const stillPurged = db.db
-    .prepare("SELECT * FROM agent_conversations WHERE id = ?")
-    .get(purged.id);
-  assert.ok(stillPurged.deleted_at);
-  assert.equal(stillPurged.sync_status, "pending");
-  assert.equal(stillPurged.title, "Purged chat");
-  assert.equal(db.getAgentMessages(purged.id).length, 0);
-
-  const optimistic = db.createAgentConversation("Recoverable chat");
-  db.markConversationSynced(optimistic.id, "cloud-conv-optimistic");
-  db.addAgentMessage(optimistic.id, "user", "original local message");
-  assert.equal(db.deleteAgentConversation(optimistic.id).success, true);
-  db.upsertConversationFromCloud(
-    {
-      id: "cloud-conv-optimistic",
-      client_conversation_id: optimistic.client_conversation_id,
-      title: "Cloud tried to restore this",
-      updated_at: "2099-01-01T00:00:00.000Z",
-    },
-    [{ role: "assistant", content: "replacement cloud message" }]
-  );
-  assert.equal(
-    db.getAgentMessages(optimistic.id)[0].content,
-    "original local message",
-    "an optimistic tombstone retains its prior recoverable content without accepting cloud updates"
-  );
-
-  const inFlightCreate = db.createAgentConversation("Delete raced create");
-  assert.equal(db.markConversationCreateAttempted(inFlightCreate.id).success, true);
-  assert.equal(db.deleteAgentConversation(inFlightCreate.id).success, true);
-  assert.equal(db.markConversationSynced(inFlightCreate.id, "cloud-conv-late-ack").success, true);
-  const queuedLateAck = db.db
-    .prepare("SELECT * FROM agent_conversations WHERE id = ?")
-    .get(inFlightCreate.id);
-  assert.equal(queuedLateAck.cloud_id, "cloud-conv-late-ack");
-  assert.ok(queuedLateAck.deleted_at);
-  assert.equal(queuedLateAck.sync_status, "pending");
-  assert.ok(
-    db
-      .getPendingConversationDeletes()
-      .some((conversation) => conversation.id === inFlightCreate.id),
-    "a late create acknowledgement becomes a pending cloud delete"
-  );
-
-  // This is the database action used by the cloud-tombstone branch: an
-  // acknowledged remote delete still removes the local tombstone completely.
-  assert.equal(db.hardDeleteConversation(purged.id).success, true);
-  assert.equal(
-    db.db.prepare("SELECT COUNT(*) AS n FROM agent_conversations WHERE id = ?").get(purged.id).n,
-    0
-  );
-});
-
 test("purge rejects late writes and conversations for stale parents", (t) => {
   const db = createDb(t);
   if (!db) return;
   const space = createTestTeamSpace(db, { name: "Secret" }).space;
   const folder = db.createFolder("Vault", space.id).folder;
   const note = db.saveNote("Secret note", "body", "personal", null, null, folder.id).note;
-  db.markNoteSynced(note.id, "cloud-note-late-write");
+  linkNote(db, note.id, "cloud-note-late-write");
   const conversation = db.createAgentConversation("Original title", note.id);
-  db.markConversationSynced(conversation.id, "cloud-conv-late-write");
+  linkRow(db, "agent_conversations", conversation.id, "cloud-conv-late-write");
   db.addAgentMessage(conversation.id, "user", "purge this message");
   const localConversation = db.createAgentConversation("Local in-flight chat", note.id);
   db.addAgentMessage(localConversation.id, "user", "purge local message");
@@ -601,8 +506,6 @@ test("purge rejects late writes and conversations for stale parents", (t) => {
   );
   assert.equal(db.archiveAgentConversation(conversation.id).success, false);
   assert.equal(db.unarchiveAgentConversation(conversation.id).success, false);
-  assert.equal(db.updateAgentConversationCloudId(conversation.id, "late-cloud-id").success, false);
-  assert.equal(db.markConversationSynced(conversation.id, "late-cloud-id").success, true);
   const unchanged = db.db
     .prepare("SELECT * FROM agent_conversations WHERE id = ?")
     .get(conversation.id);
@@ -616,7 +519,7 @@ test("purge rejects late writes and conversations for stale parents", (t) => {
   assert.ok(db.createAgentConversation("Unscoped chat"), "global chats remain valid");
 
   const deletedNote = db.saveNote("Soft-deleted", "body").note;
-  db.markNoteSynced(deletedNote.id, "cloud-note-soft-deleted");
+  linkNote(db, deletedNote.id, "cloud-note-soft-deleted");
   db.deleteNote(deletedNote.id);
   assert.equal(db.createAgentConversation("Deleted note chat", deletedNote.id), null);
 
@@ -626,7 +529,7 @@ test("purge rejects late writes and conversations for stale parents", (t) => {
 
   const liveSpace = createTestTeamSpace(db, { name: "Live scope" }).space;
   const deletedFolder = db.createFolder("Deleted folder", liveSpace.id).folder;
-  db.markFolderSynced(deletedFolder.id, "cloud-folder-deleted-parent");
+  linkRow(db, "folders", deletedFolder.id, "cloud-folder-deleted-parent");
   db.deleteFolder(deletedFolder.id);
   assert.equal(
     db.createAgentConversation("Deleted folder chat", null, liveSpace.id, deletedFolder.id),
@@ -634,7 +537,7 @@ test("purge rejects late writes and conversations for stale parents", (t) => {
   );
 });
 
-test("destructive note cleanup retires chats while denied-delete cleanup preserves them", (t) => {
+test("deleting a local note retires its chats", (t) => {
   const db = createDb(t);
   if (!db) return;
 
@@ -648,7 +551,7 @@ test("destructive note cleanup retires chats while denied-delete cleanup preserv
   const localChat = db.createAgentConversation("Local note chat", doomed.id);
   db.addAgentMessage(localChat.id, "user", "remove local chat");
 
-  assert.equal(db.hardDeleteNote(doomed.id).success, true);
+  assert.equal(db.deleteNote(doomed.id).success, true);
   const syncedTombstone = db.db
     .prepare("SELECT * FROM agent_conversations WHERE id = ?")
     .get(syncedChat.id);
@@ -657,41 +560,6 @@ test("destructive note cleanup retires chats while denied-delete cleanup preserv
   assert.equal(db.getAgentMessages(syncedChat.id).length, 0);
   assert.equal(db.getAgentConversation(localChat.id), null);
   assert.deepEqual(db.getConversationsForNote(doomed.id), []);
-
-  const recoverable = db.saveNote("Denied delete", "body").note;
-  db.markNoteSynced(recoverable.id, "cloud-note-recoverable");
-  const recoverableChat = db.createAgentConversation("Keep on denial", recoverable.id);
-  db.db
-    .prepare("UPDATE agent_conversations SET cloud_id = ?, sync_status = 'synced' WHERE id = ?")
-    .run("cloud-conv-recoverable", recoverableChat.id);
-  db.addAgentMessage(recoverableChat.id, "user", "restore with server note");
-
-  assert.equal(db.deleteNote(recoverable.id).success, true);
-  assert.equal(db.restoreNoteAfterDeniedDelete(recoverable.id).success, true);
-  const revived = db.getNote(recoverable.id);
-  assert.equal(revived.id, recoverable.id);
-  assert.equal(revived.deleted_at, null);
-  assert.equal(revived.sync_status, "synced");
-  assert.equal(revived.updated_at, "1970-01-01 00:00:00");
-
-  const pulled = db.upsertNoteFromCloud(
-    {
-      id: "cloud-note-recoverable",
-      client_note_id: recoverable.client_note_id,
-      title: "Authoritative server note",
-      content: "server body",
-      created_at: recoverable.created_at,
-      updated_at: "2026-07-29 12:00:00",
-    },
-    null,
-    db.getPrivateSpaceId()
-  );
-  assert.equal(pulled.id, recoverable.id, "snapshot restore keeps the numeric note identity");
-  assert.equal(pulled.title, "Authoritative server note");
-  const preserved = db.getAgentConversation(recoverableChat.id);
-  assert.equal(preserved.note_id, recoverable.id);
-  assert.equal(preserved.deleted_at, null);
-  assert.equal(preserved.messages.length, 1);
 });
 
 test("denied folder delete restores the same notes, speakers, and conversations in place", (t) => {
@@ -699,9 +567,9 @@ test("denied folder delete restores the same notes, speakers, and conversations 
   if (!db) return;
   const space = createTestTeamSpace(db, { name: "Eng" }).space;
   const folder = db.createFolder("Docs", space.id).folder;
-  db.markFolderSynced(folder.id, "cloud-folder-denied");
+  linkRow(db, "folders", folder.id, "cloud-folder-denied");
   const child = db.saveNote("Child", "body", "personal", null, null, folder.id).note;
-  db.markNoteSynced(child.id, "cloud-note-child");
+  linkNote(db, child.id, "cloud-note-child");
   const localChild = db.saveNote(
     "Local draft",
     "never uploaded",
@@ -715,7 +583,7 @@ test("denied folder delete restores the same notes, speakers, and conversations 
 
   const childNoteConv = db.createAgentConversation("Child note chat", child.id);
   db.addAgentMessage(childNoteConv.id, "user", "keep while folder delete is pending");
-  db.markConversationSynced(childNoteConv.id, "cloud-conv-child");
+  linkRow(db, "agent_conversations", childNoteConv.id, "cloud-conv-child");
   const localNoteConv = db.createAgentConversation("Local note chat", localChild.id);
   db.addAgentMessage(localNoteConv.id, "user", "local note chat survives denial");
   const localFolderConv = db.createAgentConversation("Folder chat", null, space.id, folder.id);
@@ -726,10 +594,10 @@ test("denied folder delete restores the same notes, speakers, and conversations 
     space.id,
     folder.id
   );
-  db.markConversationSynced(syncedFolderConv.id, "cloud-conv-1");
+  linkRow(db, "agent_conversations", syncedFolderConv.id, "cloud-conv-1");
   db.addAgentMessage(syncedFolderConv.id, "user", "recoverable until delete is accepted");
   const alreadyDeleted = db.createAgentConversation("Already deleted", null, space.id, folder.id);
-  db.markConversationSynced(alreadyDeleted.id, "cloud-conv-already-deleted");
+  linkRow(db, "agent_conversations", alreadyDeleted.id, "cloud-conv-already-deleted");
   db.addAgentMessage(alreadyDeleted.id, "user", "independent tombstone");
   db.deleteAgentConversation(alreadyDeleted.id);
   const spaceConv = db.createAgentConversation("Space chat", null, space.id);
@@ -783,10 +651,6 @@ test("denied folder delete restores the same notes, speakers, and conversations 
   assert.ok(optimisticTombstone.deleted_at);
   assert.equal(optimisticTombstone.sync_status, "folder_delete_pending");
   assert.equal(
-    db.getConversationByClientId(syncedFolderConv.client_conversation_id).folder_delete_pending,
-    1
-  );
-  assert.equal(
     db.getAgentMessages(syncedFolderConv.id).length,
     1,
     "an optimistic folder delete keeps synced messages recoverable until server acceptance"
@@ -799,28 +663,6 @@ test("denied folder delete restores the same notes, speakers, and conversations 
   db.db
     .prepare("UPDATE agent_conversations SET sync_status = 'pending' WHERE id = ?")
     .run(childNoteConv.id);
-  assert.ok(
-    !db
-      .getPendingConversationDeletes()
-      .some(
-        (conversation) =>
-          conversation.id === childNoteConv.id ||
-          conversation.id === syncedFolderConv.id ||
-          conversation.id === localNoteConv.id ||
-          conversation.id === localFolderConv.id
-      ),
-    "conversation deletes wait for the folder-delete result"
-  );
-  assert.ok(
-    db
-      .getPendingConversationDeletes()
-      .some((conversation) => conversation.id === alreadyDeleted.id),
-    "a pre-existing conversation tombstone remains independently queued"
-  );
-  assert.ok(
-    !db.getPendingNoteDeletes().some((note) => note.id === child.id),
-    "held child notes are not individually queued for deletion"
-  );
   assert.equal(db.getConversationsForContainer(space.id, null)[0].id, spaceConv.id);
 
   db.db.close();
@@ -899,7 +741,7 @@ test("denied folder delete rollback reports a name clash instead of failing hard
   if (!db) return;
   const space = createTestTeamSpace(db, { name: "Eng" }).space;
   const folder = db.createFolder("Docs", space.id).folder;
-  db.markFolderSynced(folder.id, "cloud-folder-held");
+  linkRow(db, "folders", folder.id, "cloud-folder-held");
   const child = db.saveNote("Child", "body", "personal", null, null, folder.id).note;
 
   assert.equal(db.deleteFolder(folder.id).success, true);
@@ -943,95 +785,6 @@ test("denied folder delete rollback reports a name clash instead of failing hard
     journalBefore
   );
   assert.equal(db.getNote(child.id).sync_status, "folder_delete_pending");
-});
-
-test("confirmed folder delete scrubs chats and finalizes held rows", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const space = createTestTeamSpace(db, { name: "Eng" }).space;
-  const folder2 = db.createFolder("Specs", space.id).folder;
-  const childNote = db.saveNote(
-    "Folder note",
-    "sensitive body",
-    "personal",
-    null,
-    null,
-    folder2.id
-  ).note;
-  const noteConv = db.createAgentConversation("Note-only chat", childNote.id);
-  db.markConversationSynced(noteConv.id, "cloud-conv-note");
-  db.addAgentMessage(noteConv.id, "user", "note-scoped sensitive content");
-  const conv2 = db.createAgentConversation("Specs chat", null, space.id, folder2.id);
-  db.markConversationSynced(conv2.id, "cloud-conv-2");
-  db.addAgentMessage(conv2.id, "user", "confirmed delete must scrub this");
-  db.hardDeleteFolder(folder2.id);
-  assert.equal(db.getNote(childNote.id), null);
-  const noteTombstone = db.db
-    .prepare("SELECT * FROM agent_conversations WHERE id = ?")
-    .get(noteConv.id);
-  assert.ok(noteTombstone.deleted_at);
-  assert.equal(noteTombstone.sync_status, "pending");
-  assert.equal(noteTombstone.folder_id, null, "regression fixture is scoped only by note_id");
-  assert.equal(db.getAgentMessages(noteConv.id).length, 0);
-  assert.deepEqual(db.getConversationsForNote(childNote.id), []);
-  const tombstoned = db.db.prepare("SELECT * FROM agent_conversations WHERE id = ?").get(conv2.id);
-  assert.ok(tombstoned.deleted_at);
-  assert.equal(tombstoned.sync_status, "pending");
-  assert.equal(
-    db.getAgentMessages(conv2.id).length,
-    0,
-    "a confirmed hard delete scrubs synced messages"
-  );
-
-  const folder3 = db.createFolder("Accepted", space.id).folder;
-  db.markFolderSynced(folder3.id, "cloud-folder-accepted");
-  const acceptedLocalNote = db.saveNote(
-    "Accepted local child",
-    "delete after confirmation",
-    "personal",
-    null,
-    null,
-    folder3.id
-  ).note;
-  const acceptedLocalConv = db.createAgentConversation("Accepted local chat", acceptedLocalNote.id);
-  db.addAgentMessage(acceptedLocalConv.id, "user", "local content is held until confirmation");
-  const acceptedConv = db.createAgentConversation("Accepted chat", null, space.id, folder3.id);
-  db.markConversationSynced(acceptedConv.id, "cloud-conv-accepted");
-  db.addAgentMessage(acceptedConv.id, "user", "scrub after server acceptance");
-  const acceptedPredeleted = db.createAgentConversation(
-    "Accepted predeleted",
-    null,
-    space.id,
-    folder3.id
-  );
-  db.markConversationSynced(acceptedPredeleted.id, "cloud-conv-predeleted");
-  db.addAgentMessage(acceptedPredeleted.id, "user", "scrub but keep delete intent");
-  db.deleteAgentConversation(acceptedPredeleted.id);
-  assert.equal(db.deleteFolder(folder3.id).success, true);
-  assert.equal(
-    db.db.prepare("SELECT sync_status FROM agent_conversations WHERE id = ?").get(acceptedConv.id)
-      .sync_status,
-    "folder_delete_pending"
-  );
-  assert.equal(db.hardDeleteFolder(folder3.id).success, true);
-  const acceptedTombstone = db.db
-    .prepare("SELECT * FROM agent_conversations WHERE id = ?")
-    .get(acceptedConv.id);
-  assert.equal(acceptedTombstone.sync_status, "pending");
-  assert.equal(db.getAgentMessages(acceptedConv.id).length, 0);
-  assert.equal(db.getNote(acceptedLocalNote.id), null);
-  assert.equal(db.getAgentConversation(acceptedLocalConv.id), null);
-  const predeletedAfterConfirmation = db.db
-    .prepare("SELECT * FROM agent_conversations WHERE id = ?")
-    .get(acceptedPredeleted.id);
-  assert.ok(predeletedAfterConfirmation.deleted_at);
-  assert.equal(predeletedAfterConfirmation.sync_status, "pending");
-  assert.equal(db.getAgentMessages(acceptedPredeleted.id).length, 0);
-  const acceptedDeleteIds = new Set(
-    db.getPendingConversationDeletes().map((conversation) => conversation.id)
-  );
-  assert.ok(acceptedDeleteIds.has(acceptedConv.id));
-  assert.ok(acceptedDeleteIds.has(acceptedPredeleted.id));
 });
 
 for (const destination of ["personal", "team"]) {
@@ -1097,7 +850,7 @@ function createMovedFolderChat(db) {
   const source = createTestTeamSpace(db, { name: "Source" }).space;
   const destination = createTestTeamSpace(db, { name: "Destination" }).space;
   const folder = db.createFolder("Moved", source.id).folder;
-  db.markFolderSynced(folder.id, "cloud-folder-moved");
+  linkRow(db, "folders", folder.id, "cloud-folder-moved");
   const chat = db.createAgentConversation("Moved chat", null, source.id, folder.id);
   db.addAgentMessage(chat.id, "user", "Keep this history");
   const sourceRootChat = db.createAgentConversation("Source chat", null, source.id);
@@ -1151,7 +904,7 @@ for (const mode of ["preserve-dirty", "destructive"]) {
       null,
       source.id
     ).note;
-    db.markNoteSynced(sourceNote.id, "cloud-source-note");
+    linkNote(db, sourceNote.id, "cloud-source-note");
     const sourceNoteChat = db.createAgentConversation("Source note chat", sourceNote.id);
     assert.equal(db.moveFolderToSpace(folder.id, destination.id).success, true);
     // Folders moved before chats followed them still carry the old space.
@@ -1178,29 +931,6 @@ for (const mode of ["preserve-dirty", "destructive"]) {
   });
 }
 
-test("relocateRevokedFolder moves or retires the folder's conversations", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const privateId = db.getPrivateSpaceId();
-  const space = createTestTeamSpace(db, { name: "Eng" }).space;
-
-  const kept = db.createFolder("Kept", space.id).folder;
-  const keptConv = db.createAgentConversation("Kept chat", null, space.id, kept.id);
-  assert.equal(db.relocateRevokedFolder(kept.id, privateId, true).success, true);
-  const moved = db.db.prepare("SELECT * FROM agent_conversations WHERE id = ?").get(keptConv.id);
-  assert.equal(moved.space_id, privateId, "chat follows the preserved folder");
-  assert.equal(moved.deleted_at, null);
-
-  const dropped = db.createFolder("Dropped", space.id).folder;
-  const droppedConv = db.createAgentConversation("Dropped chat", null, space.id, dropped.id);
-  assert.equal(db.relocateRevokedFolder(dropped.id, privateId, false).success, true);
-  assert.equal(
-    db.db.prepare("SELECT COUNT(*) AS n FROM agent_conversations WHERE id = ?").get(droppedConv.id)
-      .n,
-    0
-  );
-});
-
 test("the chat list and chat search say which note a chat came from", (t) => {
   const db = createDb(t);
   if (!db) return;
@@ -1222,36 +952,11 @@ test("the chat list and chat search say which note a chat came from", (t) => {
   }
   assert.equal(rows(db.getAgentConversationsWithPreview())[plain.id].note_id, null);
 
-  db.markNoteSynced(note.id, "cloud-source-note");
+  linkNote(db, note.id, "cloud-source-note");
   db.deleteNote(note.id);
   const afterDelete = rows(db.getAgentConversationsWithPreview())[fromNote.id];
   assert.equal(afterDelete.note_title, "Q3 planning sync", "a soft-deleted note keeps its title");
   assert.ok(afterDelete.note_deleted_at);
-});
-
-test("a cloud pull keeps the note a chat came from", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const team = createTestTeamSpace(db, { name: "Planning" }).space;
-  const note = db.saveNote("Q3 planning sync", "body", "personal", null, null, null, team.id).note;
-  const chat = db.createAgentConversation("Onboarding decisions", note.id);
-  assert.equal(db.markConversationSynced(chat.id, "cloud-conv-note").success, true);
-
-  // The cloud's conversations carry no note_id.
-  db.upsertConversationFromCloud(
-    {
-      id: "cloud-conv-note",
-      client_conversation_id: chat.client_conversation_id,
-      title: "Onboarding decisions (renamed)",
-      updated_at: "2099-01-01T00:00:00.000Z",
-    },
-    [{ role: "user", content: "What did we decide?" }],
-    db.getConversationByClientId(chat.client_conversation_id)
-  );
-  const pulled = db.db.prepare("SELECT * FROM agent_conversations WHERE id = ?").get(chat.id);
-  assert.equal(pulled.title, "Onboarding decisions (renamed)");
-  assert.equal(pulled.note_id, note.id);
-  assert.equal(db.getConversationsForNote(note.id).length, 1);
 });
 
 test("a legacy chat's source note shows only to the account that can open it", (t) => {
@@ -1296,7 +1001,7 @@ test("rows held by a pending folder delete survive a repeated delete and roll ba
   if (!db) return;
   const space = createTestTeamSpace(db, { name: "Eng" }).space;
   const folder = db.createFolder("Docs", space.id).folder;
-  db.markFolderSynced(folder.id, "cloud-folder-held");
+  linkRow(db, "folders", folder.id, "cloud-folder-held");
   const note = db.saveNote("Held draft", "never uploaded", "personal", null, null, folder.id).note;
   const chat = db.createAgentConversation("Held chat", null, space.id, folder.id);
   db.addAgentMessage(chat.id, "user", "keep me");
@@ -1308,35 +1013,4 @@ test("rows held by a pending folder delete survive a repeated delete and roll ba
   assert.equal(db.restoreFolderAfterDeniedDelete(folder.id).success, true);
   assert.equal(db.getNote(note.id).deleted_at, null);
   assert.equal(db.getAgentConversation(chat.id).messages.length, 1);
-});
-
-test("a chat whose create was sent stays a tombstone for its late receipt when its note is removed", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const team = createTestTeamSpace(db, { name: "Planning" }).space;
-  const note = db.saveNote("Never synced", "body", "personal", null, null, null, team.id).note;
-  const chat = db.createAgentConversation("Chat in flight", note.id);
-  db.addAgentMessage(chat.id, "user", "sent with the create");
-  const sent = db.getAgentConversation(chat.id);
-  assert.equal(db.markConversationCreateAttempted(chat.id).success, true);
-
-  assert.deepEqual(db.deleteNote(note.id), { success: true, id: note.id });
-  assert.equal(db.getAgentMessages(chat.id).length, 0);
-
-  const receipt = db.acknowledgeConversationCreate(
-    chat.id,
-    {
-      client_conversation_id: sent.client_conversation_id,
-      title: sent.title,
-      updated_at: sent.updated_at,
-      message_count: sent.messages.length,
-    },
-    "cloud-conv-late"
-  );
-  assert.equal(receipt.outcome, "delete-pending");
-  assert.ok(
-    db
-      .getPendingConversationDeletes()
-      .some((pending) => pending.id === chat.id && pending.cloud_id === "cloud-conv-late")
-  );
 });

@@ -289,7 +289,7 @@ test("Orukeet removes a hidden moved fallback even when prompt hints are unchang
     hiddenIds: ["hidden"],
     entries: [{ word: "qdrant", cloudId: "hidden", spaceId: null }],
   };
-  const hints = selectSharedHintWords(snapshot, databaseManager.getMovedDictionaryWords());
+  const hints = selectSharedHintWords(snapshot, ["Qdrant"]);
   store.getState().setSharedDictionaryHints(hints, WORKSPACE);
   assert.deepEqual(ipc._getDictionarySafe(), ["Qdrant", "SQLiteOnly"]);
   assert.deepEqual(hotwords(), ["SQLiteOnly"]);
@@ -298,7 +298,7 @@ test("Orukeet removes a hidden moved fallback even when prompt hints are unchang
   store
     .getState()
     .setSharedDictionaryHints(
-      selectSharedHintWords(snapshot, databaseManager.getMovedDictionaryWords()),
+      selectSharedHintWords(snapshot, ["Qdrant"]),
       WORKSPACE
     );
   assert.deepEqual(hotwords(), ["Qdrant", "SQLiteOnly"]);
@@ -411,7 +411,6 @@ test("every dictionary write reloads Orukeet's hotwords in the background", asyn
     seed: () => handlers.get("db-seed-dictionary")({}, ["Qdrant"]),
     apply: () => handlers.get("db-apply-dictionary-changes")({}, { add: ["Qdrant"] }),
     undo: () => handlers.get("undo-learned-corrections")({}, ["Qdrant"]),
-    sync: () => handlers.get("db-broadcast-dictionary-updated")(),
     hints: () =>
       setHints(
         { space: [], workspace: [] },

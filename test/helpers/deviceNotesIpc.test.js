@@ -79,7 +79,6 @@ const MOVED_ROW = { id: 4, title: "Kept on this device" };
 const calls = { database: [], notesMoved: 0, vectors: 0 };
 let activeAccountId = "account-1";
 let moveResult;
-let claimResult;
 let deviceNotes;
 
 test.before(() => {
@@ -99,10 +98,6 @@ test.before(() => {
       moveDeviceNotesToPrivate: (request) => {
         calls.database.push(["move", request]);
         return moveResult;
-      },
-      resolveStandInOwnership: (...args) => {
-        calls.database.push(["resolve", args]);
-        return claimResult;
       },
     },
   };
@@ -215,42 +210,4 @@ test("db-move-device-notes into a folder the account can't file in moves and bro
   assert.equal(calls.database[0][1].targetFolderId, 9);
   assert.deepEqual(sent, []);
   assert.equal(calls.notesMoved, 0);
-});
-
-test("db-resolve-stand-in-ownership broadcasts only when claimed", async () => {
-  const request = { noteId: 4, cloudId: "cloud-4", owned: true, accountId: "account-1" };
-  claimResult = { claimed: false };
-  assert.deepEqual(await invoke("db-resolve-stand-in-ownership", request), { claimed: false });
-  assert.deepEqual(sent, []);
-  assert.equal(calls.notesMoved, 0);
-
-  claimResult = { claimed: true, note: MOVED_ROW };
-  assert.deepEqual(await invoke("db-resolve-stand-in-ownership", request), { claimed: true });
-  assert.deepEqual(calls.database.at(-1), ["resolve", [4, "cloud-4", true]]);
-  assert.deepEqual(sent, [
-    ["note-updated", MOVED_ROW],
-    ["device-notes-changed", undefined],
-  ]);
-  assert.equal(calls.notesMoved, 1);
-  assert.equal(calls.vectors, 0);
-});
-
-test("db-resolve-stand-in-ownership keeps a claimed tombstone out of note-updated", async () => {
-  const request = { noteId: 4, cloudId: "cloud-4", owned: true, accountId: "account-1" };
-  claimResult = { claimed: true, note: { ...MOVED_ROW, deleted_at: "2026-01-02 03:04:05" } };
-  await invoke("db-resolve-stand-in-ownership", request);
-  assert.deepEqual(sent, [["device-notes-changed", undefined]]);
-  assert.equal(calls.notesMoved, 1);
-  assert.equal(calls.vectors, 0);
-});
-
-test("db-resolve-stand-in-ownership refuses another account and malformed arguments", async () => {
-  const valid = { noteId: 4, cloudId: "cloud-4", owned: true, accountId: "account-1" };
-  const other = await invoke("db-resolve-stand-in-ownership", { ...valid, accountId: "account-2" });
-  assert.equal(other.code, "ACCOUNT_CHANGED");
-  for (const bad of [{ noteId: "4" }, { cloudId: "" }, { owned: "yes" }]) {
-    const result = await invoke("db-resolve-stand-in-ownership", { ...valid, ...bad });
-    assert.equal(result.code, "invalid_request");
-  }
-  assert.deepEqual(calls.database, []);
 });

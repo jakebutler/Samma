@@ -1,3 +1,4 @@
+const { linkRow } = require("./harness/legacyRows");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -103,10 +104,8 @@ test("rows inserted outside the app get a client_dict_id from the schema", (t) =
     .get();
   assert.match(row.client_dict_id, UUID_V4);
 
-  const pending = db.getPendingDictionary().find((r) => r.word === "Contact Name");
-  assert.ok(pending, "externally inserted row should be uploadable");
-  assert.equal(pending.cloud_id, null);
-  assert.equal(pending.sync_status, "pending");
+  assert.equal(row.cloud_id, null);
+  assert.equal(row.sync_status, "pending");
 });
 
 test("externally inserted rows get distinct client_dict_ids", (t) => {
@@ -136,85 +135,13 @@ test("an explicitly supplied client_dict_id is preserved", (t) => {
   assert.equal(row.client_dict_id, "supplied-id");
 });
 
-test("cloud pull upserts remotes without deleting local-only pending rows", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-
-  db.setDictionary(["Samma", "Alice"]);
-  const alice = db.getPendingDictionary().find((row) => row.word === "Alice");
-
-  db.upsertDictionaryFromCloud({
-    id: "cloud-remote-1",
-    client_dict_id: "client-remote-1",
-    word: "Carol",
-    source: "manual",
-    created_at: "2026-07-22T10:00:00.000Z",
-    updated_at: "2026-07-22T10:00:00.000Z",
-  });
-
-  assert.deepEqual(db.getDictionary().sort(), ["Alice", "Carol", "Samma"].sort());
-  const aliceAfter = db.db.prepare("SELECT * FROM custom_dictionary WHERE id = ?").get(alice.id);
-  assert.equal(aliceAfter.sync_status, "pending");
-  assert.equal(aliceAfter.cloud_id, null);
-});
-
-test("repeated cloud upsert does not duplicate words", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-
-  db.setDictionary(["Samma"]);
-  const payload = {
-    id: "cloud-1",
-    client_dict_id: "client-1",
-    word: "Delta",
-    source: "manual",
-    created_at: "2026-07-22T10:00:00.000Z",
-    updated_at: "2026-07-22T10:00:00.000Z",
-  };
-
-  db.upsertDictionaryFromCloud(payload);
-  db.upsertDictionaryFromCloud({
-    ...payload,
-    updated_at: "2026-07-22T11:00:00.000Z",
-  });
-
-  const deltas = db.db
-    .prepare("SELECT COUNT(*) AS count FROM custom_dictionary WHERE lower(word) = 'delta'")
-    .get();
-  assert.equal(deltas.count, 1);
-  assert.deepEqual(db.getDictionary().sort(), ["Delta", "Samma"].sort());
-});
-
-test("default Samma row is neither removed nor duplicated by cloud upsert", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-
-  db.setDictionary(["Samma", "Alice"]);
-  db.upsertDictionaryFromCloud({
-    id: "cloud-ow",
-    client_dict_id: "client-ow",
-    word: "Samma",
-    source: "manual",
-    created_at: "2026-07-22T10:00:00.000Z",
-    updated_at: "2026-07-22T12:00:00.000Z",
-  });
-
-  const sammaRows = db.db
-    .prepare("SELECT * FROM custom_dictionary WHERE lower(word) = 'samma'")
-    .all();
-  assert.equal(sammaRows.length, 1);
-  assert.equal(sammaRows[0].cloud_id, "cloud-ow");
-  assert.ok(db.getDictionary().includes("Alice"));
-});
-
 test("intentional removal tombstones synced rows and hard-deletes unsynced ones", (t) => {
   const db = createDb(t);
   if (!db) return;
 
   db.setDictionary(["Samma", "Temp", "Synced"]);
-  const pending = db.getPendingDictionary();
-  const synced = pending.find((row) => row.word === "Synced");
-  db.markDictionaryEntrySynced(synced.id, "cloud-synced");
+  const synced = db.db.prepare("SELECT id FROM custom_dictionary WHERE word = 'Synced'").get();
+  linkRow(db, "custom_dictionary", synced.id, "cloud-synced");
 
   db.setDictionary(["Samma"]);
   assert.deepEqual(db.getDictionary(), ["Samma"]);
@@ -261,8 +188,8 @@ test("removing words hard-deletes unsynced rows and tombstones synced ones", (t)
   if (!db) return;
 
   db.setDictionary(["Samma", "Temp", "Synced"]);
-  const synced = db.getPendingDictionary().find((row) => row.word === "Synced");
-  db.markDictionaryEntrySynced(synced.id, "cloud-synced");
+  const synced = db.db.prepare("SELECT id FROM custom_dictionary WHERE word = 'Synced'").get();
+  linkRow(db, "custom_dictionary", synced.id, "cloud-synced");
 
   const result = db.applyDictionaryChanges({ remove: ["Temp", "Synced"] });
   assert.equal(result.removed, 2);
@@ -280,8 +207,8 @@ test("adding a tombstoned word restores it instead of duplicating", (t) => {
   if (!db) return;
 
   db.setDictionary(["Samma", "Synced"]);
-  const synced = db.getPendingDictionary().find((row) => row.word === "Synced");
-  db.markDictionaryEntrySynced(synced.id, "cloud-synced");
+  const synced = db.db.prepare("SELECT id FROM custom_dictionary WHERE word = 'Synced'").get();
+  linkRow(db, "custom_dictionary", synced.id, "cloud-synced");
   db.applyDictionaryChanges({ remove: ["Synced"] });
 
   db.applyDictionaryChanges({ add: ["Synced"] });
@@ -373,8 +300,8 @@ test("an empty delta touches nothing", (t) => {
   if (!db) return;
 
   db.setDictionary(["Samma", "Alice"]);
-  const synced = db.getPendingDictionary().find((row) => row.word === "Alice");
-  db.markDictionaryEntrySynced(synced.id, "cloud-alice");
+  const synced = db.db.prepare("SELECT id FROM custom_dictionary WHERE word = 'Alice'").get();
+  linkRow(db, "custom_dictionary", synced.id, "cloud-alice");
 
   const result = db.applyDictionaryChanges({});
   assert.deepEqual(result, { success: true, added: 0, removed: 0 });

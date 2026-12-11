@@ -138,13 +138,11 @@ test("editing either document retires the assistant's Undo before the delayed sa
   assert.deepEqual(globalThis.__editedNotes, [NOTE.id, NOTE.id]);
 });
 
-// Keep on the conflict banner saves the draft first: a delayed save landing
-// after Keep would write it back over a clear Keep accepted.
-test("a flush before Keep saves the pending edits at once, and nothing lands later", async (t) => {
+test("copying from the tree saves pending edits once and retires the delayed save", async (t) => {
   const calls = await mountView(t);
 
   await React.act(async () => globalThis.__editorProps.onTitleChange(NOTE.id, "Retitled"));
-  await React.act(async () => globalThis.__editorProps.onFlushPendingSaves(NOTE.id));
+  await React.act(async () => globalThis.__treeProps.onFlushPendingSaves(NOTE.id));
   assert.deepEqual(saves(calls), [["save", NOTE.id, { title: "Retitled" }]]);
   await React.act(() => settle(1100));
   assert.equal(saves(calls).length, 1, "the delayed save was retired");
@@ -154,7 +152,7 @@ test("a flush that fails rejects and leaves the edits pending", async (t) => {
   const calls = await mountView(t, () => ({ success: false, error: "Note not found" }));
 
   await React.act(async () => globalThis.__editorProps.onTitleChange(NOTE.id, "Retitled"));
-  await assert.rejects(globalThis.__editorProps.onFlushPendingSaves(NOTE.id), /Note not found/);
+  await assert.rejects(globalThis.__treeProps.onFlushPendingSaves(NOTE.id), /Note not found/);
   await React.act(() => settle(1100));
   assert.equal(saves(calls).length, 2, "the delayed save still runs");
 });

@@ -1,0 +1,127 @@
+const { withOrigin, addMembership } = require("../journal");
+const folder = require("./folder");
+const SUMMARY = [
+  "enhanced_content",
+  "enhancement_prompt",
+  "enhancement_template_id",
+  "enhanced_at_content_hash",
+];
+const DIRECT = [
+  "title",
+  "note_type",
+  "participants",
+  "calendar_event_id",
+  "meeting_type",
+  "audio_duration_seconds",
+  "created_at",
+];
+const FIELDS = [...DIRECT, "body", "folder_id", "summary"];
+function readRow(database, id) {
+  return folder.rawDb(database).prepare("SELECT * FROM notes WHERE client_note_id=?").get(id);
+}
+function toFields(database, row) {
+  if (!row) return {};
+  const fields = { body: row.content };
+  for (const key of DIRECT)
+    if (row[key] != null) fields[key] = key === "participants" ? JSON.parse(row[key]) : row[key];
+  if (row.folder_id != null) {
+    const parent = folder
+      .rawDb(database)
+      .prepare("SELECT client_folder_id FROM folders WHERE id=?")
+      .get(row.folder_id);
+    if (parent) fields.folder_id = parent.client_folder_id;
+  }
+  if (row.folder_id == null) {
+    const deferred = folder.deferredParent(folder.rawDb(database), "note", row.client_note_id);
+    if (deferred) fields.folder_id = deferred;
+  }
+  if (SUMMARY.some((key) => row[key] != null))
+    fields.summary = Object.fromEntries(SUMMARY.map((key) => [key, row[key] ?? null]));
+  return fields;
+}
+function applyItem({ db: database, binding, item, now }) {
+  const db = folder.rawDb(database);
+  return withOrigin(db, "remote", () => {
+    const row = readRow(db, item.id);
+    folder.ensureOwned(db, binding, "note", row, item.id);
+    if (item.deleted) {
+      if (row)
+        db.prepare("UPDATE notes SET deleted_at=?,account_id=? WHERE id=?").run(
+          now(),
+          binding.account_id,
+          row.id
+        );
+      else {
+        const inserted = db
+          .prepare(
+            "INSERT INTO notes(title,content,client_note_id,deleted_at,space_id,account_id,created_at,updated_at) VALUES ('Deleted note','',?,?,?,?,?,?)"
+          )
+          .run(item.id, now(), binding.space_id, binding.account_id, now(), now());
+        addMembership(db, "note", Number(inserted.lastInsertRowid), item.id, binding.library_id);
+      }
+      db.prepare("DELETE FROM sync_deferred_links WHERE entity='note' AND item_id=?").run(item.id);
+      db.prepare("DELETE FROM sync_inbox WHERE item_id=?").run(item.id);
+      return { applied: true };
+    }
+    const fields = item.fields;
+    if (
+      typeof fields.title !== "string" ||
+      typeof fields.body !== "string" ||
+      (fields.participants != null && !Array.isArray(fields.participants)) ||
+      (fields.summary != null &&
+        (typeof fields.summary !== "object" || Array.isArray(fields.summary)))
+    ) {
+      throw new Error("invalid_note_fields");
+    }
+    const candidate = fields.folder_id ? folder.ownedParent(db, binding, fields.folder_id) : null;
+    const parent = candidate?.space_id === (row?.space_id ?? binding.space_id) ? candidate : null;
+    folder.setDeferred(
+      db,
+      "note",
+      item.id,
+      "folder_id",
+      parent && !parent.deleted_at ? null : fields.folder_id
+    );
+    const columns = [
+      "account_id",
+      "title",
+      "content",
+      "note_type",
+      "folder_id",
+      "participants",
+      "calendar_event_id",
+      "meeting_type",
+      "audio_duration_seconds",
+      "created_at",
+      ...SUMMARY,
+    ];
+    const values = [
+      binding.account_id,
+      fields.title,
+      fields.body,
+      fields.note_type ?? "personal",
+      parent?.deleted_at ? null : (parent?.id ?? null),
+      fields.participants == null ? null : JSON.stringify(fields.participants),
+      fields.calendar_event_id ?? null,
+      fields.meeting_type ?? null,
+      fields.audio_duration_seconds ?? null,
+      fields.created_at ?? now(),
+      ...SUMMARY.map((key) => fields.summary?.[key] ?? null),
+    ];
+    if (row)
+      db.prepare(
+        `UPDATE notes SET ${columns.map((key) => `${key}=?`).join(",")},deleted_at=NULL WHERE id=?`
+      ).run(...values, row.id);
+    else {
+      const inserted = db
+        .prepare(
+          `INSERT INTO notes (${columns.join(",")},space_id,client_note_id,updated_at) VALUES (${columns.map(() => "?").join(",")},?,?,?)`
+        )
+        .run(...values, binding.space_id, item.id, now());
+      addMembership(db, "note", Number(inserted.lastInsertRowid), item.id, binding.library_id);
+    }
+    db.prepare("DELETE FROM sync_inbox WHERE item_id=?").run(item.id);
+    return { applied: true };
+  });
+}
+module.exports = { FIELDS, SUMMARY, readRow, toFields, applyItem };

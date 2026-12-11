@@ -24,7 +24,6 @@ Module._load = function patchedLoad(request, parent, isMain) {
 process.env.NODE_ENV = "test";
 
 const DatabaseManager = require("../../src/helpers/database.js");
-const loadGuards = () => import("../../src/helpers/cloudSyncGuards.js");
 const { skipOrFail } = require("./harness/db.js");
 
 function createDb(t) {
@@ -101,33 +100,6 @@ function emptyCloudShell(local) {
     updated_at: `${today}T00:00:00.000Z`,
   };
 }
-
-test("pull gate: an hours-older empty cloud shell is not elected over a fresh local edit", async (t) => {
-  const db = createDb(t);
-  if (!db) return;
-
-  const local = seedEditedMeetingNote(db);
-  assert.match(
-    local.updated_at,
-    /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/,
-    "premise: local edits carry SQLite-format updated_at"
-  );
-  assert.equal(local.sync_status, "pending");
-
-  const cloudNote = emptyCloudShell(local);
-  assert.equal(
-    cloudNote.updated_at > local.updated_at,
-    true,
-    "premise: the raw lexical compare would elect the hours-older cloud shell"
-  );
-
-  const { isCloudEntryNewer } = await loadGuards();
-  assert.equal(
-    isCloudEntryNewer(cloudNote.updated_at, local.updated_at),
-    false,
-    "the normalized pull gate must not elect the hours-older empty cloud shell"
-  );
-});
 
 test("upsertNoteFromCloud: empty cloud values never destroy non-empty local content", (t) => {
   const db = createDb(t);

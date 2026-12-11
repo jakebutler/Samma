@@ -1,8 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { createDb } = require("./harness/db.js");
-const { createElectronApi } = require("./harness/electronApiBridge.js");
 const { createFakeCloud } = require("./harness/fakeCloud.js");
 const { assertNoContentRegression } = require("./harness/invariants.js");
 
@@ -172,72 +170,4 @@ test("fake cloud keeps a deleted note deleted on a create and revives a folder",
   assert.ok(createdNote.data.deleted_at, "the delete wins");
   assert.equal(createdFolder.data.id, folderRow.id);
   assert.equal(createdFolder.data.deleted_at, null, "the folder is back");
-});
-
-// The bridge stands in for main's sync-write fence and chat-ack sender check;
-// a SyncService test proves nothing about them unless it refuses what main does.
-test("the bridge refuses a sync write once its sign-in's account is no longer the active one", async (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  db.setActiveAccountId("account-a");
-  const api = createElectronApi(db);
-  const { generation } = await api.authGetTokenState();
-  const dictation = db.saveTranscription("hello").transcription;
-
-  // The session is revoked under the same token.
-  db.setActiveAccountId(null);
-  assert.equal(
-    (await api.markTranscriptionSynced(dictation.id, "cloud-1", generation)).stale,
-    true
-  );
-  assert.deepEqual(await api.clearDictionaryCloudId(1, generation), {
-    success: false,
-    stale: true,
-  });
-
-  db.setActiveAccountId("account-a");
-  assert.equal(
-    (await api.markTranscriptionSynced(dictation.id, "cloud-1", generation)).success,
-    true
-  );
-  api.authState.generation += 1;
-  assert.equal(
-    (await api.markTranscriptionSynced(dictation.id, "cloud-1", generation)).stale,
-    true
-  );
-});
-
-test("the bridge records a chat ack only for the account its sign-in was scoped to", async (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  db.setActiveAccountId("account-a");
-  const api = createElectronApi(db);
-  const { generation } = await api.authGetTokenState();
-  const chat = db.createAgentConversation("chat");
-  db.addAgentMessage(chat.id, "user", "hello");
-  const full = db.getAgentConversation(chat.id);
-  const snapshot = {
-    client_conversation_id: full.client_conversation_id,
-    title: full.title,
-    updated_at: full.updated_at,
-    message_count: 1,
-  };
-
-  assert.deepEqual(
-    await api.acknowledgeConversationCreate(chat.id, snapshot, "cloud-1", "account-b", generation),
-    { success: false, outcome: "unresolved", cloud_id: null }
-  );
-  assert.equal(db.getAgentConversation(chat.id).cloud_id, null);
-
-  // The sender is still named after another account became active.
-  db.setActiveAccountId("account-b");
-  api.authState.generation += 1;
-  const acked = await api.acknowledgeConversationCreate(
-    chat.id,
-    snapshot,
-    "cloud-1",
-    "account-a",
-    generation
-  );
-  assert.equal(acked.outcome, "synced");
 });

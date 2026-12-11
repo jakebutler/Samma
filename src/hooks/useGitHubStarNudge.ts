@@ -27,7 +27,7 @@ export function useGitHubStarNudge(isSignedIn: boolean): {
     return subscribeToAnalyticsRefresh(async () => {
       const summary = await window.electronAPI.getAnalyticsSummary();
       setDictations(summary.totalDictations);
-    }, false);
+    });
   }, [pending]);
 
   const finish = useCallback(() => {

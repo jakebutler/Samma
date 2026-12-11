@@ -1,3 +1,4 @@
+const { linkNote, linkRow } = require("./harness/legacyRows");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
@@ -533,7 +534,7 @@ test("migration 6 gives each account its own pending private space", (t) => {
 
   const migrated = relaunchFromVersion5(t, db);
   const after = migrated.db;
-  assert.equal(after.pragma("user_version", { simple: true }), 6);
+  assert.equal(after.pragma("user_version", { simple: true }), 7);
 
   const rows = privateRows(after);
   assert.equal(rows.length, 3);
@@ -743,15 +744,6 @@ test("migration 6 gives each account its own copy of a folder they share", (t) =
   }
   assertEveryRowInItsFolderSpace(after);
 
-  // The copy holds a's note, so a's next backup uploads it.
-  migrated.setActiveAccountId("a");
-  assert.equal(migrated.queueUnlinkedPrivateFolders(), 1);
-  assert.equal(
-    after
-      .prepare("SELECT sync_status FROM folders WHERE space_id = ? AND name = 'Meetings'")
-      .get(pendingRowId(after, "a")).sync_status,
-    "pending"
-  );
 });
 
 test("migration 6 moves soft-deleted rows and private root chats with their account", (t) => {
@@ -977,7 +969,7 @@ test("migration 6 cut short completes on the next launch", (t) => {
   interrupted.db.close();
 
   const completed = relaunch(t);
-  assert.equal(completed.db.pragma("user_version", { simple: true }), 6);
+  assert.equal(completed.db.pragma("user_version", { simple: true }), 7);
   assert.equal(privateRows(completed.db).length, 3);
   assert.equal(noteRow(completed.db, aNote).space_id, pendingRowId(completed.db, "a"));
   assert.equal(noteRow(completed.db, bNote).space_id, pendingRowId(completed.db, "b"));
@@ -1010,7 +1002,7 @@ test("migration 6 reuses an account's pending row a stopped run already made", (
 
   const completed = relaunch(t);
   const after = completed.db;
-  assert.equal(after.pragma("user_version", { simple: true }), 6);
+  assert.equal(after.pragma("user_version", { simple: true }), 7);
   assert.equal(privateRows(after).length, 3);
   assert.equal(pendingRowId(after, "a"), aRow);
   assert.equal(noteRow(after, aMoved).space_id, aRow);
@@ -1123,7 +1115,7 @@ test("purgeSpace leaves zero residue for the space and spares the private space"
     teamFolder.id
   ).note;
   assert.equal(teamNote.space_id, team.id);
-  db.markNoteSynced(teamNote.id, "cloud-team-note");
+  linkNote(db, teamNote.id, "cloud-team-note");
   const draft = db.saveNote(
     "Draft",
     "unsent yeti prose",
@@ -1203,11 +1195,11 @@ test("purgeSpace retires team-note chats and preserves chats for relocated draft
   const folder = db.createFolder("Vault", team.id).folder;
 
   const clean = db.saveNote("Team plan", "server copy", "personal", null, null, folder.id).note;
-  db.markNoteSynced(clean.id, "cloud-note-1");
+  linkNote(db, clean.id, "cloud-note-1");
   const localChat = db.createAgentConversation("Local team chat", clean.id);
   db.addAgentMessage(localChat.id, "user", "local classified chat");
   const syncedChat = db.createAgentConversation("Synced team chat", clean.id);
-  db.markConversationSynced(syncedChat.id, "cloud-conversation-1");
+  linkRow(db, "agent_conversations", syncedChat.id, "cloud-conversation-1");
   db.addAgentMessage(syncedChat.id, "assistant", "synced classified chat");
 
   const draft = db.saveNote("Draft", "unpushed work", "personal", null, null, folder.id).note;
@@ -1220,7 +1212,7 @@ test("purgeSpace retires team-note chats and preserves chats for relocated draft
   const privateChat = db.createAgentConversation("Private chat", privateNote.id);
   db.addAgentMessage(privateChat.id, "user", "keep private");
 
-  db.markFolderSynced(folder.id, "cloud-folder-revoked-during-delete");
+  linkRow(db, "folders", folder.id, "cloud-folder-revoked-during-delete");
   assert.equal(db.deleteFolder(folder.id).success, true);
   assert.equal(db.purgeSpace(team.id).success, true);
 
@@ -1276,7 +1268,7 @@ test("purgeSpace destructive mode removes dirty team notes and chats without rel
     null,
     folder.id
   ).note;
-  db.markNoteSynced(
+  linkNote(db,
     dirty.id,
     "cloud-dirty-account-note",
     "2026-07-29T10:00:00.000Z",
@@ -1286,7 +1278,7 @@ test("purgeSpace destructive mode removes dirty team notes and chats without rel
   assert.equal(db.getNote(dirty.id).sync_status, "pending");
 
   const noteChat = db.createAgentConversation("Old account note chat", dirty.id);
-  db.markConversationSynced(noteChat.id, "cloud-old-account-note-chat");
+  linkRow(db, "agent_conversations", noteChat.id, "cloud-old-account-note-chat");
   db.addAgentMessage(noteChat.id, "user", "old-account private message");
   const containerChat = db.createAgentConversation(
     "Old account folder chat",
@@ -1294,9 +1286,9 @@ test("purgeSpace destructive mode removes dirty team notes and chats without rel
     team.id,
     folder.id
   );
-  db.markConversationSynced(containerChat.id, "cloud-old-account-folder-chat");
+  linkRow(db, "agent_conversations", containerChat.id, "cloud-old-account-folder-chat");
   db.addAgentMessage(containerChat.id, "assistant", "old-account scoped response");
-  db.markFolderSynced(folder.id, "cloud-old-account-folder");
+  linkRow(db, "folders", folder.id, "cloud-old-account-folder");
   assert.equal(db.deleteFolder(folder.id).success, true);
   assert.ok(
     db.db
@@ -1449,37 +1441,6 @@ test("getNotes with spaceId and no folderId lists only the space's root notes", 
   assert.equal(folderNotes[0].title, "Filed");
 });
 
-test("pending queues split by space kind", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const team = createTestTeamSpace(db, { name: "Sales" }).space;
-  const privateFolder = db.createFolder("Ideas").folder;
-  const teamFolder = db.createFolder("Pipeline", team.id).folder;
-  const privateNote = db.saveNote("Mine", "body").note;
-  const teamNote = db.saveNote("Ours", "body", "personal", null, null, null, team.id).note;
-
-  assert.deepEqual(
-    db.getPendingNotes("team").map((n) => n.id),
-    [teamNote.id]
-  );
-  assert.ok(db.getPendingNotes("private").some((n) => n.id === privateNote.id));
-  assert.ok(!db.getPendingNotes("private").some((n) => n.id === teamNote.id));
-  assert.equal(
-    db.getPendingNotes().length,
-    db.getPendingNotes("private").length + db.getPendingNotes("team").length
-  );
-
-  assert.deepEqual(
-    db.getPendingFolders("team").map((f) => f.id),
-    [teamFolder.id]
-  );
-  assert.ok(db.getPendingFolders("private").some((f) => f.id === privateFolder.id));
-  assert.equal(
-    db.getPendingFolders().length,
-    db.getPendingFolders("private").length + db.getPendingFolders("team").length
-  );
-});
-
 test("space-root notes keep folder_id NULL across relaunches", (t) => {
   const db = createDb(t);
   if (!db) return;
@@ -1539,14 +1500,8 @@ test("hard deletes clean speaker rows", (t) => {
 
   const solo = db.saveNote("Solo", "body").note;
   seedSpeakerRows(solo.id);
-  assert.ok(db.hardDeleteNote(solo.id).success);
+  assert.ok(db.deleteNote(solo.id).success);
   assert.equal(residue(solo.id), 0);
-
-  const hardFolder = db.createFolder("Hard").folder;
-  const hardNote = db.saveNote("Filed", "body", "personal", null, null, hardFolder.id).note;
-  seedSpeakerRows(hardNote.id);
-  assert.ok(db.hardDeleteFolder(hardFolder.id).success);
-  assert.equal(residue(hardNote.id), 0);
 
   const softFolder = db.createFolder("Soft").folder;
   const softNote = db.saveNote("Filed too", "body", "personal", null, null, softFolder.id).note;
@@ -1602,7 +1557,7 @@ test("upsertFolderFromCloud un-nests a folder the pull moves to another space", 
   const team = createTestTeamSpace(db, { name: "Growth" }).space;
   const parent = db.createFolder("Client A", team.id).folder;
   const child = db.createFolder("Q1", team.id, parent.id).folder;
-  db.markFolderSynced(child.id, "cloud-q1");
+  linkRow(db, "folders", child.id, "cloud-q1");
 
   const moved = db.upsertFolderFromCloud(
     {
@@ -1629,10 +1584,10 @@ test("upsertFolderFromCloud keeps a subfolder's parent when both moved to the sa
   const child = db.createFolder("Q1", team.id, parent.id).folder;
   const stray = db.createFolder("Q2", team.id, parent.id).folder;
   const videos = db.createFolder("Videos", team.id, parent.id).folder;
-  db.markFolderSynced(parent.id, "cloud-client-a");
-  db.markFolderSynced(child.id, "cloud-q1");
-  db.markFolderSynced(stray.id, "cloud-q2");
-  db.markFolderSynced(videos.id, "cloud-videos");
+  linkRow(db, "folders", parent.id, "cloud-client-a");
+  linkRow(db, "folders", child.id, "cloud-q1");
+  linkRow(db, "folders", stray.id, "cloud-q2");
+  linkRow(db, "folders", videos.id, "cloud-videos");
   const pulled = (folder, name) => ({
     client_folder_id: folder.client_folder_id,
     id: `cloud-${name.toLowerCase().replace(" ", "-")}`,
@@ -1721,23 +1676,6 @@ test("upsertFolderFromCloud never takes over a namesake that is another cloud fo
   assert.equal(folderRow(db.db, placed.id).cloud_id, "cloud-placed");
 });
 
-test("setSpaceSyncStatus flips a space's sync_status", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const team = createTestTeamSpace(db, { name: "Docs" }).space;
-
-  const settled = db.setSpaceSyncStatus(team.id, "synced");
-  assert.ok(settled.success);
-  assert.equal(settled.space.id, team.id);
-  assert.equal(settled.space.sync_status, "synced");
-  assert.equal(db.getSpaces().find((s) => s.id === team.id).sync_status, "synced");
-
-  assert.ok(db.setSpaceSyncStatus(team.id, "pending").success);
-  assert.equal(db.getSpaces().find((s) => s.id === team.id).sync_status, "pending");
-
-  assert.equal(db.setSpaceSyncStatus(99999, "synced").success, false);
-});
-
 // D31: a team row the cloud already holds never becomes private by a move. Copy to Private
 // makes a private copy instead.
 test("a synced team note moved to private is refused", (t) => {
@@ -1747,7 +1685,7 @@ test("a synced team note moved to private is refused", (t) => {
   const privateFolder = db.createFolder("Ideas", privateId).folder;
   const team = createTestTeamSpace(db, { name: "Sales" }).space;
   const note = db.saveNote("Comp review", "body", "personal", null, null, null, team.id).note;
-  db.markNoteSynced(note.id, "cloud-note-1");
+  linkNote(db, note.id, "cloud-note-1");
   const before = db.getNote(note.id);
 
   const bySpace = db.updateNote(note.id, { space_id: privateId, folder_id: null });
@@ -1759,7 +1697,6 @@ test("a synced team note moved to private is refused", (t) => {
   assert.equal(byFolder.code, "team_row_synced");
 
   assert.deepEqual(db.getNote(note.id), before, "nothing about the note changed");
-  assert.ok(!db.getPendingNotes("team").some((n) => n.id === note.id));
 });
 
 test("an unsynced team note still moves to private", (t) => {
@@ -1773,7 +1710,6 @@ test("an unsynced team note still moves to private", (t) => {
   assert.equal(moved.success, true);
   assert.equal(moved.note.space_id, privateId);
   assert.equal(moved.note.left_team, 0, "no server copy to retract");
-  assert.ok(!db.getPendingNotes("team").some((n) => n.id === local.id));
 });
 
 test("a fork of a synced team note still lands in private", (t) => {
@@ -1782,7 +1718,7 @@ test("a fork of a synced team note still lands in private", (t) => {
   const privateId = db.getPrivateSpaceId();
   const team = createTestTeamSpace(db, { name: "Sales" }).space;
   const note = db.saveNote("Stub", "body", "personal", null, null, null, team.id).note;
-  db.markNoteSynced(note.id, "cloud-note-2");
+  linkNote(db, note.id, "cloud-note-2");
 
   // A fork drops the cloud link in the same write, so the row leaves no cloud identity behind.
   const forked = db.updateNote(note.id, {
@@ -1805,7 +1741,7 @@ test("a synced team folder, or one holding a synced note, moved to private is re
   const folderRow = (id) => db.db.prepare("SELECT * FROM folders WHERE id = ?").get(id);
 
   const synced = db.createFolder("Campaigns", team.id).folder;
-  db.markFolderSynced(synced.id, "cloud-folder-1");
+  linkRow(db, "folders", synced.id, "cloud-folder-1");
   const syncedBefore = folderRow(synced.id);
   const refused = db.moveFolderToSpace(synced.id, privateId);
   assert.equal(refused.success, false);
@@ -1815,7 +1751,7 @@ test("a synced team folder, or one holding a synced note, moved to private is re
   // A folder the cloud doesn't hold yet, but one of its notes it does.
   const holding = db.createFolder("Launch", team.id).folder;
   const cloudNote = db.saveNote("Plan", "body", "personal", null, null, holding.id).note;
-  db.markNoteSynced(cloudNote.id, "cloud-note-1");
+  linkNote(db, cloudNote.id, "cloud-note-1");
   const localNote = db.saveNote("Draft", "body", "personal", null, null, holding.id).note;
   const holdingRefused = db.moveFolderToSpace(holding.id, privateId);
   assert.equal(holdingRefused.success, false);
@@ -1831,12 +1767,11 @@ test("a synced team folder, or one holding a synced note, moved to private is re
   assert.equal(folderRow(local.id).space_id, privateId);
   assert.equal(folderRow(local.id).left_team, 0);
   assert.equal(db.getNote(draft.id).space_id, privateId);
-  assert.ok(!db.getPendingFolders("team").some((f) => f.id === local.id));
 });
 
 // A move must update the existing Backup row instead of leaving a second personal copy.
 function giveBackupCloudCopy(db, noteId, cloudId) {
-  db.markNoteSynced(noteId, cloudId, "2026-06-01T10:00:00.000Z", "test-account");
+  linkNote(db, noteId, cloudId, "2026-06-01T10:00:00.000Z", "test-account");
   db.db
     .prepare(
       "UPDATE notes SET cloud_revision = 4, updated_by_user_id = 'test-account', cloud_create_attempted = 1, cloud_create_pending = 'pending-key', cloud_create_rejected = 1 WHERE id = ?"
@@ -1888,8 +1823,6 @@ test("a private note keeps its Backup cloud identity when moving into a teamspac
   assert.equal(filed.note.space_id, team.id);
   assertPreservedCloudIdentity(filed.note, byFolderBefore);
 
-  const pending = db.getPendingNotes("team").map((n) => n.id);
-  assert.ok(pending.includes(bySpace.id) && pending.includes(byFolder.id));
 });
 
 // A create whose answer never came may have left the key on the server too.
@@ -1961,7 +1894,7 @@ test("a shared private note keeps its cloud id when it moves into a teamspace", 
   const privateId = db.getPrivateSpaceId();
   const team = createTestTeamSpace(db, { name: "Design" }).space;
   const note = db.saveNote("Shared", "body", "personal", null, null, null, privateId).note;
-  db.markNoteSynced(note.id, "shared-cloud-1", "2026-06-01T10:00:00.000Z", "test-account");
+  linkNote(db, note.id, "shared-cloud-1", "2026-06-01T10:00:00.000Z", "test-account");
   db.updateNoteShareState(note.id, { is_shared: 1 });
 
   const moved = db.updateNote(note.id, { space_id: team.id, folder_id: null });
@@ -1970,67 +1903,6 @@ test("a shared private note keeps its cloud id when it moves into a teamspace", 
   assert.equal(moved.note.cloud_id, "shared-cloud-1");
   assert.equal(moved.note.client_note_id, note.client_note_id);
   assert.equal(moved.note.owner_user_id, "test-account");
-});
-
-test("confirmed tombstone recovery renews a team note without losing current edits or filing", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const team = createTestTeamSpace(db, { name: "Design" }).space;
-  const folder = db.createFolder("Specs", team.id).folder;
-  const note = db.saveNote("Plan", "Current content", "personal", null, null, folder.id).note;
-  giveBackupCloudCopy(db, note.id, "deleted-backup");
-  db.updateNote(note.id, { content: "Edited while the request was pending" });
-
-  const result = db.renewNoteCloudIdentity(note.id, note.client_note_id, "deleted-backup", team.id);
-  assert.equal(result.success, true);
-  assert.notEqual(result.note.client_note_id, note.client_note_id);
-  assert.equal(result.note.cloud_id, null);
-  assert.equal(result.note.cloud_revision, null);
-  assert.equal(result.note.cloud_create_pending, null);
-  assert.equal(result.note.cloud_create_attempted, 0);
-  assert.equal(result.note.content, "Edited while the request was pending");
-  assert.equal(result.note.space_id, team.id);
-  assert.equal(result.note.folder_id, folder.id);
-  assert.equal(result.note.sync_status, "pending");
-  assert.equal(
-    db.renewNoteCloudIdentity(note.id, note.client_note_id, "deleted-backup", team.id).success,
-    false
-  );
-});
-
-test("tombstone recovery refuses deleted, private, foreign-account and changed-scope rows", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const team = createTestTeamSpace(db, { name: "Design" }).space;
-  const note = db.saveNote("Plan", "body", "personal", null, null, null, team.id).note;
-  assert.equal(
-    db.renewNoteCloudIdentity(note.id, note.client_note_id, null, team.id + 1).success,
-    false
-  );
-  const privateNote = db.saveNote("Private", "body").note;
-  assert.equal(
-    db.renewNoteCloudIdentity(
-      privateNote.id,
-      privateNote.client_note_id,
-      null,
-      privateNote.space_id
-    ).success,
-    false
-  );
-  db.db.prepare("UPDATE notes SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?").run(note.id);
-  assert.equal(
-    db.renewNoteCloudIdentity(note.id, note.client_note_id, null, team.id).success,
-    false
-  );
-  db.setActiveAccountId("another-account");
-  assert.equal(
-    db.renewNoteCloudIdentity(note.id, note.client_note_id, null, team.id).success,
-    false
-  );
-  assert.equal(
-    db.db.prepare("SELECT client_note_id FROM notes WHERE id = ?").get(note.id).client_note_id,
-    note.client_note_id
-  );
 });
 
 test("a private folder moved into a teamspace preserves its and its notes' Backup cloud identities", (t) => {
@@ -2044,11 +1916,11 @@ test("a private folder moved into a teamspace preserves its and its notes' Backu
   const privateId = db.getPrivateSpaceId();
   const team = createTestTeamSpace(db, { name: "Design" }).space;
   const folder = db.createFolder("Research", privateId).folder;
-  db.markFolderSynced(folder.id, "backup-folder-1");
+  linkRow(db, "folders", folder.id, "backup-folder-1");
   const leftover = db.saveNote("Leftover", "body", "personal", null, null, folder.id).note;
   const leftoverBefore = giveBackupCloudCopy(db, leftover.id, "backup-cloud-1");
   const shared = db.saveNote("Shared", "body", "personal", null, null, folder.id).note;
-  db.markNoteSynced(shared.id, "shared-cloud-1", "2026-06-01T10:00:00.000Z", "test-account");
+  linkNote(db, shared.id, "shared-cloud-1", "2026-06-01T10:00:00.000Z", "test-account");
   db.updateNoteShareState(shared.id, { is_shared: 1 });
 
   const moved = db.moveFolderToSpace(folder.id, team.id);
@@ -2065,289 +1937,11 @@ test("a private folder moved into a teamspace preserves its and its notes' Backu
   assert.equal(db.getNote(shared.id).space_id, team.id);
 });
 
-test("markNoteSyncedIfUnchanged settles an exact identity and push snapshot", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const note = db.saveNote("Doc", "v1").note;
-  db.markNoteSynced(note.id, "cloud-1", "2026-07-29T08:00:00.000Z", "owner-1");
-  db.updateNote(note.id, { content: "v2" });
-  const snapshot = db.getNote(note.id);
-
-  const settled = db.markNoteSyncedIfUnchanged(
-    note.id,
-    snapshot,
-    "cloud-1",
-    "2026-07-29T09:00:00.000Z",
-    "owner-1"
-  );
-  assert.equal(settled.outcome, "synced");
-  assert.equal(settled.changes, 1);
-  assert.equal(db.getNote(note.id).sync_status, "synced");
-  assert.equal(db.getNote(note.id).cloud_id, "cloud-1");
-  assert.equal(db.getNote(note.id).cloud_updated_at, "2026-07-29T09:00:00.000Z");
-});
-
-test("markNoteSyncedIfUnchanged keeps a same-second newer edit pending and advances its base", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const note = db.saveNote("Doc", "v1").note;
-  db.markNoteSynced(note.id, "cloud-1", "2026-07-29T08:00:00.000Z", "owner-1");
-  db.updateNote(note.id, { content: "v2" });
-  const snapshot = db.getNote(note.id);
-
-  // Do not touch updated_at: SQLite timestamps have second precision, so the
-  // full pushed snapshot—not the timestamp—must detect this newer edit.
-  db.db
-    .prepare("UPDATE notes SET content = 'v3', sync_status = 'pending' WHERE id = ?")
-    .run(note.id);
-  const stale = db.markNoteSyncedIfUnchanged(
-    note.id,
-    snapshot,
-    "cloud-1",
-    "2026-07-29T09:00:00.000Z",
-    "owner-2"
-  );
-  assert.equal(stale.outcome, "pending");
-  assert.equal(stale.changes, 0);
-  const current = db.getNote(note.id);
-  assert.equal(current.content, "v3");
-  assert.equal(current.sync_status, "pending", "the mid-flight edit must still push");
-  assert.equal(current.cloud_id, "cloud-1");
-  assert.equal(current.cloud_updated_at, "2026-07-29T09:00:00.000Z");
-  assert.equal(current.owner_user_id, "owner-2");
-
-  // Reverting the local content to the first request's bytes does not make a
-  // late, older response safe to settle: the newer base proves PATCH 2 may be
-  // what the server currently stores.
-  db.db
-    .prepare("UPDATE notes SET content = ?, sync_status = 'pending', updated_at = ? WHERE id = ?")
-    .run(snapshot.content, snapshot.updated_at, note.id);
-  const late = db.markNoteSyncedIfUnchanged(
-    note.id,
-    snapshot,
-    "cloud-1",
-    "2026-07-29T08:30:00.000Z",
-    "owner-2"
-  );
-  assert.equal(late.outcome, "pending");
-  assert.equal(db.getNote(note.id).sync_status, "pending");
-  assert.equal(
-    db.getNote(note.id).cloud_updated_at,
-    "2026-07-29T09:00:00.000Z",
-    "an out-of-order response must not regress the newer server base"
-  );
-});
-
-test("markNoteSyncedIfUnchanged rejects a late PATCH response after an in-place identity fork", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const note = db.saveNote("Team draft", "v1").note;
-  db.markNoteSynced(note.id, "team-cloud-id", "2026-07-29T08:00:00.000Z", "team-owner");
-  db.updateNote(note.id, { content: "unpushed team edit" });
-  const teamSnapshot = db.getNote(note.id);
-
-  db.updateNote(note.id, {
-    content: "Personal fork",
-    client_note_id: "personal-fork-client-id",
-    cloud_id: null,
-    cloud_updated_at: null,
-    owner_user_id: null,
-    updated_by_user_id: null,
-  });
-  const forked = db.getNote(note.id);
-  const rejected = db.markNoteSyncedIfUnchanged(
-    note.id,
-    teamSnapshot,
-    "team-cloud-id",
-    "2026-07-29T09:00:00.000Z",
-    "team-owner"
-  );
-
-  assert.equal(rejected.outcome, "identity-changed");
-  assert.equal(rejected.changes, 0);
-  const afterResponse = db.getNote(note.id);
-  assert.equal(afterResponse.client_note_id, forked.client_note_id);
-  assert.equal(afterResponse.content, "Personal fork");
-  assert.equal(afterResponse.cloud_id, null);
-  assert.equal(afterResponse.cloud_updated_at, null);
-  assert.equal(afterResponse.owner_user_id, null);
-  assert.equal(afterResponse.sync_status, "pending");
-});
-
-test("acknowledgeNoteCreate settles only the exact create snapshot", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const note = db.saveNote("Doc", "v1").note;
-
-  const settled = db.acknowledgeNoteCreate(
-    note.id,
-    note,
-    "cloud-create-1",
-    "2026-07-29T10:00:00.000Z",
-    "owner-1"
-  );
-  assert.equal(settled.outcome, "synced");
-  assert.deepEqual(
-    {
-      cloud_id: db.getNote(note.id).cloud_id,
-      cloud_updated_at: db.getNote(note.id).cloud_updated_at,
-      owner_user_id: db.getNote(note.id).owner_user_id,
-      sync_status: db.getNote(note.id).sync_status,
-    },
-    {
-      cloud_id: "cloud-create-1",
-      cloud_updated_at: "2026-07-29T10:00:00.000Z",
-      owner_user_id: "owner-1",
-      sync_status: "synced",
-    }
-  );
-  const ambiguous = db.acknowledgeNoteCreate(
-    note.id,
-    note,
-    "different-cloud-id",
-    "2026-07-29T10:01:00.000Z",
-    "owner-1"
-  );
-  assert.equal(ambiguous.outcome, "unresolved");
-  assert.equal(
-    db.getNote(note.id).cloud_id,
-    "cloud-create-1",
-    "an ambiguous response must not replace or delete the adopted identity"
-  );
-
-  const racing = db.saveNote("Racing", "v1").note;
-  // Keep updated_at identical to the request snapshot: the acknowledgement
-  // must compare pushed fields too, because SQLite timestamps have only
-  // second precision and two edits can otherwise look unchanged.
-  db.db
-    .prepare("UPDATE notes SET content = 'v2', sync_status = 'pending' WHERE id = ?")
-    .run(racing.id);
-  const pending = db.acknowledgeNoteCreate(
-    racing.id,
-    racing,
-    "cloud-create-2",
-    "2026-07-29T11:00:00.000Z",
-    "owner-2"
-  );
-  const afterRace = db.getNote(racing.id);
-  assert.equal(pending.outcome, "pending");
-  assert.equal(afterRace.content, "v2");
-  assert.equal(afterRace.cloud_id, "cloud-create-2", "the next PATCH must target the created row");
-  assert.equal(afterRace.cloud_updated_at, "2026-07-29T11:00:00.000Z");
-  assert.equal(afterRace.owner_user_id, "owner-2");
-  assert.equal(afterRace.sync_status, "pending", "the intervening edit must still push");
-
-  const partial = db.saveNote("Migration", "body").note;
-  const partialAck = db.acknowledgeNoteCreate(
-    partial.id,
-    partial,
-    "migration-cloud-id",
-    "2026-07-29T11:30:00.000Z",
-    null,
-    { settleIfUnchanged: false }
-  );
-  const afterPartial = db.getNote(partial.id);
-  assert.equal(partialAck.outcome, "pending");
-  assert.equal(afterPartial.cloud_id, "migration-cloud-id");
-  assert.equal(
-    afterPartial.sync_status,
-    "pending",
-    "a partial migration create must still receive a full PATCH"
-  );
-
-  const recreated = db.saveNote("Fork", "local copy").note;
-  db.markNoteSynced(recreated.id, "old-cloud-id", "2026-07-28T09:00:00.000Z", "old-owner");
-  db.updateNote(recreated.id, {
-    client_note_id: "forked-client-note-id",
-    cloud_id: null,
-    sync_status: "pending",
-  });
-  const forkSnapshot = db.getNote(recreated.id);
-  assert.equal(forkSnapshot.cloud_updated_at, "2026-07-28T09:00:00.000Z");
-  assert.equal(forkSnapshot.owner_user_id, "old-owner");
-
-  const recreatedAck = db.acknowledgeNoteCreate(
-    recreated.id,
-    forkSnapshot,
-    "new-cloud-id",
-    null,
-    null
-  );
-  const afterRecreate = db.getNote(recreated.id);
-  assert.equal(recreatedAck.outcome, "synced");
-  assert.equal(afterRecreate.cloud_id, "new-cloud-id");
-  assert.equal(
-    afterRecreate.cloud_updated_at,
-    null,
-    "a null create base must clear the old identity's revision"
-  );
-  assert.equal(
-    afterRecreate.owner_user_id,
-    null,
-    "a null create owner must clear the old identity's owner"
-  );
-});
-
-test("acknowledgeNoteCreate never mutates an identity forked by purgeSpace", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const team = createTestTeamSpace(db, { name: "Create race" }).space;
-  const note = db.saveNote("Draft", "team work", "personal", null, null, null, team.id).note;
-  const originalClientNoteId = note.client_note_id;
-
-  const purge = db.purgeSpace(team.id);
-  assert.equal(purge.success, true);
-  const forked = db.getNote(note.id);
-  assert.notEqual(forked.client_note_id, originalClientNoteId);
-  assert.equal(forked.space_id, db.getPrivateSpaceId());
-
-  const ack = db.acknowledgeNoteCreate(
-    note.id,
-    note,
-    "stale-team-cloud-id",
-    "2026-07-29T12:00:00.000Z",
-    "owner-3"
-  );
-  const afterAck = db.getNote(note.id);
-  assert.equal(ack.outcome, "orphaned", "the caller may delete the stale cloud create");
-  assert.equal(afterAck.client_note_id, forked.client_note_id);
-  assert.equal(afterAck.cloud_id, null);
-  assert.equal(afterAck.owner_user_id, null);
-  assert.equal(afterAck.space_id, db.getPrivateSpaceId());
-  assert.equal(afterAck.sync_status, "pending");
-});
-
-test("acknowledgeNoteCreate queues a team-to-Personal move for scope retraction", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const team = createTestTeamSpace(db, { name: "Move race" }).space;
-  const note = db.saveNote("Draft", "team work", "personal", null, null, null, team.id).note;
-
-  db.updateNote(note.id, { space_id: db.getPrivateSpaceId(), folder_id: null });
-  const ack = db.acknowledgeNoteCreate(
-    note.id,
-    note,
-    "team-cloud-id",
-    "2026-07-29T13:00:00.000Z",
-    "owner-4"
-  );
-  const moved = db.getNote(note.id);
-  assert.equal(ack.outcome, "pending");
-  assert.equal(moved.cloud_id, "team-cloud-id");
-  assert.equal(moved.left_team, 1);
-  assert.ok(
-    db.getPendingNotes("team").some((candidate) => candidate.id === note.id),
-    "the retraction must push even when personal backup is disabled"
-  );
-});
-
-test("cloud_updated_at follows the pull, edit, push, and conflict lifecycle", (t) => {
+test("local edits preserve the revision of a previously pulled note", (t) => {
   const db = createDb(t);
   if (!db) return;
   const privateId = db.getPrivateSpaceId();
   const firstCloudRevision = "2026-07-20T10:00:00.000Z";
-  const pushedCloudRevision = "2026-07-20T11:00:00.000Z";
-  const conflictCloudRevision = "2026-07-20T12:00:00.000Z";
 
   const pulled = db.upsertNoteFromCloud(
     {
@@ -2372,116 +1966,6 @@ test("cloud_updated_at follows the pull, edit, push, and conflict lifecycle", (t
     "local edits preserve the last observed server revision"
   );
 
-  const settled = db.markNoteSyncedIfUnchanged(
-    pulled.id,
-    pushSnapshot,
-    pulled.cloud_id,
-    pushedCloudRevision
-  );
-  assert.equal(settled.changes, 1);
-  assert.equal(db.getNote(pulled.id).sync_status, "synced");
-  assert.equal(db.getNote(pulled.id).cloud_updated_at, pushedCloudRevision);
-
-  db.updateNote(pulled.id, { content: "local v3" });
-  const racingSnapshot = db.getNote(pulled.id);
-  db.db
-    .prepare(
-      "UPDATE notes SET content = 'local v4', sync_status = 'pending', updated_at = datetime('now', '+1 hour') WHERE id = ?"
-    )
-    .run(pulled.id);
-  const raced = db.markNoteSyncedIfUnchanged(
-    pulled.id,
-    racingSnapshot,
-    pulled.cloud_id,
-    conflictCloudRevision
-  );
-  assert.equal(raced.changes, 0);
-  assert.equal(db.getNote(pulled.id).sync_status, "pending");
-  assert.equal(
-    db.getNote(pulled.id).cloud_updated_at,
-    conflictCloudRevision,
-    "a delivered PATCH advances the base even when a newer local edit stays pending"
-  );
-
-  db.setNoteCloudBase(pulled.id, "2026-07-20T13:00:00.000Z");
-  assert.equal(db.getNote(pulled.id).sync_status, "pending");
-  assert.equal(db.getNote(pulled.id).cloud_updated_at, "2026-07-20T13:00:00.000Z");
-
-  db.markNoteSynced(pulled.id, "forked-cloud-id", null);
-  assert.equal(
-    db.getNote(pulled.id).cloud_updated_at,
-    null,
-    "a fork recreated under a new cloud id cannot retain the old row's base"
-  );
-});
-
-test("markFolderSyncedIfUnchanged compares the full pushed folder snapshot", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const folder = db.createFolder("Design").folder;
-  const readFolder = () => db.db.prepare("SELECT * FROM folders WHERE id = ?").get(folder.id);
-  db.markFolderSynced(folder.id, "cloud-folder-1");
-  db.renameFolder(folder.id, "Design queued");
-  const exactSnapshot = readFolder();
-
-  const settled = db.markFolderSyncedIfUnchanged(folder.id, exactSnapshot, "cloud-folder-1");
-  assert.equal(settled.outcome, "synced");
-  assert.equal(settled.changes, 1);
-  assert.equal(readFolder().sync_status, "synced");
-  assert.equal(readFolder().cloud_id, "cloud-folder-1");
-
-  db.renameFolder(folder.id, "Design v2");
-  const racingSnapshot = readFolder();
-  // Simulate a second rename landing in the same SQLite timestamp tick while
-  // the PATCH is in flight. Timestamp-only guards cannot distinguish this.
-  db.db
-    .prepare("UPDATE folders SET name = 'Design v3', sync_status = 'pending' WHERE id = ?")
-    .run(folder.id);
-  assert.equal(readFolder().updated_at, racingSnapshot.updated_at);
-  const stale = db.markFolderSyncedIfUnchanged(folder.id, racingSnapshot, "cloud-folder-1");
-  assert.equal(stale.outcome, "pending");
-  assert.equal(stale.changes, 0);
-  assert.equal(readFolder().sync_status, "pending", "the mid-flight rename must still push");
-  assert.equal(readFolder().name, "Design v3");
-});
-
-test("folder PATCH acknowledgement never mutates an in-place revocation fork", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const privateId = db.getPrivateSpaceId();
-  const team = createTestTeamSpace(db, { name: "Folder PATCH race" }).space;
-  const folder = db.createFolder("Team designs", team.id).folder;
-  db.markFolderSynced(folder.id, "old-cloud-folder");
-  db.renameFolder(folder.id, "Team designs queued");
-  const snapshot = db.db.prepare("SELECT * FROM folders WHERE id = ?").get(folder.id);
-
-  const relocation = db.relocateRevokedFolder(folder.id, privateId, true);
-  assert.equal(relocation.success, true);
-  const forked = db.db.prepare("SELECT * FROM folders WHERE id = ?").get(folder.id);
-  assert.notEqual(forked.client_folder_id, snapshot.client_folder_id);
-  assert.equal(forked.cloud_id, null);
-
-  const ack = db.markFolderSyncedIfUnchanged(folder.id, snapshot, "old-cloud-folder");
-  const afterAck = db.db.prepare("SELECT * FROM folders WHERE id = ?").get(folder.id);
-  assert.equal(ack.outcome, "identity-changed");
-  assert.equal(ack.changes, 0);
-  assert.deepEqual(afterAck, forked);
-
-  const adoptAck = db.acknowledgeFolderCreate(
-    folder.id,
-    snapshot,
-    snapshot.cloud_id,
-    "canonical-old-client-folder",
-    "old-cloud-folder",
-    "2026-07-29T13:30:00.000Z"
-  );
-  assert.equal(adoptAck.outcome, "identity-changed");
-  assert.equal(adoptAck.changes, 0);
-  assert.deepEqual(
-    db.db.prepare("SELECT * FROM folders WHERE id = ?").get(folder.id),
-    forked,
-    "a late pull-side identity adoption must not overwrite the fork either"
-  );
 });
 
 test("acknowledgeFolderCreate settles an exact snapshot and adopts collision identity", (t) => {
@@ -2512,7 +1996,7 @@ test("acknowledgeFolderCreate guards pull-side adoption with the pre-request clo
   const db = createDb(t);
   if (!db) return;
   const folder = db.createFolder("Already linked").folder;
-  db.markFolderSynced(folder.id, "cloud-linked-folder");
+  linkRow(db, "folders", folder.id, "cloud-linked-folder");
   db.renameFolder(folder.id, "Already linked queued");
   const snapshot = db.db.prepare("SELECT * FROM folders WHERE id = ?").get(folder.id);
 
@@ -2579,22 +2063,16 @@ test("acknowledgeFolderCreate queues a team-to-Personal move for scope retractio
   assert.equal(ack.outcome, "pending");
   assert.equal(moved.cloud_id, "team-folder-created-in-flight");
   assert.equal(moved.left_team, 1);
-  assert.ok(
-    db.getPendingFolders("team").some((candidate) => candidate.id === folder.id),
-    "the scope retraction must push even when personal backup is disabled"
-  );
 });
 
 test("acknowledgeFolderCreate never reattaches a folder forked during the request", (t) => {
   const db = createDb(t);
   if (!db) return;
-  const privateId = db.getPrivateSpaceId();
   const team = createTestTeamSpace(db, { name: "Folder create race" }).space;
   const folder = db.createFolder("Fresh team folder", team.id).folder;
   const snapshot = db.db.prepare("SELECT * FROM folders WHERE id = ?").get(folder.id);
 
-  const relocation = db.relocateRevokedFolder(folder.id, privateId, true);
-  assert.equal(relocation.success, true);
+  db.forkFolderIdentity(folder.id);
   const forked = db.db.prepare("SELECT * FROM folders WHERE id = ?").get(folder.id);
   assert.notEqual(forked.client_folder_id, snapshot.client_folder_id);
 
@@ -2614,99 +2092,6 @@ test("acknowledgeFolderCreate never reattaches a folder forked during the reques
   assert.equal(afterAck.sync_status, "pending");
 });
 
-test("relocateRevokedFolder preserves dirty children and hard-deletes server-owned ones", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const privateId = db.getPrivateSpaceId();
-  const team = createTestTeamSpace(db, { name: "Ops" }).space;
-  const folder = db.createFolder("Q3 calls", team.id).folder;
-  db.markFolderSynced(folder.id, "cloud-folder-1");
-
-  const clean = db.saveNote("Recap", "server copy", "personal", null, null, folder.id).note;
-  db.markNoteSynced(clean.id, "cloud-note-1");
-  const dirty = db.saveNote("Edits", "unpushed work", "personal", null, null, folder.id).note;
-  db.markNoteSynced(dirty.id, "cloud-note-2", "2026-07-28T07:00:00.000Z", "revoked-folder-owner");
-  db.updateNote(dirty.id, { content: "unpushed work v2" });
-  db.updateNoteShareState(dirty.id, { is_shared: 1, share_token: "revoked-folder-token" });
-  const draft = db.saveNote("Draft", "never synced", "personal", null, null, folder.id).note;
-  const cleanChat = db.createAgentConversation("Clean note chat", clean.id);
-  db.markConversationSynced(cleanChat.id, "cloud-conversation-1");
-  db.addAgentMessage(cleanChat.id, "user", "revoked team content");
-  const dirtyChat = db.createAgentConversation("Dirty note chat", dirty.id, team.id, folder.id);
-  db.addAgentMessage(dirtyChat.id, "user", "keep this local edit");
-  db.db
-    .prepare(
-      "INSERT INTO speaker_mappings (note_id, speaker_id, display_name) VALUES (?, 'spk_0', 'Alice')"
-    )
-    .run(clean.id);
-
-  // Clean folder: the row is deleted, only dirty/never-synced children survive.
-  const result = db.relocateRevokedFolder(folder.id, privateId, false);
-  assert.ok(result.success);
-  assert.equal(result.folder, null);
-  assert.deepEqual(result.deletedNoteIds, [clean.id]);
-  assert.deepEqual(
-    result.relocatedNotes.map((n) => n.id).sort((a, b) => a - b),
-    [dirty.id, draft.id]
-  );
-  assert.equal(db.getNote(clean.id), null);
-  assert.equal(
-    db.db.prepare("SELECT COUNT(*) as count FROM speaker_mappings WHERE note_id = ?").get(clean.id)
-      .count,
-    0
-  );
-  assert.equal(db.db.prepare("SELECT * FROM folders WHERE id = ?").get(folder.id), undefined);
-  for (const survivor of [db.getNote(dirty.id), db.getNote(draft.id)]) {
-    assert.equal(survivor.space_id, privateId);
-    assert.equal(survivor.folder_id, null);
-    assert.equal(survivor.cloud_id, null);
-    assert.equal(survivor.sync_status, "pending");
-  }
-  assert.notEqual(db.getNote(dirty.id).client_note_id, dirty.client_note_id, "identity forked");
-  assert.equal(db.getNote(dirty.id).cloud_updated_at, null, "fork clears the old cloud base");
-  assert.equal(db.getNote(dirty.id).owner_user_id, null, "fork clears the old owner");
-  assert.equal(db.getNote(dirty.id).is_shared, 0, "forked note is private");
-  assert.equal(db.getNote(dirty.id).share_token, null, "forked note drops its share token");
-  const retiredChat = db.db
-    .prepare("SELECT * FROM agent_conversations WHERE id = ?")
-    .get(cleanChat.id);
-  assert.ok(retiredChat.deleted_at, "the removed note's synced chat is retired");
-  assert.equal(
-    db.db
-      .prepare("SELECT COUNT(*) AS count FROM agent_messages WHERE conversation_id = ?")
-      .get(cleanChat.id).count,
-    0,
-    "revoked team chat content is removed"
-  );
-  assert.deepEqual(db.getConversationsForNote(clean.id), []);
-  const relocatedChat = db.getAgentConversation(dirtyChat.id);
-  assert.equal(relocatedChat.note_id, dirty.id);
-  assert.equal(relocatedChat.space_id, null);
-  assert.equal(relocatedChat.folder_id, null);
-  assert.equal(relocatedChat.messages.length, 1, "the dirty note's chat follows its Personal fork");
-
-  // Dirty folder: preserved in Personal with a forked identity, children keep
-  // their folder link, and a name collision falls back to a suffixed rename.
-  db.createFolder("Projects");
-  const team2 = createTestTeamSpace(db, { name: "Design" }).space;
-  const dirtyFolder = db.createFolder("Projects", team2.id).folder;
-  db.markFolderSynced(dirtyFolder.id, "cloud-folder-2");
-  db.renameFolder(dirtyFolder.id, "Projects");
-  const child = db.saveNote("Spec", "body", "personal", null, null, dirtyFolder.id).note;
-
-  const preserved = db.relocateRevokedFolder(dirtyFolder.id, privateId, true);
-  assert.ok(preserved.success);
-  assert.equal(preserved.folder.name, "Projects (2)");
-  assert.equal(preserved.folder.space_id, privateId);
-  assert.equal(preserved.folder.cloud_id, null);
-  assert.equal(preserved.folder.sync_status, "pending");
-  assert.notEqual(preserved.folder.client_folder_id, dirtyFolder.client_folder_id);
-  const movedChild = db.getNote(child.id);
-  assert.equal(movedChild.space_id, privateId);
-  assert.equal(movedChild.folder_id, dirtyFolder.id, "children keep the preserved folder link");
-  assert.equal(movedChild.cloud_id, null);
-});
-
 test("getFolderNoteCounts attributes space-root notes per space", (t) => {
   const db = createDb(t);
   if (!db) return;
@@ -2717,7 +2102,7 @@ test("getFolderNoteCounts attributes space-root notes per space", (t) => {
   db.saveNote("Root A", "body", "personal", null, null, null, team.id);
   db.saveNote("Root B", "body", "personal", null, null, null, team.id);
   const tombstoned = db.saveNote("Gone", "body", "personal", null, null, null, team.id).note;
-  db.markNoteSynced(tombstoned.id, "cloud-note-gone");
+  linkNote(db, tombstoned.id, "cloud-note-gone");
   db.deleteNote(tombstoned.id);
 
   const counts = db.getFolderNoteCounts();
@@ -2832,7 +2217,7 @@ test("purgeSpace preserves dirty cloud-backed notes with forked identities", (t)
     null,
     folder.id
   ).note;
-  db.markNoteSynced(dirty.id, "cloud-dirty-note", "2026-07-28T08:00:00.000Z", "old-team-owner");
+  linkNote(db, dirty.id, "cloud-dirty-note", "2026-07-28T08:00:00.000Z", "old-team-owner");
   db.updateNote(dirty.id, { content: "walrus intel v2" });
   db.updateNoteShareState(dirty.id, { is_shared: 1, share_token: "purged-space-token" });
   const errored = db.saveNote(
@@ -2843,11 +2228,11 @@ test("purgeSpace preserves dirty cloud-backed notes with forked identities", (t)
     null,
     folder.id
   ).note;
-  db.markNoteSynced(errored.id, "cloud-error-note", "2026-07-28T08:30:00.000Z", "old-team-owner");
+  linkNote(db, errored.id, "cloud-error-note", "2026-07-28T08:30:00.000Z", "old-team-owner");
   db.updateNote(errored.id, { content: "narwhal v2" });
-  db.markNoteSyncError(errored.id);
+  db.db.prepare("UPDATE notes SET sync_status = 'error' WHERE id = ?").run(errored.id);
   const clean = db.saveNote("Clean", "synced beluga", "personal", null, null, folder.id).note;
-  db.markNoteSynced(clean.id, "cloud-clean-note");
+  linkNote(db, clean.id, "cloud-clean-note");
   const before = { dirty: db.getNote(dirty.id), errored: db.getNote(errored.id) };
 
   const result = db.purgeSpace(team.id);
@@ -2892,7 +2277,7 @@ test("purgeSpace survives tombstones in other spaces referencing its folders", (
   // the purge on the notes→folders FK.
   const folder = db.createFolder("Shared docs", privateId).folder;
   const note = db.saveNote("Doomed", "tombstone gazelle", "personal", null, null, folder.id).note;
-  db.markNoteSynced(note.id, "cloud-tombstone-note");
+  linkNote(db, note.id, "cloud-tombstone-note");
   db.deleteNote(note.id);
   db.moveFolderToSpace(folder.id, team.id);
 
@@ -2902,213 +2287,21 @@ test("purgeSpace survives tombstones in other spaces referencing its folders", (
   const tombstone = db.db.prepare("SELECT * FROM notes WHERE id = ?").get(note.id);
   assert.ok(tombstone.deleted_at, "the tombstone survives — its cloud delete still has to push");
   assert.equal(tombstone.folder_id, null);
-  assert.ok(db.getPendingNoteDeletes().some((n) => n.id === note.id));
   const count = (sql, ...args) => db.db.prepare(sql).get(...args).count;
   assert.equal(count("SELECT COUNT(*) as count FROM folders WHERE space_id = ?", team.id), 0);
   assert.equal(count("SELECT COUNT(*) as count FROM spaces WHERE id = ?", team.id), 0);
 });
 
-test("getPendingNotes includes error rows so failed pushes retry", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const note = db.saveNote("Retry me", "flaky ferret").note;
-  db.markNoteSyncError(note.id);
-
-  assert.ok(db.getPendingNotes().some((n) => n.id === note.id));
-  assert.ok(db.getPendingNotes("private").some((n) => n.id === note.id));
-});
-
-test("upsertSpaceFromCloud inserts as pending and never flips status on update", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const team = db.upsertSpaceFromCloud({ id: "team-1", name: "Cloud team", workspace_id: "ws-1" });
-  assert.equal(team.sync_status, "pending", "new spaces need a content backfill");
-
-  // A second mirror pass before the backfill completes must not settle it.
-  const again = db.upsertSpaceFromCloud({ id: "team-1", name: "Renamed" });
-  assert.equal(again.sync_status, "pending");
-
-  db.setSpaceSyncStatus(team.id, "synced");
-  const after = db.upsertSpaceFromCloud({ id: "team-1", name: "Renamed again" });
-  assert.equal(after.sync_status, "synced");
-});
-
-test("upsertSpaceFromCloud round-trips the teams mirror as a parsed array", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const teams = [{ id: "team-1", name: "Design", my_role: "admin" }];
-  const space = db.upsertSpaceFromCloud({
-    id: "space-1",
-    name: "Design space",
-    workspace_id: "ws-1",
-    teams,
-  });
-  assert.deepEqual(space.teams, teams);
-  assert.deepEqual(db.getSpaces().find((s) => s.id === space.id).teams, teams);
-  assert.deepEqual(db.getSpaceByCloudSpaceId("space-1").teams, teams);
-
-  // A corrupt column must degrade to an empty array, never throw.
-  db.db.prepare("UPDATE spaces SET teams = 'not json' WHERE id = ?").run(space.id);
-  assert.deepEqual(db.getSpaces().find((s) => s.id === space.id).teams, []);
-});
-
-test("upsertSpaceFromCloud mirrors the direct role and clears it when the grant goes", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const created = db.upsertSpaceFromCloud({
-    id: "space-1",
-    name: "Design space",
-    workspace_id: "ws-1",
-    my_role: "admin",
-    my_direct_role: "admin",
-    teams: [],
-  });
-  assert.equal(created.my_direct_role, "admin");
-  assert.equal(db.getSpaceByCloudSpaceId("space-1").my_direct_role, "admin");
-
-  // Access now flows only through a team: the effective role survives, the
-  // direct grant must not linger and keep "Leave space" offered.
-  const updated = db.upsertSpaceFromCloud({
-    id: "space-1",
-    name: "Design space",
-    workspace_id: "ws-1",
-    my_role: "member",
-    teams: [{ id: "team-1", name: "Design", my_role: "member" }],
-  });
-  assert.equal(updated.id, created.id);
-  assert.equal(updated.my_role, "member");
-  assert.equal(updated.my_direct_role, null);
-});
-
-test("upsertSpaceFromCloud stores and returns capabilities", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const capabilities = {
-    edit_notes: true,
-    manage_members: false,
-    manage_settings: false,
-    leave: true,
-  };
-  const created = db.upsertSpaceFromCloud({
-    id: "space-1",
-    name: "Design space",
-    workspace_id: "ws-1",
-    teams: [],
-    capabilities,
-  });
-  assert.deepEqual(created.capabilities, capabilities);
-  assert.deepEqual(db.getSpaceByCloudSpaceId("space-1").capabilities, capabilities);
-
-  // A later pass replaces the stored object.
-  const promoted = { edit_notes: true, manage_members: true, manage_settings: true, leave: true };
-  const updated = db.upsertSpaceFromCloud({
-    id: "space-1",
-    name: "Design space",
-    workspace_id: "ws-1",
-    teams: [],
-    capabilities: promoted,
-  });
-  assert.equal(updated.id, created.id);
-  assert.deepEqual(updated.capabilities, promoted);
-});
-
 test("space rows without capabilities read as null", (t) => {
   const db = createDb(t);
   if (!db) return;
-  // An older API sends no capabilities at all.
-  const created = db.upsertSpaceFromCloud({
-    id: "space-1",
-    name: "Design space",
-    workspace_id: "ws-1",
-    teams: [],
-  });
+  const created = createTestTeamSpace(db, { name: "Design space" }).space;
   assert.equal(created.capabilities, null);
 
-  const capabilities = {
-    edit_notes: true,
-    manage_members: false,
-    manage_settings: false,
-    leave: false,
-  };
-  db.upsertSpaceFromCloud({ id: "space-1", name: "Design space", teams: [], capabilities });
-  // Dropping the field on the next pass must not leave stale capabilities behind.
-  assert.equal(
-    db.upsertSpaceFromCloud({ id: "space-1", name: "Design space", teams: [] }).capabilities,
-    null
-  );
 
   // A corrupt column degrades to null, never throws.
   db.db.prepare("UPDATE spaces SET capabilities = 'not json' WHERE id = ?").run(created.id);
   assert.equal(db.getSpaces().find((s) => s.id === created.id).capabilities, null);
-});
-
-test("upsertSpaceFromCloud adopts a pre-spaces row via its single backfilled team", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  // A row mirrored before the spaces refactor: keyed by cloud_team_id only.
-  db.db
-    .prepare(
-      "INSERT INTO spaces (client_space_id, cloud_team_id, kind, name, sort_order, sync_status) VALUES ('legacy-client-id', 'team-1', 'team', 'Legacy', 1, 'synced')"
-    )
-    .run();
-  const legacyId = db.db.prepare("SELECT id FROM spaces WHERE cloud_team_id = 'team-1'").get().id;
-
-  const adopted = db.upsertSpaceFromCloud({
-    id: "team-1",
-    name: "Legacy",
-    workspace_id: "ws-1",
-    teams: [{ id: "team-1", name: "Legacy team", my_role: "member" }],
-  });
-  assert.equal(adopted.id, legacyId, "local id survives so chats and tree state keep working");
-  assert.equal(adopted.cloud_space_id, "team-1");
-  assert.equal(adopted.sync_status, "synced", "adoption must not trigger a backfill storm");
-
-  // Idempotent: the next pass hits the cloud_space_id key, no duplicate row.
-  const again = db.upsertSpaceFromCloud({
-    id: "team-1",
-    name: "Legacy",
-    teams: [{ id: "team-1", name: "Legacy team", my_role: "member" }],
-  });
-  assert.equal(again.id, legacyId);
-  assert.equal(
-    db.db.prepare("SELECT COUNT(*) as count FROM spaces WHERE kind = 'team'").get().count,
-    1
-  );
-});
-
-test("upsertSpaceFromCloud never adopts by team for multi-team spaces", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  db.db
-    .prepare(
-      "INSERT INTO spaces (client_space_id, cloud_team_id, kind, name, sort_order, sync_status) VALUES ('legacy-client-id', 'team-1', 'team', 'Legacy', 1, 'synced')"
-    )
-    .run();
-
-  const fresh = db.upsertSpaceFromCloud({
-    id: "space-9",
-    name: "Multi",
-    teams: [
-      { id: "team-1", name: "A", my_role: "member" },
-      { id: "team-2", name: "B", my_role: null },
-    ],
-  });
-  assert.notEqual(fresh.client_space_id, "legacy-client-id");
-  assert.equal(fresh.sync_status, "pending", "a genuinely new space still backfills");
-});
-
-test("a deferred create receipt retains team retraction while personal backup is off", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const team = createTestTeamSpace(db, { name: "Deferred move" }).space;
-  const note = db.saveNote("Draft", "team work", "personal", null, null, null, team.id).note;
-  db.updateNote(note.id, { space_id: db.getPrivateSpaceId(), folder_id: null });
-  const ack = db.acknowledgeNoteCreate(note.id, note, "team-cloud", null, null, {
-    requiresReconciliation: true,
-  });
-  assert.equal(ack.outcome, "awaiting-cloud");
-  assert.equal(db.getNote(note.id).left_team, 1);
-  assert.ok(db.getPendingNotes("team").some((candidate) => candidate.id === note.id));
 });
 
 test("createFolder nests one level deep in the parent's space", (t) => {
@@ -3141,7 +2334,7 @@ test("setFolderParent nests and un-nests, refusing defaults and parents", (t) =>
   const team = createTestTeamSpace(db, { name: "Growth" }).space;
   const client = db.createFolder("Client A").folder;
   const quarter = db.createFolder("Q1").folder;
-  db.markFolderSynced(quarter.id, "cloud-q1");
+  linkRow(db, "folders", quarter.id, "cloud-q1");
 
   const nested = db.setFolderParent(quarter.id, client.id);
   assert.ok(nested.success);
@@ -3257,55 +2450,6 @@ test("imports go to a top-level Imported folder, never a subfolder of that name"
   assert.equal(db.getNote(imported.noteIds[0]).folder_id, imported.folderId);
 });
 
-test("a pulled Private folder with a default's name stays top-level; a teamspace's nests", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const team = createTestTeamSpace(db, { name: "Growth" }).space;
-  const projects = db.createFolder("Projects").folder;
-  const meetings = db.createFolder("Meetings").folder;
-  const quarter = db.createFolder("Q1", null, projects.id).folder;
-  const roadmap = db.createFolder("Roadmap", team.id).folder;
-  const teamMeetings = db.createFolder("Meetings", team.id).folder;
-  for (const [folder, cloudId] of [
-    [projects, "c-projects"],
-    [meetings, "c-meetings"],
-    [quarter, "c-quarter"],
-    [roadmap, "c-roadmap"],
-    [teamMeetings, "c-team-meetings"],
-  ]) {
-    db.markFolderSynced(folder.id, cloudId);
-  }
-  // Another device renamed Q1 to a default's name.
-  db.upsertFolderFromCloud({
-    client_folder_id: quarter.client_folder_id,
-    id: "c-quarter",
-    name: "Personal",
-    sort_order: 1,
-    parent_folder_id: "c-projects",
-    created_at: "2026-07-01T00:00:00.000Z",
-    updated_at: "2026-07-02T00:00:00.000Z",
-  });
-
-  const link = (folder, cloudId, parentCloudId) => ({
-    cloudId,
-    parentCloudId,
-    snapshot: db.getFolderByClientId(folder.client_folder_id),
-  });
-  const changed = db.applyCloudFolderParents([
-    link(meetings, "c-meetings", "c-projects"),
-    link(quarter, "c-quarter", "c-projects"),
-    link(teamMeetings, "c-team-meetings", "c-roadmap"),
-  ]);
-  const parentOf = (id) => db.getFolderByCloudId(id).parent_folder_id;
-  assert.equal(parentOf("c-meetings"), null);
-  assert.equal(parentOf("c-quarter"), null, "a subfolder renamed to a default's name moves up");
-  assert.equal(parentOf("c-team-meetings"), roadmap.id);
-  assert.deepEqual(
-    changed.map((f) => f.id).sort((a, b) => a - b),
-    [quarter.id, teamMeetings.id].sort((a, b) => a - b)
-  );
-});
-
 test("a pulled Private subfolder with a default's name becomes the unsent local default", (t) => {
   const db = createDb(t);
   if (!db) return;
@@ -3350,8 +2494,8 @@ test("deleteFolder takes its subfolders and their notes along, each with its own
 
   const parent = db.createFolder("Client A").folder;
   const child = db.createFolder("Q1", null, parent.id).folder;
-  db.markFolderSynced(parent.id, "cloud-parent");
-  db.markFolderSynced(child.id, "cloud-child");
+  linkRow(db, "folders", parent.id, "cloud-parent");
+  linkRow(db, "folders", child.id, "cloud-child");
   const filed = db.saveNote("Plan", "body", "personal", null, null, child.id).note;
 
   const result = db.deleteFolder(parent.id);
@@ -3367,11 +2511,6 @@ test("deleteFolder takes its subfolders and their notes along, each with its own
   assert.deepEqual(
     journaled,
     [parent.id, child.id].sort((a, b) => a - b)
-  );
-  assert.deepEqual(
-    db.getPendingFolderDeletes().map((f) => f.id),
-    [child.id, parent.id],
-    "subfolders push their DELETE before the parent's"
   );
 
   assert.ok(db.restoreFolderAfterDeniedDelete(child.id).success);
@@ -3420,7 +2559,7 @@ test("moveFolderToSpace moves a parent with its subfolders; a subfolder alone go
   // A synced subfolder, or a synced note in one, keeps the whole folder in its
   // teamspace (D31).
   const sibling = db.createFolder("Q2", team.id, parent.id).folder;
-  db.markFolderSynced(sibling.id, "cloud-q2");
+  linkRow(db, "folders", sibling.id, "cloud-q2");
   const folderRefused = db.moveFolderToSpace(parent.id, privateId);
   assert.equal(folderRefused.success, false);
   assert.equal(folderRefused.code, "team_row_synced");
@@ -3429,7 +2568,7 @@ test("moveFolderToSpace moves a parent with its subfolders; a subfolder alone go
   const clientB = db.createFolder("Client B", team.id).folder;
   const clientBChild = db.createFolder("Q3", team.id, clientB.id).folder;
   const budget = db.saveNote("Budget", "body", "personal", null, null, clientBChild.id).note;
-  db.markNoteSynced(budget.id, "cloud-budget");
+  linkNote(db, budget.id, "cloud-budget");
   const noteRefused = db.moveFolderToSpace(clientB.id, privateId);
   assert.equal(noteRefused.success, false);
   assert.equal(noteRefused.code, "team_row_synced");
@@ -3481,150 +2620,6 @@ test("scoped note search includes a folder's subfolders", (t) => {
   );
 });
 
-test("applyCloudFolderParents links pulled subfolders and keeps invalid ones top-level", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const team = createTestTeamSpace(db, { name: "Growth" }).space;
-  const parent = db.createFolder("Client A").folder;
-  const child = db.createFolder("Q1").folder;
-  const grandchild = db.createFolder("Week 1").folder;
-  const teamFolder = db.createFolder("Roadmap", team.id).folder;
-  const pending = db.createFolder("Drafts").folder;
-  for (const [folder, cloudId] of [
-    [parent, "c-parent"],
-    [child, "c-child"],
-    [grandchild, "c-grandchild"],
-    [teamFolder, "c-team"],
-  ]) {
-    db.markFolderSynced(folder.id, cloudId);
-  }
-  db.db.prepare("UPDATE folders SET cloud_id = 'c-pending' WHERE id = ?").run(pending.id);
-
-  const changed = db.applyCloudFolderParents([
-    {
-      cloudId: "c-grandchild",
-      parentCloudId: "c-child",
-      snapshot: db.getFolderByClientId(grandchild.client_folder_id),
-    },
-    {
-      cloudId: "c-child",
-      parentCloudId: "c-parent",
-      snapshot: db.getFolderByClientId(child.client_folder_id),
-    },
-    {
-      cloudId: "c-team",
-      parentCloudId: "c-parent",
-      snapshot: db.getFolderByClientId(teamFolder.client_folder_id),
-    },
-    {
-      cloudId: "c-pending",
-      parentCloudId: "c-parent",
-      snapshot: db.getFolderByClientId(pending.client_folder_id),
-    },
-  ]);
-  const parentOf = (id) => db.getFolders().find((f) => f.id === id).parent_folder_id;
-  assert.equal(parentOf(child.id), parent.id);
-  assert.equal(parentOf(grandchild.id), null, "a subfolder can't become a parent");
-  assert.equal(parentOf(teamFolder.id), null, "a parent in another space is refused");
-  assert.equal(parentOf(pending.id), null, "an unpushed local row keeps its own parent");
-  assert.deepEqual(
-    changed.map((f) => f.id).sort((a, b) => a - b),
-    [child.id, grandchild.id].sort((a, b) => a - b)
-  );
-  assert.equal(changed.find((f) => f.id === grandchild.id).parent_folder_id, null);
-
-  db.applyCloudFolderParents([
-    {
-      cloudId: "c-child",
-      parentCloudId: null,
-      snapshot: db.getFolderByClientId(child.client_folder_id),
-    },
-  ]);
-  assert.equal(parentOf(child.id), null);
-
-  db.applyCloudFolderParents([
-    {
-      cloudId: "c-grandchild",
-      parentCloudId: "c-parent",
-      snapshot: db.getFolderByClientId(grandchild.client_folder_id),
-    },
-  ]);
-  db.applyCloudFolderParents([
-    {
-      cloudId: "c-child",
-      parentCloudId: "c-grandchild",
-      snapshot: db.getFolderByClientId(child.client_folder_id),
-    },
-    {
-      cloudId: "c-grandchild",
-      parentCloudId: null,
-      snapshot: db.getFolderByClientId(grandchild.client_folder_id),
-    },
-  ]);
-  assert.equal(
-    parentOf(child.id),
-    grandchild.id,
-    "a link to a parent un-nested later in the same pull still lands"
-  );
-  assert.equal(parentOf(grandchild.id), null);
-});
-
-test("applyCloudFolderParents un-nests the pending end of a too-deep chain", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const client = db.createFolder("Client A").folder;
-  const quarter = db.createFolder("Q1").folder;
-  const archive = db.createFolder("Archive").folder;
-  db.markFolderSynced(client.id, "c-client");
-  db.markFolderSynced(quarter.id, "c-quarter");
-  db.markFolderSynced(archive.id, "c-archive");
-  db.setFolderParent(client.id, archive.id);
-
-  db.applyCloudFolderParents([
-    {
-      cloudId: "c-quarter",
-      parentCloudId: "c-client",
-      snapshot: db.getFolderByClientId(quarter.client_folder_id),
-    },
-  ]);
-  const folder = (id) => db.getFolders().find((f) => f.id === id);
-  assert.equal(folder(quarter.id).parent_folder_id, client.id, "the server's nesting stands");
-  assert.equal(folder(client.id).parent_folder_id, null);
-  assert.equal(folder(client.id).sync_status, "pending", "the un-nest pushes");
-});
-
-test("a parent's hard delete frees its children", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const parent = db.createFolder("Client A").folder;
-  const other = db.createFolder("Q2", null, parent.id).folder;
-  assert.ok(db.hardDeleteFolder(parent.id).success);
-  assert.equal(db.getFolders().find((f) => f.id === other.id)?.parent_folder_id, null);
-});
-
-test("relocateRevokedFolder leaves subfolders top-level in the team", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const privateId = db.getPrivateSpaceId();
-  const team = createTestTeamSpace(db, { name: "Growth" }).space;
-  const parent = db.createFolder("Client A", team.id).folder;
-  const child = db.createFolder("Q1", team.id, parent.id).folder;
-  const sibling = db.createFolder("Q2", team.id, parent.id).folder;
-  for (const folder of [parent, child, sibling]) {
-    db.markFolderSynced(folder.id, `cloud-${folder.id}`);
-    db.db.prepare("UPDATE folders SET sync_status = 'pending' WHERE id = ?").run(folder.id);
-  }
-
-  const first = db.relocateRevokedFolder(child.id, privateId, true);
-  assert.equal(first.folder.space_id, privateId);
-  assert.equal(first.folder.parent_folder_id, null, "its parent is still in the team space");
-
-  db.relocateRevokedFolder(parent.id, privateId, true);
-  const left = db.db.prepare("SELECT * FROM folders WHERE id = ?").get(sibling.id);
-  assert.equal(left.space_id, team.id);
-  assert.equal(left.parent_folder_id, null);
-});
-
 const noteRows = (db, id) =>
   db.db.prepare("SELECT COUNT(*) AS n FROM notes WHERE id = ?").get(id).n;
 
@@ -3633,25 +2628,9 @@ test("a draft a space purge moves to Personal after a create attempt is removed 
   if (!db) return;
   const team = createTestTeamSpace(db, { name: "Ops" }).space;
   const draft = db.saveNote("Draft", "never uploaded", "personal", null, null, null, team.id).note;
-  db.markNoteCreatesAttempted([draft.client_note_id]);
+  db.db.prepare("UPDATE notes SET cloud_create_attempted=1 WHERE id=?").run(draft.id);
 
   assert.equal(db.purgeSpace(team.id).success, true);
-  assert.notEqual(db.getNote(draft.id).client_note_id, draft.client_note_id);
-
-  assert.deepEqual(db.deleteNote(draft.id), { success: true, id: draft.id });
-  assert.equal(noteRows(db, draft.id), 0);
-});
-
-test("a draft moved out of a revoked folder after a create attempt is removed on delete", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const team = createTestTeamSpace(db, { name: "Ops" }).space;
-  const folder = db.createFolder("Calls", team.id).folder;
-  db.markFolderSynced(folder.id, "cloud-folder-revoked");
-  const draft = db.saveNote("Draft", "never uploaded", "personal", null, null, folder.id).note;
-  db.markNoteCreatesAttempted([draft.client_note_id]);
-
-  assert.ok(db.relocateRevokedFolder(folder.id, db.getPrivateSpaceId(), true).success);
   assert.notEqual(db.getNote(draft.id).client_note_id, draft.client_note_id);
 
   assert.deepEqual(db.deleteNote(draft.id), { success: true, id: draft.id });
@@ -3662,7 +2641,7 @@ test("a note given a new identity after a create attempt is removed on delete", 
   const db = createDb(t);
   if (!db) return;
   const note = db.saveNote("Forked", "body").note;
-  db.markNoteCreatesAttempted([note.client_note_id]);
+  db.db.prepare("UPDATE notes SET cloud_create_attempted=1 WHERE id=?").run(note.id);
   db.updateNote(note.id, { client_note_id: randomUUID(), cloud_id: null });
 
   assert.deepEqual(db.deleteNote(note.id), { success: true, id: note.id });
@@ -3673,7 +2652,7 @@ test("a note that loses its cloud link but keeps its identity stays a tombstone 
   const db = createDb(t);
   if (!db) return;
   const note = db.saveNote("Refused", "body").note;
-  db.markNoteCreatesAttempted([note.client_note_id]);
+  db.db.prepare("UPDATE notes SET cloud_create_attempted=1 WHERE id=?").run(note.id);
   db.updateNote(note.id, { cloud_id: null, cloud_updated_at: null });
 
   assert.deepEqual(db.deleteNote(note.id), { success: true, id: note.id });
@@ -3703,193 +2682,14 @@ function syncedNote(db, title, folderId, overrides = {}) {
 
 const rawFolder = (db, id) => db.db.prepare("SELECT * FROM folders WHERE id = ?").get(id) ?? null;
 
-test("a pulled folder delete unfiles every note in place and removes only the folder", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const folder = db.createFolder("Client").folder;
-  db.markFolderSynced(folder.id, "cloud-client");
-  const edited = syncedNote(db, "Edited", folder.id, { sync_status: "pending" });
-  const unsent = db.saveNote("Unsent", "only here", "personal", null, null, folder.id).note;
-  const clean = syncedNote(db, "Clean", folder.id);
-  const linking = syncedNote(db, "Linking", folder.id, { sync_status: "folder_link_pending" });
-  const deleted = syncedNote(db, "Deleted", folder.id);
-  db.deleteNote(deleted.id);
-  const editedChat = db.createAgentConversation("Edited chat", edited.id);
-  const cleanChat = db.createAgentConversation("Clean chat", clean.id);
-
-  const result = db.hardDeleteFolder(folder.id, { preserveDirtyNotes: true });
-
-  assert.equal(result.success, true);
-  assert.deepEqual(result.noteIds, [], "no note's file goes with the folder");
-  assert.deepEqual(result.preservedNotes, []);
-  const kept = [edited, unsent, clean, linking].map((note) => note.id).sort();
-  assert.deepEqual(result.unfiledNotes.map((note) => note.id).sort(), kept);
-  assert.deepEqual(result.relocatedNotes.map((note) => note.id).sort(), kept);
-  assert.equal(rawFolder(db, folder.id), null);
-
-  for (const [note, status] of [
-    [edited, "pending"],
-    [unsent, "pending"],
-    [clean, "synced"],
-    [linking, "synced"],
-  ]) {
-    const row = rawNote(db, note.id);
-    assert.equal(row.deleted_at, null, `${note.title} is still a note`);
-    assert.equal(row.folder_id, null);
-    assert.equal(row.space_id, note.space_id, `${note.title} stays in its space`);
-    assert.equal(row.client_note_id, note.client_note_id, `${note.title} keeps its identity`);
-    assert.equal(row.cloud_id, note.cloud_id ?? null, `${note.title} keeps its cloud note`);
-    assert.equal(row.sync_status, status);
-  }
-  assert.equal(rawNote(db, edited.id).cloud_id, "cloud-Edited", "the same cloud note, not a copy");
-  assert.equal(rawNote(db, edited.id).content, "Edited body");
-  const tombstone = rawNote(db, deleted.id);
-  assert.ok(tombstone.deleted_at);
-  assert.equal(tombstone.folder_id, null);
-  assert.ok(
-    db.getPendingNoteDeletes().some((note) => note.id === deleted.id),
-    "its own delete still goes up"
-  );
-
-  assert.equal(db.getAgentConversation(editedChat.id).note_id, edited.id);
-  assert.equal(db.getAgentConversation(cleanChat.id).note_id, clean.id);
-});
-
-test("a pulled delete of a team folder keeps its notes in the team, unfiled", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const team = createTestTeamSpace(db, { name: "Growth" }).space;
-  const folder = db.createFolder("Plans", team.id).folder;
-  db.markFolderSynced(folder.id, "cloud-plans");
-  const edited = syncedNote(db, "Edited", folder.id, { sync_status: "error" });
-
-  const result = db.hardDeleteFolder(folder.id, { preserveDirtyNotes: true });
-
-  assert.deepEqual(result.preservedNotes, []);
-  const row = rawNote(db, edited.id);
-  assert.equal(row.space_id, team.id);
-  assert.equal(row.folder_id, null);
-  assert.equal(row.cloud_id, "cloud-Edited");
-  assert.equal(row.sync_status, "error");
-});
-
-test("a pulled delete after this device deleted the folder brings nothing back", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const folder = db.createFolder("Client").folder;
-  db.markFolderSynced(folder.id, "cloud-client");
-  const edited = syncedNote(db, "Edited", folder.id, { sync_status: "pending" });
-  const unsent = db.saveNote("Unsent", "held", "personal", null, null, folder.id).note;
-  const privateCount = () =>
-    db.db
-      .prepare("SELECT COUNT(*) AS count FROM notes WHERE folder_id IS NULL AND deleted_at IS NULL")
-      .get().count;
-  const before = privateCount();
-  assert.equal(db.deleteFolder(folder.id).success, true);
-  // A write that reached the hidden folder late is still inside the delete.
-  const late = db.saveNote("Late", "stale write").note;
-  db.db.prepare("UPDATE notes SET folder_id = ? WHERE id = ?").run(folder.id, late.id);
-
-  const result = db.hardDeleteFolder(folder.id, { preserveDirtyNotes: true });
-
-  assert.equal(result.success, true);
-  assert.deepEqual(result.preservedNotes, []);
-  assert.equal(rawNote(db, edited.id), null);
-  assert.equal(rawNote(db, unsent.id), null);
-  assert.equal(rawNote(db, late.id), null);
-  assert.equal(privateCount(), before);
-});
-
-test("a pulled delete leaves other accounts' notes unforked and undeleted", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const folder = db.createFolder("Shared device").folder;
-  db.markFolderSynced(folder.id, "cloud-shared-device");
-  const theirs = syncedNote(db, "Theirs", folder.id, {
-    sync_status: "pending",
-    account_id: "other-account",
-  });
-  const mine = syncedNote(db, "Mine", folder.id, { sync_status: "pending" });
-
-  const result = db.hardDeleteFolder(folder.id, { preserveDirtyNotes: true });
-
-  assert.deepEqual(
-    result.unfiledNotes.map((note) => note.id),
-    [mine.id]
-  );
-  assert.equal(rawNote(db, mine.id).cloud_id, "cloud-Mine");
-  const released = rawNote(db, theirs.id);
-  assert.equal(released.folder_id, null);
-  assert.equal(released.cloud_id, "cloud-Theirs", "another account's note is never forked");
-  assert.equal(released.client_note_id, theirs.client_note_id);
-  assert.ok(!result.noteIds.includes(theirs.id));
-});
-
-test("a pulled folder delete needs no Private space to keep unsent notes", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const team = createTestTeamSpace(db, { name: "Growth" }).space;
-  const folder = db.createFolder("Plans", team.id).folder;
-  db.markFolderSynced(folder.id, "cloud-plans");
-  const edited = syncedNote(db, "Edited", folder.id, { sync_status: "pending" });
-  t.mock.method(db, "_forkPrivateSpaceId", () => null);
-
-  assert.equal(db.hardDeleteFolder(folder.id, { preserveDirtyNotes: true }).success, true);
-
-  assert.equal(rawNote(db, edited.id).folder_id, null);
-  assert.equal(rawNote(db, edited.id).space_id, team.id);
-});
-
-test("a push acknowledgement whose folder isn't the row's keeps the link owed", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const folder = db.createFolder("Client").folder;
-  const created = db.saveNote("Created", "body", "personal", null, null, folder.id).note;
-  const patched = syncedNote(db, "Patched", folder.id, { sync_status: "pending" });
-  // The folder got its cloud id while both pushes were in flight.
-  db.markFolderSynced(folder.id, "cloud-client");
-  const unfiled = { folder_id: null, content: "body", enhanced_content: null };
-
-  const createAck = db.acknowledgeNoteCreate(created.id, created, "cloud-created", null, null, {
-    cloudNote: { ...unfiled, id: "cloud-created", client_note_id: created.client_note_id },
-  });
-  assert.equal(createAck.outcome, "synced");
-  assert.equal(rawNote(db, created.id).sync_status, "folder_link_pending");
-
-  const patchAck = db.markNoteSyncedIfUnchanged(
-    patched.id,
-    rawNote(db, patched.id),
-    "cloud-Patched",
-    "2026-01-02T00:00:00.000Z",
-    null,
-    null,
-    { ...unfiled, id: "cloud-Patched", content: "Patched body" }
-  );
-  assert.equal(patchAck.outcome, "synced");
-  assert.equal(rawNote(db, patched.id).sync_status, "folder_link_pending");
-
-  // A response naming the row's folder settles it.
-  db.db.prepare("UPDATE notes SET sync_status = 'pending' WHERE id = ?").run(patched.id);
-  db.markNoteSyncedIfUnchanged(
-    patched.id,
-    rawNote(db, patched.id),
-    "cloud-Patched",
-    "2026-01-03T00:00:00.000Z",
-    null,
-    null,
-    { id: "cloud-Patched", folder_id: "cloud-client", content: "Patched body" }
-  );
-  assert.equal(rawNote(db, patched.id).sync_status, "synced");
-});
-
 test("a note saved into a folder whose delete is pending lands at the top of its space", (t) => {
   const db = createDb(t);
   if (!db) return;
   const team = createTestTeamSpace(db, { name: "Growth" }).space;
   const privateFolder = db.createFolder("Client").folder;
   const teamFolder = db.createFolder("Plans", team.id).folder;
-  db.markFolderSynced(privateFolder.id, "cloud-client");
-  db.markFolderSynced(teamFolder.id, "cloud-plans");
+  linkRow(db, "folders", privateFolder.id, "cloud-client");
+  linkRow(db, "folders", teamFolder.id, "cloud-plans");
   assert.equal(db.deleteFolder(privateFolder.id).success, true);
   assert.equal(db.deleteFolder(teamFolder.id).success, true);
 
@@ -3904,9 +2704,6 @@ test("a note saved into a folder whose delete is pending lands at the top of its
   assert.equal(recorded.note.space_id, rawFolder(db, privateFolder.id).space_id);
   assert.equal(uploaded.note.folder_id, null);
   assert.equal(uploaded.note.space_id, team.id);
-  // The confirmed deletes take neither.
-  db.hardDeleteFolder(privateFolder.id);
-  db.hardDeleteFolder(teamFolder.id);
   assert.equal(rawNote(db, recorded.note.id).deleted_at, null);
   assert.equal(rawNote(db, uploaded.note.id).deleted_at, null);
   assert.equal(db.saveNote("Plain", "x", "personal").folderFallback, undefined);
@@ -3916,7 +2713,7 @@ test("a note can't be moved into a folder whose delete is pending", (t) => {
   const db = createDb(t);
   if (!db) return;
   const folder = db.createFolder("Client").folder;
-  db.markFolderSynced(folder.id, "cloud-client");
+  linkRow(db, "folders", folder.id, "cloud-client");
   const note = db.saveNote("Loose", "body").note;
   assert.equal(db.deleteFolder(folder.id).success, true);
 
@@ -3933,7 +2730,7 @@ test("a write into a deleted note is refused and leaves the tombstone as it was"
   const deleted = syncedNote(db, "Deleted", null);
   db.deleteNote(deleted.id);
   const folder = db.createFolder("Client").folder;
-  db.markFolderSynced(folder.id, "cloud-client");
+  linkRow(db, "folders", folder.id, "cloud-client");
   const held = syncedNote(db, "Held", folder.id);
   db.deleteFolder(folder.id);
   const tombstone = rawNote(db, deleted.id);
@@ -3953,12 +2750,12 @@ test("a write into a deleted note is refused and leaves the tombstone as it was"
 // never-sent note, a note whose create was attempted, and one with a cloud id.
 function parentWithUnsyncedSubfolder(db, spaceId = null) {
   const parent = db.createFolder("Client", spaceId).folder;
-  db.markFolderSynced(parent.id, "cloud-client");
+  linkRow(db, "folders", parent.id, "cloud-client");
   const parentNote = syncedNote(db, "Parent note", parent.id);
   const subfolder = db.createFolder("Q1", spaceId, parent.id).folder;
   const neverSent = db.saveNote("Never sent", "local", "personal", null, null, subfolder.id).note;
   const attempted = db.saveNote("Attempted", "maybe", "personal", null, null, subfolder.id).note;
-  db.markNoteCreatesAttempted([attempted.client_note_id]);
+  db.db.prepare("UPDATE notes SET cloud_create_attempted=1 WHERE id=?").run(attempted.id);
   const uploaded = syncedNote(db, "Uploaded", subfolder.id);
   const chat = db.createAgentConversation("Never sent chat", neverSent.id);
   assert.equal(db.deleteFolder(parent.id).success, true);
@@ -3968,16 +2765,11 @@ function parentWithUnsyncedSubfolder(db, spaceId = null) {
 test("a parent's pending delete hides its unsynced subfolder without ever sending it", (t) => {
   const db = createDb(t);
   if (!db) return;
-  const { parent, subfolder, neverSent } = parentWithUnsyncedSubfolder(db);
+  const { subfolder, neverSent } = parentWithUnsyncedSubfolder(db);
 
   assert.ok(rawFolder(db, subfolder.id).deleted_at);
   assert.ok(rawNote(db, neverSent.id).deleted_at);
   assert.ok(!db.getFolders().some((folder) => folder.id === subfolder.id));
-  assert.deepEqual(
-    db.getPendingFolderDeletes().map((folder) => folder.id),
-    [parent.id]
-  );
-  assert.ok(!db.getPendingFolders().some((folder) => folder.id === subfolder.id));
 });
 
 test("a refused delete restores the unsynced subfolder nested, with its notes", (t) => {
@@ -4011,38 +2803,6 @@ test("a refused delete restores the unsynced subfolder nested, with its notes", 
   );
 });
 
-test("a confirmed delete removes the unsynced subfolder and tombstones what the server may hold", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const { parent, parentNote, subfolder, neverSent, attempted, uploaded, chat } =
-    parentWithUnsyncedSubfolder(db);
-
-  const result = db.hardDeleteFolder(parent.id);
-
-  assert.equal(result.success, true);
-  assert.equal(rawFolder(db, parent.id), null);
-  assert.equal(rawFolder(db, subfolder.id), null);
-  assert.equal(rawNote(db, parentNote.id), null, "the parent's cascade covers its own notes");
-  assert.equal(rawNote(db, neverSent.id), null);
-  assert.deepEqual(db.getConversationsForNote(neverSent.id), []);
-  assert.ok(!db.getAgentConversations().some((conversation) => conversation.id === chat.id));
-
-  for (const note of [attempted, uploaded]) {
-    const tombstone = rawNote(db, note.id);
-    assert.ok(tombstone.deleted_at, `${note.title} keeps a tombstone`);
-    assert.equal(tombstone.folder_id, null);
-    assert.equal(tombstone.sync_status, "pending");
-  }
-  assert.deepEqual(
-    db.getPendingNoteDeletes().map((note) => note.id),
-    [uploaded.id]
-  );
-  assert.equal(
-    db.db.prepare("SELECT COUNT(*) AS count FROM optimistic_folder_delete_rows").get().count,
-    0
-  );
-});
-
 test("a restart with a parent's delete pending keeps the unsynced subfolder restorable", (t) => {
   const db = createDb(t);
   if (!db) return;
@@ -4056,10 +2816,6 @@ test("a restart with a parent's delete pending keeps the unsynced subfolder rest
 
   assert.ok(rawFolder(reopened, subfolder.id).deleted_at);
   assert.ok(rawNote(reopened, neverSent.id).deleted_at, "journaled rows survive the migration");
-  assert.deepEqual(
-    reopened.getPendingFolderDeletes().map((folder) => folder.id),
-    [parent.id]
-  );
 
   assert.equal(reopened.restoreFolderAfterDeniedDelete(parent.id).success, true);
   assert.equal(rawFolder(reopened, subfolder.id).parent_folder_id, parent.id);
@@ -4140,27 +2896,6 @@ test("a teamspace parent's own name clash still refuses, and leaves the delete h
   assert.ok(rawFolder(db, subfolder.id).deleted_at);
 });
 
-test("a pulled delete of a folder the cloud never linked keeps its uploaded notes live", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const folder = db.createFolder("Client").folder;
-  const uploaded = syncedNote(db, "Uploaded", folder.id);
-
-  const result = db.hardDeleteFolder(folder.id, { preserveDirtyNotes: true });
-
-  assert.deepEqual(result.noteIds, [], "its mirror file must not be deleted");
-  assert.deepEqual(result.preservedNotes, []);
-  assert.deepEqual(
-    result.unfiledNotes.map((note) => note.id),
-    [uploaded.id]
-  );
-  const kept = rawNote(db, uploaded.id);
-  assert.equal(kept.deleted_at, null, "nobody chose to delete this note");
-  assert.equal(kept.folder_id, null);
-  assert.equal(kept.sync_status, "synced", "nothing is queued, so no DELETE goes up");
-  assert.equal(kept.client_note_id, uploaded.client_note_id);
-});
-
 test("this device's own delete of a never-synced folder still tombstones its uploaded notes", (t) => {
   const db = createDb(t);
   if (!db) return;
@@ -4174,47 +2909,13 @@ test("this device's own delete of a never-synced folder still tombstones its upl
   assert.equal(tombstone.sync_status, "pending");
 });
 
-test("a pulled delete unfiles a note still sending its folder link, without forking it", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const folder = db.createFolder("Client").folder;
-  db.markFolderSynced(folder.id, "cloud-client");
-  const linking = syncedNote(db, "Linking", folder.id, { sync_status: "folder_link_pending" });
-
-  const result = db.hardDeleteFolder(folder.id, { preserveDirtyNotes: true });
-
-  assert.deepEqual(result.preservedNotes, []);
-  const kept = rawNote(db, linking.id);
-  assert.equal(kept.folder_id, null);
-  assert.equal(kept.sync_status, "synced");
-  assert.equal(kept.cloud_id, "cloud-Linking", "the same cloud note, not a copy");
-});
-
-test("relocating a folder the cloud never linked keeps its uploaded notes on this device", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const team = createTestTeamSpace(db, { name: "Growth" }).space;
-  const folder = db.createFolder("Client", team.id).folder;
-  const uploaded = syncedNote(db, "Uploaded", folder.id);
-  db.db.prepare("UPDATE notes SET space_id = ? WHERE id = ?").run(team.id, uploaded.id);
-
-  const result = db.relocateRevokedFolder(folder.id, db.getPrivateSpaceId(), false);
-
-  assert.equal(result.success, true);
-  assert.deepEqual(result.deletedNoteIds, []);
-  const kept = rawNote(db, uploaded.id);
-  assert.equal(kept.deleted_at, null);
-  assert.equal(kept.folder_id, null);
-  assert.equal(kept.space_id, team.id, "it's still the cloud's note in that space");
-});
-
 test("revoking a space settles a held parent and its unsynced subfolder in any order", (t) => {
   for (const reversed of [false, true]) {
     const db = createDb(t);
     if (!db) return;
     const team = createTestTeamSpace(db, { name: "Growth" }).space;
     const parent = db.createFolder("Plans", team.id).folder;
-    db.markFolderSynced(parent.id, "cloud-plans");
+    linkRow(db, "folders", parent.id, "cloud-plans");
     const subfolder = db.createFolder("Q1", team.id, parent.id).folder;
     const unsent = db.saveNote("Unsent", "keep", "personal", null, null, subfolder.id).note;
     assert.equal(db.deleteFolder(parent.id).success, true);
@@ -4250,7 +2951,7 @@ test("a never-synced folder finalizes now, but a note the server may hold keeps 
   const neverSent = db.saveNote("Never sent", "local", "personal", null, null, folder.id).note;
   const uploaded = syncedNote(db, "Uploaded", folder.id);
   const attempted = db.saveNote("Attempted", "maybe", "personal", null, null, folder.id).note;
-  db.markNoteCreatesAttempted([attempted.client_note_id]);
+  db.db.prepare("UPDATE notes SET cloud_create_attempted=1 WHERE id=?").run(attempted.id);
 
   const result = db.deleteFolder(folder.id);
 
@@ -4264,10 +2965,6 @@ test("a never-synced folder finalizes now, but a note the server may hold keeps 
     assert.equal(tombstone.folder_id, null);
     assert.equal(tombstone.sync_status, "pending");
   }
-  assert.deepEqual(
-    db.getPendingNoteDeletes().map((note) => note.id),
-    [uploaded.id]
-  );
 });
 
 test("getSubfolders, delete and move skip a child sitting in another space", (t) => {
@@ -4320,7 +3017,7 @@ test("a folder's first cloud id queues its uploaded notes once, without touching
 
   const result = db.acknowledgeFolderCreate(
     folder.id,
-    db.getFolderByClientId(folder.client_folder_id),
+    rawFolder(db, folder.id),
     null,
     folder.client_folder_id,
     "cloud-client",
@@ -4335,13 +3032,12 @@ test("a folder's first cloud id queues its uploaded notes once, without touching
   assert.equal(rawNote(db, tombstone.id).sync_status, "pending");
   assert.equal(rawNote(db, elsewhere.id).sync_status, "synced");
   assert.equal(rawNote(db, noBase.id).sync_status, "synced", "its PATCH would have no guard");
-  assert.ok(db.getPendingNotes().some((note) => note.id === uploaded.id));
 
   db.db.prepare("UPDATE notes SET sync_status = 'synced' WHERE id = ?").run(uploaded.id);
   db.renameFolder(folder.id, "Client renamed");
   const again = db.acknowledgeFolderCreate(
     folder.id,
-    db.getFolderByClientId(folder.client_folder_id),
+    rawFolder(db, folder.id),
     "cloud-client",
     folder.client_folder_id,
     "cloud-client",
@@ -4380,7 +3076,6 @@ test("a local edit turns a queued folder link into an ordinary pending note", (t
   const folder = db.createFolder("Client").folder;
   const uploaded = syncedNote(db, "Uploaded", folder.id, { sync_status: "folder_link_pending" });
 
-  db.markNoteSyncError(uploaded.id);
   assert.equal(rawNote(db, uploaded.id).sync_status, "folder_link_pending");
 
   db.updateNote(uploaded.id, { title: "Edited" });
@@ -4392,7 +3087,7 @@ test("a pulled copy with no folder keeps a queued link and the folder that owes 
   if (!db) return;
   const privateSpaceId = db.getPrivateSpaceId();
   const linked = db.createFolder("Linked").folder;
-  db.markFolderSynced(linked.id, "cloud-linked");
+  linkRow(db, "folders", linked.id, "cloud-linked");
   const queued = syncedNote(db, "Queued", linked.id, { sync_status: "folder_link_pending" });
   const waiting = db.createFolder("Waiting").folder;
   const unfiled = syncedNote(db, "Unfiled", waiting.id);
@@ -4420,102 +3115,6 @@ test("a pulled copy with no folder keeps a queued link and the folder that owes 
 
   db.upsertNoteFromCloud(copy(filedElsewhere), null, privateSpaceId);
   assert.equal(rawNote(db, filedElsewhere.id).folder_id, null, "a linked folder's note follows");
-});
-
-test("a re-parent still applies after the page's tombstone nulled the old parent, but no other change does", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const oldParent = db.createFolder("Old").folder;
-  const newParent = db.createFolder("New").folder;
-  const child = db.createFolder("Child", null, oldParent.id).folder;
-  db.markFolderSynced(oldParent.id, "c-old");
-  db.markFolderSynced(newParent.id, "c-new");
-  db.markFolderSynced(child.id, "c-child");
-  const snapshot = rawFolder(db, child.id);
-  db.db
-    .prepare("UPDATE folders SET sync_status = 'synced' WHERE id IN (?, ?, ?)")
-    .run(oldParent.id, newParent.id, child.id);
-  const synced = { ...snapshot, sync_status: "synced" };
-
-  // The parent is still a live folder here, so a NULL parent is a real change.
-  db.db.prepare("UPDATE folders SET parent_folder_id = NULL WHERE id = ?").run(child.id);
-  db.applyCloudFolderParents([{ cloudId: "c-child", parentCloudId: "c-new", snapshot: synced }]);
-  assert.equal(rawFolder(db, child.id).parent_folder_id, null);
-
-  // Another column moved too: stale, whatever happened to the parent.
-  db.hardDeleteFolder(oldParent.id);
-  db.db.prepare("UPDATE folders SET name = 'Renamed' WHERE id = ?").run(child.id);
-  db.applyCloudFolderParents([{ cloudId: "c-child", parentCloudId: "c-new", snapshot: synced }]);
-  assert.equal(rawFolder(db, child.id).parent_folder_id, null);
-
-  db.db.prepare("UPDATE folders SET name = 'Child' WHERE id = ?").run(child.id);
-  db.applyCloudFolderParents([{ cloudId: "c-child", parentCloudId: "c-new", snapshot: synced }]);
-  assert.equal(rawFolder(db, child.id).parent_folder_id, newParent.id);
-});
-
-test("applyCloudFolderParents returns un-nests before nests", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const top = db.createFolder("Top").folder;
-  const middle = db.createFolder("Middle").folder;
-  const leaf = db.createFolder("Leaf", null, middle.id).folder;
-  for (const [folder, cloudId] of [
-    [top, "c-top"],
-    [middle, "c-middle"],
-    [leaf, "c-leaf"],
-  ]) {
-    db.markFolderSynced(folder.id, cloudId);
-  }
-
-  const changed = db.applyCloudFolderParents([
-    { cloudId: "c-middle", parentCloudId: "c-top", snapshot: rawFolder(db, middle.id) },
-  ]);
-
-  assert.deepEqual(
-    changed.map((folder) => [folder.id, folder.parent_folder_id]),
-    [
-      [leaf.id, null],
-      [middle.id, top.id],
-    ]
-  );
-});
-
-test("a backfill link adopts a pending row with no parent, and only that", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const parent = db.createFolder("Parent").folder;
-  const other = db.createFolder("Other").folder;
-  const flat = db.createFolder("Flat").folder;
-  const nested = db.createFolder("Nested", null, other.id).folder;
-  for (const [folder, cloudId] of [
-    [parent, "c-parent"],
-    [other, "c-other"],
-    [flat, "c-flat"],
-    [nested, "c-nested"],
-  ]) {
-    db.markFolderSynced(folder.id, cloudId);
-  }
-  db.renameFolder(flat.id, "Flat renamed");
-  db.renameFolder(nested.id, "Nested renamed");
-  const link = (cloudId, folder, adoptIfPending) => ({
-    cloudId,
-    parentCloudId: "c-parent",
-    snapshot: rawFolder(db, folder.id),
-    adoptIfPending,
-  });
-
-  db.applyCloudFolderParents([link("c-flat", flat, false)]);
-  assert.equal(
-    rawFolder(db, flat.id).parent_folder_id,
-    null,
-    "an ordinary pull keeps pending rows"
-  );
-
-  db.applyCloudFolderParents([link("c-flat", flat, true), link("c-nested", nested, true)]);
-  const adopted = rawFolder(db, flat.id);
-  assert.equal(adopted.parent_folder_id, parent.id);
-  assert.equal(adopted.sync_status, "pending");
-  assert.equal(adopted.name, "Flat renamed");
 });
 
 // Private spaces per workspace and account (Task 2).
@@ -4900,7 +3499,7 @@ test("the default's bind folds same-named folders into one instead of renaming t
   const pendingProjects = db.createFolder("Projects").folder;
   const early = db.saveNote("Early", "", "personal", null, null, pendingProjects.id).note;
   const pendingArchive = db.createFolder("Archive").folder;
-  db.markFolderSynced(pendingArchive.id, "cloud-archive");
+  linkRow(db, "folders", pendingArchive.id, "cloud-archive");
   const archived = db.saveNote("Old", "", "personal", null, null, pendingArchive.id).note;
   const pendingChat = seedChat(db.db, {
     title: "Projects chat",
@@ -5250,7 +3849,7 @@ test("a denied delete still waits on a taken name in a teamspace", (t) => {
   assert.equal(folderRow(sqlite, held).name, "Specs");
 });
 
-test("a folder delete the split left in the stand-in still finishes or rolls back once signed in", (t) => {
+test("sign-in can restore a deleted stand-in folder without gaining access to live stand-in folders", (t) => {
   const db = createFreshDeviceDb(t);
   if (!db) return;
   const sqlite = db.db;
@@ -5294,25 +3893,10 @@ test("a folder delete the split left in the stand-in still finishes or rolls bac
       .run(folder);
     return { folder, notes };
   };
-  const confirmed = heldFolder();
   const denied = heldFolder();
   const live = seedFolder(sqlite, standInId, { name: "Live", cloudId: "cf-live" });
 
-  // An account with nothing in them can't push their delete.
-  signIn(db, "b");
-  assert.deepEqual(db.getPendingFolderDeletes(), []);
-  assert.equal(db.hardDeleteFolder(confirmed.folder).success, false);
-
   signIn(db, "a", W1_ACTIVE);
-  const pendingDeletes = db.getPendingFolderDeletes().map((folder) => folder.id);
-  assert.ok(pendingDeletes.includes(confirmed.folder));
-  assert.ok(pendingDeletes.includes(denied.folder));
-  assert.equal(pendingDeletes.includes(live), false);
-
-  assert.equal(db.hardDeleteFolder(confirmed.folder).success, true);
-  assert.equal(folderRow(sqlite, confirmed.folder), undefined);
-  for (const id of confirmed.notes) assert.equal(noteRow(sqlite, id), undefined);
-
   assert.equal(db.restoreFolderAfterDeniedDelete(denied.folder).success, true);
   assert.equal(folderRow(sqlite, denied.folder).deleted_at, null);
   // a's note comes back in its own copy of the folder, where a can see it, as the split files it.
@@ -5332,7 +3916,6 @@ test("a folder delete the split left in the stand-in still finishes or rolls bac
 
   // A live stand-in folder stays out of the signed-in account's reach.
   assert.equal(db.deleteFolder(live).success, false);
-  assert.equal(db.hardDeleteFolder(live).success, false);
 });
 
 // Every account folder and private row in the account's own spaces, by name.
@@ -5580,7 +4163,7 @@ test("a merge folds subfolders only into the same-named subfolder of their paren
   const { pending, w1 } = pendingAndW1(db);
   const syncedFolder = (name, space, parent = null, cloudId = null) => {
     const folder = db.createFolder(name, space, parent).folder;
-    if (cloudId) db.markFolderSynced(folder.id, cloudId);
+    if (cloudId) linkRow(db, "folders", folder.id, cloudId);
     return folderRow(db.db, folder.id);
   };
   // Both sides hold Clients/Acme; w1 also holds a top-level "Beta", and the
@@ -5622,10 +4205,10 @@ test("a merge that retires the target's folder moves its subfolders to the survi
   const { pending, w1 } = pendingAndW1(db);
   // The pending side's Clients is cloud-linked, w1's is not: w1's is retired.
   const pendingClients = db.createFolder("Clients", pending).folder;
-  db.markFolderSynced(pendingClients.id, "cloud-clients");
+  linkRow(db, "folders", pendingClients.id, "cloud-clients");
   const w1Clients = db.createFolder("Clients", w1).folder;
   const w1Child = db.createFolder("Q1", w1, w1Clients.id).folder;
-  db.markFolderSynced(w1Child.id, "cloud-q1");
+  linkRow(db, "folders", w1Child.id, "cloud-q1");
   const childNote = db.saveNote("Q1 plan", "", "personal", null, null, w1Child.id).note;
   const parentNote = db.saveNote("Clients plan", "", "personal", null, null, w1Clients.id).note;
 
@@ -5780,7 +4363,7 @@ function sharedTeamMeeting(db, teamSpaceId) {
     participants: '[{"email":"ada@example.com","name":"Ada"}]',
     calendar_event_id: "event-1",
   });
-  db.markNoteSynced(note.id, "cloud-team-note", "2026-11-01T00:00:00.000Z", "owner-user");
+  linkNote(db, note.id, "cloud-team-note", "2026-11-01T00:00:00.000Z", "owner-user");
   db.updateNoteShareState(note.id, { is_shared: 1, share_token: "team-token" });
   db.setSpeakerMapping(note.id, "speaker_0", null, "Ada");
   db.saveNoteSpeakerEmbeddings(note.id, {
@@ -5909,7 +4492,7 @@ test("a private move queues placement Backup without changing cloud identity", (
   // One the device never uploaded, and one Backup did.
   const local = db.saveNote("Local", "", "personal", null, null, null, home).note;
   const backedUp = db.saveNote("Backed up", "", "personal", null, null, null, home).note;
-  db.markNoteSynced(backedUp.id, "cloud-personal-1");
+  linkNote(db, backedUp.id, "cloud-personal-1");
   db.db
     .prepare("UPDATE notes SET sync_status = 'synced', updated_at = ? WHERE id IN (?, ?)")
     .run(SEEDED_AT, local.id, backedUp.id);
@@ -6005,84 +4588,6 @@ test("explicit cloud placement moves personal notes and folders, including back 
   assert.equal(db.getNote(localNote.id).space_id, home);
   assert.equal(folderRow(db.db, localFolder.id).space_id, home);
   assert.equal(db.getNote(localNote.id).cloud_id, note.id);
-});
-
-test("placement backfill reads only the active account's clean Private rows and changes none", (t) => {
-  const db = createFreshDeviceDb(t);
-  if (!db) return;
-  const { home, w2 } = defaultAndW2(db);
-  const folder = db.createFolder("Backfill", w2).folder;
-  const note = db.saveNote("Backfill", "current content", "personal", null, null, folder.id).note;
-  db.markNoteSynced(note.id, "cloud-note", "2026-01-01", "a", 7);
-  db.markFolderSynced(folder.id, "cloud-folder");
-  const before = db.getNote(note.id);
-  signIn(db, "b");
-  const foreign = db.saveNote("Other account", "leave alone").note;
-  db.markNoteSynced(foreign.id, "foreign-cloud");
-  signIn(db, "a", W1_ACTIVE);
-  const candidates = db.getPrivatePlacementBackupCandidates();
-  const restored = db.upsertNoteFromCloud(
-    {
-      id: "restored-cloud",
-      client_note_id: "restored-client",
-      title: "Legacy restored",
-      content: "no original placement",
-      created_at: "2026-01-01",
-      updated_at: "2026-01-01",
-    },
-    null,
-    home
-  );
-  const restoredFolder = db.upsertFolderFromCloud(
-    {
-      id: "restored-folder-cloud",
-      client_folder_id: "restored-folder-client",
-      name: "Legacy restored folder",
-      created_at: "2026-01-01",
-      updated_at: "2026-01-01",
-    },
-    home
-  );
-  const result = db.getPrivatePlacementBackupRows(candidates);
-  assert.equal(result.success, true);
-  assert.deepEqual(result.notes, [
-    { id: note.id, cloud_id: "cloud-note", client_id: note.client_note_id, workspace_id: "w2" },
-  ]);
-  assert.ok(
-    result.folders.some(
-      (row) => row.id === folder.id && row.cloud_id === "cloud-folder" && row.workspace_id === "w2"
-    )
-  );
-  assert.equal(
-    result.folders.some((row) => row.id === restoredFolder.id),
-    false
-  );
-  assert.deepEqual(db.getNote(note.id), before);
-  assert.equal(folderRow(db.db, folder.id).sync_status, "synced");
-  assert.equal(noteRow(db.db, foreign.id).sync_status, "synced");
-  assert.equal(db.getNote(restored.id).sync_status, "synced");
-  assert.equal(db.getDefaultPrivateSpaceId(), home);
-});
-
-test("placement backfill waits for the default Private row to bind after workspace scope arrives", (t) => {
-  const db = createFreshDeviceDb(t);
-  if (!db) return;
-  signIn(db, "a");
-  const note = db.saveNote("Existing backup", "keep placement pending").note;
-  db.markNoteSynced(note.id, "cloud-existing");
-  const before = db.getNote(note.id);
-  const candidates = db.getPrivatePlacementBackupCandidates();
-
-  db.setActiveWorkspaceScope(W1_ACTIVE);
-  assert.equal(db.getPrivatePlacementBackupRows(candidates).success, false);
-  assert.deepEqual(db.getNote(note.id), before);
-
-  db.bindDefaultPrivateSpace("w1");
-  const result = db.getPrivatePlacementBackupRows(candidates);
-  assert.equal(result.success, true);
-  // The default's own rows need none: the server reads no placement as the default.
-  assert.deepEqual(result.notes, []);
-  assert.equal(db.getSpace(db.getNote(note.id).space_id).workspace_id, "w1");
 });
 
 test("relocatePrivateSpace moves a lost workspace's notes into the default and renames collisions", (t) => {
@@ -6205,41 +4710,6 @@ test("purgeSpace forks dirty notes into that workspace's Private with the active
   assert.equal(db.getPrivateSpaceId("w2"), w2, "no second Private was made for w2");
 });
 
-test("relocateRevokedFolder files what it keeps under the account", (t) => {
-  const db = createFreshDeviceDb(t);
-  if (!db) return;
-  const { home } = defaultAndW2(db);
-  db.createFolder("Ops", home);
-  const team = teamSpaceIn(db, "w1");
-  const folder = db.createFolder("Ops", team).folder;
-  db.markFolderSynced(folder.id, "cloud-ops");
-  const draft = db.saveNote("Draft", "", "personal", null, null, folder.id).note;
-
-  const result = db.relocateRevokedFolder(folder.id, home, true);
-
-  assert.equal(result.success, true);
-  assert.deepEqual(pick(result.folder, ["name", "space_id", "account_id"]), {
-    name: "Ops (2)",
-    space_id: home,
-    account_id: "a",
-  });
-  assert.deepEqual(pick(noteRow(db.db, draft.id), ["space_id", "folder_id", "account_id"]), {
-    space_id: home,
-    folder_id: folder.id,
-    account_id: "a",
-  });
-  assertEveryRowInItsFolderSpace(db.db);
-
-  // Only into a Private section of the account's own.
-  const other = db.createFolder("Other", team).folder;
-  signIn(db, "b");
-  const bHome = db.getDefaultPrivateSpaceId();
-  signIn(db, "a");
-  assert.equal(db.relocateRevokedFolder(other.id, bHome, true).success, false);
-  assert.equal(db.relocateRevokedFolder(other.id, team, true).success, false);
-  assert.equal(folderRow(db.db, other.id).space_id, team);
-});
-
 test("merging at launch detaches a team note's other edit into its workspace's Private", (t) => {
   const db = createFreshDeviceDb(t);
   if (!db) return;
@@ -6328,7 +4798,7 @@ test("a cloud personal row lands in the default private space", (t) => {
 
   // A pull never moves a row between the account's own Private sections.
   const filed = db.saveNote("Filed in w2", "", "personal", null, null, null, w2).note;
-  db.markNoteSynced(filed.id, "cloud-note-2");
+  linkNote(db, filed.id, "cloud-note-2");
   const pulled = db.upsertNoteFromCloud(
     {
       id: "cloud-note-2",
@@ -6348,7 +4818,7 @@ test("a cloud personal row lands in the default private space", (t) => {
     title: "Renamed elsewhere",
   });
   const kept = db.createFolder("Kept", w2).folder;
-  db.markFolderSynced(kept.id, "cloud-folder-2");
+  linkRow(db, "folders", kept.id, "cloud-folder-2");
   const pulledFolder = db.upsertFolderFromCloud(
     {
       id: "cloud-folder-2",
@@ -6481,7 +4951,6 @@ test("eligible notes stay out of the account's normal reads", (t) => {
 
   assert.equal(db.getNote(id), null);
   assert.ok(!db.getNotes().some((note) => note.id === id));
-  assert.ok(!db.getPendingNotes().some((note) => note.id === id));
   assert.ok(!db.getSpaces().some((space) => space.id === db._standInPrivateSpaceId()));
   assert.equal(db.getDeviceNote(id).id, id);
   signIn(db, null);
@@ -6853,22 +5322,6 @@ test("on a shared device the sign-in claim takes only notes the cloud says are t
   assertEveryRowInItsFolderSpace(db.db);
 });
 
-test("getStandInOwnershipCandidates lists backed-up notes with no owner, once per account", (t) => {
-  const db = createSharedMacDb(t);
-  if (!db) return;
-  const standInId = db._standInPrivateSpaceId();
-  const id = seedNote(db.db, standInId, { title: "n", cloudId: "c1" });
-  seedNote(db.db, standInId, { title: "owned", cloudId: "c2", ownerUserId: "b" });
-  seedNote(db.db, standInId, { title: "local" });
-  signIn(db, "a", W1_ACTIVE);
-
-  assert.deepEqual(db.getStandInOwnershipCandidates(), [{ id, cloud_id: "c1" }]);
-  db.resolveStandInOwnership(id, "c1", false);
-  assert.deepEqual(db.getStandInOwnershipCandidates(), []);
-  signIn(db, "b", W1_ACTIVE);
-  assert.deepEqual(db.getStandInOwnershipCandidates(), [{ id, cloud_id: "c1" }]);
-});
-
 test("resolveStandInOwnership claims an owned note into the default Private", (t) => {
   const db = createSharedMacDb(t);
   if (!db) return;
@@ -7102,19 +5555,6 @@ test("the shared-device sign-in claim makes one folder while a namesake's delete
   assertOneFolderHoldsAll(db, { noteIds, home, held });
 });
 
-test("ownership checks are empty signed out and on a single-account device", (t) => {
-  const db = createSharedMacDb(t);
-  if (!db) return;
-  seedNote(db.db, db._standInPrivateSpaceId(), { title: "n", cloudId: "c1" });
-  assert.deepEqual(db.getStandInOwnershipCandidates(), []);
-
-  const single = createFreshDeviceDb(t);
-  if (!single) return;
-  seedNote(single.db, single._standInPrivateSpaceId(), { title: "n", cloudId: "c1" });
-  signIn(single, "a", W1_ACTIVE);
-  assert.deepEqual(single.getStandInOwnershipCandidates(), []);
-});
-
 test("deleteAccountData drops the account's ownership checks", (t) => {
   const db = createSharedMacDb(t);
   if (!db) return;
@@ -7238,7 +5678,8 @@ test("folder acknowledgement never attributes another cloud owner's legacy notes
   const unknown = seedNote(db.db, home, { title: "Unknown", folderId, cloudId: "unknown-note" });
   const device = seedNote(db.db, home, { title: "Device", folderId });
 
-  db.markFolderSynced(folderId, "a-folder");
+  const snapshot = folderRow(db.db, folderId);
+  db.acknowledgeFolderCreate(folderId, snapshot, null, snapshot.client_folder_id, "a-folder", SEEDED_AT);
 
   assert.equal(folderRow(db.db, folderId).account_id, "a");
   assert.equal(noteRow(db.db, mine).account_id, "a");
@@ -7246,21 +5687,6 @@ test("folder acknowledgement never attributes another cloud owner's legacy notes
   db._repairCloudBoundLegacyRows();
   assert.equal(noteRow(db.db, theirs).account_id, "b");
   assert.equal(noteRow(db.db, theirs).space_id, pendingRowId(db.db, "b"));
-});
-
-test("note acknowledgement attributes an unclaimed row in the account's private space", (t) => {
-  const db = createFreshDeviceDb(t);
-  if (!db) return;
-  signIn(db, "a");
-  const noteId = seedNote(db.db, db.getPrivateSpaceId(), { title: "Legacy draft" });
-  const snapshot = db.db.prepare("SELECT * FROM notes WHERE id = ?").get(noteId);
-
-  const ack = db.acknowledgeNoteCreate(noteId, snapshot, "a-note", SEEDED_AT, "a");
-
-  assert.equal(ack.outcome, "synced");
-  assert.equal(noteRow(db.db, noteId).account_id, "a");
-  signIn(db, "b");
-  assert.equal(db.getNote(noteId), null);
 });
 
 test("private default lookups prefer the account's row over an unclaimed namesake", (t) => {

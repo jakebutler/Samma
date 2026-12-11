@@ -86,46 +86,6 @@ test("account ownership operations forward the account and credential generation
   ]);
 });
 
-test("sync writes forward the sign-in that read them and the account a chat was sent as", async () => {
-  const { api, invocations } = loadPreloadApi();
-
-  await api.upsertTranscriptionFromCloud({ id: "t" }, 7);
-  await api.upsertDictionaryFromCloud({ id: "d" }, 7);
-  await api.getSnippetForCloudMerge({ id: "s" }, 7);
-  await api.upsertSnippetFromCloud({ id: "s" }, 7);
-  await api.hardDeleteSnippet(1, 7);
-  await api.hardDeleteConversation(1, 7);
-  await api.hardDeleteTranscription(1, 7);
-  await api.hardDeleteDictionary(1, 7);
-  await api.claimConversationFromCloud({ id: "c" }, 7);
-  await api.upsertConversationFromCloud({ id: "c" }, [], null, 7);
-  await api.markTranscriptionSynced(1, "t", 7);
-  await api.markDictionarySynced(1, "d", "now", "word", "manual", "manual", null, 7);
-  await api.markSnippetSynced(1, "s", "now", "addr", "home", 7);
-  await api.acknowledgeConversationCreate(1, { title: "Chat" }, "c", "account-a", 7);
-  await api.markConversationSynced(1, "c", { title: "Chat" }, "now", "account-a", 7);
-  await api.replaceConversationClientId(1, "client", "account-a", 7);
-
-  assert.deepEqual(invocations, [
-    ["db-upsert-transcription-from-cloud", { id: "t" }, 7],
-    ["db-upsert-dictionary-from-cloud", { id: "d" }, 7],
-    ["db-get-snippet-for-cloud-merge", { id: "s" }, 7],
-    ["db-upsert-snippet-from-cloud", { id: "s" }, 7],
-    ["db-hard-delete-snippet", 1, 7],
-    ["db-hard-delete-conversation", 1, 7],
-    ["db-hard-delete-transcription", 1, 7],
-    ["db-hard-delete-dictionary", 1, 7],
-    ["db-claim-conversation-from-cloud", { id: "c" }, 7],
-    ["db-upsert-conversation-from-cloud", { id: "c" }, [], null, 7],
-    ["db-mark-transcription-synced", 1, "t", 7],
-    ["db-mark-dictionary-synced", 1, "d", "now", "word", "manual", "manual", null, 7],
-    ["db-mark-snippet-synced", 1, "s", "now", "addr", "home", 7],
-    ["db-acknowledge-conversation-create", 1, { title: "Chat" }, "c", "account-a", 7],
-    ["db-mark-conversation-synced", 1, "c", { title: "Chat" }, "now", "account-a", 7],
-    ["db-replace-conversation-client-id", 1, "client", "account-a", 7],
-  ]);
-});
-
 test("meeting stop forwards the optional expected recording session ID and stop reason", async () => {
   const { api, invocations } = loadPreloadApi();
 
@@ -172,43 +132,6 @@ for (const [method, channel, payload] of [
     assert.equal(listeners.has(channel), false);
   });
 }
-
-test("note and folder sync receipts forward their originating sign-in", async () => {
-  const { api, invocations } = loadPreloadApi();
-  const snapshot = { id: 1 };
-  await api.markNoteCreatesAttempted(["client-note"], 9);
-  await api.acknowledgeNoteCreate(1, snapshot, "cloud-note", null, "owner", {
-    expectedAuthGeneration: 9,
-  });
-  await api.markNoteSyncedIfUnchanged(1, snapshot, "cloud-note", null, "owner", 2, null, 9);
-  await api.markFolderSyncedIfUnchanged(2, snapshot, "cloud-folder", 9);
-  const expected = { client_note_id: "client-note", sync_status: "synced" };
-  await api.hardDeleteNote(1, 9, { expected });
-  await api.hardDeleteFolder(2, 9, { preserveDirtyNotes: true });
-  const candidates = { notes: ["client-note"], folders: [] };
-  await api.getPrivatePlacementBackupCandidates(9);
-  await api.getPrivatePlacementBackupRows(9, candidates);
-  await api.queueUnlinkedPrivateFolders(9);
-  assert.deepEqual(invocations, [
-    ["db-mark-note-creates-attempted", ["client-note"], 9],
-    [
-      "db-acknowledge-note-create",
-      1,
-      snapshot,
-      "cloud-note",
-      null,
-      "owner",
-      { expectedAuthGeneration: 9 },
-    ],
-    ["db-mark-note-synced-if-unchanged", 1, snapshot, "cloud-note", null, "owner", 2, null, 9],
-    ["db-mark-folder-synced-if-unchanged", 2, snapshot, "cloud-folder", 9],
-    ["db-hard-delete-note", 1, 9, { expected }],
-    ["db-hard-delete-folder", 2, 9, { preserveDirtyNotes: true }],
-    ["db-get-private-placement-backup-candidates", 9],
-    ["db-get-private-placement-backup-rows", 9, candidates],
-    ["db-queue-unlinked-private-folders", 9],
-  ]);
-});
 
 test("dictation lifecycle reports reach main", async () => {
   const { api, invocations } = loadPreloadApi();
@@ -357,7 +280,6 @@ test("private-space workspace calls reach their channels", async () => {
   await api.getPrivateSpaceId("w2");
   await api.getPrivateSpaceId();
   await api.getPrivateSpaceId("w2", 9);
-  await api.getDefaultPrivateSpaceId(9);
   await api.bindDefaultPrivateSpace("w1", "account-a");
   await api.copyNoteToSpace(7, 3, 12);
   await api.copyNoteToSpace(7, 3);
@@ -368,7 +290,6 @@ test("private-space workspace calls reach their channels", async () => {
     ["get-private-space-id", "w2", undefined],
     ["get-private-space-id", undefined, undefined],
     ["get-private-space-id", "w2", 9],
-    ["get-default-private-space-id", 9],
     ["bind-default-private-space", "w1", "account-a"],
     ["copy-note-to-space", 7, 3, 12],
     ["copy-note-to-space", 7, 3, undefined],

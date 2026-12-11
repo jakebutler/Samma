@@ -3,21 +3,11 @@ import { forgetHeldTeams } from "../lib/heldTeamDeletes";
 import { create } from "zustand";
 import logger from "../utils/logger";
 import {
-  recordNoteCreateAttempts,
-  resolveRendererCloudNoteCreateBatch,
-} from "../services/noteCreateAck";
-import {
   createClearedAccountNoteState,
   invalidateKeyedLoadGenerations,
   removeNoteFromLists,
   teardownNoteContainers,
 } from "./noteListOps";
-import {
-  addNoteConflict,
-  clearNoteConflicts,
-  readNoteConflicts,
-  removeNoteConflictId,
-} from "../lib/noteConflictRegistry";
 import { findDefaultFolder } from "../components/notes/shared";
 import {
   activePrivateSpace,
@@ -33,8 +23,6 @@ import {
   useWorkspaceStore,
 } from "./workspaceStore";
 import { readTeamSpacesCapability } from "../lib/teamSpacesCapability";
-import { assertAuthGenerationCurrent, getValidatedAuthGeneration } from "../lib/authRequestContext";
-import type { CloudNote } from "../services/NotesService.js";
 import type {
   FolderItem,
   MoveRefusalCode,
@@ -75,9 +63,6 @@ interface NoteState {
   isTreeLoading: boolean;
   migration: { total: number; done: number } | null;
   shareByCloudId: Map<string, NoteShareCacheEntry>;
-  // Cloud versions that arrived while the local row had unpushed edits,
-  // keyed by client_note_id. Consumed by the editor's conflict banner.
-  noteConflicts: Record<string, CloudNote>;
 }
 
 const EXPANDED_STORAGE_KEY = "notesTree.expanded";
@@ -112,7 +97,6 @@ const useNoteStore = create<NoteState>()(() => ({
   isTreeLoading: true,
   migration: null,
   shareByCloudId: new Map<string, NoteShareCacheEntry>(),
-  noteConflicts: readNoteConflicts(),
 }));
 
 // Keeps the open note and container inside the active workspace (rules in
@@ -531,25 +515,6 @@ function ensureIpcListeners() {
     }
   }
 
-  // Conflict signals rebroadcast through the main process because the sync
-  // pull usually runs in the overlay window, not the one showing the editor.
-  // Broadcasts echo to the emitting window; both setters are idempotent.
-  if (window.electronAPI.onSyncEvent) {
-    const dispose = window.electronAPI.onSyncEvent(({ name, payload }) => {
-      if (name === "note-conflict") {
-        const data = payload as { clientNoteId?: string; cloudNote?: CloudNote } | undefined;
-        if (data?.clientNoteId && data.cloudNote) {
-          setNoteConflict(data.clientNoteId, data.cloudNote);
-        }
-      } else if (name === "note-conflict-clear") {
-        const data = payload as { clientNoteId?: string } | undefined;
-        if (data?.clientNoteId) clearNoteConflict(data.clientNoteId);
-      }
-    });
-    if (typeof dispose === "function") {
-      disposers.push(dispose);
-    }
-  }
 
   if (window.electronAPI.onSpacePurged) {
     const dispose = window.electronAPI.onSpacePurged(({ spaceId }) => {
@@ -690,7 +655,6 @@ export function resetForAccountChange(): void {
   migrationGeneration += 1;
   accountGeneration += 1;
   pendingFolderPreset = null;
-  purgeDisplacedNote = null;
   landOnActivePrivate = false;
   pickedNoteId = null;
   pickedContext = null;
@@ -710,9 +674,13 @@ export function resetForAccountChange(): void {
   } catch {
     // In-memory state is still cleared below.
   }
-  clearNoteConflicts();
+  try {
+    localStorage.removeItem("noteConflicts.clientIds");
+  } catch {
+    // Storage can be unavailable during account cleanup.
+  }
   useNoteStore.setState(
-    createClearedAccountNoteState<SpaceItem, FolderItem, NoteShareCacheEntry, CloudNote>()
+    createClearedAccountNoteState<SpaceItem, FolderItem, NoteShareCacheEntry>()
   );
 }
 
@@ -999,38 +967,18 @@ export function removeNote(id: number): void {
   applyContainers(result.notesByContainer, extra);
 }
 
-// The note the user was reading when its space's purge cleared activeNoteId.
-// The space-revoked toast (raised afterwards, from whichever window ran the
-// sync pass) names it; consume-once and short-lived so a stale memo can't
-// attach to a later, unrelated revocation.
-let purgeDisplacedNote: { spaceId: number; title: string | null; at: number } | null = null;
-const PURGE_DISPLACED_NOTE_TTL_MS = 30_000;
-
 // What a held delete took out of state, for the real purge that follows: by then the store no
 // longer lists the space, and its cleanup still has to find everything that belonged to it.
-const hiddenSpaces = new Map<number, { cloudSpaceId: string | null; folderIds: number[] }>();
+const hiddenSpaces = new Map<number, { folderIds: number[] }>();
 
 export function getAccountGeneration(): number {
   return accountGeneration;
 }
 
-export function readPurgeDisplacedNote(spaceId: number): { title: string | null } | null {
-  const memo = purgeDisplacedNote;
-  if (!memo || memo.spaceId !== spaceId || Date.now() - memo.at > PURGE_DISPLACED_NOTE_TTL_MS) {
-    return null;
-  }
-  purgeDisplacedNote = null;
-  return { title: memo.title };
-}
-
-// `holding`: a held delete, which may yet be undone. Only the view goes, so what isn't the view's
-// (unresolved conflicts, which gate the next push) stays until the purge is real.
 function handleSpacePurged(spaceId: number, { holding = false } = {}): void {
   const state = useNoteStore.getState();
   const hidden = hiddenSpaces.get(spaceId);
   if (!holding) hiddenSpaces.delete(spaceId);
-  const purgedCloudSpaceId =
-    state.spaces.find((s) => s.id === spaceId)?.cloud_space_id ?? hidden?.cloudSpaceId ?? null;
   const removedKeys = new Set<string>([spaceContainerKey(spaceId)]);
   state.folders.forEach((f) => {
     if (f.space_id === spaceId) removedKeys.add(folderContainerKey(f.id));
@@ -1046,32 +994,12 @@ function handleSpacePurged(spaceId: number, { holding = false } = {}): void {
   delete spaceRootCounts[spaceId];
   persistExpandedContainers(teardown.expandedContainers);
 
-  // Purge completeness (plan §5.4): purged notes' share-cache entries (which
-  // can hold raw link tokens) and conflict banners (which hold full cloud
-  // copies) must not outlive the space in renderer memory. Conflicts are
-  // matched by the team's cloud id too, since their notes' containers may
-  // never have been loaded.
   const purgedCloudIds = new Set<string>();
-  const purgedClientIds = new Set<string>();
   teardown.removedNotes.forEach((note) => {
     if (note.cloud_id) purgedCloudIds.add(note.cloud_id);
-    purgedClientIds.add(note.client_note_id);
   });
   const shareByCloudId = new Map(state.shareByCloudId);
   purgedCloudIds.forEach((id) => shareByCloudId.delete(id));
-  const noteConflicts = holding
-    ? state.noteConflicts
-    : Object.fromEntries(
-        Object.entries(state.noteConflicts).filter(
-          ([clientId, cloudNote]) =>
-            !purgedClientIds.has(clientId) &&
-            (purgedCloudSpaceId == null || cloudNote.space_id !== purgedCloudSpaceId)
-        )
-      );
-  Object.keys(state.noteConflicts).forEach((clientId) => {
-    if (!(clientId in noteConflicts)) removeNoteConflictId(clientId);
-  });
-
   const extra: Partial<NoteState> = {
     spaces: state.spaces.filter((s) => s.id !== spaceId),
     folders: state.folders.filter((f) => f.space_id !== spaceId),
@@ -1080,16 +1008,10 @@ function handleSpacePurged(spaceId: number, { holding = false } = {}): void {
     expandedContainers: teardown.expandedContainers,
     activeNoteId: teardown.activeNoteId,
     shareByCloudId,
-    noteConflicts,
   };
   const activeNote = state.activeNoteId != null ? findNoteInState(state, state.activeNoteId) : null;
   if (activeNote?.space_id === spaceId) {
     extra.activeNoteId = null;
-    // Only synced rows are deleted by the purge; dirty rows relocate to
-    // Personal and already announce themselves with a titled toast.
-    if (!holding && activeNote.sync_status === "synced" && activeNote.cloud_id) {
-      purgeDisplacedNote = { spaceId, title: activeNote.title, at: Date.now() };
-    }
   }
 
   let fallbackContext: ActiveContext | null = null;
@@ -1129,7 +1051,6 @@ export function hideSpaceInView(spaceId: number): (reopen: boolean) => Promise<v
   const contextToReopen = activeContext?.spaceId === spaceId ? activeContext : null;
   const workspaceAtHide = useWorkspaceStore.getState().activeWorkspaceId;
   hiddenSpaces.set(spaceId, {
-    cloudSpaceId: before.spaces.find((s) => s.id === spaceId)?.cloud_space_id ?? null,
     folderIds: before.folders.filter((f) => f.space_id === spaceId).map((f) => f.id),
   });
   handleSpacePurged(spaceId, { holding: true });
@@ -1443,29 +1364,6 @@ export function useActiveFolderId(): number | null {
 export function useActiveNote(): NoteItem | null {
   return useNoteStore((state) =>
     state.activeNoteId != null ? findNoteInState(state, state.activeNoteId) : null
-  );
-}
-
-export function setNoteConflict(clientNoteId: string, cloudNote: CloudNote): void {
-  addNoteConflict(clientNoteId, cloudNote);
-  const { noteConflicts } = useNoteStore.getState();
-  useNoteStore.setState({ noteConflicts: { ...noteConflicts, [clientNoteId]: cloudNote } });
-}
-
-export function clearNoteConflict(clientNoteId: string): void {
-  // Unblock the push gate even when the in-memory banner state is gone
-  // (e.g. cleared in another window or dropped by a restart).
-  removeNoteConflictId(clientNoteId);
-  const { noteConflicts } = useNoteStore.getState();
-  if (!(clientNoteId in noteConflicts)) return;
-  const next = { ...noteConflicts };
-  delete next[clientNoteId];
-  useNoteStore.setState({ noteConflicts: next });
-}
-
-export function useNoteConflict(clientNoteId: string | null): CloudNote | null {
-  return useNoteStore((state) =>
-    clientNoteId ? (state.noteConflicts[clientNoteId] ?? null) : null
   );
 }
 

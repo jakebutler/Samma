@@ -74,7 +74,6 @@ const MOCKS = {
   "./ProfileMenu": NULL_COMPONENT,
   "./notes/BackgroundActionToastListener": NULL_COMPONENT,
   "./notes/AssistantNoteUndoListener": NULL_COMPONENT,
-  "./notes/SpaceSyncToastListener": NULL_COMPONENT,
   "./SharedDictionaryArrivalToastListener": NULL_COMPONENT,
   "./AcceptInvitationModal": NULL_COMPONENT,
   "./JoinYourTeamModal": NULL_COMPONENT,

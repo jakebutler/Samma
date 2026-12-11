@@ -1,0 +1,224 @@
+# Samma Sync protocol v1: phase 0 contract
+
+This is the binding contract between the Postgres backend (`resources/sync/`) and the Mac's sync engine (`src/helpers/sync/`). The design and its reasons are in `docs/plans/supabase-sync.md` (§ references below point there). When this file and the design disagree, **this file wins for phase 0**; raise the disagreement instead of improvising.
+
+Phase 0 scope: notes and folders, blobs, inventory, export. **Not in phase 0**: invites, the before-user-created hook, pairing, moves, library policy, Realtime, Samma Cloud, the Supabase JS transport, any UI. Tables and columns for later features may exist but no function for them ships.
+
+Postgres compatibility: the SQL must run on **PostgreSQL 14** (local tests use Homebrew Postgres 14) and on Supabase's Postgres 15/17. Don't use `MERGE`, `security_invoker` views, `SQL/JSON` constructors (`JSON_OBJECT(...)`), or other 15+ features. `sha256(bytea)` (PG 11+) is fine; don't depend on `pgcrypto`.
+
+---
+
+## 1. Conventions
+
+- Ids are lowercase UUID strings. Hashes are lowercase hex SHA-256.
+- Every function lives in schema `public`, is named `samma_*`, takes typed arguments and returns one `jsonb`. Protocol outcomes are **returned**, never raised: `{"status": "ok", ...}` or `{"status": "<code>", ...}`. Only "you are not a device" is raised (§2).
+- **Canonical JSON** (used for `request_hash` and content hashes on the Mac): UTF-8 JSON with object keys sorted by UTF-16 code unit order, no whitespace, numbers as JavaScript `JSON.stringify` prints them. Implemented once in `src/helpers/sync/canonicalJson.js`.
+- `request_hash` = sha256 hex of canonical JSON of the `items` array as sent. The server stores and compares it; it doesn't recompute it.
+- Batch-level status codes: `ok`, `stale_epoch`, `moved_or_frozen`, `batch_hash_mismatch`, `batch_too_old`, `batch_out_of_order`, `writer_too_old`, `too_large`, `invalid_request`. Item outcomes: `applied`, `equivalent`, `conflict`, `rejected`.
+
+## 2. Identity of the caller
+
+`samma.caller()` (internal, not callable by clients) resolves the request to `(library_id, device_id)`:
+
+- `uid := auth.uid()`; `session := (current_setting('request.jwt.claims', true)::jsonb ->> 'session_id')::uuid`.
+- There must be exactly one row in `samma.devices` with `auth_user_id = uid`, `removed_at is null`, and (`auth_session_id is null` or `auth_session_id = session`), whose library has `state <> 'erased'`.
+- Otherwise: `raise exception 'samma:not_a_device' using errcode = '42501'`.
+
+Every `samma_*` function calls it first. Every function also takes `p_epoch int`; if it doesn't equal the library's epoch it returns `{"status":"stale_epoch","epoch":<current>}` and does nothing else. A library in state `frozen` or `moved` returns `{"status":"moved_or_frozen","state":...,"moved_to":...}` from `samma_push` and `samma_put_blob_chunks`; reads still work.
+
+In phase 0 a device is created directly by the test harness or a developer script running as the database owner (`samma.dev_enrol(library_id, auth_user_id, auth_session_id, name) returns device_id`, revoked from every client role). Invites replace this in phase 1.
+
+## 3. Tables (schema `samma`)
+
+As design §6.1, with these exact phase 0 columns (add indexes and checks as needed):
+
+```
+instance(instance_id uuid pk, schema_version int, mode text check in ('own','cloud'),
+         min_writer_version int default 1, enrollment_open bool default true, created_at timestamptz)
+         -- exactly one row
+libraries(library_id uuid pk, epoch int default 1, state text default 'active'
+          check in ('active','frozen','moved','erased'), moved_to jsonb, policy jsonb default '{}',
+          last_seq bigint default 0, chain_head text default '', created_at timestamptz)
+devices(device_id uuid pk, library_id uuid fk, auth_user_id uuid, auth_session_id uuid, name text,
+        model text, app_version text, writer_version int, enrolled_at, last_seen_at, removed_at)
+writer_receipts(library_id, writer_id uuid, last_batch_no bigint, request_hash text,
+                outcome jsonb, at timestamptz, pk (library_id, writer_id))
+items(library_id, id uuid, entity text, seq bigint, lifecycle_rev bigint, deleted_at timestamptz,
+      fields jsonb default '{}', field_revs jsonb default '{}', origin jsonb, created_at,
+      pk (library_id, id))  -- index (library_id, seq)
+changes(library_id, seq bigint, item_id uuid, chain text, pk (library_id, seq))
+blobs(library_id, hash text, size bigint, chunk_count int, complete bool default false, created_at,
+      pk (library_id, hash))
+blob_chunks(library_id, hash text, n int, bytes bytea, pk (library_id, hash, n))
+schema_migrations(version int pk, name text, checksum text, applied_at timestamptz, applied_by text)
+```
+
+- `seq` values are allocated from `libraries.last_seq` while holding that library row's lock (`select ... for update`), one per changed item, so they are gapless and commit in order per library.
+- `changes` gets one row per allocated seq: `chain = sha256_hex(prev_chain || ':' || seq || ':' || item_id || ':' || content_hash)` where `prev_chain` is `libraries.chain_head` (empty string at first) and `content_hash` = sha256 hex of `items` row's `jsonb_build_object('entity',entity,'deleted',deleted_at is not null,'fields',fields)::text`. `chain_head` is updated to the new chain. This lets a Mac detect that the server went backwards (§6).
+- Deleting an item empties `fields` and `field_revs`, sets `deleted_at`, and is otherwise an ordinary change (new `seq`, new `lifecycle_rev = seq`).
+
+## 4. Permissions
+
+Exactly as design §7.1, concretely:
+
+- Roles created by the migration (`if not exists`): `samma_api` (nologin, owns the `samma_*` client functions and nothing else), `samma_admin` (nologin, owns `samma.caller()`, `dev_enrol` and any function that must read `devices` regardless of library). Neither has `BYPASSRLS`. The migration grants each role to the installing role so it can `alter function ... owner to`.
+- No privileges on any `samma` table, sequence or function for `PUBLIC`, `anon`, `authenticated` or `service_role`. `usage` on schema `samma` only for `samma_api` and `samma_admin`.
+- `authenticated` gets `EXECUTE` on the public `samma_*` functions and nothing else; `revoke execute ... from public, anon` on every one of them, in the same migration.
+- Every function: `security definer`, `set search_path = ''`, fully qualified names.
+- Row-level security is enabled **and forced** on every `samma` table. `samma_api` has policies limited to `library_id = samma.caller_library()` (a `samma_admin`-owned definer function), so a bug in a client function can't reach another library. `samma_admin` has the policies it needs on `devices` and `libraries`.
+
+Local tests stub Supabase (`test/sync/db/supabaseStub.sql`, never shipped): roles `anon`, `authenticated`, `service_role` (nologin), the installing role `postgres`-like owner, schema `auth` with `auth.uid()` = `(current_setting('request.jwt.claims', true)::jsonb ->> 'sub')::uuid`, `auth.users(id uuid pk)` and `auth.sessions(id uuid pk, user_id uuid)`. A client call in tests is: `begin; set local role authenticated; select set_config('request.jwt.claims', '{"sub":"…","session_id":"…","role":"authenticated"}', true); select public.samma_…(…); commit;`.
+
+## 5. Functions
+
+### `samma_hello(p_epoch int, p_device jsonb, p_cursor bigint default null, p_chain text default null) → jsonb`
+
+`p_device`: `{"name", "model", "app_version", "writer_version"}`. Updates the caller's device row (those fields, `last_seen_at`). Skips the epoch check (a Mac with a stale epoch must still learn the current one), so `p_epoch` is informational. Returns:
+
+```
+{"status":"ok","library_id","instance_id","epoch","state","moved_to","schema_version",
+ "min_writer_version","last_seq","chain_head","device_id","storage_bytes",
+ "cursor_ok": null | true | false}
+```
+
+`cursor_ok` is null when `p_cursor` is null; true when `p_cursor = 0` and `p_chain` is `''`, or when `changes` has a row at `p_cursor` whose `chain = p_chain`; false otherwise (including `p_cursor > last_seq`).
+
+### `samma_push(p_epoch int, p_writer_id uuid, p_writer_version int, p_batch_no bigint, p_request_hash text, p_items jsonb) → jsonb`
+
+Order of checks: caller → epoch → state → `p_writer_version < min_writer_version` gives `writer_too_old` → size limits (`too_large`: more than 200 items, or `pg_column_size(p_items) > 2 MB`, or any single field value over 64 KB as text) → receipt:
+
+- Receipt row exists and `p_batch_no = last_batch_no`: if `p_request_hash = request_hash` return the stored `outcome` unchanged; else `{"status":"batch_hash_mismatch"}`.
+- `p_batch_no < last_batch_no`: `{"status":"batch_too_old","last_batch_no"}`.
+- `p_batch_no <> last_batch_no + 1` (or `<> 1` with no receipt): `{"status":"batch_out_of_order","expected_batch_no"}`.
+
+Then lock the library row and apply each item in its own savepoint (PL/pgSQL `begin ... exception ... end` block). An item:
+
+```
+{"id": uuid, "entity": "note"|"folder"|…, "op": "create"|"patch"|"delete",
+ "expected": {"lifecycle_rev": int, "seq": int, "fields": {"<field>": int}},
+ "set": {"<field>": <json>}, "clear": ["<field>"], "origin": {"device_id","client_time"}}
+```
+
+Validation (outcome `rejected` with `code`): unknown `op`; missing `id`/`entity`; a field in both `set` and `clear`; a `set` value of the form `{"$blob": hash, "size": n}` whose blob isn't `complete` in this library (`code: "blob_missing"`); `entity` differing from the stored item's (`entity_mismatch`); for `entity = 'folder'`, the folder graph rules (§5.1).
+
+- **create** (`expected.lifecycle_rev` must be 0): absent → insert with `fields = set`, every set field's rev = new seq, `lifecycle_rev = seq` → `applied`. Present, not deleted, and `fields = set` (jsonb equality) → `equivalent`. Otherwise → `conflict`.
+- **patch**: item absent → `rejected`, `code: "not_found"`. `lifecycle_rev <> expected.lifecycle_rev` (includes deleted) → `conflict`. Any field in `set ∪ clear` whose current rev (absent = 0) `<> expected.fields[field]` (absent = 0) → `conflict`. Otherwise apply: set fields take the new value; cleared fields are **removed** from `fields` and get rev = new seq in `field_revs` (a clear is a change with a revision); fields not named are untouched → `applied`. A patch that changes nothing (all values equal) is `equivalent` and allocates no seq.
+- **delete**: item absent → `rejected`, `not_found`. Already deleted → `equivalent`. `seq <> expected.seq` → `conflict` (anything changed since the Mac's shadow blocks a delete). Otherwise tombstone → `applied`.
+
+Result per item:
+
+```
+applied:    {"id","outcome":"applied","seq","prior_seq","lifecycle_rev","field_revs":{only fields this op set or cleared}}
+equivalent: {"id","outcome":"equivalent","seq","lifecycle_rev","field_revs":{same subset, current values}}
+conflict:   {"id","outcome":"conflict","server":{"entity","seq","lifecycle_rev","deleted",
+             "fields","field_revs","origin"}}
+rejected:   {"id","outcome":"rejected","code","detail"?}
+```
+
+`prior_seq` is the item's `seq` before this op (0 for a create). The whole response is `{"status":"ok","batch_no","results":[…],"last_seq"}`. It is stored as the receipt's `outcome` (with `last_batch_no`, `request_hash`) in the same transaction, and returned byte-identical on a duplicate.
+
+#### 5.1 Folder rules (server-checked inside push, under the lock)
+
+A folder's fields: `name` (text, required on create), `parent_id` (uuid or absent), `sort_order` (number), `default_key` (text or absent). After applying the item, considering live (non-deleted) folders of the library: `parent_id` must reference a live folder; that parent must have no `parent_id` (one level of nesting); a folder that has live children can't get a `parent_id`; no cycles. Names must be unique case-insensitively (`lower()`) among live folders of the whole library. A violation of the structural rules → `rejected`, `code: "folder_graph"`. A name clash on create or rename doesn't reject: the server appends `" (2)"`, `" (3)"`, … to the incoming name, so every Mac ends with the same name; the result then includes `"fields":{"name": "<final>"}`. A server-generated name receives the operation revision even when the request only patched another field. Built-ins with the same default key use the same library-scoped UUIDv5 identity. Concurrent creates converge via equivalent or conflict receipts. A duplicate key under another id is rejected with `default_key_mismatch`.
+
+A folder delete doesn't cascade on the server. The app’s user delete also journals deletes for its known in-scope children. Receiving Macs release surviving notes, including concurrent additions, to root when they apply the folder tombstone (design §9.4).
+
+### `samma_pull(p_epoch int, p_cursor bigint, p_max_items int default 500, p_max_bytes int default 4000000) → jsonb`
+
+One SQL statement (a single `select` building the result) so the page, epoch and head come from one snapshot. Returns items with `seq > p_cursor` ordered by `seq`, stopping before either limit (bytes = running sum of `pg_column_size(fields)`), but **always at least one item** if any exist:
+
+```
+{"status":"ok","epoch","last_seq","items":[{"id","entity","seq","lifecycle_rev","deleted",
+  "fields","field_revs","origin"}],"next_cursor","next_chain","more": bool}
+```
+
+`next_cursor` = last returned item's `seq` (or `p_cursor` if none); `next_chain` = `changes.chain` at `next_cursor` (`''` at 0). `more` = whether items exist beyond `next_cursor`.
+
+### `samma_put_blob_chunks(p_epoch int, p_hash text, p_size bigint, p_chunk_count int, p_chunks jsonb) → jsonb`
+
+`p_chunks`: `[{"n": int, "data": base64}]`, each chunk exactly 1,048,576 bytes except the last. Max blob size 50 MB (`too_large`). Idempotent: inserting a chunk that exists is a no-op. When all chunks are present, verify `sha256(string_agg(bytes order by n)) = p_hash`; on success mark `complete`, on failure delete the chunks and return `{"status":"invalid_request","code":"hash_mismatch"}`. Returns `{"status":"ok","complete": bool, "missing":[n…]}`.
+
+### `samma_get_blob(p_epoch int, p_hash text, p_from_chunk int default 0, p_max_chunks int default 4) → jsonb`
+
+`{"status":"ok","size","chunk_count","chunks":[{"n","data"}]}`, or `{"status":"not_found"}` if absent or incomplete.
+
+### `samma_inventory(p_epoch int, p_after_id uuid default null, p_limit int default 1000) → jsonb`
+
+Keyset page over all items (tombstones included) ordered by `id`: `{"status":"ok","last_seq","items":[{"id","entity","seq","lifecycle_rev","deleted","content_hash"}],"next_after_id": uuid|null}`. `content_hash` as defined in §3. The Mac reads `last_seq` from the first page as `as_of`; items changed later simply show their newer state and are delivered again by pull.
+
+## 6. Mac side
+
+### 6.1 Local tables
+
+As design §6.3, created by `src/helpers/sync/localSchema.js`, called from `database.js` init after all other migrations, at application schema version 6, then set to 7. Subsequent opens check the independent SQLite version in `sync_meta`. An upgrade migrates existing journal state and reinstalls membership triggers for a bound database in one transaction. An unbound database installs those triggers atomically with its first binding. `sync_binding` has at most one row in phase 0 and also stores `chain` (the `next_chain` matching `cursor`) and `next_batch_no`.
+
+### 6.2 Origins and the journal
+
+- `db.function("sync_origin", …)` returns the current origin string from a JS variable; `withOrigin(origin, fn)` sets it, runs `fn` inside `db.transaction`, and restores it in `finally`. No `await` inside. Default origin `user`.
+- `db.function("sync_bound", …)` returns 1 while a binding is active.
+- An item is a member only while its row is in a live Private space (`kind='private'`) owned by the binding's account. Membership follows maintenance moves only within that set. SQLite records the space owner's `account_id` when binding, including NULL for the signed-out stand-in. Existing bindings inherit their recorded space's owner on upgrade. Negative local IDs represent outstanding library identities with no attached editor row. Every member row carries the binding's `account_id`, including rows pulled from other Macs and pre-attribution rows imported from the bound Private, so account deletion erases them with the account rather than moving them to the signed-out stand-in.
+- While active, user inserts and moves into the bound Private enrol the row and its required parent folders. Member edits and deletes increment its dirty generation. A user departure to another same-account Private, or a teamspace departure by any origin, keeps the local destination and journals a revision-checked library delete. An explicit return after such a departure gets a fresh identity.
+- Within the same account, a maintenance move of the last member note can retarget enrolment. Retiring the bound Private transfers enrolment to its same-account successor. Merging another Private into the bound one enrols arrivals and their required parent folders.
+- An active-account switch that puts the binding outside the new account's scope suspends the binding. An account operation such as a sign-in claim, ownership lookup, “Move to my Private”, or account deletion suspends it only when it actually moves, rescopes, or erases a member or the bound Private. Moving a member to another account's Private or changing its space's owner also suspends it. SQLite persists `state='suspended', reason='account_change'` in the editor transaction. Empty claims and negative ownership checks leave the binding generation alone.
+- Suspension pauses network requests and incoming changes. A change of binding generation fences responses already in flight, including across a resume. Account maintenance cannot enrol rows, retarget the binding, or publish a deletion. Account erasure detaches the identities it erases locally. Both `status()` and `syncUntilQuiet()` report suspension and its reason.
+- User changes to existing members continue to journal while suspended. Edits, hard and soft deletes, trash restores, and user departures to a teamspace retain their ordinary meanings. Unrelated rows await explicit import. A restore before the delete is frozen retains the identity. Once a delete is frozen or acknowledged, restoring preserves the editor row under a fresh library identity while its original library delete settles. Restoring a folder journals its still-attached member children in the same transaction. A peer releasing a note to root upon receiving the original tombstone does not undo its placement in the replacement folder. If a live subfolder blocks the original delete, the Mac clears its server parent link, retires the old folder, then publishes the replacement and its links under the original name. Frozen requests and dirty generations survive restarts. SQLite sync schema v5 repairs missing account attribution on bound Private members. Resume also repairs these members. Schema v4 installs these rules on existing bindings and converts an older v2 split claim to suspension.
+- To resume, call `await engine.resume(spaceId)` with a live Private space. The transaction imports its live rows, preserves eligible existing members and their shadows, and keeps pending user deletes for both hard-deleted and trashed rows, including a trash entry outside the selected account. Only the library tombstone follows that entry across accounts. Other missing live members and rows outside the chosen account detach locally. Normal pull and revision-checked push merge retained work by identity. Frozen batches containing detached identities are archived and retained edits and deletes are rebuilt under a new writer. An already committed request can be observed on the server even when its reply arrived after suspension.
+- Origin `merge` writes are journaled by the merge code explicitly, in the same transaction.
+
+### 6.3 Field maps (phase 0)
+
+`note` item fields ← local `notes` columns: `title`, `body` ← `content`, `note_type`, `folder_id` ← folder's `client_folder_id` (absent when NULL), `participants` (parsed JSON array), `calendar_event_id`, `meeting_type`, `audio_duration_seconds`, `created_at`, and the `summary` group as one field `summary` = `{"enhanced_content","enhancement_prompt","enhancement_template_id","enhanced_at_content_hash"}` (absent when all four are null). Any value over 64 KB as text is uploaded as a blob first and sent as `{"$blob": hash, "size": n}`.
+
+`folder` item fields ← `folders`: `name`, `parent_id` ← parent's `client_folder_id`, `sort_order`, `default_key` (the built-in folder's stable key when `is_default`, else absent).
+
+Binding requires `getPrivateSpaceId()` to identify a live Private space. Reopening an engine uses the stored `space_id`. Remote inserts use this space. Remote updates preserve local placement. When a member and its library parent occupy different local Private spaces, the editor shows the member at root and sync retains the parent ID as a deferred link. It resolves the link once both rows occupy the same Private. Seeded folders persist their built-in key across renames.
+
+### 6.4 Transport interface
+
+```js
+/** @typedef {object} SyncTransport
+ * hello(epoch, device, cursor, chain) → Promise<object>
+ * push({ epoch, writerId, writerVersion, batchNo, requestHash, items }) → Promise<object>
+ * pull({ epoch, cursor, maxItems, maxBytes }) → Promise<object>
+ * putBlobChunks({ epoch, hash, size, chunkCount, chunks }) → Promise<object>
+ * getBlob({ epoch, hash, fromChunk, maxChunks }) → Promise<object>
+ * inventory({ epoch, afterId, limit }) → Promise<object>
+ * Network failure: reject with an Error whose `code` is "network". Lost reply after commit is
+ * indistinguishable from network failure and must be safe to retry.
+ */
+```
+
+Phase 0 ships two: `pgTransport.js` (real Postgres via `pg`, used by tests and the simulator) and `test/sync/fakeServer.js` (in-memory, same semantics, for fast unit tests). Phase 1 adds the Supabase transport.
+
+### 6.5 Engine API
+
+`createSyncEngine({ db, transport, binding, now, uuid })` → `{ pushOnce(), pullOnce(), syncUntilQuiet({ maxRounds }), reconcile(), status(), importLocal(rows), resume(spaceId) }`. Each transport call has a configurable deadline (`timeoutMs`, default 30 seconds). Expiry reports `network` and releases the connection mutex. The Postgres transport also bounds pool acquisition, client queries and server statements. Retries use the stored request bytes. Scheduling lives elsewhere.
+
+Push, pull and reconcile share a connection mutex and read the active binding when their turn starts. A change to the binding invalidates outstanding replies, including when the same identity is rebound. Pulls park snapshots of in-flight items durably in the inbox before advancing the cursor. Acknowledgement replays newer snapshots against the acknowledged shadow. Parking a newer snapshot preserves the original visible merge base. A change of epoch triggers a fresh hello and full pull. When the cursor chain still verifies, the Mac keeps its writer and frozen request, parks incoming snapshots for in-flight items and replays the request against the new epoch.
+
+Hello verifies the later of the pull cursor and the newest retained chain checkpoint, including one derived from an acknowledged push. A verified chain covers every earlier sequence. The Mac records the highest revision it knows for each shadow, including a field acknowledged before intervening changes were pulled. For acknowledgements beyond the verified chain, pull checks item identity, lifecycle, field revisions and values. A later committed edit may advance a revision. A missing item, a reused sequence, a revision going backwards, or different content at the same revision triggers regression reconciliation. If verification fails or the server head is below a shadow sequence, the Mac discards the old timeline’s in-flight operations and inbox, and reads the restored inventory and items. It retains acknowledged wire snapshots and chain checkpoints in `sync_history`. It verifies earlier checkpoints with hello to find the shared prefix. Each restored item is three-way merged against its last known snapshot in that prefix, using field revisions in the verified prefix as additional evidence. For older databases, the Mac reconstructs checkpoints from complete retained receipts. If a differing field has no provable shared base, the committed value stays primary and the normal conflict decision or body variant retains the local value. A regression decision also retains the divergent acknowledged and server snapshots. The restored server supplies the new revisions. Ordinary scalar decisions and body variants preserve losing edits. Only remaining local differences are pushed under a fresh writer. A missing live member is recreated. A missing, locally deleted note stays deleted locally and consumes no server write or blob upload. An explicit archive import can restore an exported tombstone using a content-free placeholder. A local delete before a create ever enters a batch drops the unsent edit. If a clone later publishes that identity, the delete can then synchronize.
+
+A refused push consumes no server batch number. The Mac keeps the abandoned request for audit and starts replacement batches at number 1 under a fresh writer. It replays parked snapshots before freezing replacements against current local edits.
+
+| Push status | Mac behavior |
+|---|---|
+| `too_large` | Split the original items in halves. A refused singleton gets an item decision and stays dirty and held. |
+| `invalid_request` | Record the batch decision and isolate its items into singletons. Hold a refused singleton and record its decision. |
+| `batch_hash_mismatch`, `batch_too_old`, `batch_out_of_order` | Abandon the conflicting writer sequence, rotate the writer and freeze outstanding edits again. |
+| `writer_too_old` | Keep the request queued. State becomes `update_required`. A newer writer version can retry. |
+| `moved_or_frozen` | Keep the exact request queued and report `library_frozen`. Retry when the library accepts writes again. |
+| `stale_epoch` | Repeat hello, verify the instance and library, and reconcile against the reported epoch before writing again. |
+
+Both write-blocked states allow pulls. Split groups and item holds survive restart. An item-level rejection holds the frozen generation with its server code and records one decision per item and code. A later local generation stays eligible. A `folder_graph` rejection holds the parent delete while repair queues eligible surviving children. A child leaving the parent on the server releases the hold. A child already moved elsewhere keeps its new placement. A `blob_missing` rejection reuploads and retries once per generation, including across restart. A missing local blob or incomplete upload holds affected items before push and releases the other items for a replacement batch. An incomplete upload is eligible for retry at the next `pushOnce` or `syncUntilQuiet` invocation. Internal rounds of the same invocation leave it held. A sent request with an ambiguous reply replays its exact bytes to retrieve its receipt. Editing a held generation releases it for another attempt. Other items continue syncing. `status()` includes `state`, the total dirty count, `held` and counts by reason in `heldReasons`, and the queued blocked item count and reason in `blocked` and `blockedReason`. It also reports inbox counts by reason in `inboxReasons`. After all available pages, blobs and acknowledgements are processed, unresolved inbox work returns `inbox_pending`. When only held outbound items remain, `syncUntilQuiet()` returns `outbound_held` with their counts by reason.
+
+Concurrent changes are checked per field. A server field revision newer than the merge base counts as a change even if an intervening edit was reverted to the base value. During restore reconciliation this comparison applies only to a base witnessed within the verified shared cursor. A snapshot sequence alone cannot witness a field revision. If neither side witnesses the revision in the shared prefix and the restored value equals the Mac’s acknowledged value, the offline edit uses that value as its base, including when a peer replayed a lost write at a higher revision. If a local edit diverges from that restored value, scalar conflicts retain the committed value and record the local edit in a decision. For a reverted body, the intermediate edits cannot be located in the final Markdown, so a variant preserves the divergent local body.
+
+### 6.6 Variant ids
+
+- Losing concurrent edit during push: `uuidv5(library_id, "variant:" + item_id + ":" + writer_id + ":" + batch_no)`.
+- Edit that lost to a delete during push, created by the editing Mac: `uuidv5(library_id, "recovered:" + item_id + ":" + writer_id + ":" + batch_no)`.
+- Remote edit that lost to a local delete, created by the deleting Mac: `uuidv5(library_id, "recovered:" + item_id + ":seq:" + server.seq)`.
+
+- On pull, a losing local edit uses `uuidv5(library_id, kind + ":" + item_id + ":seq:" + server.seq + ":" + sha256(canonicalJson(losingFields)))`, with `kind` equal to `variant` or `recovered`. The hash covers the complete decoded losing fields before adding the display title prefix. Clones that pull the same conflict create the same item. An equal create returns `equivalent` at the existing sequence.
+
+- The Mac retains the generated fields with each pending variant or recovery. If a peer publishes that identity first, its current fields or tombstone supersede an unchanged local copy. A local edit made before first acknowledgement merges against the generated fields. The server creation revision is the initial revision for that comparison. Both pull and create-conflict receipts use this rule. Cancelling an unpublished generated create retains its generated fields. If a clone publishes the same content, send only the local tombstone. A peer edit that differs from the generated fields still gets a recovery copy.
