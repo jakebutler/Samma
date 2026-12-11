@@ -15,6 +15,12 @@
   <a href="https://github.com/jakebutler/Samma/releases"><img src="https://img.shields.io/github/v/release/jakebutler/Samma?include_prereleases&style=flat-square" alt="Latest release" /></a>
 </p>
 
+<p align="center">
+  <a href="https://jakebutler.github.io/Samma/">Website</a> ·
+  <a href="https://jakebutler.github.io/Samma/download/">Install</a> ·
+  <a href="https://jakebutler.github.io/Samma/docs/">Docs</a>
+</p>
+
 ---
 
 Sammā turns your voice into text, notes, and actions from your desktop. Press a hotkey, speak, and your words appear at the cursor. Transcription runs locally with engines such as whisper.cpp, NVIDIA Parakeet, and Cohere Transcribe. Cloud speech APIs with **your own keys** (for example AssemblyAI or ElevenLabs) are optional. Sign-in and sync are optional when you want notes and settings across devices.

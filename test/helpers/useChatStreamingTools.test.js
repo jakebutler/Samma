@@ -1503,7 +1503,7 @@ for (const provider of ["Cloud", "BYOK"]) {
     const saved = getMessages().find((message) => message.role === "assistant").toolCalls;
     assert.match(
       JSON.stringify(saved),
-      /https:\/\/docs\.openwhispr\.com\/help\/dictation\/hotkeys/
+      /https:\/\/jakebutler\.github\.io\/Samma\/docs\/help\/dictation\/hotkeys/
     );
     assert.doesNotMatch(
       JSON.stringify(saved),
