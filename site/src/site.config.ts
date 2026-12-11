@@ -15,12 +15,8 @@ export const GITHUB_SECURITY = `${GITHUB_REPO}/security/advisories/new`;
 export const OPENWHISPR_REPO = "https://github.com/OpenWhispr/openwhispr";
 export const PRONUNCIATION = "SAH-muh";
 
-/**
- * App branch to check out for the features this site describes (rebrand, Free mode,
- * Cohere Nano, Deepgram batch). Flip to `"main"` once that work merges; leave the
- * Download page note as the only other copy change.
- */
-export const APP_BRANCH = "feat/nano-local-deepgram-byok";
+/** App branch the install steps check out. */
+export const APP_BRANCH = "main";
 
 /** Publisher details for legal pages and support. */
 export const PUBLISHER = {
