@@ -42,6 +42,7 @@ test("calendar OAuth cancellation fences token writes after a callback has start
       saveMicrosoftTokens: (value) => saved.push(value),
     });
     oauth.getClientId = () => "fixture";
+    oauth.getClientSecret = () => "fixture-secret";
     const gate = deferred(),
       controller = new AbortController();
     oauth.exchangeCodeForTokens = () => gate.promise;
@@ -227,4 +228,38 @@ test("Apple cancellation stops the authorization helper and ignores its late sna
     )
   );
   assert.equal((await next).success, true);
+});
+
+test("Google calendar sign-in refuses to start without a client id and secret", () => {
+  const file = require.resolve("../../src/helpers/googleCalendarOAuth");
+  let started = false;
+  Module._load = function (request, parent, isMain) {
+    if (request === "electron") return { net: {} };
+    if (parent?.filename === file && request === "./oauthLoopbackFlow")
+      return {
+        runOAuthLoopbackFlow: () => {
+          started = true;
+        },
+        OAuthFlowError: Error,
+      };
+    return originalLoad.call(this, request, parent, isMain);
+  };
+  let OAuth;
+  try {
+    delete require.cache[file];
+    OAuth = require(file);
+  } finally {
+    Module._load = originalLoad;
+  }
+  for (const [id, secret] of [
+    ["", ""],
+    ["fixture", ""],
+    ["", "fixture-secret"],
+  ]) {
+    const oauth = new OAuth({});
+    oauth.getClientId = () => id;
+    oauth.getClientSecret = () => secret;
+    assert.throws(() => oauth.startOAuthFlow(), /not configured/);
+  }
+  assert.equal(started, false);
 });

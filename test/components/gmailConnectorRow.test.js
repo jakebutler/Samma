@@ -269,21 +269,22 @@ function textNode(root, text) {
 const lockIcon = (root) =>
   findElement(root, (element) => element.getAttribute?.("aria-label") === "connectors.locked");
 
-test("a free plan without a login sees Gmail dimmed, with a lock that says why", async (t) => {
+test("without Connect entitlement, Gmail stays full contrast and unlocked", async (t) => {
   const container = await renderGmailRow(t, { status: DISCONNECTED, isPaid: false });
-  assert.equal(isDimmed(textNode(container, "connectors.gmail.title")), true);
-  assert.equal(isDimmed(textNode(container, "connectors.gmail.description")), true);
-  assert.ok(lockIcon(container), "the lock is labelled for screen readers");
+  assert.equal(isDimmed(textNode(container, "connectors.gmail.title")), false);
+  assert.equal(isDimmed(textNode(container, "connectors.gmail.description")), false);
+  assert.equal(lockIcon(container), null);
+  assert.equal(hasButton(container, "connectors.gmail.connect"), false);
 });
 
-test("a free plan with a login sees Gmail at full contrast and unlocked", async (t) => {
+test("a connected Gmail login stays at full contrast without a plan lock", async (t) => {
   const container = await renderGmailRow(t, { status: GMAIL, isPaid: false });
   assert.equal(isDimmed(textNode(container, "connectors.gmail.title")), false);
   assert.equal(isDimmed(button(container, "connectors.gmail.disconnect")), false);
   assert.equal(lockIcon(container), null);
 });
 
-test("on a free plan, what a disconnect leaves behind isn't dimmed with the locked row", async (t) => {
+test("after disconnect without Connect entitlement, grantKept copy stays readable", async (t) => {
   let broadcast = null;
   const container = await renderGmailRow(t, {
     status: GMAIL,
@@ -300,7 +301,7 @@ test("on a free plan, what a disconnect leaves behind isn't dimmed with the lock
   await React.act(async () => click(button(container, "connectors.gmail.disconnect")));
   await React.act(async () => broadcast([DISCONNECTED]));
 
-  assert.ok(lockIcon(container), "the row is locked once the login is gone");
-  assert.equal(isDimmed(textNode(container, "connectors.gmail.title")), true);
+  assert.equal(lockIcon(container), null);
+  assert.equal(isDimmed(textNode(container, "connectors.gmail.title")), false);
   assert.equal(isDimmed(textNode(container, "connectors.gmail.grantKept")), false);
 });

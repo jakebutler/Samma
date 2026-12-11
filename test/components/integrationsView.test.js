@@ -138,7 +138,12 @@ async function renderView(
     section = "connectors",
     statuses = {},
     gcalAccounts = [],
-    connectorAccess = { isPaid, blockedByOrg: false, connectorsAllowed: true },
+    connectorAccess = {
+      isPaid: true,
+      isSignedIn: Boolean(isPaid),
+      blockedByOrg: false,
+      connectorsAllowed: true,
+    },
     skillsProps = {},
     updateMode = "user_choice",
   } = {}
@@ -208,7 +213,7 @@ async function renderView(
   return { container, upgrades, openedUrls, setApiAccess, setPolicy, managedPolicy };
 }
 
-test("sectionMeta shows counts on a paid plan and plan badges on a free one", async (t) => {
+test("sectionMeta shows connection counts and never plan badges", async (t) => {
   const vite = await createRendererServer(t, {
     cachePrefix: "samma-integrations-sections-test-",
   });
@@ -241,22 +246,20 @@ test("sectionMeta shows counts on a paid plan and plan badges on a free one", as
   assert.equal(sectionMeta("mcp", paid), null);
   assert.equal(sectionMeta("cli", paid), null);
 
-  assert.deepEqual(sectionMeta("connectors", free), { kind: "badge", badge: "pro" });
+  assert.equal(sectionMeta("connectors", free), null);
   assert.deepEqual(sectionMeta("calendars", free), { kind: "count", value: 1 });
-  assert.deepEqual(sectionMeta("api", free), { kind: "badge", badge: "pro" });
-  assert.deepEqual(sectionMeta("mcp", free), { kind: "badge", badge: "pro" });
-  assert.deepEqual(sectionMeta("cli", free), { kind: "badge", badge: "free" });
+  assert.equal(sectionMeta("api", free), null);
+  assert.equal(sectionMeta("mcp", free), null);
+  assert.equal(sectionMeta("cli", free), null);
 
   assert.equal(sectionMeta("connectors", empty), null);
   assert.equal(sectionMeta("calendars", empty), null);
 
-  // The organization restricts API access: no plan would unlock it.
   const restricted = { ...free, apiAccessRestricted: true };
   assert.equal(sectionMeta("api", restricted), null);
   assert.equal(sectionMeta("mcp", restricted), null);
-  assert.deepEqual(sectionMeta("cli", restricted), { kind: "badge", badge: "free" });
+  assert.equal(sectionMeta("cli", restricted), null);
 
-  // The organization turned connectors off: no plan badge and no count, on any plan.
   for (const isPaid of [true, false]) {
     const blocked = { ...paid, isPaid, connectors: connectors(isPaid, 2, true) };
     assert.equal(sectionMeta("connectors", blocked), null);
@@ -428,49 +431,32 @@ test("a paid plan sees how many connectors and calendars are connected", async (
   assert.equal(label(navButton(container, "api")), "integrations.nav.sections.api");
 });
 
-test("the Connectors tag follows the plan check the Connectors pane uses", async (t) => {
-  // Usage still loading: the page counts as paid, while connectors fall back to
-  // the saved subscription flag, as the pane does.
+test("personal desktop never shows plan badges on Integrations nav", async (t) => {
   const { container } = await renderView(t, {
-    isPaid: true,
-    connectorAccess: { isPaid: false, blockedByOrg: false, connectorsAllowed: false },
+    isPaid: false,
+    connectorAccess: { isPaid: true, blockedByOrg: false, connectorsAllowed: true },
   });
 
-  assert.equal(
-    label(navButton(container, "connectors")),
-    "integrations.nav.sections.connectorsintegrations.plan.pro"
-  );
+  assert.equal(label(navButton(container, "connectors")), "integrations.nav.sections.connectors");
   assert.equal(label(navButton(container, "api")), "integrations.nav.sections.api");
+  assert.equal(label(navButton(container, "mcp")), "integrations.nav.sections.mcp");
+  assert.equal(label(navButton(container, "cli")), "integrations.nav.sections.cli");
 });
 
-test("a free plan sees plan badges, the API upsell, and no key list", async (t) => {
-  const { container, upgrades } = await renderView(t, { isPaid: false, section: "api" });
+test("API keys stay available without a personal Pro plan", async (t) => {
+  const { container } = await renderView(t, { isPaid: false, section: "api" });
 
-  assert.equal(
-    label(navButton(container, "connectors")),
-    "integrations.nav.sections.connectorsintegrations.plan.pro"
-  );
-  assert.equal(
-    label(navButton(container, "mcp")),
-    "integrations.nav.sections.mcpintegrations.plan.pro"
-  );
-  assert.equal(
-    label(navButton(container, "cli")),
-    "integrations.nav.sections.cliintegrations.cli.local.freeBadge"
-  );
-  assert.match(shownText(container), /integrations\.api\.proRequired/);
-  assert.doesNotMatch(container.textContent, /Personal test key/);
-
-  await React.act(async () => click(buttonWithText(container, "integrations.api.viewPlans")));
-  assert.equal(upgrades.count, 1);
+  assert.doesNotMatch(shownText(container), /integrations\.api\.proRequired|viewPlans/);
+  assert.match(shownText(container), /Personal test key/);
+  assert.ok(buttonWithText(container, "apiKeysSection.createButton"));
 });
 
-test("a free plan still sees MCP's setup steps, with Create API key disabled", async (t) => {
+test("MCP setup stays available without a personal Pro plan", async (t) => {
   const { container } = await renderView(t, { isPaid: false, section: "mcp" });
 
-  assert.match(container.textContent, /integrations\.mcp\.proRequired/);
+  assert.doesNotMatch(container.textContent, /integrations\.mcp\.proRequired/);
   assert.match(container.textContent, /https:\/\/mcp\.openwhispr\.com\/mcp/);
-  assert.notEqual(
+  assert.equal(
     buttonWithText(container, "apiKeysSection.createButton").getAttribute("disabled"),
     null
   );
@@ -604,7 +590,7 @@ test("with access off the CLI's cloud mode says why, and local mode is unchanged
   assert.match(shownText(container), /samma --local notes list/);
 });
 
-test("a managed restriction takes precedence over both free-plan upsells", async (t) => {
+test("a managed restriction still blocks API and MCP create actions", async (t) => {
   const { container, setApiAccess } = await renderView(t, { section: "api", isPaid: false });
   await setApiAccess(false);
   for (const section of ["api", "mcp"]) {
@@ -630,7 +616,7 @@ test("API, MCP and CLI use one docs label and open their own documentation", asy
   }
 });
 
-test("MCP offers OAuth and API-key alternatives on free and paid plans", async (t) => {
+test("MCP offers OAuth and API-key alternatives without a Pro gate", async (t) => {
   for (const isPaid of [true, false])
     await t.test(String(isPaid), async (st) => {
       const { container } = await renderView(st, { section: "mcp", isPaid });
@@ -638,8 +624,8 @@ test("MCP offers OAuth and API-key alternatives on free and paid plans", async (
       assert.match(shownText(container), /integrations\.mcp\.apiKeyDescription/);
       assert.match(shownText(container), /Authorization: Bearer YOUR_API_KEY/);
       assert.equal(
-        buttonWithText(container, "apiKeysSection.createButton").getAttribute("disabled") !== null,
-        !isPaid
+        buttonWithText(container, "apiKeysSection.createButton").getAttribute("disabled"),
+        null
       );
     });
 });
