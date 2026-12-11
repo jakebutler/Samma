@@ -1,0 +1,22 @@
+---
+import DocsLayout from "../../../layouts/DocsLayout.astro";
+---
+
+<DocsLayout title="MCP" description="What MCP means in Sammā today, without a hosted Sammā MCP server.">
+  <h1>MCP</h1>
+  <p>
+    Sammā’s Chat and Voice Assistant can look up official product documentation when tools are available.
+    In the upstream project that lookup talked to a hosted MCP endpoint. <strong>This fork does not operate a Sammā-hosted MCP server.</strong>
+  </p>
+  <h2>What works today</h2>
+  <ul>
+    <li>Bundled help articles ship inside the app for offline / fallback answers.</li>
+    <li>This documentation site is the public source of truth for the paths the app deep-links to.</li>
+    <li>Local processing and BYOK providers do not require MCP.</li>
+  </ul>
+  <h2>What is not offered here</h2>
+  <p>
+    A public <code>mcp.*.com/mcp</code> product endpoint is not part of Sammā’s published offering.
+    If an Integrations panel still mentions a hosted MCP URL, treat it as leftover upstream wiring until it is removed or replaced.
+  </p>
+</DocsLayout>

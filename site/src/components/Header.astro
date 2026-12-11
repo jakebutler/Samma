@@ -1,0 +1,93 @@
+---
+import { NAV, SITE_NAME } from "../site.config";
+import SammaTile from "./brand/SammaTile.astro";
+import ThemeToggle from "./ThemeToggle.astro";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const path = Astro.url.pathname.replace(base.slice(0, -1), "") || "/";
+---
+
+<header
+  class="sticky top-0 z-40 border-b border-[var(--color-border-subtle)] bg-[color-mix(in_oklab,var(--color-background)_88%,transparent)] backdrop-blur-md"
+>
+  <div class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+    <a href={base} class="group flex items-center gap-2.5 no-underline">
+      <SammaTile class="h-8 w-8 shadow-[var(--shadow-brand-tile)]" animated={false} />
+      <span class="text-[1.05rem] font-semibold tracking-[-0.02em] text-[var(--color-foreground)]">
+        {SITE_NAME}
+      </span>
+    </a>
+
+    <nav class="hidden items-center gap-1 md:flex" aria-label="Primary">
+      {
+        NAV.map((item) => {
+          const href = `${base}${item.href.replace(/^\//, "")}`;
+          const active = path === item.href || path.startsWith(`${item.href}/`);
+          return (
+            <a
+              href={href}
+              class:list={[
+                "rounded-lg px-3 py-1.5 text-sm no-underline transition",
+                active
+                  ? "bg-[var(--color-secondary)] text-[var(--color-foreground)]"
+                  : "text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]",
+              ]}
+              aria-current={active ? "page" : undefined}
+            >
+              {item.label}
+            </a>
+          );
+        })
+      }
+      <a
+        href="https://github.com/jakebutler/Samma"
+        class="rounded-lg px-3 py-1.5 text-sm text-[var(--color-muted-foreground)] no-underline transition hover:text-[var(--color-foreground)]"
+        rel="noopener noreferrer"
+      >
+        GitHub
+      </a>
+    </nav>
+
+    <div class="flex items-center gap-2">
+      <a
+        href={`${base}download`}
+        class="hidden rounded-lg bg-[var(--color-primary)] px-3 py-1.5 text-sm font-medium text-[var(--color-primary-foreground)] no-underline shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] sm:inline-flex"
+      >
+        Get Sammā
+      </a>
+      <ThemeToggle />
+      <details class="relative md:hidden">
+        <summary
+          class="flex h-9 w-9 list-none items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-1)]"
+          aria-label="Open menu"
+        >
+          <span class="sr-only">Menu</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16"></path>
+          </svg>
+        </summary>
+        <div
+          class="absolute right-0 mt-2 w-48 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-2 shadow-[var(--shadow-float)]"
+        >
+          {
+            NAV.map((item) => (
+              <a
+                href={`${base}${item.href.replace(/^\//, "")}`}
+                class="block rounded-lg px-3 py-2 text-sm text-[var(--color-foreground)] no-underline hover:bg-[var(--color-secondary)]"
+              >
+                {item.label}
+              </a>
+            ))
+          }
+          <a
+            href="https://github.com/jakebutler/Samma"
+            class="block rounded-lg px-3 py-2 text-sm text-[var(--color-foreground)] no-underline hover:bg-[var(--color-secondary)]"
+            rel="noopener noreferrer"
+          >
+            GitHub
+          </a>
+        </div>
+      </details>
+    </div>
+  </div>
+</header>

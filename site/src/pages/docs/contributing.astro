@@ -1,0 +1,56 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+---
+
+<DocsLayout title="Contributing" description="How to contribute to Sammā.">
+  <h1>Contributing</h1>
+  <p>
+    Thanks for your interest. Sammā is an open-source, privacy-first voice-to-text app. Bug reports, fixes, docs, and features are welcome.
+  </p>
+
+  <h2>Filing issues</h2>
+  <ul>
+    <li>
+      Bugs and feature requests:
+      <a href="https://github.com/jakebutler/Samma/issues" rel="noopener noreferrer">github.com/jakebutler/Samma/issues</a>
+    </li>
+    <li>Use the issue templates so maintainers can reproduce the problem.</li>
+    <li>
+      For transcription or audio problems, attach debug logs — see
+      <a href="https://github.com/jakebutler/Samma/blob/main/DEBUG.md" rel="noopener noreferrer">DEBUG.md</a>
+      and
+      <a href="https://github.com/jakebutler/Samma/blob/main/TROUBLESHOOTING.md" rel="noopener noreferrer">TROUBLESHOOTING.md</a>.
+    </li>
+  </ul>
+
+  <h2>Security</h2>
+  <p>
+    Do not open public issues for security vulnerabilities. Use
+    <a href="https://github.com/jakebutler/Samma/security/advisories/new" rel="noopener noreferrer">GitHub private vulnerability reporting</a>.
+    See the <a href="../../support">Support &amp; security</a> page.
+  </p>
+
+  <h2>Code</h2>
+  <ol>
+    <li>Fork the repo and create a feature branch off <code>main</code>.</li>
+    <li>Keep the diff focused.</li>
+    <li>Run <code>npm run lint</code> and <code>npm run format</code> before opening a PR.</li>
+    <li>Open a pull request against <code>jakebutler/Samma</code> <code>main</code>.</li>
+  </ol>
+
+  <h2>Local setup</h2>
+  <table>
+    <thead>
+      <tr><th>Requirement</th><th>Notes</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Node.js</td><td>Version pinned in <code>.nvmrc</code> (currently 24)</td></tr>
+      <tr><td>Install</td><td><code>npm install</code></td></tr>
+      <tr><td>Run</td><td><code>npm run dev</code></td></tr>
+    </tbody>
+  </table>
+  <p>
+    Model catalog changes live in <code>model-registry/</code> — follow its CONTRIBUTING guide.
+    Full repo pointer: <a href="https://github.com/jakebutler/Samma/blob/main/.github/CONTRIBUTING.md" rel="noopener noreferrer">.github/CONTRIBUTING.md</a>.
+  </p>
+</DocsLayout>

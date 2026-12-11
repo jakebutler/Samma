@@ -1,0 +1,48 @@
+---
+import DocsLayout from "../../../layouts/DocsLayout.astro";
+---
+
+<DocsLayout
+  title="OpenRouter Free mode"
+  description="Run Sammā language-model features on free OpenRouter models with ranked failover."
+>
+  <h1>OpenRouter Free mode</h1>
+  <p>
+    A per-feature switch under <strong>Settings → Language Model</strong> (on each feature’s tab) that runs that feature on models that are free on OpenRouter right now, with a primary and fallbacks.
+  </p>
+
+  <h2>How it is selected</h2>
+  <p>
+    A feature is on Free mode when its mode is <code>providers</code>, its provider is <code>openrouter</code>, and its model is <code>openrouter/free</code>.
+    There is no second settings layer: pickers and policy read the ordinary selection, and choosing “OpenRouter Free” in the model picker is the same as flipping the switch.
+  </p>
+
+  <h2>What it covers</h2>
+  <ul>
+    <li>Language-model features such as cleanup, notes, chat, and the voice assistant — each switch is independent.</li>
+    <li><strong>Transcription is never changed</strong> by Free mode. Pair it with a local speech-to-text model if you want dictation to stay on-device.</li>
+  </ul>
+
+  <h2>Roster and failover</h2>
+  <p>
+    Sammā refreshes OpenRouter’s public free-model list (without your key) on a schedule, ranks candidates by uptime, size, and age, and sends a short fallback list with each request.
+    If a model stops answering before a reply starts, the next ranked free models are tried; nothing falls back to a paid model.
+  </p>
+
+  <h2>What you need</h2>
+  <ul>
+    <li>An OpenRouter API key saved in Settings (a free key is enough to start).</li>
+    <li>
+      OpenRouter’s free-tier limits: 50 free requests per day, or 1,000 once the account has purchased 10 credits — limits set by OpenRouter.
+      When that account-wide free quota is hit, no other free model bypasses it.
+    </li>
+    <li>The first time you enable Free mode, Sammā asks you to acknowledge that free models may keep or train on prompts.</li>
+  </ul>
+
+  <h2>What it is not</h2>
+  <ul>
+    <li>Not a Sammā-hosted inference service.</li>
+    <li>Not a guarantee that a particular free model stays online.</li>
+    <li>Not required — you can keep using fully local LLMs or other BYOK providers.</li>
+  </ul>
+</DocsLayout>

@@ -1,10 +1,12 @@
 import { DOCS_ORIGIN } from "../helpers/productHelpFallback.js";
+import { GITHUB_REPO_URL as REPO_URL } from "../config/siteOrigin";
 import type { InferenceMode } from "../types/electron";
 
-const SUPPORT_EMAIL = "support@openwhispr.com";
+const SUPPORT_EMAIL = "info@corvolabs.com";
 export const HELP_CENTER_URL = DOCS_ORIGIN;
-export const DISCORD_URL = "https://discord.gg/yZWC9WTtX7";
-export const GITHUB_REPO_URL = "https://github.com/OpenWhispr/openwhispr";
+/** Community contact — GitHub Issues (no Discord). Kept export name for existing imports. */
+export const DISCORD_URL = `${REPO_URL}/issues`;
+export const GITHUB_REPO_URL = REPO_URL;
 
 export type FeedbackKind = "problem" | "idea";
 

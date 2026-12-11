@@ -86,7 +86,7 @@ sent to this host. Bundled essentials remain available without this connection.
 
 | Host                  | Protocol | Port | Purpose                                     |
 | --------------------- | -------- | ---- | ------------------------------------------- |
-| `docs.openwhispr.com` | HTTPS    | 443  | Public documentation search/read at `/mcp`. |
+| `jakebutler.github.io` | HTTPS    | 443  | Public documentation search/read at `/Samma/docs/mcp` (falls back to bundled help when no MCP server answers). |
 
 ## BYOK provider hosts (only if configured)
 

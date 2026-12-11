@@ -1,0 +1,21 @@
+---
+import DocsLayout from "../../../../layouts/DocsLayout.astro";
+---
+
+<DocsLayout title="Microphone not working" description="Troubleshoot Sammā microphone permissions and input levels.">
+  <h1>Microphone not working</h1>
+  <ol>
+    <li>Confirm the selected input under Settings → Account → Preferences → Input Device.</li>
+    <li>Watch the input level while speaking. Flat levels usually mean the wrong device or a muted OS input.</li>
+    <li>Open Settings → System → Privacy &amp; Data and verify microphone access for Sammā.</li>
+    <li>On macOS, also check System Settings → Privacy &amp; Security → Microphone.</li>
+    <li>Quit other apps that may be exclusively holding the device, then retry.</li>
+  </ol>
+  <p>
+    “Waiting for microphone” is not always a permission denial — the device may still be opening or recovering.
+    For deeper logs, enable debug logging as described in
+    <a href="https://github.com/jakebutler/Samma/blob/main/DEBUG.md" rel="noopener noreferrer">DEBUG.md</a>
+    and browse common fixes in
+    <a href="https://github.com/jakebutler/Samma/blob/main/TROUBLESHOOTING.md" rel="noopener noreferrer">TROUBLESHOOTING.md</a>.
+  </p>
+</DocsLayout>
