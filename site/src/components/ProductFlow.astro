@@ -1,0 +1,44 @@
+---
+/**
+ * Hero product capture. Replaced with a real CDP screenshot when available;
+ * falls back to the flow illustration.
+ */
+import SammaWave from "./brand/SammaWave.astro";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+---
+
+<figure
+  class="relative overflow-hidden rounded-[1.25rem] border border-[var(--color-border)] bg-[var(--color-surface-window)] shadow-[var(--shadow-float)]"
+  aria-label="Sammā product screenshot"
+>
+  <div class="samma-aurora absolute inset-0 opacity-80"></div>
+  <SammaWave class="absolute inset-x-0 bottom-0 h-28 opacity-70" variant="tide" speed={28} />
+  <div class="relative p-3 sm:p-5">
+    <img
+      id="hero-product-shot"
+      src={`${base}screenshots/hero-home.webp`}
+      alt="Sammā control panel Home in dark theme, ready for the first dictation"
+      width="1200"
+      height="800"
+      class="relative z-[1] w-full rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-card)] shadow-[var(--shadow-float)]"
+      onerror="this.style.display='none'; document.getElementById('hero-product-fallback')?.removeAttribute('hidden')"
+    />
+    <div id="hero-product-fallback" hidden class="relative grid gap-4 p-2 sm:p-3">
+      <ol class="grid gap-3 sm:grid-cols-3">
+        <li class="rounded-xl border border-[var(--color-border-subtle)] bg-[color-mix(in_oklab,var(--color-card)_88%,transparent)] p-4 backdrop-blur-sm">
+          <p class="mb-1 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-accent)]">1 · Hotkey</p>
+          <p class="text-sm text-[var(--color-foreground)]">Hold or tap your shortcut.</p>
+        </li>
+        <li class="rounded-xl border border-[var(--color-border-subtle)] bg-[color-mix(in_oklab,var(--color-card)_88%,transparent)] p-4 backdrop-blur-sm">
+          <p class="mb-1 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-primary)]">2 · Transcribe</p>
+          <p class="text-sm text-[var(--color-foreground)]">Local STT on your Mac — or your keys.</p>
+        </li>
+        <li class="rounded-xl border border-[var(--color-border-subtle)] bg-[color-mix(in_oklab,var(--color-card)_88%,transparent)] p-4 backdrop-blur-sm">
+          <p class="mb-1 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-wave-to)]">3 · Paste</p>
+          <p class="text-sm text-[var(--color-foreground)]">Text lands at the cursor.</p>
+        </li>
+      </ol>
+    </div>
+  </div>
+</figure>

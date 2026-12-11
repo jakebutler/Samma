@@ -1,0 +1,36 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+---
+
+<DocsLayout title="Docs" description="Help for Sammā dictation, meetings, local models, and integrations.">
+  <h1>Documentation</h1>
+  <p>
+    Guides for running Sammā locally: dictation, meetings, models, and the desktop CLI bridge.
+    The app deep-links into these paths from product help.
+  </p>
+
+  <h2>Popular</h2>
+  <ul>
+    <li><a href={`${base}docs/guides/local-models`}>Local models</a></li>
+    <li><a href={`${base}docs/help/dictation/hotkeys`}>Dictation hotkeys</a></li>
+    <li><a href={`${base}docs/help/meetings/record-a-meeting`}>Record a meeting</a></li>
+    <li><a href={`${base}docs/features/openrouter-free`}>OpenRouter Free mode</a></li>
+    <li><a href={`${base}docs/cli/install`}>CLI install</a></li>
+  </ul>
+
+  <h2>Also see</h2>
+  <ul>
+    <li><a href={`${base}download`}>Download / build from source</a></li>
+    <li><a href={`${base}support`}>Support, community, and security</a></li>
+    <li>
+      <a href="https://github.com/jakebutler/Samma/blob/main/TROUBLESHOOTING.md" rel="noopener noreferrer"
+        >Troubleshooting (repo)</a
+      >
+    </li>
+    <li>
+      <a href="https://github.com/jakebutler/Samma/blob/main/DEBUG.md" rel="noopener noreferrer">Debug logging (repo)</a>
+    </li>
+  </ul>
+</DocsLayout>

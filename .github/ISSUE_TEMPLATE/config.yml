@@ -1,8 +1,8 @@
 blank_issues_enabled: true
 contact_links:
   - name: Documentation
-    url: https://docs.openwhispr.com
+    url: https://jakebutler.github.io/Samma/docs/
     about: Check the documentation for setup, features, and troubleshooting.
   - name: Security issue
-    url: https://github.com/OpenWhispr/openwhispr/security/advisories/new
+    url: https://github.com/jakebutler/Samma/security/advisories/new
     about: Report vulnerabilities privately, not in a public issue.

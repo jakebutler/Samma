@@ -1,0 +1,25 @@
+---
+import DocsLayout from "../../../../layouts/DocsLayout.astro";
+---
+
+<DocsLayout
+  title="Notes on this device"
+  description="How Sammā stores notes locally, and what this fork does not host."
+>
+  <h1>Notes on this device</h1>
+  <p>
+    Sammā keeps notes, folders, dictionary words, and transcription history in a local SQLite database on your machine.
+    You can also enable <strong>Save notes as files</strong> to mirror notes as Markdown on disk.
+  </p>
+  <h2>What this fork does not offer</h2>
+  <p>
+    Cross-device sync, shared teamspaces, and hosted “cloud backup” are not Sammā-operated services in this project.
+    Optional account sign-in paths that may still appear in the UI can point at upstream infrastructure that is not part of Sammā’s product offering — do not treat them as a Sammā account or Sammā Cloud.
+  </p>
+  <h2>Practical options</h2>
+  <ul>
+    <li>Keep working fully local with on-device models and BYOK providers.</li>
+    <li>Use Save notes as files and sync that folder with a tool you trust, if you need the same Markdown elsewhere.</li>
+    <li>Export or copy notes when you need a one-off transfer.</li>
+  </ul>
+</DocsLayout>

@@ -1,0 +1,108 @@
+---
+interface Props {
+  variant?: "tide" | "ribbon";
+  speed?: number;
+  still?: boolean;
+  class?: string;
+  style?: string;
+}
+
+const PERIOD = 600;
+const HEIGHT = 100;
+const SAMPLES = 60;
+
+interface Harmonic {
+  cycles: number;
+  amplitude: number;
+  phase: number;
+}
+
+const CRESTS: Harmonic[] = [
+  { cycles: 2, amplitude: 0.52, phase: 0.4 },
+  { cycles: 3, amplitude: 0.3, phase: 2.1 },
+  { cycles: 5, amplitude: 0.18, phase: 4.4 },
+];
+const SWELL: Harmonic[] = [
+  { cycles: 1, amplitude: 0.62, phase: 1.2 },
+  { cycles: 2, amplitude: 0.38, phase: 3.3 },
+];
+
+function edge(harmonics: Harmonic[], middle: number, reach: number): [number, number][] {
+  const points: [number, number][] = [];
+  for (let i = 0; i <= SAMPLES * 2; i++) {
+    const x = (i / SAMPLES) * PERIOD;
+    const angle = (i / SAMPLES) * Math.PI * 2;
+    const lift = harmonics.reduce(
+      (sum, h) => sum + h.amplitude * Math.sin(angle * h.cycles + h.phase),
+      0,
+    );
+    points.push([x, middle - lift * reach]);
+  }
+  return points;
+}
+
+const line = (points: [number, number][]) =>
+  points.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(2)}`).join("");
+
+function buildLayer(harmonics: Harmonic[], middle: number, reach: number, ribbon: boolean) {
+  const top = edge(harmonics, middle, reach);
+  if (!ribbon) {
+    return { top: line(top), shape: `${line(top)}L${PERIOD * 2} ${HEIGHT}L0 ${HEIGHT}Z` };
+  }
+  const under = edge(SWELL, middle + 34, 7).reverse();
+  return {
+    top: line(top),
+    shape: `${line(top)}${under.map(([x, y]) => `L${x.toFixed(1)} ${y.toFixed(2)}`).join("")}Z`,
+  };
+}
+
+const LAYERS = {
+  tide: { back: buildLayer(SWELL, 46, 20, false), front: buildLayer(CRESTS, 56, 26, false) },
+  ribbon: { back: buildLayer(SWELL, 44, 20, true), front: buildLayer(CRESTS, 44, 26, true) },
+};
+
+const {
+  variant = "tide",
+  speed = 26,
+  still = false,
+  class: className = "",
+  style = "",
+} = Astro.props;
+const id = `wave-${Math.random().toString(36).slice(2, 9)}`;
+const { back, front } = LAYERS[variant];
+const backStyle = still
+  ? "width:260%;opacity:0.42"
+  : `width:260%;opacity:0.42;animation:samma-wave-drift ${speed * 1.7}s linear infinite`;
+const frontStyle = still
+  ? "width:200%"
+  : `width:200%;animation:samma-wave-drift ${speed}s linear infinite`;
+---
+
+<div
+  aria-hidden="true"
+  class={`pointer-events-none overflow-hidden ${className}`}
+  style={style}
+>
+  <svg class="samma-wave-layer" style={backStyle} viewBox={`0 0 ${PERIOD * 2} ${HEIGHT}`} preserveAspectRatio="none">
+    <path d={back.shape} fill="var(--color-wave-to)"></path>
+  </svg>
+  <svg class="samma-wave-layer" style={frontStyle} viewBox={`0 0 ${PERIOD * 2} ${HEIGHT}`} preserveAspectRatio="none">
+    <defs>
+      <linearGradient id={`${id}-fill`} x1="0" x2="1" y1="0" y2="0">
+        <stop offset="0" stop-color="var(--color-wave-from)"></stop>
+        <stop offset="0.25" stop-color="var(--color-wave-to)"></stop>
+        <stop offset="0.5" stop-color="var(--color-wave-from)"></stop>
+        <stop offset="0.75" stop-color="var(--color-wave-to)"></stop>
+        <stop offset="1" stop-color="var(--color-wave-from)"></stop>
+      </linearGradient>
+    </defs>
+    <path d={front.shape} fill={`url(#${id}-fill)`}></path>
+    <path
+      d={front.top}
+      fill="none"
+      stroke="var(--color-wave-crest)"
+      stroke-width="1.25"
+      vector-effect="non-scaling-stroke"
+    ></path>
+  </svg>
+</div>
