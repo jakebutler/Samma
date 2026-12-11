@@ -1,9 +1,15 @@
 import bundledCatalog from "./modelRegistryData.json" with { type: "json" };
 import { withAppTranscriptionProviders } from "./appTranscriptionProviders.js";
+import { withAppLocalSpeechModels } from "./appLocalSpeechModels.js";
 
-// The catalog this build ships. Main's registry loader starts from it too.
-const bundled = withAppTranscriptionProviders(bundledCatalog);
+// Providers the app ships before model-registry lists them (floor-safe).
+const bundledProviders = withAppTranscriptionProviders(bundledCatalog);
+// App-local engines (CrispASR Nano) join the runtime catalog here. Their
+// downloads are pinned in the engine manager, so they stay out of the
+// model-registry client-contract floor — use bundledRegistryFloorData there.
+const bundled = withAppLocalSpeechModels(bundledProviders);
 export { bundled as bundledRegistryData };
+export { bundledProviders as bundledRegistryFloorData };
 
 const PROVIDER_SECTIONS = [
   "cloudProviders",

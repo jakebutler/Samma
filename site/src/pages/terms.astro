@@ -1,0 +1,63 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { GITHUB_ISSUES, GITHUB_REPO, PUBLISHER } from "../site.config";
+---
+
+<BaseLayout title="Terms of Use" description="Terms for using Sammā and this website.">
+  <article class="prose mx-auto max-w-3xl px-4 py-14 sm:px-6">
+    <h1>Terms of Use</h1>
+    <p><em>Last updated: 10 December 2026.</em></p>
+
+    <p>
+      These Terms govern your use of the Sammā desktop application and this website, published by {PUBLISHER.legalName}.
+      The software is also offered under the <a href={`${GITHUB_REPO}/blob/main/LICENSE`}>MIT License</a>; where the MIT License and these Terms overlap on software rights, the MIT License controls for the code.
+    </p>
+
+    <h2>The product</h2>
+    <p>
+      Sammā is a local-first desktop dictation and notes app. You are responsible for complying with laws that apply to recording audio (including meeting participants’ consent) and to content you generate or send to third-party providers.
+    </p>
+
+    <h2>No Sammā accounts or servers</h2>
+    <p>
+      Sammā does not offer accounts and does not operate product cloud servers. Onboarding is guest-only.
+      These Terms do not cover leftover upstream sign-in UI or any third-party account, sync, or API service
+      you choose to use with your own keys — that provider’s terms apply to the data you send them.
+    </p>
+
+    <h2>Acceptable use</h2>
+    <ul>
+      <li>Do not misuse the software to violate others’ privacy or applicable wiretapping / recording laws.</li>
+      <li>Do not attempt to disrupt GitHub Pages hosting or the project’s infrastructure.</li>
+      <li>Security research should follow the project’s coordinated disclosure process on the Support page.</li>
+    </ul>
+
+    <h2>Disclaimer</h2>
+    <p>
+      The software and site are provided “as is”, without warranty of any kind, as further described in the MIT License.
+      Transcription and AI outputs can be wrong; do not rely on them as the sole record for critical decisions.
+    </p>
+
+    <h2>Limitation of liability</h2>
+    <p>
+      To the maximum extent permitted by law in {PUBLISHER.jurisdiction}, {PUBLISHER.legalName} is not liable for indirect, incidental, special, consequential, or punitive damages, or any loss of data, profits, or business, arising from your use of Sammā.
+    </p>
+
+    <h2>Open-source attribution</h2>
+    <p>
+      Sammā is a hard fork of OpenWhispr and incorporates other open-source components listed in the repository acknowledgments. Those projects are not affiliated with Sammā and do not endorse this fork.
+    </p>
+
+    <h2>Governing law</h2>
+    <p>These Terms are governed by the laws of {PUBLISHER.jurisdiction}, without regard to conflict-of-law rules.</p>
+
+    <h2>Changes</h2>
+    <p>We may update these Terms by posting a new version on this page.</p>
+
+    <h2>Contact</h2>
+    <p>
+      <a href={`mailto:${PUBLISHER.contactEmail}`}>{PUBLISHER.contactEmail}</a>
+      · <a href={GITHUB_ISSUES}>GitHub Issues</a>.
+    </p>
+  </article>
+</BaseLayout>

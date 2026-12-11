@@ -67,6 +67,12 @@ const MESSAGE_KEYS = {
   [C.ERROR]: "providerErrors.unknown",
 };
 
+// OpenRouter counts free-model requests per account, across every free model.
+const ACCOUNT_LIMIT_MESSAGE_KEYS = {
+  day: "providerErrors.freeDailyLimit",
+  minute: "providerErrors.freeMinuteLimit",
+};
+
 // English twins of the en locale strings, by message key: Error.message is what
 // History rows, logs and key-less surfaces show, so it reads as a sentence, not
 // a status dump. The transcription-only hooks keys say "your transcription
@@ -88,6 +94,12 @@ const ENGLISH = {
   "providerErrors.noResponse":
     "Couldn't get a response from {{provider}}. Check your API key and connection.",
   "providerErrors.unknown": "{{provider}} returned an unexpected error.",
+  "providerErrors.freeDailyLimit":
+    "You've used today's free {{provider}} requests. They reset at midnight UTC.",
+  "providerErrors.freeMinuteLimit":
+    "{{provider}} allows free models a set number of requests a minute. Wait a moment and try again.",
+  "providerErrors.dataPolicy":
+    "Your {{provider}} privacy settings don't allow this model's providers.",
   "providerErrors.keyMissing":
     "No API key is set for {{provider}}. Add it in Settings → Language Model.",
   "providerErrors.selfHosted.authFailed": "Your server rejected the API key.",
@@ -136,8 +148,31 @@ const ELEVENLABS_QUOTA_SIGNAL = /"status"\s*:\s*"quota_exceeded"/;
 // which re-entering the key would not fix.
 const ELEVENLABS_PERMISSION_SIGNAL = /"status"\s*:\s*"missing_permissions"/;
 const MODEL_SIGNAL =
-  /model_not_found|model[^.\n]{0,80}(not found|does not exist|not available|is not supported)|(unknown|invalid|unsupported) model/i;
+  /model_not_found|model[^.\n]{0,80}(not found|does not exist|not available|is not supported)|(unknown|invalid|unsupported) model|not a valid model/i;
 const MISSING_ITEM_SIGNAL = /\bitem with id\b[^.\n]{0,80}\bnot found\b/i;
+// OpenRouter answers 404 when the account's privacy settings rule out every endpoint
+// of a model (free endpoints mostly log prompts), which no other model id fixes.
+const DATA_POLICY_SIGNAL = /\bdata policy\b/i;
+// OpenRouter's own limits on free models, named in the 429's message. They count
+// requests across the whole account, so another free model is refused the same way.
+const FREE_MODEL_LIMIT_SIGNAL = /free-models-per-(day|min)/i;
+const RATE_LIMIT_RESET_SIGNAL = /"x-ratelimit-reset"\s*:\s*"?(\d{10,13})/i;
+
+/**
+ * The account-wide free-model limit a 429 body reports, or null for any other limit
+ * (an upstream provider's, which another model would not share). `resetAt` is in
+ * milliseconds when the body carries it.
+ */
+export function accountRateLimit(status, body) {
+  if (status !== 429) return null;
+  const text = bodyToText(body);
+  const window = text.match(FREE_MODEL_LIMIT_SIGNAL)?.[1]?.toLowerCase();
+  if (!window) return null;
+  const reset = Number(text.match(RATE_LIMIT_RESET_SIGNAL)?.[1]);
+  // Seconds or milliseconds since the epoch, whichever the header used.
+  const resetAt = Number.isFinite(reset) && reset > 0 ? (reset < 1e12 ? reset * 1000 : reset) : 0;
+  return { window: window === "day" ? "day" : "minute", ...(resetAt ? { resetAt } : {}) };
+}
 
 const NETWORK_CODES = new Set([
   "ENOTFOUND",
@@ -231,6 +266,7 @@ function codeForStatus(status, text, selfHosted) {
   if (status === 404) {
     // OpenAI 404s an input item it no longer holds; the model itself is fine.
     if (MISSING_ITEM_SIGNAL.test(text)) return C.BAD_REQUEST;
+    if (!selfHosted && DATA_POLICY_SIGNAL.test(text)) return C.ACCESS_DENIED;
     // A self-hosted 404 is far more often a wrong URL than a wrong model.
     return selfHosted && !MODEL_SIGNAL.test(text) ? C.ERROR : C.MODEL_NOT_FOUND;
   }
@@ -242,7 +278,10 @@ function codeForStatus(status, text, selfHosted) {
   return C.ERROR;
 }
 
-function buildClassification(code, { provider, model, surface, selfHosted, technicalDetails }) {
+function buildClassification(
+  code,
+  { provider, model, surface, selfHosted, technicalDetails, accountLimit, dataPolicy }
+) {
   const providerName = selfHosted ? SELF_HOSTED_NAME : provider;
   const messageParams = { provider: providerName };
   let messageKey = MESSAGE_KEYS[code];
@@ -261,6 +300,12 @@ function buildClassification(code, { provider, model, surface, selfHosted, techn
     // surfaces name the provider and send text, not a recording.
     if (code === C.RATE_LIMITED) messageKey = "providerErrors.rateLimited";
     if (code === C.PAYLOAD_TOO_LARGE) messageKey = "providerErrors.requestTooLarge";
+  }
+  if (!selfHosted && code === C.RATE_LIMITED && accountLimit) {
+    messageKey = ACCOUNT_LIMIT_MESSAGE_KEYS[accountLimit.window];
+  }
+  if (!selfHosted && code === C.ACCESS_DENIED && dataPolicy) {
+    messageKey = "providerErrors.dataPolicy";
   }
   // "Your server" takes a different case or article in each sentence in many
   // languages (Russian, German), so self-hosted errors have their own sentences.
@@ -295,19 +340,23 @@ export function providerHttpError(args) {
   const text = bodyToText(body);
   const underlyingError = redactProviderBody(text);
   const requestId = requestIdFrom(headers);
+  const accountLimit = selfHosted ? null : accountRateLimit(status, text);
+  const dataPolicy = !selfHosted && status === 404 && DATA_POLICY_SIGNAL.test(text);
   return toError(
     buildClassification(codeForStatus(status, text, selfHosted), {
       provider,
       model,
       surface,
       selfHosted,
+      accountLimit,
+      dataPolicy,
       technicalDetails: {
         status,
         ...(requestId ? { requestId } : {}),
         ...(underlyingError ? { underlyingError } : {}),
       },
     }),
-    { status }
+    { status, ...(accountLimit ? { accountLimit } : {}), ...(dataPolicy ? { dataPolicy } : {}) }
   );
 }
 

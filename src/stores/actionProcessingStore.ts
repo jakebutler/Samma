@@ -533,6 +533,7 @@ export function runBackgroundAction(
   options: RunActionOptions,
   labels: RunActionLabels
 ): void {
+  // The overlay of the run in progress is this click's answer.
   if (processingFlags.get(noteId)) return;
 
   const settings = getSettings();
@@ -548,11 +549,10 @@ export function runBackgroundAction(
     pushErrorEvent({
       noteId,
       message: labels.noModel,
+      // The toast opens the setting that fixes it, whatever left the model unset.
+      settingsTarget: "noteFormatting",
       ...(blocked
-        ? {
-            messageKey: localModelRefusal(usePolicyStore.getState(), "llm").messageKey,
-            settingsTarget: "noteFormatting",
-          }
+        ? { messageKey: localModelRefusal(usePolicyStore.getState(), "llm").messageKey }
         : {}),
     });
     return;
@@ -561,7 +561,7 @@ export function runBackgroundAction(
   const noteFormatting = selectResolvedNoteFormatting(settings);
   // A self-hosted config without a URL would fall through to a cloud provider.
   if (!isCloudMode && noteFormatting.mode === "self-hosted" && !noteFormatting.remoteUrl) {
-    pushErrorEvent({ noteId, message: labels.noEndpoint });
+    pushErrorEvent({ noteId, message: labels.noEndpoint, settingsTarget: "noteFormatting" });
     return;
   }
 

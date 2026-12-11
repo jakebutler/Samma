@@ -100,7 +100,7 @@ export const VoicePill = forwardRef<HTMLDivElement, VoicePillProps>(function Voi
     <div
       ref={ref}
       className={cn(
-        "voice-pill-control relative flex items-center justify-center overflow-hidden rounded-full border",
+        "voice-pill-control relative flex items-center justify-center overflow-hidden rounded-(--voice-pill-radius) border",
         showCompactPill && "pr-1.5",
         "shadow-[var(--shadow-card)]",
         STATE_APPEARANCE[state],
@@ -207,7 +207,7 @@ export const VoicePill = forwardRef<HTMLDivElement, VoicePillProps>(function Voi
       </div>
 
       {isUnavailable && (
-        <div className="pointer-events-none absolute inset-0 rounded-full border-2 border-foreground/30 animate-pulse" />
+        <div className="pointer-events-none absolute inset-0 rounded-[inherit] border-2 border-foreground/30 animate-pulse" />
       )}
     </div>
   );

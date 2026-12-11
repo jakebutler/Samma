@@ -92,6 +92,7 @@ import ChatAgentSettings from "./settings/ChatAgentSettings";
 import DictationAgentSettings from "./settings/DictationAgentSettings";
 import DictationTranslationSettings from "./settings/DictationTranslationSettings";
 import DictationCleanupSettings from "./settings/DictationCleanupSettings";
+import OpenRouterFreeModeCard from "./settings/OpenRouterFreeModeCard";
 import InferenceConfigEditor from "./settings/InferenceConfigEditor";
 import { MeetingTranscriptionPanel } from "./settings/MeetingSettings";
 import { UploadTranscriptionPanel } from "./settings/UploadSettings";
@@ -870,6 +871,7 @@ function SpeechToTextTabs({
 
 function LlmsTabs({
   initialTab,
+  onOpenSpeechToText,
   renderDictationCleanup,
   renderDictationAgent,
   renderDictationTranslation,
@@ -877,6 +879,7 @@ function LlmsTabs({
   renderChatIntelligence,
 }: {
   initialTab?: LlmTab;
+  onOpenSpeechToText?: () => void;
   renderDictationCleanup: () => React.ReactNode;
   renderDictationAgent: () => React.ReactNode;
   renderDictationTranslation: () => React.ReactNode;
@@ -915,6 +918,12 @@ function LlmsTabs({
           if (id === "noteFormatting") return <BookOpen className="w-3.5 h-3.5" />;
           return <MessageSquare className="w-3.5 h-3.5" />;
         }}
+      />
+      <OpenRouterFreeModeCard
+        key={tab}
+        scope={tab}
+        visibleScopes={visibleTabIds}
+        onOpenSpeechToText={onOpenSpeechToText}
       />
       <TabPanel active={tab === "dictationCleanup"}>{renderDictationCleanup()}</TabPanel>
       {agentAllowed && (
@@ -3673,6 +3682,9 @@ EOF`,
           <LlmsTabs
             initialTab={
               activeSection === "llms" ? (initialSubTab as LlmTab | undefined) : undefined
+            }
+            onOpenSpeechToText={
+              onNavigateToSection ? () => onNavigateToSection("speechToText") : undefined
             }
             renderChatIntelligence={() => <ChatAgentSettings />}
             renderDictationCleanup={() => (

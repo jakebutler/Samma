@@ -46,9 +46,12 @@ const {
   getModelRuntime,
   getRequiredModelFiles,
   getModelType,
+  isCrispAsrModel,
   isSherpaLocalProvider,
 } = require("./parakeetModelInfo");
 const { installBundle, discardStaging, stagedBytes } = require("./qwen3AsrBundle");
+const { CrispAsrManager } = require("./crispAsr");
+const { CRISPASR_UNSUPPORTED_CODE, createUnsupportedError } = require("./crispAsrArtifacts");
 
 // Room a download reserves: the archive plus its unpacked model while both exist.
 const PARAKEET_DISK_SPACE_FACTOR = 2.5;
@@ -72,11 +75,35 @@ function getValidModelNames() {
   return Object.keys(modelRegistryData.parakeetModels);
 }
 
+function toAudioBuffer(audioBlob) {
+  let audioBuffer;
+  if (Buffer.isBuffer(audioBlob)) {
+    audioBuffer = audioBlob;
+  } else if (ArrayBuffer.isView(audioBlob)) {
+    audioBuffer = Buffer.from(audioBlob.buffer, audioBlob.byteOffset, audioBlob.byteLength);
+  } else if (audioBlob instanceof ArrayBuffer) {
+    audioBuffer = Buffer.from(audioBlob);
+  } else if (typeof audioBlob === "string") {
+    audioBuffer = Buffer.from(audioBlob, "base64");
+  } else if (audioBlob && audioBlob.buffer && typeof audioBlob.byteLength === "number") {
+    audioBuffer = Buffer.from(audioBlob.buffer, audioBlob.byteOffset || 0, audioBlob.byteLength);
+  } else {
+    throw new Error(`Unsupported audio data type: ${typeof audioBlob}`);
+  }
+
+  if (!audioBuffer || audioBuffer.length === 0) {
+    throw new Error("Audio buffer is empty - no audio data received");
+  }
+  return audioBuffer;
+}
+
 class ParakeetManager {
   constructor() {
     this.currentDownloadProcess = null;
     this.isInitialized = false;
     this.serverManager = new ParakeetServerManager();
+    // Models of type crispasr install here too, but run on the CrispASR CLI, not sherpa-onnx.
+    this.crispAsr = new CrispAsrManager();
   }
 
   getModelsDir() {
@@ -119,7 +146,7 @@ class ParakeetManager {
   // encoder.int8.onnx; Apple Silicon CoreML bundles live in coreml/.
   _getModelWeightsSize(modelDir) {
     const name = path.basename(modelDir);
-    if (getModelType(name) === "qwen3-asr") {
+    if (getModelType(name) === "qwen3-asr" || isCrispAsrModel(name)) {
       return getRequiredModelFiles(name).reduce(
         (bytes, file) =>
           bytes + (fs.statSync(path.join(modelDir, file), { throwIfNoEntry: false })?.size || 0),
@@ -141,6 +168,13 @@ class ParakeetManager {
   async _preWarmServer(settings) {
     const { localTranscriptionProvider, parakeetModel, language } = settings;
     const capability = getParakeetCapability();
+
+    if (parakeetModel && isCrispAsrModel(parakeetModel)) {
+      debugLogger.debug("Skipping parakeet server pre-warm: CrispASR runs per transcription", {
+        model: parakeetModel,
+      });
+      return;
+    }
 
     if (
       capability.supported &&
@@ -311,6 +345,13 @@ class ParakeetManager {
 
   async _policyAllowedStartServer(modelName, language) {
     this.validateModelName(modelName);
+    if (isCrispAsrModel(modelName)) {
+      return {
+        success: false,
+        code: "CRISPASR_NO_SERVER",
+        reason: "CrispASR models start for each transcription; there is no server to start.",
+      };
+    }
     const capability = getParakeetCapability();
     if (!capability.supported) {
       return { success: false, code: capability.code, reason: capability.message };
@@ -377,6 +418,7 @@ class ParakeetManager {
 
   async _policyAllowedTranscribeLocalParakeet(audioBlob, options = {}) {
     const model = options.model || "parakeet-tdt-0.6b-v3";
+    if (isCrispAsrModel(model)) return this._transcribeWithCrispAsr(audioBlob, model, options);
     assertParakeetSupported();
     // An unknown model has no engine metadata; guessing one could run the wrong decoder.
     this.validateModelName(model);
@@ -401,24 +443,7 @@ class ParakeetManager {
       );
     }
 
-    let audioBuffer;
-    if (Buffer.isBuffer(audioBlob)) {
-      audioBuffer = audioBlob;
-    } else if (ArrayBuffer.isView(audioBlob)) {
-      audioBuffer = Buffer.from(audioBlob.buffer, audioBlob.byteOffset, audioBlob.byteLength);
-    } else if (audioBlob instanceof ArrayBuffer) {
-      audioBuffer = Buffer.from(audioBlob);
-    } else if (typeof audioBlob === "string") {
-      audioBuffer = Buffer.from(audioBlob, "base64");
-    } else if (audioBlob && audioBlob.buffer && typeof audioBlob.byteLength === "number") {
-      audioBuffer = Buffer.from(audioBlob.buffer, audioBlob.byteOffset || 0, audioBlob.byteLength);
-    } else {
-      throw new Error(`Unsupported audio data type: ${typeof audioBlob}`);
-    }
-
-    if (!audioBuffer || audioBuffer.length === 0) {
-      throw new Error("Audio buffer is empty - no audio data received");
-    }
+    const audioBuffer = toAudioBuffer(audioBlob);
 
     debugLogger.logSTTPipeline("transcribeLocalParakeet - processing", {
       bufferSize: audioBuffer.length,
@@ -438,6 +463,30 @@ class ParakeetManager {
       textLength: result.text?.length || 0,
     });
 
+    return this.parseParakeetResult(result);
+  }
+
+  async _transcribeWithCrispAsr(audioBlob, model, options) {
+    this.validateModelName(model);
+    if (!this.crispAsr.isSupported()) {
+      const error = createUnsupportedError();
+      return { success: false, error: CRISPASR_UNSUPPORTED_CODE, message: error.message };
+    }
+    if (!this.serverManager.isModelDownloaded(model)) {
+      throw new Error(`Model "${model}" not downloaded. Please download it from Settings.`);
+    }
+    const audioBuffer = toAudioBuffer(audioBlob);
+    debugLogger.logSTTPipeline("transcribeLocalParakeet - crispasr", {
+      bufferSize: audioBuffer.length,
+      model,
+    });
+    const result = await this.crispAsr.transcribe(audioBuffer, {
+      modelId: model,
+      modelDir: this.getModelPath(model),
+      language: options.language,
+      supportedLanguages: getRunnableSpeechModel("parakeetModels", model)?.supportedLanguages,
+      signal: options.signal,
+    });
     return this.parseParakeetResult(result);
   }
 
@@ -478,6 +527,7 @@ class ParakeetManager {
 
   async _policyAllowedDownloadParakeetModel(modelName, progressCallback = null) {
     this.validateModelName(modelName);
+    if (isCrispAsrModel(modelName)) return this._downloadCrispAsrModel(modelName, progressCallback);
     assertParakeetSupported();
     const modelConfig = getParakeetModelConfig(modelName);
     if (!modelConfig) throw new Error(`Parakeet model "${modelName}" is retired.`);
@@ -811,6 +861,91 @@ class ParakeetManager {
     }
   }
 
+  async _downloadCrispAsrModel(modelName, progressCallback = null) {
+    if (!this.crispAsr.isSupported()) throw createUnsupportedError();
+    const modelPath = this.getModelPath(modelName);
+    if (this.serverManager.isModelDownloaded(modelName, isModelFileReadable)) {
+      rememberInstalledModel("parakeetModels", "", modelName);
+      return { model: modelName, downloaded: true, path: modelPath, success: true };
+    }
+    if (this.currentDownloadProcess) {
+      throw createDownloadInProgressError(modelName, this.currentDownloadProcess.model);
+    }
+
+    const { signal, abort } = createDownloadSignal();
+    const unbindPolicy = bindLocalModelDownload(this, abort);
+    const downloadProcess = {
+      abort,
+      model: modelName,
+      phase: "progress",
+      percentage: 0,
+      downloadedBytes: 0,
+      totalBytes: 0,
+    };
+    this.currentDownloadProcess = downloadProcess;
+
+    try {
+      await fsPromises.mkdir(this.getModelsDir(), { recursive: true });
+      await this.crispAsr.install(modelName, modelPath, {
+        signal,
+        onProgress: (downloadedBytes, totalBytes) => {
+          const percentage =
+            totalBytes > 0 ? Math.min(99, Math.round((downloadedBytes / totalBytes) * 100)) : 0;
+          downloadProcess.percentage = percentage;
+          downloadProcess.downloadedBytes = downloadedBytes;
+          downloadProcess.totalBytes = totalBytes;
+          progressCallback?.({
+            type: "progress",
+            model: modelName,
+            downloaded_bytes: downloadedBytes,
+            total_bytes: totalBytes,
+            percentage,
+          });
+        },
+        beforePublish: () => {
+          assertLocalModelOperation(this);
+          downloadProcess.phase = "installing";
+          downloadProcess.percentage = 100;
+          progressCallback?.({ type: "installing", model: modelName, percentage: 100 });
+        },
+      });
+
+      if (progressCallback) {
+        assertLocalModelOperation(this);
+        progressCallback({ type: "complete", model: modelName, percentage: 100 });
+      }
+      rememberInstalledModel("parakeetModels", "", modelName);
+      return {
+        model: modelName,
+        downloaded: true,
+        path: modelPath,
+        success: true,
+        backend: "crispasr",
+      };
+    } catch (caught) {
+      let error = caught;
+      if (error.isAbort || signal.aborted) {
+        try {
+          assertLocalModelOperation(this);
+        } catch (policyRefusal) {
+          if (isLocalModelPolicyRefusal(policyRefusal)) error = policyRefusal;
+        }
+      }
+      if (isLocalModelPolicyRefusal(error)) throw error;
+      if (error.isAbort || signal.aborted) {
+        throw Object.assign(new Error("Download interrupted by user"), {
+          code: "DOWNLOAD_CANCELLED",
+        });
+      }
+      throw error;
+    } finally {
+      unbindPolicy();
+      if (this.currentDownloadProcess === downloadProcess) {
+        this.currentDownloadProcess = null;
+      }
+    }
+  }
+
   async _saveModelManifest(modelConfig, modelPath) {
     const manifest = await fetchJson(modelConfig.manifestUrl, {
       // Keep the default session's cookies off a third-party host, and make sure
@@ -978,7 +1113,10 @@ class ParakeetManager {
   }
 
   async listParakeetModels() {
-    return listSpeechModelInventory(this, getValidModelNames());
+    return listSpeechModelInventory(
+      this,
+      getValidModelNames().filter((name) => !isCrispAsrModel(name) || this.crispAsr.isSupported())
+    );
   }
 
   async deleteParakeetModel(modelName) {

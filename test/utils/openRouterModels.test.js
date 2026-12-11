@@ -49,3 +49,22 @@ test("the default model is on both lists", async () => {
   assert.ok(OPENROUTER_TEXT_MODELS.includes(OPENROUTER_DEFAULT_MODEL));
   assert.ok(OPENROUTER_VISION_MODELS.includes(OPENROUTER_DEFAULT_MODEL));
 });
+
+test("the whole catalog is offered by what each entry says it supports", async () => {
+  const { canRunOpenRouterModel } = await load();
+  const free = model("meta/muse-spark:free");
+  assert.equal(canRunOpenRouterModel(free), true);
+  assert.equal(canRunOpenRouterModel(free, ["tools"]), true);
+  assert.equal(canRunOpenRouterModel(model("x/plain", { tools: false }), ["tools"]), false);
+  assert.equal(canRunOpenRouterModel(model("x/plain", { tools: false })), true);
+  // Screenshots need image input, which the catalog lists under the architecture.
+  assert.equal(canRunOpenRouterModel(free, ["tools", "image"]), false);
+  assert.equal(
+    canRunOpenRouterModel({ ...free, architecture: { input_modalities: ["text", "image"] } }, [
+      "tools",
+      "image",
+    ]),
+    true
+  );
+  assert.equal(canRunOpenRouterModel({ supported_parameters: ["tools"] }), false);
+});

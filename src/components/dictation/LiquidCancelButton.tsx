@@ -3,7 +3,11 @@ import { X } from "../icons";
 import { cn } from "../lib/utils";
 import { emergenceBlend, traceFusedOutline } from "./liquidFusion";
 import type { VoicePillState } from "./VoicePill";
-import { LISTENING_ENTRANCE_TIMING, VOICE_PILL_CANCEL } from "../../helpers/voicePillPresentation";
+import {
+  LISTENING_ENTRANCE_TIMING,
+  VOICE_PILL_CANCEL,
+  VOICE_PILL_RADIUS,
+} from "../../helpers/voicePillPresentation";
 
 const { size: CANCEL_BUTTON_SIZE, gap: CANCEL_BUTTON_GAP } = VOICE_PILL_CANCEL;
 const EMERGENCE_MS = 280;
@@ -163,7 +167,7 @@ export function LiquidCancelButton({
     if (!showSkin) return null;
     return traceFusedOutline(
       {
-        pill: { w: pillSize.w, h: pillSize.h },
+        pill: { w: pillSize.w, h: pillSize.h, r: VOICE_PILL_RADIUS },
         circle: {
           cx: pillSize.w + slotWidth - CANCEL_BUTTON_SIZE / 2,
           cy: pillSize.h / 2,

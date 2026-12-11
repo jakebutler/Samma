@@ -27,6 +27,11 @@ that password. Do not put the password in the command or in the repo.
 When the first build signs, macOS may ask to allow `codesign` to use the
 private key. Choose Always Allow. That is the one-time authorization.
 
+electron-builder's identity lookup only lists *trusted* codesigning certs, so
+the deliberately untrusted Samma Personal leaf would otherwise be skipped.
+`electron-builder.personal.js` installs a narrow findIdentity fallback for that
+leaf SHA-1 so packaging still signs with it.
+
 Back up `~/.samma/personal-signing.key` and `personal-signing.crt` outside this
 repo. The key file is unencrypted. Losing it means the next certificate cannot
 update an installed copy. The commands refuse to replace a key that is already
@@ -108,8 +113,12 @@ Output goes to `dist/personal-unnotarized/`:
 - `personal-unnotarized-<arch>-mac.yml`
 - `PERSONAL-UNNOTARIZED.txt`
 
-The feed file is labeled PERSONAL / UNNOTARIZED and names the leaf. Check a
-bundle again without rebuilding:
+The feed file is labeled PERSONAL / UNNOTARIZED and names the leaf. If the
+final signature check fails after packaging, the packager deletes the DMG,
+zip, blockmaps, and feed files so they cannot be mistaken for a good install,
+and keeps the `.app` for inspection.
+
+Check a bundle again without rebuilding:
 
 ```bash
 npm run package:personal-mac -- --verify /absolute/path/to/Samma.app

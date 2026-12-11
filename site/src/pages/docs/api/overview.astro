@@ -1,0 +1,18 @@
+---
+import DocsLayout from "../../../layouts/DocsLayout.astro";
+---
+
+<DocsLayout title="Local API overview" description="Overview of Sammā’s local loopback API while the app is running.">
+  <h1>Local API overview</h1>
+  <p>
+    Sammā does not publish a multi-tenant cloud API as part of this open-source product.
+    The supported programmatic surface is the <strong>local CLI bridge</strong> that runs only while the desktop app is open.
+  </p>
+  <ul>
+    <li>Bound to <code>127.0.0.1</code> on ports <code>8200–8219</code></li>
+    <li>Bearer token in <code>~/.samma/cli-bridge.json</code></li>
+    <li>Transcription against local models you already downloaded</li>
+    <li>Limited note updates by id</li>
+  </ul>
+  <p>See <a href="../../cli/install">CLI install</a> for usage details.</p>
+</DocsLayout>

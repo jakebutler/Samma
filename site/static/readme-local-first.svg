@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="120" viewBox="0 0 720 120" role="img" aria-labelledby="title desc">
+  <title id="title">Sammā local-first dictation flow</title>
+  <desc id="desc">Hotkey triggers recording, local speech models transcribe on device, text is pasted into the active application.</desc>
+  <defs>
+    <style>
+      .box { fill: #f6f8fc; stroke: #2056DF; stroke-width: 2; }
+      .label { font-family: system-ui, -apple-system, Segoe UI, sans-serif; font-size: 14px; fill: #1a1a1a; font-weight: 600; }
+      .sub { font-family: system-ui, -apple-system, Segoe UI, sans-serif; font-size: 11px; fill: #4a5568; }
+      .arrow { stroke: #2056DF; stroke-width: 2; fill: none; marker-end: url(#arrowhead); }
+    </style>
+    <marker id="arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#2056DF"/>
+    </marker>
+  </defs>
+  <rect class="box" x="16" y="24" width="150" height="72" rx="10"/>
+  <text class="label" x="91" y="52" text-anchor="middle">Hotkey</text>
+  <text class="sub" x="91" y="72" text-anchor="middle">Speak in any app</text>
+
+  <rect class="box" x="210" y="24" width="150" height="72" rx="10"/>
+  <text class="label" x="285" y="52" text-anchor="middle">Capture</text>
+  <text class="sub" x="285" y="72" text-anchor="middle">Mic on device</text>
+
+  <rect class="box" x="404" y="24" width="150" height="72" rx="10"/>
+  <text class="label" x="479" y="52" text-anchor="middle">Transcribe</text>
+  <text class="sub" x="479" y="72" text-anchor="middle">Local models</text>
+
+  <rect class="box" x="598" y="24" width="106" height="72" rx="10"/>
+  <text class="label" x="651" y="52" text-anchor="middle">Paste</text>
+  <text class="sub" x="651" y="72" text-anchor="middle">At cursor</text>
+
+  <path class="arrow" d="M 166 60 L 204 60"/>
+  <path class="arrow" d="M 360 60 L 398 60"/>
+  <path class="arrow" d="M 554 60 L 592 60"/>
+</svg>

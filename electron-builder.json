@@ -152,6 +152,7 @@
     "hardenedRuntime": true,
     "entitlements": "resources/mac/entitlements.mac.plist",
     "entitlementsInherit": "resources/mac/entitlements.mac.plist",
+    "sign": "scripts/macSign.js",
     "artifactName": "Samma-${version}-${arch}.${ext}",
     "notarize": true,
     "extraResources": [
@@ -169,7 +170,7 @@
       "NSCalendarsUsageDescription": "Samm\u0101 reads your calendar to detect upcoming meetings and link meeting notes to events.",
       "NSCalendarsFullAccessUsageDescription": "Samm\u0101 reads your calendar to detect upcoming meetings and link meeting notes to events.",
       "CFBundleDisplayName": "Samm\u0101",
-      "CFBundleName": "Samm\u0101"
+      "CFBundleName": "Samma"
     }
   },
   "dmg": {

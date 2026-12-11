@@ -10,7 +10,9 @@ import {
   type SectionMeta,
 } from "./integrationsSections";
 
-export const INTEGRATIONS_DOCS_URL = "https://docs.openwhispr.com";
+import { DOCS_ORIGIN } from "../../config/siteOrigin";
+
+export const INTEGRATIONS_DOCS_URL = DOCS_ORIGIN;
 
 interface IntegrationsNavProps {
   active: IntegrationsSection;

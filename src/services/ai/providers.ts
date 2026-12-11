@@ -15,6 +15,7 @@ import {
   runningPolicyCheck,
 } from "../reasoningPolicy";
 import { guardLanguageModel } from "./policyModel";
+import { openRouterFreeFetch } from "./openRouterFreeFetch";
 
 // Renderer-side AI SDK factory. Cloud + local only — enterprise providers
 // (bedrock/azure/vertex) run in the main process via the
@@ -23,7 +24,8 @@ import { guardLanguageModel } from "./policyModel";
 // See `src/helpers/enterpriseAiProviders.js` for the main-process counterpart.
 
 // OpenRouter's reasoning control is a top-level request field the AI SDK
-// can't emit — inject it at the fetch boundary.
+// can't emit — inject it at the fetch boundary. Free mode's model list and
+// failover live in the fetch it hands on to.
 const withReasoning =
   (reasoning: Record<string, unknown>): typeof fetch =>
   (input, init) => {
@@ -34,7 +36,7 @@ const withReasoning =
         init = { ...init, body: JSON.stringify(body) };
       } catch {}
     }
-    return fetch(input, init);
+    return openRouterFreeFetch(input, init);
   };
 
 async function createAIModel(
@@ -89,7 +91,7 @@ async function createAIModel(
       return createOpenAI({
         apiKey,
         baseURL,
-        ...(reasoning ? { fetch: withReasoning(reasoning) } : {}),
+        fetch: reasoning ? withReasoning(reasoning) : openRouterFreeFetch,
       }).chat(model);
     }
     case "local":

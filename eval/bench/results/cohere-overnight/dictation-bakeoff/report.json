@@ -1,0 +1,172 @@
+{
+  "generatedAt": "2026-12-10T08:31:49.944Z",
+  "suites": [
+    {
+      "name": "fragment",
+      "hf": "Hebrish/Fragment-Sentences",
+      "split": "train",
+      "note": "1–6 word fragments; HF has no test split — using full train (n≈90)",
+      "n": 90,
+      "totalDurationSec": 221.48,
+      "engines": {
+        "nano": {
+          "n": 90,
+          "refWords": 263,
+          "errors": 7,
+          "corpusWer": 0.026615969581749048,
+          "meanWer": 0.01962962962962963,
+          "meanElapsedMs": 391.15555555555557,
+          "totalAudioSec": 221.48275000000007,
+          "medianWer": 0
+        },
+        "parakeet": {
+          "n": 90,
+          "refWords": 263,
+          "errors": 13,
+          "corpusWer": 0.049429657794676805,
+          "meanWer": 0.04407407407407408,
+          "meanElapsedMs": 138.0222222222222,
+          "totalAudioSec": 221.48275000000007,
+          "medianWer": 0
+        },
+        "deepgram": {
+          "n": 90,
+          "refWords": 263,
+          "errors": 14,
+          "corpusWer": 0.053231939163498096,
+          "meanWer": 0.047407407407407405,
+          "meanElapsedMs": 161.76666666666668,
+          "totalAudioSec": 221.48275000000007,
+          "medianWer": 0
+        }
+      }
+    },
+    {
+      "name": "general",
+      "hf": "danielrosehill/General-English-Sentences",
+      "split": "test",
+      "note": "Everyday email/message dictation; first 150 of HF test via streaming (deterministic prefix)",
+      "n": 150,
+      "totalDurationSec": 676.65,
+      "engines": {
+        "nano": {
+          "n": 150,
+          "refWords": 1776,
+          "errors": 109,
+          "corpusWer": 0.06137387387387387,
+          "meanWer": 0.06215979039935393,
+          "meanElapsedMs": 366.73333333333335,
+          "totalAudioSec": 676.6510625000001,
+          "medianWer": 0
+        },
+        "parakeet": {
+          "n": 150,
+          "refWords": 1776,
+          "errors": 134,
+          "corpusWer": 0.07545045045045046,
+          "meanWer": 0.08175923754718817,
+          "meanElapsedMs": 183.11333333333334,
+          "totalAudioSec": 676.6510625000001,
+          "medianWer": 0.05689102564102564
+        },
+        "deepgram": {
+          "n": 150,
+          "refWords": 1776,
+          "errors": 141,
+          "corpusWer": 0.07939189189189189,
+          "meanWer": 0.08845065723860786,
+          "meanElapsedMs": 148.00666666666666,
+          "totalAudioSec": 676.6510625000001,
+          "medianWer": 0.06904761904761905
+        }
+      }
+    },
+    {
+      "name": "tech",
+      "hf": "danielrosehill/Tech-Sentences",
+      "split": "test",
+      "note": "Tech vocabulary dictation; first 150 of HF test via streaming (deterministic prefix)",
+      "n": 150,
+      "totalDurationSec": 709.54,
+      "engines": {
+        "nano": {
+          "n": 150,
+          "refWords": 1850,
+          "errors": 128,
+          "corpusWer": 0.06918918918918919,
+          "meanWer": 0.0723164085369967,
+          "meanElapsedMs": 374.22,
+          "totalAudioSec": 709.5452500000001,
+          "medianWer": 0.027777777777777776
+        },
+        "parakeet": {
+          "n": 150,
+          "refWords": 1850,
+          "errors": 130,
+          "corpusWer": 0.07027027027027027,
+          "meanWer": 0.07130723833174808,
+          "meanElapsedMs": 260.52,
+          "totalAudioSec": 709.5452500000001,
+          "medianWer": 0.058823529411764705
+        },
+        "deepgram": {
+          "n": 150,
+          "refWords": 1850,
+          "errors": 172,
+          "corpusWer": 0.09297297297297297,
+          "meanWer": 0.09576626042802507,
+          "meanElapsedMs": 154.64,
+          "totalAudioSec": 709.5452500000001,
+          "medianWer": 0.07142857142857142
+        }
+      }
+    }
+  ],
+  "overall": {
+    "nano": {
+      "n": 390,
+      "refWords": 3889,
+      "errors": 244,
+      "corpusWer": 0.06274106454101311,
+      "meanWer": 0.05625152950543403,
+      "meanElapsedMs": 375.24871794871797,
+      "totalAudioSec": 1607.6790624999994,
+      "medianWer": 0
+    },
+    "parakeet": {
+      "n": 390,
+      "refWords": 3889,
+      "errors": 277,
+      "corpusWer": 0.07122653638467473,
+      "meanWer": 0.06904266166283879,
+      "meanElapsedMs": 202.47948717948717,
+      "totalAudioSec": 1607.6790624999994,
+      "medianWer": 0
+    },
+    "deepgram": {
+      "n": 390,
+      "refWords": 3889,
+      "errors": 327,
+      "corpusWer": 0.08408331190537413,
+      "meanWer": 0.08179283158118363,
+      "meanElapsedMs": 153.73333333333332,
+      "totalAudioSec": 1607.6790624999994,
+      "medianWer": 0
+    }
+  },
+  "args": {
+    "suites": [
+      "fragment",
+      "general",
+      "tech"
+    ],
+    "engines": [
+      "nano",
+      "parakeet",
+      "deepgram"
+    ]
+  },
+  "deepgramSpendUsd": 1.2566872303387495,
+  "medianRecomputedAt": "2026-12-10T22:00:35.565Z",
+  "medianNote": "medianWer averages the two middle values on even n (offline recompute from scores/*.jsonl)"
+}

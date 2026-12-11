@@ -1,0 +1,84 @@
+---
+import BaseLayout from "./BaseLayout.astro";
+
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const { title, description } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+
+const sections = [
+  {
+    heading: "Start",
+    links: [
+      { href: "docs", label: "Docs home" },
+      { href: "docs/guides/local-models", label: "Local models" },
+      { href: "docs/features/openrouter-free", label: "OpenRouter Free" },
+      { href: "docs/cli/install", label: "CLI" },
+      { href: "docs/contributing", label: "Contributing" },
+      { href: "docs/changelog", label: "Changelog" },
+    ],
+  },
+  {
+    heading: "Dictation",
+    links: [
+      { href: "docs/help/dictation/hotkeys", label: "Hotkeys" },
+      { href: "docs/help/dictation/hold-or-tap", label: "Hold or Tap" },
+      { href: "docs/help/dictation/languages", label: "Languages" },
+      { href: "docs/help/customise/choose-your-microphone", label: "Microphone" },
+      { href: "docs/help/fix/microphone-not-working", label: "Mic troubleshooting" },
+    ],
+  },
+  {
+    heading: "Meetings & notes",
+    links: [
+      { href: "docs/help/meetings/record-a-meeting", label: "Record a meeting" },
+      { href: "docs/help/meetings/connect-google-calendar", label: "Calendars" },
+      { href: "docs/help/notes/sync-across-devices", label: "Notes on this device" },
+    ],
+  },
+  {
+    heading: "Assistant & integrations",
+    links: [
+      { href: "docs/help/agent/chat-agent", label: "Chat & assistant" },
+      { href: "docs/integrations/mcp", label: "MCP" },
+      { href: "docs/api/overview", label: "Local API" },
+    ],
+  },
+];
+---
+
+<BaseLayout title={title} description={description}>
+  <div class="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+    <aside class="lg:sticky lg:top-20 lg:self-start">
+      <nav aria-label="Documentation" class="space-y-6 text-sm">
+        {
+          sections.map((section) => (
+            <div>
+              <h2 class="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-muted-foreground)]">
+                {section.heading}
+              </h2>
+              <ul class="space-y-1">
+                {section.links.map((link) => (
+                  <li>
+                    <a
+                      href={`${base}${link.href}`}
+                      class="block rounded-md px-2 py-1.5 text-[var(--color-muted-foreground)] no-underline hover:bg-[var(--color-secondary)] hover:text-[var(--color-foreground)]"
+                    >
+                      {link.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
+        }
+      </nav>
+    </aside>
+    <article class="prose min-w-0">
+      <slot />
+    </article>
+  </div>
+</BaseLayout>

@@ -265,6 +265,39 @@ function verifyRegistryPinned(argv, metadata) {
 }
 
 // ---------------------------------------------------------------------------
+// macOS Electron helper discovery
+// ---------------------------------------------------------------------------
+
+// Electron resolves helpers as `${CFBundleName} Helper.app`. extendInfo used to
+// set CFBundleName to the Unicode display name while helpers stayed ASCII
+// productFilename — launch then FATAL'd with "Unable to find helper app".
+function verifyMacHelperBundleNames(context) {
+  if (context.electronPlatformName !== "darwin") return;
+
+  const appPath = resolveAppPath(context);
+  const plistPath = path.join(appPath, "Contents", "Info.plist");
+  const frameworksDir = path.join(appPath, "Contents", "Frameworks");
+  const bundleName = execFileSync(
+    "/usr/bin/plutil",
+    ["-extract", "CFBundleName", "raw", "-o", "-", plistPath],
+    { encoding: "utf8" }
+  ).trim();
+  const required = [
+    `${bundleName} Helper.app`,
+    `${bundleName} Helper (GPU).app`,
+    `${bundleName} Helper (Plugin).app`,
+    `${bundleName} Helper (Renderer).app`,
+  ];
+  const missing = required.filter((name) => !fs.existsSync(path.join(frameworksDir, name)));
+  if (missing.length > 0) {
+    throw new Error(
+      `afterPack: CFBundleName "${bundleName}" must match helper apps on disk; missing: ${missing.join(", ")}`
+    );
+  }
+  console.log(`  afterPack: verified helper apps match CFBundleName "${bundleName}"`);
+}
+
+// ---------------------------------------------------------------------------
 // Main hook
 // ---------------------------------------------------------------------------
 
@@ -274,6 +307,7 @@ exports.default = async function (context) {
   verifyMeetingAecHelper(context);
   verifyUnpackedBinaries(context);
   verifyNoGgmlBesideWhisperServer(path.join(resolveResourcesDir(context), "bin"));
+  verifyMacHelperBundleNames(context);
   registerMacResourceBinariesForSigning(context);
 };
 
