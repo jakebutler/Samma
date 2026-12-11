@@ -252,7 +252,7 @@ export function describeUnavailable(unavailable: ReadonlyArray<UnavailableCapabi
             'post this for you.")'
           : "on what sending it needs, as its line below says, never on connecting it, which " +
             "they can't do yet (for example: \"Sign in to Sammā and I can send this for you, " +
-            "or copy it from here.\")") +
+            'or copy it from here.")') +
         "; leave that sentence out when only their admin can turn it on. For anything else, " +
         "briefly tell them how to enable it:\n" +
         describeList(delivering)
