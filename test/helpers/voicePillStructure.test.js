@@ -58,7 +58,7 @@ test("thinking and recording keep the same persistent glow and pill roots", asyn
   assert.equal((recording.match(/rounded-full bg-current/g) || []).length, expectedBars);
 });
 
-test("one Signal glow serves both identities: blue processing, purple agent", async () => {
+test("one Signal glow serves both identities: blue processing, teal agent", async () => {
   const styles = readDictationStyles();
   const agentThinking = await renderPill("thinking", false, "right", { agentMode: true });
   // Listening must not glow in either identity: a glow before any transcript
@@ -234,29 +234,32 @@ test("Live Transcript hands visual border ownership to the shared panel", async 
   assert.doesNotMatch(standalone, /data-integrated-with-panel/);
 });
 
-test("Agent Mode uses the supplied mark, a purple perimeter glow, and a neutral waveform", async () => {
+test("Agent Mode uses the tide mark's spark, a teal perimeter glow, and a neutral waveform", async () => {
   const agentRecording = await renderPill("recording", true, "right", {
     agentMode: true,
   });
   const normalRecording = await renderPill("recording", true);
-  const { AGENT_MODE_PATH } = await import("../../src/components/dictation/voiceIdentityMorph.ts");
+  const { AGENT_SPARK_PATH } = await import("../../src/components/dictation/voiceIdentityMorph.ts");
   const styles = readDictationStyles();
 
-  assert.match(AGENT_MODE_PATH, /^M6\.14226 /);
   assert.match(styles, /--color-agent-brand:/);
   assert.doesNotMatch(styles, /\.voice-pill-control\[data-agent-mode="true"\]\s*\{/);
   // The agent glow is the same Signal treatment re-palettes to the agent's
-  // purple around the brand color.
+  // teal around the brand color.
   assert.match(styles, /\.processing-signal-glow\[data-agent="true"\]\s*\{/);
-  assert.match(styles, /--signal-core: #8787ff/);
+  assert.match(styles, /--signal-core: #22b3ae/);
   assert.doesNotMatch(styles, /agent-waveform-background|agent-waveform-highlight/);
-  // Listening stays glow-free; the purple Signal glow is reserved for the
+  // Listening stays glow-free; the teal Signal glow is reserved for the
   // post-recording thinking state so "hearing you" and "working" read apart.
   assert.match(agentRecording, /class="processing-signal-glow" data-agent="true"/);
   assert.doesNotMatch(agentRecording, /data-active/);
   assert.match(agentRecording, /data-agent-mode="true"/);
-  assert.match(agentRecording, /voice-identity-final-agent/);
-  assert.ok(agentRecording.includes(`d="${AGENT_MODE_PATH}"`));
+  assert.match(
+    agentRecording,
+    new RegExp(`voice-identity-morph-spark" d="${AGENT_SPARK_PATH}"[^>]*style="opacity:1"`)
+  );
+  // The dictation identity carries the same spark, hidden.
+  assert.match(normalRecording, /voice-identity-morph-spark"[^>]*style="opacity:0"/);
   assert.doesNotMatch(agentRecording, /agent-waveform-background|text-agent-brand/);
   assert.equal(
     (agentRecording.match(/w-0\.5 rounded-full bg-current/g) || []).length,
@@ -265,7 +268,7 @@ test("Agent Mode uses the supplied mark, a purple perimeter glow, and a neutral 
   assert.doesNotMatch(normalRecording, /agent-waveform-background/);
 });
 
-test("Agent thinking keeps the purple glow on the same persistent pill root", async () => {
+test("Agent thinking keeps the teal glow on the same persistent pill root", async () => {
   const agentThinking = await renderPill("thinking", false, "right", {
     agentMode: true,
   });
@@ -278,19 +281,19 @@ test("Agent thinking keeps the purple glow on the same persistent pill root", as
   assert.match(agentThinking, /data-agent-beam-active="true"/);
 });
 
-test("the stable identity box stages the sound-bars into the Agent mark", async () => {
+test("the stable identity box holds the tide mark in both identities", async () => {
   const idle = await renderPill("idle", false);
   const agentThinking = await renderPill("thinking", false, "right", {
     agentMode: true,
   });
 
+  for (const markup of [idle, agentThinking]) {
+    assert.match(markup, /voice-identity-morph-shell/);
+    assert.match(markup, /voice-identity-morph-tide/);
+    assert.match(markup, /voice-identity-morph-spark/);
+  }
   assert.match(idle, /data-agent-mode="false"/);
-  assert.match(idle, /voice-identity-morph-shell/);
-  assert.match(idle, /voice-identity-morph-bar-left/);
-  assert.match(idle, /voice-identity-morph-bar-center/);
-  assert.match(idle, /voice-identity-morph-bar-right/);
   assert.match(agentThinking, /data-agent-mode="true"/);
-  assert.match(agentThinking, /voice-identity-final-agent/);
 });
 
 test("the voice identity performs an actual SVG geometry morph", async () => {
@@ -302,10 +305,18 @@ test("the voice identity performs an actual SVG geometry morph", async () => {
 
   assert.notEqual(listening.shell, midpoint.shell);
   assert.notEqual(midpoint.shell, agent.shell);
-  assert.notEqual(listening.centerBar, midpoint.centerBar);
-  assert.notEqual(midpoint.centerBar, agent.centerBar);
-  assert.equal(listening.agentOpacity, 0);
-  assert.ok(midpoint.sparkOpacity > 0);
-  assert.equal(agent.agentOpacity, 1);
-  assert.equal(agent.constructionOpacity, 0);
+  assert.notEqual(listening.tide, midpoint.tide);
+  assert.notEqual(midpoint.tide, agent.tide);
+  assert.equal(listening.sparkOpacity, 0);
+  assert.ok(midpoint.sparkOpacity > 0 && midpoint.sparkOpacity < 1);
+  assert.equal(agent.sparkOpacity, 1);
+});
+
+test("the pill and its cancel skin share the rounded-tile corner", async () => {
+  const { VOICE_PILL_RADIUS } = await import("../../src/helpers/voicePillPresentation.js");
+  const styles = readDictationStyles();
+  const idle = await renderPill("idle", false);
+
+  assert.match(styles, new RegExp(`--voice-pill-radius: ${VOICE_PILL_RADIUS}px;`));
+  assert.match(idle, /voice-pill-control[^"\n]*rounded-\(--voice-pill-radius\)/);
 });

@@ -397,3 +397,25 @@ test("a preview refusal is reported by one stop only", async (t) => {
     text: "",
   });
 });
+
+test("CrispASR preview keeps the empty window without buffering PCM or starting the timer", async (t) => {
+  const s = scenario(t);
+  assert.deepEqual(await s.start("cohere-transcribe-2-nano"), { success: true });
+  assert.deepEqual(s.calls.shown, [""]);
+  s.audio();
+  s.audio();
+  await s.tick();
+  assert.equal(s.calls.decode.length, 0, "CrispASR must not start the chunked preview timer");
+  assert.deepEqual(await s.invoke("stop-dictation-preview", { flushed: true }), {
+    success: true,
+    streamed: false,
+    text: "",
+  });
+  assert.equal(s.calls.held.length, 1);
+
+  // A later non-CrispASR session still buffers and decodes as before.
+  await s.start("orukeet-v0.1.0");
+  s.audio();
+  await s.tick();
+  assert.equal(s.calls.decode.length, 1);
+});

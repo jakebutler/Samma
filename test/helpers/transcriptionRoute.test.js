@@ -203,7 +203,14 @@ test("realtime-only providers fail closed instead of falling through to OpenAI",
   assert.ok(STREAMING_ONLY_PROVIDERS.size > 0);
 
   for (const provider of STREAMING_ONLY_PROVIDERS) {
-    for (const model of [undefined, "nova-3", "gpt-4o-mini-transcribe"]) {
+    // Deepgram's default (and nova-*) open a proxied /listen path — covered
+    // separately. Foreign ids remap to nova-3 via resolveByokModel, so only a
+    // Flux-style id still refuses rather than falling through to OpenAI.
+    const models =
+      provider === "deepgram"
+        ? ["flux-general-en"]
+        : [undefined, "nova-3", "gpt-4o-mini-transcribe"];
+    for (const model of models) {
       const route = await resolve({
         cloudTranscriptionProvider: provider,
         cloudTranscriptionModel: model,
@@ -246,7 +253,15 @@ test("realtime-only providers report a missing key ahead of the transport limita
     assert.equal(JSON.stringify(missingKey).includes("openai.com"), false, provider);
 
     for (const hasProviderKey of [true, undefined]) {
-      const route = await resolve({ cloudTranscriptionProvider: provider }, { hasProviderKey });
+      // Default model for deepgram is nova-3 (batch-capable); pick a Flux-style
+      // id so this loop still asserts the streaming-only refuse.
+      const route = await resolve(
+        {
+          cloudTranscriptionProvider: provider,
+          cloudTranscriptionModel: provider === "deepgram" ? "flux-general-en" : undefined,
+        },
+        { hasProviderKey }
+      );
       assert.equal(route.code, "STREAMING_ONLY_PROVIDER", `${provider} key=${hasProviderKey}`);
     }
   }
@@ -291,6 +306,42 @@ test("AssemblyAI's Dictation model batches through the proxy; its realtime model
   assert.equal(isStreamingOnlySelection("assemblyai", undefined), true);
   assert.equal(isStreamingOnlySelection("deepgram", ASSEMBLYAI_DICTATION_MODEL), true);
   assert.equal(isStreamingOnlySelection("groq", "whisper-large-v3"), false);
+});
+
+test("Deepgram Nova batches through the proxy; Flux stays streaming-only", async () => {
+  const { isDeepgramBatchModel, isStreamingOnlySelection } = await load();
+
+  const route = await resolve({
+    cloudTranscriptionProvider: "deepgram",
+    cloudTranscriptionModel: "nova-3",
+    preferredLanguage: "es",
+  });
+  assert.equal(route.transport, "proxied");
+  assert.equal(route.provider, "deepgram");
+  assert.equal(route.model, "nova-3");
+  assert.equal(route.language, "es");
+
+  const flux = await resolve({
+    cloudTranscriptionProvider: "deepgram",
+    cloudTranscriptionModel: "flux-general-en",
+  });
+  assert.equal(flux.code, "STREAMING_ONLY_PROVIDER");
+
+  const missingKey = await resolve(
+    {
+      cloudTranscriptionProvider: "deepgram",
+      cloudTranscriptionModel: "nova-3",
+    },
+    { hasProviderKey: false }
+  );
+  assert.equal(missingKey.code, "API_KEY_MISSING", "a missing key is named before any request");
+
+  // Live dictation still streams: Nova is batch-capable for dictation retry /
+  // streaming fallback only (Audio Upload does not offer Deepgram).
+  assert.equal(isStreamingOnlySelection("deepgram", "nova-3"), true);
+  assert.equal(isDeepgramBatchModel("nova-3"), true);
+  assert.equal(isDeepgramBatchModel("nova-2"), true);
+  assert.equal(isDeepgramBatchModel("flux-general-en"), false);
 });
 
 test("a custom URL pointing at Tinfoil's host must use the attested proxy", async () => {

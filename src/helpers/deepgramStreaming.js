@@ -1081,3 +1081,5 @@ class DeepgramStreaming {
 
 module.exports = DeepgramStreaming;
 module.exports.authorizationHeader = authorizationHeader;
+module.exports.resolveListenModel = resolveModel;
+module.exports.NOVA3_LANGUAGES = NOVA3_LANGUAGES;

@@ -820,6 +820,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   proxyGeminiTranscription: (data) => ipcRenderer.invoke("proxy-gemini-transcription", data),
   proxyElevenlabsTranscription: (data) =>
     ipcRenderer.invoke("proxy-elevenlabs-transcription", data),
+  proxyDeepgramTranscription: (data) => ipcRenderer.invoke("proxy-deepgram-transcription", data),
 
   // Corti API
   getCortiClientId: () => ipcRenderer.invoke("get-corti-client-id"),

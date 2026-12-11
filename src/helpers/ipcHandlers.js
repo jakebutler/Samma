@@ -26,7 +26,8 @@ const { AsyncLocalStorage } = require("node:async_hooks");
 const debugLogger = require("./debugLogger");
 const { ANALYTICS_HISTORY_BACKFILL_VERSION } = require("./analytics");
 const { PARAKEET_UNSUPPORTED_OS_CODE } = require("./parakeetCapability");
-const { getModelType, isSherpaLocalProvider } = require("./parakeetModelInfo");
+const { getModelType, isCrispAsrModel, isSherpaLocalProvider } = require("./parakeetModelInfo");
+const { localProviderForModelType } = require("../models/appLocalSpeechModels.js");
 const { resolveMeetingLocalModel } = require("./meetingTranscriptionRouting");
 const { broadcastToWindows } = require("./windowBroadcast");
 const { isFromWindow } = require("./ipcSender");
@@ -245,6 +246,7 @@ const { transcribeWithSarvam, SARVAM_UPLOAD_LIMITS } = require("./sarvamTranscri
 const { transcribeWithGemini } = require("./geminiTranscription");
 const { transcribeAssemblyAiRecording } = require("./assemblyAiDictation");
 const { transcribeWithElevenLabs } = require("./elevenLabsTranscription");
+const { transcribeWithDeepgram } = require("./deepgramTranscription");
 const AudioStorageManager = require("./audioStorage");
 const { SkillLibrary } = require("./skills/skillLibrary");
 const { registerSkillsIpc } = require("./skills/skillsIpc");
@@ -2371,7 +2373,8 @@ class IPCHandlers {
         if (
           channel === "proxy-assemblyai-transcription" ||
           channel === "proxy-sarvam-transcription" ||
-          channel === "proxy-elevenlabs-transcription"
+          channel === "proxy-elevenlabs-transcription" ||
+          channel === "proxy-deepgram-transcription"
         )
           operation.liveDictationSenderId = event.sender.id;
         // Retry and file routing can select a different provider. Capture the
@@ -6012,8 +6015,9 @@ class IPCHandlers {
       // Persisting a provider that failed to start would wedge every launch
       // into a failing pre-warm.
       if (result.success) {
-        process.env.LOCAL_TRANSCRIPTION_PROVIDER =
-          getModelType(modelName) === "cohere-transcribe" ? "cohere" : "nvidia";
+        process.env.LOCAL_TRANSCRIPTION_PROVIDER = localProviderForModelType(
+          getModelType(modelName)
+        );
         process.env.PARAKEET_MODEL = modelName;
         await this.environmentManager.saveAllKeysToEnvFile();
       }
@@ -7236,6 +7240,25 @@ class IPCHandlers {
           language,
           keyterms,
           apiKey: this.environmentManager.getElevenlabsKey(),
+        });
+      })
+    );
+
+    // Deepgram Nova batch /listen uses Token auth and a query-string model —
+    // not OpenAI-compatible multipart.
+    handleProviderTranscription(
+      "proxy-deepgram-transcription",
+      serializeIpcError(async (event, { audioBuffer, model, language, keyterms }, signal) => {
+        return await transcribeWithDeepgram({
+          signal,
+          audioBuffer: Buffer.from(audioBuffer),
+          model,
+          fileName: "audio.webm",
+          contentType: "audio/webm",
+          language,
+          keyterms,
+          apiKey: this.environmentManager.getDeepgramKey(),
+          fetchImpl: proxyFetch,
         });
       })
     );
@@ -9805,6 +9828,21 @@ class IPCHandlers {
             apiKey: this.environmentManager.getElevenlabsKey(),
           });
           result = { text, source: "elevenlabs", model: route.model };
+        } else if (route.transport === "proxied" && route.provider === "deepgram") {
+          // No size check: same rationale as ElevenLabs — dictation already sent
+          // this recording once at this size.
+          const { text } = await transcribeWithDeepgram({
+            signal,
+            audioBuffer: buffer,
+            model: route.model,
+            fileName: "audio.webm",
+            contentType: isWavFormat(buffer) ? "audio/wav" : "audio/webm",
+            language: route.language,
+            keyterms: settings?.keyterms,
+            apiKey: this.environmentManager.getDeepgramKey(),
+            fetchImpl: proxyFetch,
+          });
+          result = { text, source: "deepgram", model: route.model };
         } else {
           // mistral/xai have no OpenAI-compatible endpoint — main talks to them
           // directly; everything else consumes the route endpoint as-is.
@@ -13783,6 +13821,11 @@ class IPCHandlers {
           resetDictationPreviewState();
           return { success: true };
         }
+        // CrispASR reloads the GGUF for every decode; chunked preview would
+        // stall the final pass. Keep the preview window empty until stop.
+        // Leave dictationPreviewMode on so policy retirement still clears the
+        // session; dictation-preview-audio skips the unused PCM buffer below.
+        if (isCrispAsrModel(model)) return { success: true };
         startDictationPreviewTimer();
         return { success: true };
       }
@@ -13808,6 +13851,9 @@ class IPCHandlers {
         }
         return;
       }
+      // CrispASR never starts the chunked timer or an online stream; buffering
+      // would only grow until stop discarded it.
+      if (isCrispAsrModel(dictationPreviewModel)) return;
       dictationPreviewBuffer.push(pcm);
     });
 
@@ -14791,6 +14837,22 @@ class IPCHandlers {
                 debugLogger.warn("ElevenLabs diarization returned no usable speaker segments");
               }
               return { success: true, text, ...(segments ? { segments } : {}) };
+            }
+
+            if (route.transport === "proxied" && route.provider === "deepgram") {
+              // Kept for a proxied Nova /listen route. Audio Upload's picker and
+              // selector never choose Deepgram today (STREAMING_ONLY_PROVIDERS).
+              // No language hint: a file is often not in the dictation language.
+              const { text } = await transcribeWithDeepgram({
+                audioBuffer: fs.readFileSync(realByok),
+                signal,
+                model: route.model,
+                fileName: path.basename(realByok),
+                contentType: providerContentType(realByok),
+                apiKey: apiKey || this.environmentManager.getDeepgramKey(),
+                fetchImpl: proxyFetch,
+              });
+              return { success: true, text };
             }
 
             if (!apiKey && route.provider !== "custom") {

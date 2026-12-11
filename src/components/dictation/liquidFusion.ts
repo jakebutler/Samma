@@ -15,8 +15,8 @@ interface Pt {
 }
 
 export interface FusionShapes {
-  /** Pill rect at (0,0)..(w,h), radius h/2 (the rounded-full capsule). */
-  pill: { w: number; h: number };
+  /** Pill rect at (0,0)..(w,h). `r` is its corner radius; a capsule (h/2) when omitted. */
+  pill: { w: number; h: number; r?: number };
   /** Cancel circle center + radius, in the same space. */
   circle: { cx: number; cy: number; r: number };
 }
@@ -71,7 +71,15 @@ export function smin(a: number, b: number, k: number): number {
 
 function fieldEval(s: FusionShapes, k: number, x: number, y: number): number {
   const { pill, circle } = s;
-  const dPill = sdRoundBox(x, y, pill.w / 2, pill.h / 2, pill.w / 2, pill.h / 2, pill.h / 2);
+  const dPill = sdRoundBox(
+    x,
+    y,
+    pill.w / 2,
+    pill.h / 2,
+    pill.w / 2,
+    pill.h / 2,
+    pill.r ?? pill.h / 2
+  );
   const dCircle = Math.hypot(x - circle.cx, y - circle.cy) - circle.r;
   return smin(dPill, dCircle, k);
 }

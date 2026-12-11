@@ -39,6 +39,8 @@ export function resolveMeetingLocalModel({
   cohereModel,
 }) {
   if (localProvider === "nvidia") return parakeetModel || "parakeet-tdt-0.6b-v3";
+  // CrispASR models (Nano) run here too: each 5 s chunk is its own CLI run, which the
+  // OS file cache keeps well under a second once the weights have been read.
   if (localProvider === "cohere") return cohereModel || "cohere-transcribe-03-2026";
   return whisperModel || "base";
 }

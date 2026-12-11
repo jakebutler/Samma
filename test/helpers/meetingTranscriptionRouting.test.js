@@ -125,6 +125,32 @@ test("local mode wins over stale cloud provider state", async () => {
   );
 });
 
+test("a local meeting keeps the selected Cohere Nano model", async () => {
+  const { resolveMeetingLocalModel, resolveMeetingTranscriptionOptions } = await load();
+  // Nano decodes each 5 s chunk in its own CLI run; swapping it for the full Cohere
+  // model sent users who only downloaded Nano to the "model missing" recovery dialog.
+  assert.equal(
+    resolveMeetingLocalModel({ localProvider: "cohere", cohereModel: "cohere-transcribe-2-nano" }),
+    "cohere-transcribe-2-nano"
+  );
+  assert.equal(resolveMeetingLocalModel({ localProvider: "cohere" }), "cohere-transcribe-03-2026");
+  assert.deepEqual(
+    resolveMeetingTranscriptionOptions({
+      transcriptionMode: "local",
+      language: "en",
+      localProvider: "cohere",
+      cohereModel: "cohere-transcribe-2-nano",
+      byokProviders: [],
+    }),
+    {
+      provider: "local",
+      localProvider: "cohere",
+      localModel: "cohere-transcribe-2-nano",
+      language: "en",
+    }
+  );
+});
+
 test("managed mode ignores stale BYOK state", async () => {
   const { resolveMeetingTranscriptionOptions } = await load();
 

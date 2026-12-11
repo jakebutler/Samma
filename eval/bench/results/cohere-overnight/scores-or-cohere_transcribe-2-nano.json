@@ -1,0 +1,385 @@
+{
+  "generatedAt": "2026-12-10T06:54:26.287Z",
+  "collarSec": 0.25,
+  "frameSec": 0.01,
+  "suites": [
+    "ami"
+  ],
+  "cases": [
+    {
+      "case": "IS1001a",
+      "arm": "oracle",
+      "wer": 0,
+      "der": 0,
+      "derBreakdown": {
+        "confusionSec": 0,
+        "missedSec": 0,
+        "falseAlarmSec": 0,
+        "scoredSec": 635.92
+      },
+      "refWords": 1790,
+      "hypWords": 1790,
+      "scoredSec": 635.92
+    },
+    {
+      "case": "IS1001a",
+      "arm": "noise",
+      "wer": 0.265,
+      "der": 0.377,
+      "derBreakdown": {
+        "confusionSec": 100.44,
+        "missedSec": 121.13,
+        "falseAlarmSec": 17.87,
+        "scoredSec": 635.92
+      },
+      "refWords": 1790,
+      "hypWords": 1786,
+      "scoredSec": 635.92
+    },
+    {
+      "case": "ES2004a",
+      "arm": "oracle",
+      "wer": 0,
+      "der": 0,
+      "derBreakdown": {
+        "confusionSec": 0,
+        "missedSec": 0,
+        "falseAlarmSec": 0,
+        "scoredSec": 721.88
+      },
+      "refWords": 2614,
+      "hypWords": 2614,
+      "scoredSec": 721.88
+    },
+    {
+      "case": "ES2004a",
+      "arm": "noise",
+      "wer": 0.266,
+      "der": 0.426,
+      "derBreakdown": {
+        "confusionSec": 137.2,
+        "missedSec": 153.27,
+        "falseAlarmSec": 17.02,
+        "scoredSec": 721.88
+      },
+      "refWords": 2614,
+      "hypWords": 2635,
+      "scoredSec": 721.88
+    },
+    {
+      "case": "ES2002a",
+      "arm": "oracle",
+      "wer": 0,
+      "der": 0,
+      "derBreakdown": {
+        "confusionSec": 0,
+        "missedSec": 0,
+        "falseAlarmSec": 0,
+        "scoredSec": 744.95
+      },
+      "refWords": 2600,
+      "hypWords": 2600,
+      "scoredSec": 744.95
+    },
+    {
+      "case": "ES2002a",
+      "arm": "noise",
+      "wer": 0.268,
+      "der": 0.614,
+      "derBreakdown": {
+        "confusionSec": 210.47,
+        "missedSec": 223.11,
+        "falseAlarmSec": 23.97,
+        "scoredSec": 744.95
+      },
+      "refWords": 2600,
+      "hypWords": 2611,
+      "scoredSec": 744.95
+    },
+    {
+      "case": "ES2003a",
+      "arm": "oracle",
+      "wer": 0,
+      "der": 0,
+      "derBreakdown": {
+        "confusionSec": 0,
+        "missedSec": 0,
+        "falseAlarmSec": 0,
+        "scoredSec": 646.97
+      },
+      "refWords": 2038,
+      "hypWords": 2038,
+      "scoredSec": 646.97
+    },
+    {
+      "case": "ES2003a",
+      "arm": "noise",
+      "wer": 0.261,
+      "der": 0.939,
+      "derBreakdown": {
+        "confusionSec": 288.75,
+        "missedSec": 304.87,
+        "falseAlarmSec": 13.75,
+        "scoredSec": 646.97
+      },
+      "refWords": 2038,
+      "hypWords": 2039,
+      "scoredSec": 646.97
+    },
+    {
+      "case": "ES2005a",
+      "arm": "oracle",
+      "wer": 0,
+      "der": 0,
+      "derBreakdown": {
+        "confusionSec": 0,
+        "missedSec": 0,
+        "falseAlarmSec": 0,
+        "scoredSec": 227.86
+      },
+      "refWords": 747,
+      "hypWords": 747,
+      "scoredSec": 227.86
+    },
+    {
+      "case": "ES2005a",
+      "arm": "noise",
+      "wer": 0.244,
+      "der": 0.917,
+      "derBreakdown": {
+        "confusionSec": 101.35,
+        "missedSec": 103.18,
+        "falseAlarmSec": 4.5,
+        "scoredSec": 227.86
+      },
+      "refWords": 747,
+      "hypWords": 741,
+      "scoredSec": 227.86
+    },
+    {
+      "case": "ES2005a",
+      "arm": "asr",
+      "wer": 0.252,
+      "der": 0.95,
+      "derBreakdown": {
+        "confusionSec": 96.01,
+        "missedSec": 120.56,
+        "falseAlarmSec": 0,
+        "scoredSec": 227.86
+      },
+      "refWords": 747,
+      "hypWords": 711,
+      "scoredSec": 227.86
+    },
+    {
+      "case": "ES2006a",
+      "arm": "oracle",
+      "wer": 0,
+      "der": 0,
+      "derBreakdown": {
+        "confusionSec": 0,
+        "missedSec": 0,
+        "falseAlarmSec": 0,
+        "scoredSec": 967.3
+      },
+      "refWords": 2776,
+      "hypWords": 2776,
+      "scoredSec": 967.3
+    },
+    {
+      "case": "ES2006a",
+      "arm": "noise",
+      "wer": 0.258,
+      "der": 0.648,
+      "derBreakdown": {
+        "confusionSec": 294.95,
+        "missedSec": 312.14,
+        "falseAlarmSec": 19.52,
+        "scoredSec": 967.3
+      },
+      "refWords": 2776,
+      "hypWords": 2787,
+      "scoredSec": 967.3
+    },
+    {
+      "case": "IS1002b",
+      "arm": "oracle",
+      "wer": 0,
+      "der": 0,
+      "derBreakdown": {
+        "confusionSec": 0,
+        "missedSec": 0,
+        "falseAlarmSec": 0,
+        "scoredSec": 1900.53
+      },
+      "refWords": 7607,
+      "hypWords": 7607,
+      "scoredSec": 1900.53
+    },
+    {
+      "case": "IS1002b",
+      "arm": "noise",
+      "wer": 0.26,
+      "der": 0.549,
+      "derBreakdown": {
+        "confusionSec": 508.48,
+        "missedSec": 518.48,
+        "falseAlarmSec": 16.14,
+        "scoredSec": 1900.53
+      },
+      "refWords": 7607,
+      "hypWords": 7545,
+      "scoredSec": 1900.53
+    },
+    {
+      "case": "IS1003b",
+      "arm": "oracle",
+      "wer": 0,
+      "der": 0,
+      "derBreakdown": {
+        "confusionSec": 0,
+        "missedSec": 0,
+        "falseAlarmSec": 0,
+        "scoredSec": 1087.36
+      },
+      "refWords": 3760,
+      "hypWords": 3760,
+      "scoredSec": 1087.36
+    },
+    {
+      "case": "IS1003b",
+      "arm": "noise",
+      "wer": 0.268,
+      "der": 0.517,
+      "derBreakdown": {
+        "confusionSec": 244.94,
+        "missedSec": 282.69,
+        "falseAlarmSec": 34.95,
+        "scoredSec": 1087.36
+      },
+      "refWords": 3760,
+      "hypWords": 3765,
+      "scoredSec": 1087.36
+    },
+    {
+      "case": "IS1004b",
+      "arm": "oracle",
+      "wer": 0,
+      "der": 0,
+      "derBreakdown": {
+        "confusionSec": 0,
+        "missedSec": 0,
+        "falseAlarmSec": 0,
+        "scoredSec": 1849.18
+      },
+      "refWords": 6300,
+      "hypWords": 6300,
+      "scoredSec": 1849.18
+    },
+    {
+      "case": "IS1004b",
+      "arm": "noise",
+      "wer": 0.261,
+      "der": 0.42,
+      "derBreakdown": {
+        "confusionSec": 362.65,
+        "missedSec": 393,
+        "falseAlarmSec": 20.82,
+        "scoredSec": 1849.18
+      },
+      "refWords": 6300,
+      "hypWords": 6215,
+      "scoredSec": 1849.18
+    },
+    {
+      "case": "IS1005a",
+      "arm": "oracle",
+      "wer": 0,
+      "der": 0,
+      "derBreakdown": {
+        "confusionSec": 0,
+        "missedSec": 0,
+        "falseAlarmSec": 0,
+        "scoredSec": 622.65
+      },
+      "refWords": 1661,
+      "hypWords": 1661,
+      "scoredSec": 622.65
+    },
+    {
+      "case": "IS1005a",
+      "arm": "noise",
+      "wer": 0.272,
+      "der": 0.377,
+      "derBreakdown": {
+        "confusionSec": 94.23,
+        "missedSec": 119.22,
+        "falseAlarmSec": 21.43,
+        "scoredSec": 622.65
+      },
+      "refWords": 1661,
+      "hypWords": 1683,
+      "scoredSec": 622.65
+    },
+    {
+      "case": "TS3005a",
+      "arm": "oracle",
+      "wer": 0,
+      "der": 0,
+      "derBreakdown": {
+        "confusionSec": 0,
+        "missedSec": 0,
+        "falseAlarmSec": 0,
+        "scoredSec": 853.35
+      },
+      "refWords": 3007,
+      "hypWords": 3007,
+      "scoredSec": 853.35
+    },
+    {
+      "case": "TS3005a",
+      "arm": "noise",
+      "wer": 0.265,
+      "der": 0.644,
+      "derBreakdown": {
+        "confusionSec": 255.21,
+        "missedSec": 272.93,
+        "falseAlarmSec": 21.83,
+        "scoredSec": 853.35
+      },
+      "refWords": 3007,
+      "hypWords": 3025,
+      "scoredSec": 853.35
+    },
+    {
+      "case": "TS3006a",
+      "arm": "oracle",
+      "wer": 0,
+      "der": 0,
+      "derBreakdown": {
+        "confusionSec": 0,
+        "missedSec": 0,
+        "falseAlarmSec": 0,
+        "scoredSec": 821.3
+      },
+      "refWords": 2725,
+      "hypWords": 2725,
+      "scoredSec": 821.3
+    },
+    {
+      "case": "TS3006a",
+      "arm": "noise",
+      "wer": 0.273,
+      "der": 0.583,
+      "derBreakdown": {
+        "confusionSec": 210.42,
+        "missedSec": 243.38,
+        "falseAlarmSec": 25.22,
+        "scoredSec": 821.3
+      },
+      "refWords": 2725,
+      "hypWords": 2752,
+      "scoredSec": 821.3
+    }
+  ]
+}

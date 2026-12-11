@@ -56,14 +56,47 @@ if (appPath === ELECTRON_APP) {
 // 2. Rewrite the identity keys. plutil is macOS-native and handles Electron's
 //    binary Info.plist without a plist dependency.
 const plistPath = path.join(SAMMA_APP, "Contents", "Info.plist");
+// CFBundleName must match on-disk helper apps (Electron looks up
+// `${CFBundleName} Helper.app`). Keep it ASCII "Samma"; DisplayName carries ā.
 for (const [key, value] of [
-  ["CFBundleName", "Sammā"],
+  ["CFBundleName", "Samma"],
   ["CFBundleDisplayName", "Sammā"],
   ["CFBundleIdentifier", BUNDLE_ID],
 ]) {
   execFileSync("/usr/bin/plutil", ["-replace", key, "-string", value, plistPath]);
 }
-console.log(`dev-bundle-identity: Info.plist -> Sammā / ${BUNDLE_ID}`);
+console.log(`dev-bundle-identity: Info.plist -> Samma / Sammā / ${BUNDLE_ID}`);
+
+// Rename Electron Helper*.app → Samma Helper*.app so the CFBundleName lookup hits.
+const frameworksDir = path.join(SAMMA_APP, "Contents", "Frameworks");
+for (const suffix of ["", " (GPU)", " (Plugin)", " (Renderer)"]) {
+  const from = path.join(frameworksDir, `Electron Helper${suffix}.app`);
+  const to = path.join(frameworksDir, `Samma Helper${suffix}.app`);
+  if (!fs.existsSync(from)) continue;
+  if (fs.existsSync(to)) {
+    fs.rmSync(from, { recursive: true, force: true });
+    continue;
+  }
+  fs.renameSync(from, to);
+  const helperPlist = path.join(to, "Contents", "Info.plist");
+  const exeName = `Samma Helper${suffix}`;
+  const exeDir = path.join(to, "Contents", "MacOS");
+  const oldExe = path.join(exeDir, `Electron Helper${suffix}`);
+  const newExe = path.join(exeDir, exeName);
+  if (fs.existsSync(oldExe) && !fs.existsSync(newExe)) {
+    fs.renameSync(oldExe, newExe);
+  }
+  if (fs.existsSync(helperPlist)) {
+    execFileSync("/usr/bin/plutil", [
+      "-replace",
+      "CFBundleExecutable",
+      "-string",
+      exeName,
+      helperPlist,
+    ]);
+  }
+  console.log(`dev-bundle-identity: helper -> ${path.basename(to)}`);
+}
 
 // 3. Swap the app icon.
 if (fs.existsSync(ICON)) {

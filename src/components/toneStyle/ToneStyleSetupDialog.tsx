@@ -15,7 +15,7 @@ import {
 import { AppMarkStack, ToneSample } from "./toneStyleVisuals";
 import { CATEGORY_APP_MARKS } from "./appMarks";
 import { dictationCleanupHasModel, turnOnDictationCleanup } from "./dictationCleanup";
-import logo from "../../assets/logo.svg";
+import { SammaTile } from "../brand/SammaMark";
 import notion from "../../assets/icons/apps/notion-glyph.svg";
 import slack from "../../assets/icons/slack.svg";
 import openai from "../../assets/icons/providers/openai.svg";
@@ -60,15 +60,11 @@ function IntroArt() {
     >
       {INTRO_TILES.map((tile, index) =>
         tile === "logo" ? (
-          <img
+          <SammaTile
             key={index}
-            src={logo}
-            alt=""
-            width={68}
-            height={68}
-            decoding="async"
-            draggable={false}
-            className="size-[68px] rounded-[18px] shadow-[0_0_0_3px_white,0_6px_16px_rgba(32,86,223,0.25)] dark:shadow-[0_0_0_3px_var(--color-surface-2),0_6px_16px_rgba(0,0,0,0.4)]"
+            animated
+            rounding={0.265}
+            className="size-[68px] rounded-[18px] shadow-[0_0_0_3px_white,0_6px_16px_rgba(18,26,46,0.28)] dark:shadow-[0_0_0_3px_var(--color-surface-2),0_6px_16px_rgba(0,0,0,0.4)]"
           />
         ) : (
           <div

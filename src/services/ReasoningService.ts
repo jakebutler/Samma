@@ -84,6 +84,7 @@ import type { InferenceMode } from "../types/electron";
 import { usePolicyStore } from "../stores/policyStore";
 import i18n from "../i18n";
 import type { ChatImageAttachment } from "../components/chat/types";
+import { openRouterFreeFetch } from "./ai/openRouterFreeFetch";
 
 export type ToolMetadata = Record<string, unknown> | Array<Record<string, unknown>>;
 
@@ -981,7 +982,9 @@ class ReasoningService extends BaseReasoningService {
         endpoint,
         () => {
           assertStreamAllowed();
-          return fetch(endpoint, {
+          // Free mode's model list and failover live in OpenRouter's fetch.
+          const send = provider === "openrouter" && !isLanChat ? openRouterFreeFetch : fetch;
+          return send(endpoint, {
             method: "POST",
             headers,
             body: JSON.stringify(requestBody),

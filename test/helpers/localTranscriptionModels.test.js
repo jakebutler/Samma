@@ -3,6 +3,10 @@ const assert = require("node:assert/strict");
 
 const { listLocalTranscriptionModels } = require("../../src/helpers/localTranscriptionModels.js");
 const registry = require("../../src/models/modelRegistryData.json");
+const {
+  COHERE_NANO_MODEL_ID,
+  isCrispAsrPlatformSupported,
+} = require("../../src/models/appLocalSpeechModels.js");
 
 const managers = (downloaded) => ({
   whisperManager: { isModelDownloaded: (m) => downloaded.has(m) },
@@ -17,7 +21,12 @@ test("lists every registry model with provider, download state, and the app's de
 
   const whisperCount = Object.keys(registry.whisperModels).length;
   const sherpaCount = Object.keys(registry.parakeetModels).length;
-  assert.equal(models.length, whisperCount + sherpaCount);
+  const appModelCount = isCrispAsrPlatformSupported(process.platform, process.arch) ? 1 : 0;
+  assert.equal(models.length, whisperCount + sherpaCount + appModelCount);
+  assert.equal(
+    models.find((m) => m.model === COHERE_NANO_MODEL_ID)?.provider,
+    appModelCount ? "cohere" : undefined
+  );
 
   const base = models.find((m) => m.model === "base");
   assert.deepEqual(base, { provider: "whisper", model: "base", downloaded: true, default: true });

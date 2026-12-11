@@ -816,6 +816,20 @@ const PROXY_TRANSCRIPTION_PROVIDERS = {
     }),
     echoPrompt: ({ keyterms }) => keyterms.join(", "),
   },
+  // Live dictation still uses STREAMING_PROVIDERS.deepgram; this path covers
+  // dictation retry and streaming-fallback batch via Deepgram /listen. Audio
+  // Upload does not offer Deepgram (STREAMING_ONLY_PROVIDERS).
+  deepgram: {
+    displayName: "Deepgram",
+    ipc: () => window.electronAPI?.proxyDeepgramTranscription,
+    buildPayload: ({ audioBuffer, model, language, keyterms }) => ({
+      audioBuffer,
+      model,
+      language: language !== "auto" ? language : undefined,
+      keyterms: keyterms.length > 0 ? keyterms : undefined,
+    }),
+    echoPrompt: ({ keyterms }) => keyterms.join(", "),
+  },
   corti: {
     displayName: "Corti",
     ipc: () => window.electronAPI?.proxyCortiTranscription,
@@ -3306,6 +3320,20 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
       if (!apiKey?.trim()) {
         const err = new Error(
           "AssemblyAI API key not found. Please set your API key in the Control Panel."
+        );
+        err.code = "API_KEY_MISSING";
+        err.messageKey = "hooks.audioRecording.errorDescriptions.providerKeyMissing";
+        throw err;
+      }
+    } else if (provider === "deepgram") {
+      // Batch /listen (dictation retry, streaming fallback) reads the key in main.
+      apiKey = s.deepgramApiKey;
+      if (!apiKey?.trim()) {
+        apiKey = await window.electronAPI.getDeepgramKey?.();
+      }
+      if (!apiKey?.trim()) {
+        const err = new Error(
+          "Deepgram API key not found. Please set your API key in the Control Panel."
         );
         err.code = "API_KEY_MISSING";
         err.messageKey = "hooks.audioRecording.errorDescriptions.providerKeyMissing";

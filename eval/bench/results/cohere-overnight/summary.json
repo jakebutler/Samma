@@ -1,0 +1,630 @@
+{
+  "phases": {
+    "smoke": {
+      "localOk": false,
+      "localElapsedMs": 348,
+      "localPeakRssMb": 0,
+      "localPreview": "",
+      "openRouter": [
+        {
+          "model": "cohere/transcribe-2-nano",
+          "ok": true,
+          "preview": "",
+          "usd": 0.00002851359
+        },
+        {
+          "model": "cohere/transcribe-2",
+          "ok": true,
+          "preview": "",
+          "usd": 0.000085575
+        },
+        {
+          "model": "elevenlabs/scribe-v2",
+          "ok": true,
+          "preview": "[outro jingle]",
+          "usd": 0.00020918333333329528
+        }
+      ]
+    },
+    "fitness": {
+      "label": "IS1001a",
+      "durationSec": 909.056,
+      "elapsedMs": 15759,
+      "speedFactor": 57.684878482137194,
+      "peakRssMb": 1089.609375,
+      "words": 1671,
+      "memoryGatePass": true,
+      "latencyNote": "speedFactor includes CrispASR process start and model load (cold spawn per call)."
+    },
+    "ami": {
+      "nanoTimings": [
+        {
+          "meeting": "IS1001a",
+          "durationSec": 909.056,
+          "elapsedMs": 17799,
+          "peakRssMb": 1156.015625,
+          "words": 1671
+        },
+        {
+          "meeting": "ES2004a",
+          "durationSec": 1049.3546875,
+          "elapsedMs": 18699,
+          "peakRssMb": 1112.921875,
+          "words": 2314
+        },
+        {
+          "meeting": "ES2002a",
+          "durationSec": 1272.64,
+          "elapsedMs": 23036,
+          "peakRssMb": 1119.359375,
+          "words": 2675
+        },
+        {
+          "meeting": "ES2003a",
+          "durationSec": 1139.765375,
+          "elapsedMs": 24271,
+          "peakRssMb": 1083.875,
+          "words": 2228
+        },
+        {
+          "meeting": "ES2005a",
+          "durationSec": 477.877375,
+          "elapsedMs": 8418,
+          "peakRssMb": 1042.78125,
+          "words": 708
+        },
+        {
+          "meeting": "ES2006a",
+          "durationSec": 1284.341375,
+          "elapsedMs": 22409,
+          "peakRssMb": 1133.578125,
+          "words": 2594
+        },
+        {
+          "meeting": "IS1002b",
+          "durationSec": 2367.6666875,
+          "elapsedMs": 47547,
+          "peakRssMb": 1047.71875,
+          "words": 7272
+        },
+        {
+          "meeting": "IS1003b",
+          "durationSec": 1646,
+          "elapsedMs": 31025,
+          "peakRssMb": 1101.1875,
+          "words": 3484
+        },
+        {
+          "meeting": "IS1004b",
+          "durationSec": 2181.666625,
+          "elapsedMs": 42435,
+          "peakRssMb": 1063.8125,
+          "words": 5866
+        },
+        {
+          "meeting": "IS1005a",
+          "durationSec": 1024.8333125,
+          "elapsedMs": 17498,
+          "peakRssMb": 1082.796875,
+          "words": 1503
+        },
+        {
+          "meeting": "TS3005a",
+          "durationSec": 1318.848,
+          "elapsedMs": 24369,
+          "peakRssMb": 1080.484375,
+          "words": 2791
+        },
+        {
+          "meeting": "TS3006a",
+          "durationSec": 1252.864,
+          "elapsedMs": 22537,
+          "peakRssMb": 1219.046875,
+          "words": 2403
+        }
+      ],
+      "nanoWerRows": [
+        {
+          "caseId": "IS1001a",
+          "wer": 0.202,
+          "hypWords": 1671,
+          "refWords": 1790
+        },
+        {
+          "caseId": "ES2004a",
+          "wer": 0.173,
+          "hypWords": 2314,
+          "refWords": 2614
+        },
+        {
+          "caseId": "ES2002a",
+          "wer": 0.255,
+          "hypWords": 2675,
+          "refWords": 2600
+        },
+        {
+          "caseId": "ES2003a",
+          "wer": 0.258,
+          "hypWords": 2228,
+          "refWords": 2038
+        },
+        {
+          "caseId": "ES2005a",
+          "wer": 0.257,
+          "hypWords": 708,
+          "refWords": 747
+        },
+        {
+          "caseId": "ES2006a",
+          "wer": 0.108,
+          "hypWords": 2594,
+          "refWords": 2776
+        },
+        {
+          "caseId": "IS1002b",
+          "wer": 0.173,
+          "hypWords": 7272,
+          "refWords": 7607
+        },
+        {
+          "caseId": "IS1003b",
+          "wer": 0.194,
+          "hypWords": 3484,
+          "refWords": 3760
+        },
+        {
+          "caseId": "IS1004b",
+          "wer": 0.133,
+          "hypWords": 5866,
+          "refWords": 6300
+        },
+        {
+          "caseId": "IS1005a",
+          "wer": 0.179,
+          "hypWords": 1503,
+          "refWords": 1661
+        },
+        {
+          "caseId": "TS3005a",
+          "wer": 0.196,
+          "hypWords": 2791,
+          "refWords": 3007
+        },
+        {
+          "caseId": "TS3006a",
+          "wer": 0.199,
+          "hypWords": 2403,
+          "refWords": 2725
+        }
+      ],
+      "parakeetWerRows": [
+        {
+          "caseId": "IS1001a",
+          "wer": 0.27,
+          "hypWords": 1378,
+          "refWords": 1790
+        },
+        {
+          "caseId": "ES2004a",
+          "wer": 0.215,
+          "hypWords": 2162,
+          "refWords": 2614
+        },
+        {
+          "caseId": "ES2002a",
+          "wer": 0.21,
+          "hypWords": 2277,
+          "refWords": 2600
+        },
+        {
+          "caseId": "ES2003a",
+          "wer": 0.137,
+          "hypWords": 1870,
+          "refWords": 2038
+        },
+        {
+          "caseId": "ES2005a",
+          "wer": 0.285,
+          "hypWords": 662,
+          "refWords": 747
+        },
+        {
+          "caseId": "ES2006a",
+          "wer": 0.132,
+          "hypWords": 2468,
+          "refWords": 2776
+        },
+        {
+          "caseId": "IS1002b",
+          "wer": 0.168,
+          "hypWords": 7003,
+          "refWords": 7607
+        },
+        {
+          "caseId": "IS1003b",
+          "wer": 0.193,
+          "hypWords": 3216,
+          "refWords": 3760
+        },
+        {
+          "caseId": "IS1004b",
+          "wer": 0.163,
+          "hypWords": 5464,
+          "refWords": 6300
+        },
+        {
+          "caseId": "IS1005a",
+          "wer": 0.19,
+          "hypWords": 1418,
+          "refWords": 1661
+        },
+        {
+          "caseId": "TS3005a",
+          "wer": 0.24,
+          "hypWords": 2389,
+          "refWords": 3007
+        },
+        {
+          "caseId": "TS3006a",
+          "wer": 0.352,
+          "hypWords": 1844,
+          "refWords": 2725
+        }
+      ],
+      "nanoMeanWer": 0.19391666666666665,
+      "parakeetMeanWer": 0.21291666666666667,
+      "accuracyGatePass": true,
+      "icsiTimings": [
+        {
+          "meeting": "Bdb001",
+          "durationSec": 3021.936,
+          "elapsedMs": 58037,
+          "peakRssMb": 1193.640625,
+          "words": 9093
+        },
+        {
+          "meeting": "Bmr001",
+          "durationSec": 2188.89325,
+          "elapsedMs": 45260,
+          "peakRssMb": 1126.90625,
+          "words": 6743
+        },
+        {
+          "meeting": "Bed002",
+          "durationSec": 3915.9226875,
+          "elapsedMs": 75707,
+          "peakRssMb": 1266.984375,
+          "words": 10790
+        }
+      ],
+      "note": "WER scale follows harness (fraction 0–1). Gate: Nano mean ≤ Parakeet mean + 0.01. ASR-arm DER on emit-hypothesis outputs is not engine-comparable (ASR-only, no diarization).",
+      "scoredCases": [
+        "IS1001a",
+        "ES2004a",
+        "ES2002a",
+        "ES2003a",
+        "ES2005a",
+        "ES2006a",
+        "IS1002b",
+        "IS1003b",
+        "IS1004b",
+        "IS1005a",
+        "TS3005a",
+        "TS3006a"
+      ]
+    },
+    "dictation": {
+      "nano": [
+        {
+          "seconds": 5,
+          "medianMs": 298,
+          "p95Ms": 308,
+          "samples": [
+            296,
+            298,
+            308
+          ]
+        },
+        {
+          "seconds": 15,
+          "medianMs": 426,
+          "p95Ms": 854,
+          "samples": [
+            410,
+            426,
+            854
+          ]
+        },
+        {
+          "seconds": 30,
+          "medianMs": 719,
+          "p95Ms": 738,
+          "samples": [
+            700,
+            719,
+            738
+          ]
+        }
+      ],
+      "latencyNote": "Each sample cold-spawns CrispASR; medians/p95 include process start and model load, not resident-model decode only."
+    },
+    "openrouter": {
+      "meetings": [
+        "IS1001a",
+        "ES2004a",
+        "ES2002a",
+        "ES2003a",
+        "ES2005a",
+        "ES2006a",
+        "IS1002b",
+        "IS1003b",
+        "IS1004b",
+        "IS1005a",
+        "TS3005a",
+        "TS3006a"
+      ],
+      "spend": {
+        "spentUsd": 0.5658011332746959,
+        "calls": [
+          {
+            "at": "2026-12-10T06:24:29.501Z",
+            "model": "cohere/transcribe-2-nano",
+            "wavPath": "eval/fixtures/asr-single-speaker/audio.wav",
+            "durationSec": 3.423,
+            "estimatedUsd": 0.00002851359,
+            "elapsedMs": 1080,
+            "status": 200
+          },
+          {
+            "at": "2026-12-10T06:24:29.988Z",
+            "model": "cohere/transcribe-2",
+            "wavPath": "eval/fixtures/asr-single-speaker/audio.wav",
+            "durationSec": 3.423,
+            "estimatedUsd": 0.000085575,
+            "elapsedMs": 480,
+            "status": 200
+          },
+          {
+            "at": "2026-12-10T06:24:30.559Z",
+            "model": "elevenlabs/scribe-v2",
+            "wavPath": "eval/fixtures/asr-single-speaker/audio.wav",
+            "durationSec": 3.423,
+            "estimatedUsd": 0.00020918333333329528,
+            "elapsedMs": 569,
+            "status": 200
+          },
+          {
+            "at": "2026-12-10T06:35:49.144Z",
+            "model": "elevenlabs/scribe-v2",
+            "wavPath": "eval/data/ami/audio/IS1001a.Mix-Headset.wav",
+            "durationSec": 909.056,
+            "estimatedUsd": 0.05555342222221212,
+            "elapsedMs": 22494,
+            "status": 200
+          },
+          {
+            "at": "2026-12-10T06:36:36.397Z",
+            "model": "mistralai/voxtral-mini-transcribe-3-0",
+            "wavPath": "eval/data/ami/audio/IS1001a.Mix-Headset.wav",
+            "durationSec": 909.056,
+            "estimatedUsd": 0.0530282363648,
+            "elapsedMs": 37703,
+            "status": 200
+          },
+          {
+            "at": "2026-12-10T06:37:34.024Z",
+            "model": "elevenlabs/scribe-v2",
+            "wavPath": "eval/data/ami/audio/ES2004a.Mix-Headset.wav",
+            "durationSec": 1049.3546875,
+            "estimatedUsd": 0.0641272309027661,
+            "elapsedMs": 26426,
+            "status": 200
+          },
+          {
+            "at": "2026-12-10T06:40:47.329Z",
+            "model": "mistralai/voxtral-mini-transcribe-3-0",
+            "wavPath": "eval/data/ami/audio/ES2004a.Mix-Headset.wav",
+            "durationSec": 1049.3546875,
+            "estimatedUsd": 0.061212321792343746,
+            "elapsedMs": 37998,
+            "status": 200
+          },
+          {
+            "at": "2026-12-10T06:42:35.672Z",
+            "model": "elevenlabs/scribe-v2",
+            "wavPath": "eval/data/ami/audio/ES2003a.Mix-Headset.wav",
+            "durationSec": 1139.765375,
+            "estimatedUsd": 0.06965232847220955,
+            "elapsedMs": 28227,
+            "status": 200
+          },
+          {
+            "at": "2026-12-10T06:44:42.688Z",
+            "model": "mistralai/voxtral-mini-transcribe-3-0",
+            "wavPath": "eval/data/ami/audio/ES2003a.Mix-Headset.wav",
+            "durationSec": 1139.765375,
+            "estimatedUsd": 0.0664862755494875,
+            "elapsedMs": 39137,
+            "status": 200
+          },
+          {
+            "at": "2026-12-10T06:44:52.812Z",
+            "model": "cohere/transcribe-2-nano",
+            "wavPath": "eval/data/ami/audio/ES2005a.Mix-Headset.wav",
+            "durationSec": 477.877375,
+            "estimatedUsd": 0.003980718533749999,
+            "elapsedMs": 9976,
+            "status": 200
+          },
+          {
+            "at": "2026-12-10T06:45:03.992Z",
+            "model": "cohere/transcribe-2",
+            "wavPath": "eval/data/ami/audio/ES2005a.Mix-Headset.wav",
+            "durationSec": 477.877375,
+            "estimatedUsd": 0.011946934375,
+            "elapsedMs": 11056,
+            "status": 200
+          },
+          {
+            "at": "2026-12-10T06:45:20.338Z",
+            "model": "elevenlabs/scribe-v2",
+            "wavPath": "eval/data/ami/audio/ES2005a.Mix-Headset.wav",
+            "durationSec": 477.877375,
+            "estimatedUsd": 0.029203617361105796,
+            "elapsedMs": 16243,
+            "status": 200
+          },
+          {
+            "at": "2026-12-10T06:46:01.958Z",
+            "model": "mistralai/voxtral-mini-transcribe-3-0",
+            "wavPath": "eval/data/ami/audio/ES2005a.Mix-Headset.wav",
+            "durationSec": 477.877375,
+            "estimatedUsd": 0.027876164279087498,
+            "elapsedMs": 31806,
+            "status": 200
+          },
+          {
+            "at": "2026-12-10T06:51:37.961Z",
+            "model": "elevenlabs/scribe-v2",
+            "wavPath": "eval/data/ami/audio/IS1005a.Mix-Headset.wav",
+            "durationSec": 1024.8333125,
+            "estimatedUsd": 0.06262870243054416,
+            "elapsedMs": 25241,
+            "status": 200
+          },
+          {
+            "at": "2026-12-10T06:52:47.138Z",
+            "model": "mistralai/voxtral-mini-transcribe-3-0",
+            "wavPath": "eval/data/ami/audio/IS1005a.Mix-Headset.wav",
+            "durationSec": 1024.8333125,
+            "estimatedUsd": 0.05978190906805624,
+            "elapsedMs": 38060,
+            "status": 200
+          }
+        ]
+      },
+      "scores": {
+        "cohere/transcribe-2-nano": {
+          "rows": [
+            {
+              "caseId": "ES2005a",
+              "wer": 0.252,
+              "hypWords": 711,
+              "refWords": 747
+            }
+          ],
+          "meanWer": 0.252,
+          "primaryMeanWer": null,
+          "cases": [
+            "ES2005a"
+          ],
+          "meanWerCases": [
+            "ES2005a"
+          ]
+        },
+        "cohere/transcribe-2": {
+          "rows": [
+            {
+              "caseId": "ES2005a",
+              "wer": 0.27,
+              "hypWords": 705,
+              "refWords": 747
+            }
+          ],
+          "meanWer": 0.27,
+          "primaryMeanWer": null,
+          "cases": [
+            "ES2005a"
+          ],
+          "meanWerCases": [
+            "ES2005a"
+          ]
+        },
+        "elevenlabs/scribe-v2": {
+          "rows": [
+            {
+              "caseId": "IS1001a",
+              "wer": 0.228,
+              "hypWords": 1866,
+              "refWords": 1790
+            },
+            {
+              "caseId": "ES2004a",
+              "wer": 0.161,
+              "hypWords": 2557,
+              "refWords": 2614
+            },
+            {
+              "caseId": "ES2003a",
+              "wer": 0.139,
+              "hypWords": 2056,
+              "refWords": 2038
+            },
+            {
+              "caseId": "ES2005a",
+              "wer": 0.285,
+              "hypWords": 808,
+              "refWords": 747
+            },
+            {
+              "caseId": "IS1005a",
+              "wer": 0.179,
+              "hypWords": 1644,
+              "refWords": 1661
+            }
+          ],
+          "meanWer": 0.1984,
+          "primaryMeanWer": 0.1945,
+          "cases": [
+            "IS1001a",
+            "ES2004a",
+            "ES2003a",
+            "ES2005a",
+            "IS1005a"
+          ],
+          "meanWerCases": [
+            "IS1001a",
+            "ES2004a",
+            "ES2003a",
+            "ES2005a",
+            "IS1005a"
+          ]
+        },
+        "mistralai/voxtral-mini-transcribe-3-0": {
+          "rows": [
+            {
+              "caseId": "ES2003a",
+              "wer": 0.202,
+              "hypWords": 1794,
+              "refWords": 2038
+            },
+            {
+              "caseId": "IS1005a",
+              "wer": 0.184,
+              "hypWords": 1493,
+              "refWords": 1661
+            }
+          ],
+          "meanWer": 0.193,
+          "primaryMeanWer": null,
+          "cases": [
+            "ES2003a",
+            "IS1005a"
+          ],
+          "meanWerCases": [
+            "ES2003a",
+            "IS1005a"
+          ]
+        }
+      },
+      "scribeNote": "Compared against elevenlabs/scribe-v2 (OpenRouter product path). Scribe v3 is not on OpenRouter as of this run.",
+      "derNote": "ASR-arm DER from emit-hypothesis ASR-only hyps is not comparable across engines; use WER for ranking.",
+      "scoreFileNote": "phases.openrouter.scores come from the overnight OR phase (scores-or-*.json). Separate scores-or-all-* and scores-or-mp3-* files are other runs; WER means are not interchangeable without matching case sets. scores-or-mp3-mistralai_voxtral-mini-transcribe-3-0.json lacks IS1001a asr while sibling mp3 files include it."
+    },
+    "memo": {
+      "path": "eval/bench/results/cohere-overnight/DECISION-DRAFT.md"
+    }
+  },
+  "startedAt": "2026-12-10T06:24:28.060Z",
+  "updatedAt": "2026-12-10T22:00:46.684Z"
+}
