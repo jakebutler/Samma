@@ -19,7 +19,7 @@ Samma is an Electron-based desktop dictation application that uses whisper.cpp f
 - **Database**: better-sqlite3 for local transcription history
 - **UI Components**: shadcn/ui with Radix primitives
 - **Speech Processing**: whisper.cpp + NVIDIA Parakeet (via sherpa-onnx) + OpenAI API
-- **Audio Processing**: FFmpeg (bundled via ffmpeg-static)
+- **Audio Processing**: FFmpeg (pinned LGPL sidecar)
 - **Node.js**: 24 (pinned in `.nvmrc` — CI uses Node 24, do NOT regenerate `package-lock.json` with a different major version)
 
 ### Key Architectural Decisions
@@ -338,6 +338,7 @@ doesn't download Qdrant or MiniLM.
 
 ### Build Scripts (scripts/)
 
+- **download-ffmpeg.js**: Verifies the target SHA-256 in `scripts/ffmpeg-release.json` before installing `resources/bin/ffmpeg`. See FFmpeg Integration below.
 - **download-whisper-cpp.js**: Downloads whisper.cpp binaries from GitHub releases
 - **download-llama-server.js**: Downloads llama.cpp server for local LLM inference into `resources/bin/llama/` (`LLAMA_SERVER_BIN_SUBDIR`, `src/helpers/llamaCppRelease.js`), never `resources/bin` itself: whisper-server's `ggml_backend_load_all()` loads every ggml library beside it, and llama.cpp's (another ggml version) aborted it at startup on Windows in 1.12.1. On Windows it copies whisper's MSVC runtime DLLs into that folder, since llama.cpp's DLLs link them and its archive doesn't ship them. It deletes llama.cpp files an older layout left in `resources/bin`, and `afterPack.js` fails a build with a ggml library there
 - **download-windows-key-listener.js**: Downloads prebuilt Windows key listener binary
@@ -362,11 +363,14 @@ doesn't download Qdrant or MiniLM.
 
 ### 1. FFmpeg Integration
 
-FFmpeg is bundled with the app and doesn't require system installation:
+Packaged builds use only `process.resourcesPath/bin/ffmpeg` via `src/helpers/ffmpegUtils.js`. This is a one-shot process, also passed to yt-dlp and Whisper. Development, tests and the STT canary can use the full `ffmpeg-static` devDependency for fixture generation. Keep it out of the ASAR and unpacked resources. The packaging hook checks the sidecar hash before signing.
 
-```javascript
-// FFmpeg is unpacked from ASAR to app.asar.unpacked/node_modules/ffmpeg-static/
-```
+Run `bash scripts/build-ffmpeg.sh` on the target Mac (Node 24, Xcode Command Line Tools, xz and pkg-config). It verifies the source hashes, builds in a temporary directory, checks the license and libraries, and exercises the real helpers. Outputs go to `dist/ffmpeg/`. Both desktop workflows target macOS arm64 and x64.
+
+- **Inputs** follow `src/constants/uploadAudioFormats.json` and the self-contained media list in `convertToPcm16`. Matroska covers WebM/MKV/MKA, MOV covers MP4/M4A/M4B/M4V/3GP, ASF covers WMA/WMV. Other demuxers handle WAV/W64, MPEG audio, MPEG PS/TS, AAC, AC-3, AIFF, AU, Ogg, FLAC, WavPack, APE, AMR, CAF and AVI.
+- **Decoding** uses native Opus, Vorbis, AAC/LATM, ALAC, MPEG layers I–III, FLAC, AC-3/E-AC-3, WMA, AMR-NB/WB, APE, WavPack, PCM and common ADPCM variants. A container can hold other codecs. Video is ignored.
+- **Outputs** are PCM16 in WAV or raw s16le, LAME MP3 (including the segment muxer), and libopus WebM for recovery. Resampling, channel conversion, padding and merging need aresample, aformat, apad and concat. yt-dlp handles downloading and can remux local AAC or Opus with ADTS, iPod/MOV, Ogg or Opus and the aac_adtstoasc bitstream filter. Only the file protocol is enabled. No ffprobe, ffplay, devices or network.
+- **Updates** require reviewing the source pins and configure list in `scripts/build-ffmpeg.sh`, the version check in `scripts/verify-ffmpeg.js`, the release tag and notices. PRs build test artifacts only. After merge, dispatch **Build FFmpeg** on main, verify the release and commit the two binary hashes from SHA256SUMS keyed by asset filename in `scripts/ffmpeg-release.json`. Packaging fails until these pins exist. Never commit binaries.
 
 ### 2. Audio Recording Flow
 
@@ -1028,7 +1032,7 @@ The generated `index.ts` also re-exports `src/components/icons/primitives.tsx`. 
 4. **Build Issues**:
    - Use `npm run pack` for unsigned builds (CSC_IDENTITY_AUTO_DISCOVERY=false)
    - macOS release signing requires the pinned Samma identity or complete Developer ID credentials. See [macOS release signing](docs/mac-release-signing.md)
-   - ASAR unpacking needed for FFmpeg
+   - Check the FFmpeg pin and executable under Resources/bin
    - Run `npm run download:whisper-cpp` before packaging (current platform)
    - Use `npm run download:whisper-cpp:all` for multi-platform packaging
    - `scripts/afterSign.js` verifies Authenticode for signed Windows builds (see Platform-Specific Notes → Windows → Code signing)

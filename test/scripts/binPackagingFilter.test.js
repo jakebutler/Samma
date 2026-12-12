@@ -43,3 +43,9 @@ test("no longer ships a llama-server left in bin itself", (t) => {
     []
   );
 });
+
+test("ships only the selected FFmpeg executable", (t) => {
+  assert.deepEqual(packagedFromBin(t, ["ffmpeg", "ffmpeg-darwin-x64", "ffmpeg-static/ffmpeg"]), [
+    "ffmpeg",
+  ]);
+});

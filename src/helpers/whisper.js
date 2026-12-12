@@ -10,6 +10,7 @@ const { EventEmitter } = require("events");
 const fs = require("fs");
 const fsPromises = require("fs").promises;
 const path = require("path");
+const ffmpeg = require("./ffmpegUtils");
 const debugLogger = require("./debugLogger");
 const { listSpeechModelInventory } = require("./localTranscriptionModels");
 const { warnGpuFallback } = require("./gpuFallbackLog");
@@ -165,7 +166,6 @@ function segmentsFromTranscriptionArray(transcription) {
 class WhisperManager extends EventEmitter {
   constructor() {
     super();
-    this.cachedFFmpegPath = null;
     this.currentDownloadProcess = null;
     this.ffmpegAvailabilityCache = { result: null, expiresAt: 0 };
     this.isInitialized = false;
@@ -1165,86 +1165,7 @@ class WhisperManager extends EventEmitter {
 
   // FFmpeg methods (still needed for audio format conversion)
   async getFFmpegPath() {
-    if (this.cachedFFmpegPath) {
-      return this.cachedFFmpegPath;
-    }
-
-    let ffmpegPath;
-
-    try {
-      ffmpegPath = require("ffmpeg-static");
-      ffmpegPath = path.normalize(ffmpegPath);
-
-      if (process.platform === "win32" && !ffmpegPath.endsWith(".exe")) {
-        ffmpegPath += ".exe";
-      }
-
-      debugLogger.debug("FFmpeg static path from module", { ffmpegPath });
-
-      // Try unpacked ASAR path first (production builds unpack ffmpeg-static)
-      // Handle both forward slashes and backslashes for cross-platform compatibility
-      const unpackedPath = ffmpegPath.includes("app.asar")
-        ? ffmpegPath.replace(/app\.asar([/\\])/, "app.asar.unpacked$1")
-        : null;
-
-      if (unpackedPath) {
-        debugLogger.debug("Checking unpacked ASAR path", { unpackedPath });
-        if (fs.existsSync(unpackedPath)) {
-          if (process.platform !== "win32") {
-            try {
-              fs.accessSync(unpackedPath, fs.constants.X_OK);
-            } catch {
-              debugLogger.debug("FFmpeg not executable, attempting chmod", { unpackedPath });
-              try {
-                fs.chmodSync(unpackedPath, 0o755);
-              } catch (chmodErr) {
-                debugLogger.warn("Failed to chmod FFmpeg", { error: chmodErr.message });
-              }
-            }
-          }
-          debugLogger.debug("Found FFmpeg in unpacked ASAR", { path: unpackedPath });
-          this.cachedFFmpegPath = unpackedPath;
-          return unpackedPath;
-        } else {
-          debugLogger.warn("Unpacked ASAR path does not exist", { unpackedPath });
-        }
-      }
-
-      // Try original path (development or if not in ASAR)
-      if (fs.existsSync(ffmpegPath)) {
-        if (process.platform !== "win32") {
-          fs.accessSync(ffmpegPath, fs.constants.X_OK);
-        }
-        debugLogger.debug("Found FFmpeg at bundled path", { path: ffmpegPath });
-        this.cachedFFmpegPath = ffmpegPath;
-        return ffmpegPath;
-      } else {
-        debugLogger.warn("Bundled FFmpeg path does not exist", { ffmpegPath });
-      }
-    } catch (err) {
-      debugLogger.warn("Bundled FFmpeg not available", { error: err.message });
-    }
-
-    // Try system FFmpeg paths
-    const systemCandidates =
-      process.platform === "darwin"
-        ? ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"]
-        : process.platform === "win32"
-          ? ["C:\\ffmpeg\\bin\\ffmpeg.exe"]
-          : ["/usr/bin/ffmpeg", "/usr/local/bin/ffmpeg"];
-
-    debugLogger.debug("Trying system FFmpeg candidates", { candidates: systemCandidates });
-
-    for (const candidate of systemCandidates) {
-      if (fs.existsSync(candidate)) {
-        debugLogger.debug("Found system FFmpeg", { path: candidate });
-        this.cachedFFmpegPath = candidate;
-        return candidate;
-      }
-    }
-
-    debugLogger.error("FFmpeg not found anywhere");
-    return null;
+    return ffmpeg.getFFmpegPath();
   }
 
   async checkFFmpegAvailability() {
@@ -1279,7 +1200,7 @@ class WhisperManager extends EventEmitter {
 
     // Check FFmpeg
     try {
-      this.cachedFFmpegPath = null; // Clear cache for fresh check
+      ffmpeg.clearCache();
       const ffmpegPath = await this.getFFmpegPath();
       if (ffmpegPath) {
         diagnostics.ffmpeg = { available: true, path: ffmpegPath, error: null };

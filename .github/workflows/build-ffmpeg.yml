@@ -1,0 +1,74 @@
+name: Build FFmpeg
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/build-ffmpeg.yml"
+      - "scripts/*ffmpeg*"
+      - "src/helpers/ffmpegUtils.js"
+      - "src/constants/uploadAudioFormats.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-26, arch: arm64 }
+          - { runner: macos-26-intel, arch: x64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24.22.0"
+      - name: Build, check license and exercise Samma audio conversions
+        run: |
+          command -v pkg-config || brew install pkgconf
+          bash scripts/build-ffmpeg.sh
+          test -x dist/ffmpeg/ffmpeg-darwin-${{ matrix.arch }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ffmpeg-darwin-${{ matrix.arch }}
+          path: dist/ffmpeg/
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: ffmpeg-darwin-*
+          path: builds
+      - name: Publish binaries and corresponding source together
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(node -p "require('./scripts/ffmpeg-release.json').tag")
+          mkdir assets
+          cp builds/ffmpeg-darwin-arm64/*.tar.* assets/
+          cp builds/*/ffmpeg-darwin-* assets/
+          cp scripts/{build-ffmpeg.sh,verify-ffmpeg.js} assets/
+          cd assets
+          for arch in arm64 x64; do
+            test -s "ffmpeg-darwin-$arch"
+            test -s "ffmpeg-darwin-$arch.configure.txt"
+          done
+          sha256sum * > SHA256SUMS
+          gh release create "$tag" ./* --target "$GITHUB_SHA" --latest=false \
+            --title "$tag" --notes "LGPL-2.1-or-later FFmpeg sidecars for Samma. Includes unmodified FFmpeg, LAME and Opus sources. To rebuild, check out this tag and run bash scripts/build-ffmpeg.sh with the directory containing the three archives as its argument on the target Mac. See THIRD_PARTY_NOTICES.md for licenses."

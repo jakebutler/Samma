@@ -48,7 +48,7 @@ These folders are for release builds. Development and staging builds use `Samma-
 
 | Stage                 | Details                                                          |
 | --------------------- | ---------------------------------------------------------------- |
-| FFmpeg                | Path resolution, permissions, ASAR unpacking                     |
+| FFmpeg                | Path resolution, permissions, Resources/bin                      |
 | Audio Recording       | Permission requests, chunk sizes, audio levels                   |
 | Audio Processing      | File creation, Whisper command, process output                   |
 | IPC                   | Messages between renderer and main process                       |

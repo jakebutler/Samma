@@ -2,6 +2,7 @@ const { spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { app } = require("electron");
 const debugLogger = require("./debugLogger");
 const { createAbortError } = require("./abortError");
 
@@ -10,51 +11,28 @@ let cachedFFmpegPath = null;
 function getFFmpegPath() {
   if (cachedFFmpegPath) return cachedFFmpegPath;
 
+  if (app?.isPackaged) {
+    const binary = path.join(
+      process.resourcesPath,
+      "bin",
+      process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg"
+    );
+    try {
+      fs.accessSync(binary, fs.constants.X_OK);
+      return binary;
+    } catch {
+      return null;
+    }
+  }
+
+  // Local development and test fixtures can use a full-featured FFmpeg.
   try {
-    let ffmpegPath = require("ffmpeg-static");
-    ffmpegPath = path.normalize(ffmpegPath);
-
-    if (process.platform === "win32" && !ffmpegPath.endsWith(".exe")) {
-      ffmpegPath += ".exe";
-    }
-
-    // Try unpacked ASAR path first (production builds unpack ffmpeg-static)
-    const unpackedPath = ffmpegPath.includes("app.asar")
-      ? ffmpegPath.replace(/app\.asar([/\\])/, "app.asar.unpacked$1")
-      : null;
-
-    if (unpackedPath && fs.existsSync(unpackedPath)) {
-      if (process.platform !== "win32") {
-        try {
-          fs.accessSync(unpackedPath, fs.constants.X_OK);
-        } catch {
-          try {
-            fs.chmodSync(unpackedPath, 0o755);
-          } catch (chmodErr) {
-            debugLogger.warn("Failed to chmod FFmpeg", { error: chmodErr.message });
-          }
-        }
-      }
-      cachedFFmpegPath = unpackedPath;
-      return unpackedPath;
-    }
-
-    // Try original path (development or if not in ASAR). An in-asar path passes
-    // existsSync but can never be spawned, so fall through to system FFmpeg instead.
-    if (!unpackedPath && fs.existsSync(ffmpegPath)) {
-      if (process.platform !== "win32") {
-        try {
-          fs.accessSync(ffmpegPath, fs.constants.X_OK);
-        } catch {
-          debugLogger.debug("FFmpeg exists but not executable", { ffmpegPath });
-          throw new Error("Not executable");
-        }
-      }
-      cachedFFmpegPath = ffmpegPath;
-      return ffmpegPath;
-    }
-  } catch (err) {
-    debugLogger.debug("Bundled FFmpeg not available", { error: err.message });
+    const binary = require("ffmpeg-static");
+    fs.accessSync(binary, fs.constants.X_OK);
+    cachedFFmpegPath = binary;
+    return binary;
+  } catch {
+    // npm ci --ignore-scripts skips the dev binary.
   }
 
   const systemCandidates =
@@ -121,11 +99,7 @@ function runFFmpegConversion(args, outputPath, { signal } = {}) {
 
     const ffmpegPath = getFFmpegPath();
     if (!ffmpegPath) {
-      reject(
-        new Error(
-          "FFmpeg not found - the bundled FFmpeg is missing from this install and no system FFmpeg was found on PATH; reinstalling Samma should fix this"
-        )
-      );
+      reject(new Error("FFmpeg not found - reinstall Samma to restore the bundled converter"));
       return;
     }
 
@@ -391,11 +365,8 @@ function parseFfmpegDuration(stderr) {
 }
 
 function splitAudioFile(inputPath, outputDir, options = {}) {
-  // audioOnly drops any video track and the file's tags. Without it ffmpeg
-  // keeps the video stream, turns every frame into a PNG and embeds one in the
-  // first piece, which costs minutes on a long screen recording, and copies the
-  // tags (titles, comments, a phone video's location) into every piece. Off by
-  // default so the Cloud upload path keeps its current behaviour.
+  // Always omit video (including attached cover art). audioOnly also strips
+  // tags from provider chunks, preserving the Cloud path's metadata policy.
   const { segmentDuration = 600, audioBitrate = "128k", signal, audioOnly = false } = options;
 
   return new Promise((resolve, reject) => {
@@ -415,7 +386,8 @@ function splitAudioFile(inputPath, outputDir, options = {}) {
     const args = [
       "-i",
       inputPath,
-      ...(audioOnly ? ["-vn", "-map_metadata", "-1"] : []),
+      "-vn",
+      ...(audioOnly ? ["-map_metadata", "-1"] : []),
       "-f",
       "segment",
       "-segment_time",

@@ -6,13 +6,14 @@
 //
 // 1. Strips non-target platform/arch binaries from onnxruntime-node
 //    (saves 150–180 MB per build).
-// 2. Fails the build if required binaries (ffmpeg-static, ps-list vendor exe,
-//    onnx worker script) are missing from app.asar.unpacked/.
+// 2. Checks the pinned FFmpeg sidecar and unpacked ONNX worker.
 // 3. Fails the build if a ggml library sits beside whisper-server in bin/.
 
 const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
+const { listPackage } = require("@electron/asar");
+const { matchesPin, pinnedAsset } = require("./download-ffmpeg");
 const { Arch } = require("app-builder-lib");
 
 // ---------------------------------------------------------------------------
@@ -221,17 +222,25 @@ function verifyNoGgmlBesideWhisperServer(binDir) {
   }
 }
 
+function verifyFFmpeg(resources, platformArch, manifest) {
+  const file = path.join(resources, "bin", "ffmpeg");
+  if (!matchesPin(file, pinnedAsset(platformArch, manifest).sha256)) {
+    throw new Error(`afterPack: missing or unverified ${file} for ${platformArch}`);
+  }
+  fs.accessSync(file, fs.constants.X_OK);
+
+  const legacy = /(^|[/\\])ffmpeg-static([/\\]|$)/i;
+  const archive = path.join(resources, "app.asar");
+  if (
+    listPackage(archive).some((entry) => legacy.test(entry)) ||
+    collectFiles(resources).some((entry) => legacy.test(path.relative(resources, entry)))
+  ) {
+    throw new Error("afterPack: ffmpeg-static must never ship in the application");
+  }
+}
+
 function verifyUnpackedBinaries(context) {
   const unpackedDir = path.join(resolveResourcesDir(context), "app.asar.unpacked");
-  const unpackedModulesDir = path.join(unpackedDir, "node_modules");
-
-  const ffmpegPath = path.join(unpackedModulesDir, "ffmpeg-static", "ffmpeg");
-  if (!fs.existsSync(ffmpegPath)) {
-    throw new Error(
-      `afterPack: missing ${ffmpegPath} — ffmpeg-static was not unpacked from app.asar (asarUnpack/packaging failure); the packed app cannot spawn FFmpeg`
-    );
-  }
-
   const onnxWorkerPath = path.join(unpackedDir, "src", "workers", "onnxWorker.js");
   if (!fs.existsSync(onnxWorkerPath)) {
     throw new Error(
@@ -305,6 +314,10 @@ exports.default = async function (context) {
   verifyRegistryPinned(process.argv, require("../src/models/registryMetadata.json"));
   stripOnnxruntimeBinaries(context);
   verifyMeetingAecHelper(context);
+  verifyFFmpeg(
+    resolveResourcesDir(context),
+    `${context.electronPlatformName}-${Arch[context.arch]}`
+  );
   verifyUnpackedBinaries(context);
   verifyNoGgmlBesideWhisperServer(path.join(resolveResourcesDir(context), "bin"));
   verifyMacHelperBundleNames(context);
@@ -313,3 +326,4 @@ exports.default = async function (context) {
 
 exports.verifyNoGgmlBesideWhisperServer = verifyNoGgmlBesideWhisperServer;
 exports.verifyRegistryPinned = verifyRegistryPinned;
+exports.verifyFFmpeg = verifyFFmpeg;

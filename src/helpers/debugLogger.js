@@ -311,38 +311,15 @@ class DebugLogger {
       }
     }
 
-    // Platform-specific path checks
-    let possiblePaths = [];
-    if (process.platform === "win32") {
-      possiblePaths = [
-        ffmpegPath,
-        ffmpegPath?.replace(/app\.asar([/\\])/, "app.asar.unpacked$1"),
+    const possiblePaths = [
+      ffmpegPath,
+      process.resourcesPath &&
         path.join(
-          process.resourcesPath || "",
-          "app.asar.unpacked",
-          "node_modules",
-          "ffmpeg-static",
-          "ffmpeg.exe"
+          process.resourcesPath,
+          "bin",
+          process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg"
         ),
-        path.join(process.env.ProgramFiles || "C:\\Program Files", "ffmpeg", "bin", "ffmpeg.exe"),
-        "C:\\ffmpeg\\bin\\ffmpeg.exe",
-      ].filter(Boolean);
-    } else {
-      possiblePaths = [
-        ffmpegPath,
-        ffmpegPath?.replace("app.asar", "app.asar.unpacked"),
-        path.join(
-          process.resourcesPath || "",
-          "app.asar.unpacked",
-          "node_modules",
-          "ffmpeg-static",
-          "ffmpeg"
-        ),
-        "/usr/local/bin/ffmpeg",
-        "/opt/homebrew/bin/ffmpeg",
-        "/usr/bin/ffmpeg",
-      ].filter(Boolean);
-    }
+    ].filter(Boolean);
 
     debugInfo.pathChecks = possiblePaths.map((p) => ({
       path: p,

@@ -4300,7 +4300,7 @@ class IPCHandlers {
           return {
             success: false,
             error: "ffmpeg_not_found",
-            message: "FFmpeg is missing. Please reinstall the app or install FFmpeg manually.",
+            message: "FFmpeg is missing. Please reinstall the app.",
           };
         }
         if (

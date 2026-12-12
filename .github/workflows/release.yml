@@ -25,12 +25,18 @@ jobs:
   tests:
     runs-on: ubuntu-latest
     outputs:
+      ffmpeg_tag: ${{ steps.ffmpeg.outputs.tag }}
       registry_publication: ${{ steps.registry.outputs.publication }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
+      - name: Check both FFmpeg pins before release
+        id: ffmpeg
+        run: |
+          node -e "const { pinnedAsset } = require('./scripts/download-ffmpeg'); for (const arch of ['arm64', 'x64']) pinnedAsset('darwin-' + arch)"
+          echo "tag=$(node -p "require('./scripts/ffmpeg-release.json').tag")" >> "$GITHUB_OUTPUT"
       - name: Validate release inputs
         env:
           GH_TOKEN: ${{ github.token }}
@@ -106,22 +112,22 @@ jobs:
           cache: "npm"
 
       - name: Install dependencies
+        # Skip the dev-only ffmpeg-static download during packaging.
+        env:
+          FFMPEG_BIN: /usr/bin/false
         run: npm ci
       # The same publication the tests job checked, so every platform bundles one catalog.
       - name: Pin the signed model catalog
         run: npm run model-registry:pin-release -- --revision ${{ needs.tests.outputs.registry_publication }}
-
-      - name: Install ffmpeg-static for target architecture
-        if: matrix.arch == 'x64'
-        run: |
-          rm -f node_modules/ffmpeg-static/ffmpeg
-          npm_config_arch=x64 node node_modules/ffmpeg-static/install.js
 
       - name: Cache native binaries
         uses: actions/cache@v4
         with:
           path: resources/bin
           key: macos-${{ matrix.arch }}-bin-${{ hashFiles('scripts/download-*.js', 'src/helpers/*CppRelease.js', 'scripts/build-globe-listener.js', 'resources/macos-globe-listener.swift', 'scripts/build-macos-fast-paste.js', 'resources/macos-fast-paste.swift', 'scripts/build-media-remote.js', 'resources/macos-media-remote.swift', 'scripts/build-macos-audio-tap.js', 'resources/macos-audio-tap.swift', 'scripts/build-macos-parakeet-coreml.js', 'resources/macos-parakeet-coreml/Package.swift', 'resources/macos-parakeet-coreml/Package.resolved', 'resources/macos-parakeet-coreml/Sources/ParakeetCoreMLServer/main.swift') }}
+
+      - name: Verify and install pinned LGPL FFmpeg
+        run: npm run download:ffmpeg -- --platform darwin --arch ${{ matrix.arch }}
 
       - name: Compile macos-globe-listener binary
         run: npm run compile:globe -- --arch ${{ matrix.arch }}
@@ -227,7 +233,7 @@ jobs:
           if [[ "$MAC_SIGNING_MODE" == self-signed ]]; then
             node scripts/lib/macReleaseSigning.js verify "$APP_PATH"
           fi
-          for bin in macos-audio-tap macos-globe-listener macos-click-listener macos-fast-paste macos-mic-listener macos-calendar-listener macos-text-monitor macos-window-bounds macos-media-remote; do
+          for bin in ffmpeg macos-audio-tap macos-globe-listener macos-click-listener macos-fast-paste macos-mic-listener macos-calendar-listener macos-text-monitor macos-window-bounds macos-media-remote; do
             test -x "$APP_PATH/Contents/Resources/bin/$bin" || { echo "Missing in bundle: $bin"; exit 1; }
           done
           if [ "${{ matrix.arch }}" = "arm64" ]; then
@@ -256,7 +262,7 @@ jobs:
           rm -f $RUNNER_TEMP/api_key.p8
 
   stage-release:
-    needs: build-macos
+    needs: [tests, build-macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -268,6 +274,7 @@ jobs:
           merge-multiple: true
       - name: Stage verified assets on the release draft
         env:
+          FFMPEG_TAG: ${{ needs.tests.outputs.ffmpeg_tag }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
@@ -278,4 +285,4 @@ jobs:
             test -s "assets/latest-$arch-mac.yml"
           done
           # Create-only: a retry must never replace an asset on an already published tag.
-          gh release create "$RELEASE_TAG" assets/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "Samma ${RELEASE_TAG#v}" --generate-notes
+          gh release create "$RELEASE_TAG" assets/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "Samma ${RELEASE_TAG#v}" --generate-notes --notes "[FFmpeg source, licenses and rebuild instructions](https://github.com/$GITHUB_REPOSITORY/releases/tag/$FFMPEG_TAG)"

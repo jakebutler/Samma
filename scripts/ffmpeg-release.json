@@ -1,0 +1,7 @@
+{
+  "tag": "ffmpeg-lgpl-v8.1.4-1",
+  "sha256": {
+    "ffmpeg-darwin-arm64": "0820f3cc3b4e502f76b446a3ac5644da9a2a73b31c0e4b99f4e42cb6a7a5a109",
+    "ffmpeg-darwin-x64": "2ad50350bb5d8792a7938f216cb821c907e82d11e3aa58b392bb1c2b06ffc6cf"
+  }
+}
