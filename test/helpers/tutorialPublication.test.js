@@ -778,3 +778,151 @@ test("a corrupt image reference is regenerated from the transcript before public
   assert.equal(regenerated, 1);
   assert.equal(fs.readFileSync(path.join(a.package, "Tutorial.md"), "utf8"), a.content);
 });
+
+function syncFixture(t, h, include = []) {
+  const { createSyncEngine } = require("../../src/helpers/sync/engine");
+  const { createSyncService } = require("../../src/helpers/sync/service");
+  const { createSyncSchema } = require("../../src/helpers/sync/localSchema");
+  const database = h.db;
+  const db = database.db;
+  const binding = {
+    device_id: randomUUID(),
+    library_id: randomUUID(),
+    instance_id: randomUUID(),
+    epoch: 1,
+    backend: { migrationVersion: 10 },
+  };
+  createSyncSchema(database);
+  const transport = {};
+  const engine = createSyncEngine({ db: database, transport, binding });
+  engine.importLocal({ notes: include });
+  db.exec("DELETE FROM sync_dirty");
+  const calls = [], manifests = [], reads = [];
+  const cacheDir = path.join(h.userData, "sync-attachments");
+  const status = { pendingUpload: [], missing: [], quota: null };
+  const attachments = {
+    recordNoteAttachments(sql, { noteId, attachments }) {
+      assert.equal(sql, db);
+      manifests.push({ noteId, attachments });
+      calls.push("manifest");
+    },
+    readAttachment(options) {
+      reads.push(options);
+      return black;
+    },
+    attachmentStatus: () => status,
+    uploadPending(options) {
+      options.checkBinding();
+      calls.push("upload");
+      return { status: status.quota?.code || "ok" };
+    },
+    downloadPending(options) {
+      assert.equal(options.cacheDir, cacheDir);
+      assert.ok(options.maxBytes > 0 && options.maxBytes <= 50 * 1024 * 1024);
+      calls.push("download");
+      return { status: "ok" };
+    },
+    collectGarbage() {
+      calls.push("gc");
+      return { status: "ok" };
+    },
+  };
+  const service = createSyncService({
+    database, cacheDir, attachments, notify() {},
+    getTutorialAssets: (note) => h.service.getTutorialAssets(note),
+    makeTransport: () => transport,
+    makeEngine: ({ onRemoteApply }) => ({
+      status: () => engine.status(),
+      syncUntilQuiet() {
+        calls.push("sync");
+        onRemoteApply("attachment", randomUUID());
+        return { status: "quiet" };
+      },
+    }),
+    secretCrypto: { encrypt: (s) => Buffer.from(s), decrypt: (b) => ({ value: b.toString() }) },
+  });
+  t.after(() => service.close());
+  h.service.readAttachment = service.readTutorialAttachment;
+  return { service, status, calls, reads, manifests, attachments, binding, transport, cacheDir };
+}
+
+test("sync backfills enrolled publications once, records verified edits and removes deleted images", async (t) => {
+  const h = fixture(t);
+  if (!h) return;
+  const a = h.prepare([black, white]), skipped = h.prepare();
+  const { noteId } = await h.run(a);
+  await h.run(skipped);
+  const { service, calls, manifests, status, binding } = syncFixture(t, h, [noteId]);
+  await service.syncNow();
+  assert.deepEqual(calls, ["manifest", "upload", "sync", "download", "gc"]);
+  assert.deepEqual(manifests, [{
+    noteId: a.id, attachments: a.refs.map((ref, i) => ({ ref, bytes: a.shots[i], mime: "image/png" })),
+  }]);
+  calls.length = 0;
+  await service.syncNow();
+  assert.deepEqual(calls, ["upload", "sync", "download"]);
+  const b = h.prepare();
+  const published = await h.run(b);
+  assert.equal(published.success, true);
+  await service.syncNow();
+  assert.equal(manifests.at(-1).noteId, b.id);
+  h.db.updateNote(noteId, { content: `![first](${a.refs[1]})\n![again](${a.refs[1]})` });
+  assert.equal(h.service.readImage({ noteId, fileName: a.refs[0] }).code, "not_found");
+  await service.syncNow();
+  assert.deepEqual(manifests.at(-1), {
+    noteId: a.id, attachments: [{ ref: a.refs[1], bytes: white, mime: "image/png" }],
+  });
+  h.db.db.prepare("INSERT INTO sync_shadow(entity,item_id,seq) VALUES ('note',?,12)").run(a.id);
+  h.db.db.prepare("DELETE FROM sync_dirty WHERE item_id=?").run(a.id);
+  const row = { noteId: a.id, count: 1, originDevice: binding.device_id };
+  status.pendingUpload = [row, { ...row, noteId: skipped.id }];
+  status.missing = [{ ...row, error: null }, { ...row, error: "sensitive details" }];
+  status.quota = { code: "library_full" };
+  calls.length = 0;
+  const result = await service.syncNow();
+  assert.deepEqual(calls, ["upload", "sync", "download"]);
+  const safe = { ...row, title: "Tutorial", textSynced: true };
+  assert.deepEqual(result.attachmentStatus, {
+    pendingUpload: [safe], missing: [safe], quota: status.quota,
+  });
+  h.db.deleteNote(noteId);
+  await service.syncNow();
+  assert.deepEqual(manifests.at(-1), { noteId: a.id, attachments: [] });
+  assert.equal(manifests.some((m) => m.noteId === skipped.id), false);
+});
+
+test("only a current, referenced, bound tutorial can read an attachment without a package", async (t) => {
+  const h = fixture(t);
+  if (!h) return;
+  const draft = h.prepare([black, white]);
+  const note = h.db.saveNote("Remote", draft.content, "tutorial").note;
+  const unbound = h.db.saveNote("Excluded", draft.content, "tutorial").note;
+  const { service, reads, attachments, cacheDir, transport } = syncFixture(t, h, [note.id]);
+  const read = (id = note.id, fileName = draft.refs[0]) => h.drafts.readImage({ noteId: id, fileName });
+  assert.equal((await read(unbound.id)).code, "not_found");
+  assert.equal((await read(note.id, draft.refs[0].replace("0001", "0003"))).code, "not_found");
+  assert.equal(reads.length, 0);
+  assert.deepEqual((await read()).bytes, black);
+  assert.equal(reads[0].noteId, h.db.getNote(note.id).client_note_id);
+  assert.equal(reads[0].ref, draft.refs[0]);
+  assert.equal(reads[0].transport, transport);
+  assert.equal(reads[0].cacheDir, cacheDir);
+  assert.equal(reads[0].epoch, 1);
+  assert.equal(h.drafts.canReveal({ noteId: note.id }).canReveal, false);
+  assert.equal((await h.drafts.reveal({ noteId: note.id })).code, "not_found");
+  attachments.readAttachment = () => null;
+  assert.equal((await read()).imageMissing, true);
+  const pending = Promise.withResolvers();
+  attachments.readAttachment = () => pending.promise;
+  const inFlight = read();
+  h.db.updateNote(note.id, { content: "Image removed" });
+  pending.resolve(black);
+  assert.equal((await inFlight).code, "not_found");
+  h.db.updateNote(note.id, { content: draft.content });
+  const changing = read();
+  h.scope("B");
+  assert.equal((await changing).code, "not_found");
+  assert.equal((await read()).code, "not_found");
+  assert.equal(service.status().attachmentStatus, null);
+  assert.throws(reads[0].checkBinding, { code: "binding_changed" });
+});
