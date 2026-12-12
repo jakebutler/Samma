@@ -771,7 +771,7 @@ function VADLabelWithInfo({ label, description }: { label: string; description: 
   );
 }
 
-// "Gabriel Stein" → "GS"; single names fall back to their first letter.
+// "Gray Stone" → "GS"; single names fall back to their first letter.
 function nameInitials(name: string): string {
   const parts = name.trim().split(/\s+/);
   const first = parts[0]?.[0] ?? "";

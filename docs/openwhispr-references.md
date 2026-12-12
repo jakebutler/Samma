@@ -16,10 +16,10 @@ Inventory at `8b4ce2592` (2026-12-10), updated when the site landed. Tests, `CLA
 | API docs link | `src/components/IntegrationsView.tsx` (`/api/overview`) | Done → site docs |
 | CLI install docs link | `src/components/integrations/CliPane.tsx` (`/cli/install`) | Done → site docs |
 | MCP docs link | `src/components/integrations/McpPane.tsx` (`/integrations/mcp`), `docs/product-help.md` (`/mcp`) | Docs URL done; hosted MCP endpoint is still B |
-| Contributing guide | `README.md`, `.github/CONTRIBUTING.md` | Done → site `/docs/contributing` |
+| Contributing guide | `README.md`, `CONTRIBUTING.md` | The root guide covers desktop contributions |
 | Issue-template links | `.github/ISSUE_TEMPLATE/config.yml` | Done → site docs; `github.com/jakebutler/Samma/security/advisories/new` |
 | Support email `support@openwhispr.com` | `src/lib/support.ts`; `src/locales/en/translation.json` | Done → `info@corvolabs.com` |
-| Security email `security@openwhispr.com` | `SECURITY.md`; `.github/CONTRIBUTING.md` | Done → `info@corvolabs.com` (private advisories still preferred) |
+| Security reporting | `SECURITY.md`, `CONTRIBUTING.md` | GitHub private vulnerability reporting when enabled |
 | Repo link (`GITHUB_REPO_URL`, feedback and About) | `src/lib/support.ts` (from `siteOrigin`) | Done → `github.com/jakebutler/Samma` |
 | App menu → Learn More | `src/helpers/menuManager.js` | Done → `HOME_URL` / site home |
 | Discord invite (OpenWhispr's server) | `src/lib/support.ts` (`DISCORD_URL`); Help community copy in `translation.json` | Done → GitHub Issues; copy reworded (no Discord) |
@@ -66,6 +66,6 @@ the `model-registry/compat/clients/*` schemas, and `*.openwhispr.test` hosts in 
 ## E. Attribution
 
 - `README.md` credits OpenWhispr as the project Samma is forked from. Keep it.
-- `LICENSE` now reads "Copyright (c) 2024 Samma Team". Upstream's line was
-  "Copyright (c) 2024 OpenWhispr Team". The MIT licence requires keeping the original
-  copyright notice, so restore it and add ours beside it before promoting the fork.
+- [LICENSE](../LICENSE) retains the 2024 OpenWhispr Team copyright and adds the
+  2026 Samma Team copyright. [NOTICE](../NOTICE) credits the fork and
+  [third-party notices](../THIRD_PARTY_NOTICES.md) cover the bundled and downloaded components.

@@ -19,7 +19,7 @@ test("AssemblyAI Dictation sends the recording and keyterms, and hands back both
     transcriptionMode: "providers",
     assemblyaiApiKey: "aai-key",
     openaiApiKey: "",
-    customDictionary: ["Piha"],
+    customDictionary: ["Park"],
     snippets: [],
     sharedDictionaryHints: { space: [], workspace: [] },
   });
@@ -52,7 +52,7 @@ test("AssemblyAI Dictation sends the recording and keyterms, and hands back both
   assert.equal(payloads[0].durationSeconds, 1201);
   assert.equal(payloads[0].mimeType, "audio/webm");
   assert.equal(payloads[0].language, undefined, "auto-detect sends no language");
-  assert.deepEqual(payloads[0].keyterms, ["Piha"]);
+  assert.deepEqual(payloads[0].keyterms, ["Park"]);
   assert.deepEqual(cleanupOptions, { cleanedText: CLEANED });
   assert.equal(result.rawText, VERBATIM);
   assert.equal(result.text, CLEANED);
@@ -270,13 +270,13 @@ test("a rewrite of a transcript that recited the dictionary is not used", async 
     cloudTranscriptionModel: "dictation",
     transcriptionMode: "providers",
     assemblyaiApiKey: "aai-key",
-    customDictionary: ["Piha", "Samma", "Orukeet"],
+    customDictionary: ["Park", "Samma", "Orukeet"],
     snippets: [],
     sharedDictionaryHints: { space: [], workspace: [] },
   });
   loaded.window.electronAPI.proxyAssemblyAiTranscription = async () => ({
-    text: "Move the meeting to Thursday. Piha, Samma, Orukeet",
-    cleanedText: "Move the meeting to Thursday. Piha, Samma, Orukeet.",
+    text: "Move the meeting to Thursday. Park, Samma, Orukeet",
+    cleanedText: "Move the meeting to Thursday. Park, Samma, Orukeet.",
   });
   let cleanupOptions;
 

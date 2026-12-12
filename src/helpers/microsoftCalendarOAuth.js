@@ -39,7 +39,9 @@ class MicrosoftCalendarOAuth {
     if (!this.getClientId()) {
       // Fail fast instead of opening the browser on a client_id=undefined URL
       // and hanging until the loopback flow times out.
-      throw new Error("MICROSOFT_CALENDAR_CLIENT_ID is not configured");
+      throw Object.assign(new Error("MICROSOFT_CALENDAR_CLIENT_ID is not configured"), {
+        code: "calendar_not_configured",
+      });
     }
     return runOAuthLoopbackFlow({
       signal,

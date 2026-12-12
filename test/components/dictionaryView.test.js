@@ -927,7 +927,7 @@ const checkedWords = (container) =>
     )
     .map((node) => node.getAttribute("data-word"));
 
-const FIVE_WORDS = { customDictionary: ["Biscuit", "Piha", "Qdrant", "sherpa-onnx", "Tiptap"] };
+const FIVE_WORDS = { customDictionary: ["Biscuit", "Park", "Qdrant", "sherpa-onnx", "Tiptap"] };
 
 test("shift-click selects a range in the list", async (t) => {
   const { container } = await renderView(t, { settings: FIVE_WORDS });
@@ -936,7 +936,7 @@ test("shift-click selects a range in the list", async (t) => {
 
   await click(checkboxFor(container, "Biscuit"));
   await shiftClick(checkboxFor(container, "Qdrant"));
-  assert.deepEqual(checkedWords(container), ["Biscuit", "Piha", "Qdrant"]);
+  assert.deepEqual(checkedWords(container), ["Biscuit", "Park", "Qdrant"]);
 
   const bar = toolbar(container).textContent;
   assert.ok(bar.includes('dictionary.shared.selection.count{"count":3}'));
@@ -965,11 +965,11 @@ test("⌘A selects all while the list has focus, Esc clears, and a new list star
   await keyDown(list, "Escape");
   assert.equal(toolbar(container), null);
 
-  await click(checkboxFor(container, "Piha"));
+  await click(checkboxFor(container, "Park"));
   await click(barButton(container, "dictionary.shared.actions.delete"));
   assert.deepEqual(calls.filter(([name]) => name === "updateCustomDictionary").at(-1), [
     "updateCustomDictionary",
-    { remove: ["Piha"] },
+    { remove: ["Park"] },
   ]);
   assert.equal(toolbar(container), null, "a finished bulk action clears the selection");
   assert.deepEqual(globalThis.__toasts, [], "deleting one word offers no Undo, as before");
@@ -1034,7 +1034,7 @@ test("⌘A then Delete in Personal offers Undo, which adds every removed word ba
   await keyDown(container.querySelector("ul"), "a", { metaKey: true, code: "KeyA" });
   await click(barButton(container, "dictionary.shared.actions.delete"));
 
-  const removed = ["Biscuit", "Piha", "Qdrant", "sherpa-onnx", "Tiptap"];
+  const removed = ["Biscuit", "Park", "Qdrant", "sherpa-onnx", "Tiptap"];
   assert.deepEqual(calls.filter(([name]) => name === "updateCustomDictionary").at(-1), [
     "updateCustomDictionary",
     { remove: removed },
@@ -1053,7 +1053,7 @@ test("⌘A then Delete in Personal offers Undo, which adds every removed word ba
 test("a ticked row that leaves the list isn't still ticked when it comes back", async (t) => {
   const { container, rerender } = await renderView(t, { settings: FIVE_WORDS });
   await openList(container, "personal");
-  await click(checkboxFor(container, "Piha"));
+  await click(checkboxFor(container, "Park"));
   await click(checkboxFor(container, "Tiptap"));
 
   await click(byAttribute(container, "aria-label", "dictionary.shared.toolbar.search"));
@@ -1066,13 +1066,13 @@ test("a ticked row that leaves the list isn't still ticked when it comes back", 
     );
   await type(search(), "ti");
   assert.deepEqual(checkedWords(container), ["Tiptap"]);
-  // The search only hides Piha, so it stays selected and counted.
+  // The search only hides Park, so it stays selected and counted.
   assert.ok(
     toolbar(container).textContent.includes('dictionary.shared.selection.count{"count":2}')
   );
 
   await type(search(), "");
-  assert.deepEqual(checkedWords(container), ["Piha", "Tiptap"], "a search never unticks");
+  assert.deepEqual(checkedWords(container), ["Park", "Tiptap"], "a search never unticks");
 
   // A word that is removed from the dictionary is unticked for good.
   globalThis.__settings = { ...globalThis.__settings, customDictionary: ["Biscuit", "Tiptap"] };
@@ -1082,7 +1082,7 @@ test("a ticked row that leaves the list isn't still ticked when it comes back", 
     customDictionary: FIVE_WORDS.customDictionary,
   };
   await rerender();
-  assert.deepEqual(checkedWords(container), ["Tiptap"], "Piha left the list, so it was unticked");
+  assert.deepEqual(checkedWords(container), ["Tiptap"], "Park left the list, so it was unticked");
 });
 
 const isDisabled = (node) => node.disabled === true || node.getAttribute("disabled") !== null;

@@ -161,8 +161,10 @@ export function CalendarsPane({ title }: CalendarsPaneProps): ReactElement {
   const [appleSourceNames, setAppleSourceNames] = useState<string[]>([]);
   const [confirmAppleDisconnect, setConfirmAppleDisconnect] = useState(false);
   const [appleConnectError, setAppleConnectError] = useState<"denied" | "failed" | null>(null);
-  // i18n prefix of the provider whose OAuth flow failed, e.g. "integrations.googleCalendar"
-  const [oauthErrorKey, setOauthErrorKey] = useState<string | null>(null);
+  const [oauthError, setOauthError] = useState<{
+    key: string;
+    unconfigured: boolean;
+  } | null>(null);
   const systemAudio = useSystemAudioPermission();
   const { request: requestSystemAudioAccess } = systemAudio;
   const needsSystemAudioGrant = !systemAudio.granted && canManageSystemAudioInApp(systemAudio);
@@ -171,8 +173,12 @@ export function CalendarsPane({ title }: CalendarsPaneProps): ReactElement {
   const startOAuth = useCallback(async () => {
     setIsConnecting(true);
     try {
-      if ((await connectCalendar("google")) === "failed") {
-        setOauthErrorKey("integrations.googleCalendar");
+      const result = await connectCalendar("google");
+      if (result === "failed" || result === "calendar_not_configured") {
+        setOauthError({
+          key: "integrations.googleCalendar",
+          unconfigured: result === "calendar_not_configured",
+        });
       }
     } finally {
       setIsConnecting(false);
@@ -182,8 +188,12 @@ export function CalendarsPane({ title }: CalendarsPaneProps): ReactElement {
   const startMicrosoftOAuth = useCallback(async () => {
     setIsMsConnecting(true);
     try {
-      if ((await connectCalendar("microsoft")) === "failed") {
-        setOauthErrorKey("integrations.microsoftCalendar");
+      const result = await connectCalendar("microsoft");
+      if (result === "failed" || result === "calendar_not_configured") {
+        setOauthError({
+          key: "integrations.microsoftCalendar",
+          unconfigured: result === "calendar_not_configured",
+        });
       }
     } finally {
       setIsMsConnecting(false);
@@ -460,10 +470,16 @@ export function CalendarsPane({ title }: CalendarsPaneProps): ReactElement {
       />
 
       <AlertDialog
-        open={!!oauthErrorKey}
-        onOpenChange={(open) => !open && setOauthErrorKey(null)}
-        title={oauthErrorKey ? t(`${oauthErrorKey}.connectFailed`) : ""}
-        description={oauthErrorKey ? t(`${oauthErrorKey}.connectFailedDescription`) : ""}
+        open={!!oauthError}
+        onOpenChange={(open) => !open && setOauthError(null)}
+        title={oauthError ? t(`${oauthError.key}.connectFailed`) : ""}
+        description={
+          !oauthError
+            ? ""
+            : oauthError.unconfigured
+              ? t("integrations.calendarNotConfigured", { name: t(`${oauthError.key}.title`) })
+              : t(`${oauthError.key}.connectFailedDescription`)
+        }
         onOk={() => {}}
       />
     </IntegrationsPane>

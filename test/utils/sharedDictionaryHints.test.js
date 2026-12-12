@@ -252,7 +252,7 @@ test("a moved personal word is suppressed only while every copy in the workspace
     selectSharedHintWords({ entries, hiddenIds, meta: meta(overrides) }, moved);
 
   // Hidden, no other copy: the moved personal word stops applying.
-  assert.deepEqual(hints(["e1"], ["ACME", "Piha"]).suppressedPersonal, ["ACME"]);
+  assert.deepEqual(hints(["e1"], ["ACME", "Park"]).suppressedPersonal, ["ACME"]);
   // Hidden in one list, still applying from another: the personal word stays.
   assert.equal(hints(["e2"], ["Kube"]).suppressedPersonal, undefined);
   assert.deepEqual(hints(["e2", "e3"], ["Kube"]).suppressedPersonal, ["Kube"]);

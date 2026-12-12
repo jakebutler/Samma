@@ -1,5 +1,7 @@
 # Dependencies
 node_modules/
+# The desktop build uses npm and package-lock.json.
+/bun.lock
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
@@ -321,7 +323,8 @@ src/assets/Assets.car
 
 # Licensed brand font binaries (Blaze Type EULA forbids redistribution).
 # Fetched at build time by scripts/download-brand-fonts.js.
-src/assets/fonts/yowza/*.otf
+/src/assets/fonts/yowza/*
+!/src/assets/fonts/yowza/README.md
 
 # Local scratch output from the Superpowers Claude Code plugin (SDD fix reports etc.).
 .superpowers/

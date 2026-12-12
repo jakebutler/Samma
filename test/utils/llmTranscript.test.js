@@ -20,17 +20,17 @@ const attendee = (email, displayName, self = false) => ({
 test("mic segments carry the note owner's label", async () => {
   const { resolveLlmSpeakerLabel } = await load();
   assert.equal(
-    resolveLlmSpeakerLabel({ source: "mic", text: "hi" }, {}, "Gabriel Stein", t),
-    "Gabriel Stein"
+    resolveLlmSpeakerLabel({ source: "mic", text: "hi" }, {}, "Gray Stone", t),
+    "Gray Stone"
   );
   assert.equal(
     resolveLlmSpeakerLabel(
       { source: "system", speaker: "you", text: "hi" },
       {},
-      "Gabriel Stein",
+      "Gray Stone",
       t
     ),
-    "Gabriel Stein"
+    "Gray Stone"
   );
 });
 
@@ -143,19 +143,19 @@ test("buildLlmTranscript prefixes every line with the resolved label", async () 
 test("buildMeetingContext names the owner and invited participants", async () => {
   const { buildMeetingContext } = await load();
   const identity = {
-    selfName: "Gabriel Stein",
-    selfEmail: "gabe@openwhispr.com",
+    selfName: "Gray Stone",
+    selfEmail: "gray@example.com",
     participants: [
-      attendee("gabe@openwhispr.com", "Gabriel Stein", true),
+      attendee("gray@example.com", "Gray Stone", true),
       attendee("michael@acme.com", "Michael Chen"),
       attendee("sean@acme.com", null),
     ],
   };
   assert.equal(
-    buildMeetingContext(identity, "Gabriel Stein"),
+    buildMeetingContext(identity, "Gray Stone"),
     [
       "## Meeting Context",
-      'The note taker ("Gabriel Stein" in the transcript) is Gabriel Stein <gabe@openwhispr.com>.',
+      'The note taker ("Gray Stone" in the transcript) is Gray Stone <gray@example.com>.',
       "Invited participants: Michael Chen <michael@acme.com>, sean@acme.com.",
     ].join("\n")
   );
@@ -180,10 +180,10 @@ test("collectKnownPeople merges owner, participants, mappings, and named segment
   const { collectKnownPeople } = await load();
   const people = collectKnownPeople(
     {
-      selfName: "Gabriel Stein",
-      selfEmail: "gabe@openwhispr.com",
+      selfName: "Gray Stone",
+      selfEmail: "gray@example.com",
       participants: [
-        attendee("gabe@openwhispr.com", "Gabriel Stein", true),
+        attendee("gray@example.com", "Gray Stone", true),
         attendee("michael@acme.com", "Michael Chen"),
         attendee("sean@acme.com", null),
       ],
@@ -192,7 +192,7 @@ test("collectKnownPeople merges owner, participants, mappings, and named segment
     [{ source: "system", speaker: "speaker_2", speakerName: "Ada", text: "hi" }]
   );
   assert.deepEqual(people, [
-    { name: "Gabriel Stein", email: "gabe@openwhispr.com" },
+    { name: "Gray Stone", email: "gray@example.com" },
     { name: "Michael Chen", email: "michael@acme.com" },
     { name: "sean", email: "sean@acme.com" },
     { name: "Priya", email: null },

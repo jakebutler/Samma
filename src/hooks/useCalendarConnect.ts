@@ -39,6 +39,12 @@ export function useCalendarConnect() {
         if (result === "denied") {
           setAppleDenied(true);
           setError(t("integrations.appleCalendar.permissionDeniedDescription"));
+        } else if (result === "calendar_not_configured") {
+          setError(
+            t("integrations.calendarNotConfigured", {
+              name: t(`${CALENDAR_I18N_KEYS[provider]}.title`),
+            })
+          );
         } else if (result === "failed") {
           setError(t(`${CALENDAR_I18N_KEYS[provider]}.connectFailedDescription`));
         }

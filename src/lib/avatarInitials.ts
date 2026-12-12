@@ -1,6 +1,6 @@
 const firstCharacter = (text: string): string => Array.from(text)[0] ?? "";
 
-/** First and last word's initials ("Chad Piha" → "CP"), else the email's first character. */
+/** First and last word's initials ("Casey Park" → "CP"), else the email's first character. */
 export function avatarInitials(name: string | null, email: string | null): string {
   const words = (name ?? "").trim().split(/\s+/).filter(Boolean);
   if (words.length > 0) {

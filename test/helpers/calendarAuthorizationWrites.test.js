@@ -41,6 +41,9 @@ test("calendar OAuth cancellation fences token writes after a callback has start
       saveGoogleTokens: (value) => saved.push(value),
       saveMicrosoftTokens: (value) => saved.push(value),
     });
+    oauth.getClientId = () => "";
+    assert.throws(() => oauth.startOAuthFlow(), { code: "calendar_not_configured" });
+    assert.equal(flow, undefined);
     oauth.getClientId = () => "fixture";
     oauth.getClientSecret = () => "fixture-secret";
     const gate = deferred(),
@@ -259,7 +262,7 @@ test("Google calendar sign-in refuses to start without a client id and secret", 
     const oauth = new OAuth({});
     oauth.getClientId = () => id;
     oauth.getClientSecret = () => secret;
-    assert.throws(() => oauth.startOAuthFlow(), /not configured/);
+    assert.throws(() => oauth.startOAuthFlow(), { code: "calendar_not_configured" });
   }
   assert.equal(started, false);
 });

@@ -381,7 +381,7 @@ test("_syncCalendar keeps the user's other Microsoft addresses out of contacts",
   const synced = [];
   const manager = createManager(MicrosoftCalendarManager, [], [], {
     getMicrosoftOwnAddresses: (email) =>
-      email === "cpiha@corp.test" ? ["chad.piha@corp.test"] : [],
+      email === "cpark@corp.test" ? ["chad.park@corp.test"] : [],
     syncCalendarContacts: (...args) => synced.push(args),
   });
   manager._apiGet = async () => ({
@@ -394,17 +394,17 @@ test("_syncCalendar keeps the user's other Microsoft addresses out of contacts",
         end: { dateTime: "2026-07-20T17:30:00.0000000" },
         attendees: [
           { type: "required", emailAddress: { address: "ana@corp.test", name: "Ana" } },
-          { type: "required", emailAddress: { address: "Chad.Piha@corp.test", name: "Chad" } },
+          { type: "required", emailAddress: { address: "Chad.Park@corp.test", name: "Chad" } },
         ],
       },
     ],
   });
 
-  await manager._syncCalendar({ id: "cal-1", account_email: "cpiha@corp.test" });
+  await manager._syncCalendar({ id: "cal-1", account_email: "cpark@corp.test" });
 
   assert.deepEqual(synced[0].slice(2), [
     [{ email: "ana@corp.test", displayName: "Ana" }],
-    ["Chad.Piha@corp.test"],
+    ["Chad.Park@corp.test"],
   ]);
 });
 
@@ -425,16 +425,16 @@ test("fetchCalendars stores the account's mail, sign-in name and SMTP aliases", 
     paths.push(path);
     if (path.startsWith("/me/calendars")) return { value: [] };
     return {
-      mail: "Chad.Piha@corp.test",
-      userPrincipalName: "cpiha@corp.test",
-      proxyAddresses: ["SMTP:Chad.Piha@corp.test", "smtp:chad@old-corp.test", "SIP:chad@corp.test"],
+      mail: "Chad.Park@corp.test",
+      userPrincipalName: "cpark@corp.test",
+      proxyAddresses: ["SMTP:Chad.Park@corp.test", "smtp:chad@old-corp.test", "SIP:chad@corp.test"],
     };
   };
 
-  await manager.fetchCalendars("cpiha@corp.test");
+  await manager.fetchCalendars("cpark@corp.test");
 
   assert.deepEqual(saved, [
-    ["cpiha@corp.test", ["chad.piha@corp.test", "cpiha@corp.test", "chad@old-corp.test"]],
+    ["cpark@corp.test", ["chad.park@corp.test", "cpark@corp.test", "chad@old-corp.test"]],
   ]);
   assert.ok(paths.includes("/me?$select=mail,userPrincipalName,proxyAddresses"));
 });

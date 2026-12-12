@@ -33,7 +33,7 @@ async function setUp(t) {
     text,
     sharedDictionaryHints = { space: ["Qdrant"], workspace: ["Zentrum"] },
     {
-      customDictionary = ["Piha", "Biscuit"],
+      customDictionary = ["Park", "Biscuit"],
       rejectHints = false,
       allowLocalFallback = false,
       model = provider === "mistral" ? "voxtral-mini-latest" : "model",
@@ -79,8 +79,8 @@ async function setUp(t) {
   return { transcribe };
 }
 
-const PERSONAL_FIRST = "Piha, Biscuit, Qdrant, Zentrum.";
-const WHISPER_ORDER = "Zentrum, Qdrant, Piha, Biscuit.";
+const PERSONAL_FIRST = "Park, Biscuit, Qdrant, Zentrum.";
+const WHISPER_ORDER = "Zentrum, Qdrant, Park, Biscuit.";
 
 test("Sarvam preserves a spoken keyterm and filters recitals only of terms sent", async (t) => {
   const { transcribe } = await setUp(t);
@@ -124,8 +124,8 @@ test("Scribe dictation filters echoes only against hints accepted with the trans
   assert.deepEqual(dictation.submittedKeyterms, [["Samma"]]);
   assert.equal(dictation.result.rawText, phrase);
 
-  const stripped = await transcribe("elevenlabs", `${SPEECH} Piha, Biscuit.`, shared, {
-    customDictionary: [phrase, "Piha", "Biscuit"],
+  const stripped = await transcribe("elevenlabs", `${SPEECH} Park, Biscuit.`, shared, {
+    customDictionary: [phrase, "Park", "Biscuit"],
   });
   assert.equal(stripped.result.rawText, SPEECH);
 
@@ -137,15 +137,15 @@ test("Scribe dictation filters echoes only against hints accepted with the trans
   );
   assert.equal(normalized.result.rawText, "Los Angeles County.");
 
-  for (const text of ["Piha, Biscuit.", `${SPEECH} Piha, Biscuit.`]) {
+  for (const text of ["Park, Biscuit.", `${SPEECH} Park, Biscuit.`]) {
     const retried = await transcribe("elevenlabs", text, shared, { rejectHints: true });
-    assert.deepEqual(retried.submittedKeyterms, [["Piha", "Biscuit"], []]);
+    assert.deepEqual(retried.submittedKeyterms, [["Park", "Biscuit"], []]);
     assert.equal(retried.result.rawText, text);
   }
 
   // A result that names no accepted keyterms is filtered against none.
-  const unnamed = await transcribe("elevenlabs", { text: `${SPEECH} Piha, Biscuit.` }, shared);
-  assert.equal(unnamed.result.rawText, `${SPEECH} Piha, Biscuit.`);
+  const unnamed = await transcribe("elevenlabs", { text: `${SPEECH} Park, Biscuit.` }, shared);
+  assert.equal(unnamed.result.rawText, `${SPEECH} Park, Biscuit.`);
 });
 
 test("Scribe keeps dictation that uses only one accepted keyterm", async (t) => {
@@ -176,7 +176,7 @@ test("Scribe keeps dictation that uses only one accepted keyterm", async (t) => 
   });
   assert.equal(dictation.result.rawText, "Los Angeles County.");
 
-  await assert.rejects(transcribe("elevenlabs", "Piha, Biscuit.", shared), {
+  await assert.rejects(transcribe("elevenlabs", "Park, Biscuit.", shared), {
     code: "DICTIONARY_ECHO",
   });
 });
@@ -236,7 +236,7 @@ test("keyterm providers drop a recital in the personal-first order they sent", a
   for (const provider of KEYTERM_PROVIDERS) {
     await t.test(provider, async () => {
       const { result, payload } = await transcribe(provider, `${SPEECH} ${PERSONAL_FIRST}`);
-      assert.deepEqual(payload.keyterms, ["Piha", "Biscuit", "Qdrant", "Zentrum"]);
+      assert.deepEqual(payload.keyterms, ["Park", "Biscuit", "Qdrant", "Zentrum"]);
       assert.equal(result.success, true);
       assert.equal(result.rawText, SPEECH);
     });
@@ -248,7 +248,7 @@ test("Mistral drops a recital in the personal-first order of its contextBias", a
 
   const { result, payload } = await transcribe("mistral", `${SPEECH} ${PERSONAL_FIRST}`);
 
-  assert.deepEqual(payload.contextBias, ["Piha", "Biscuit", "Qdrant", "Zentrum"]);
+  assert.deepEqual(payload.contextBias, ["Park", "Biscuit", "Qdrant", "Zentrum"]);
   assert.equal(result.rawText, SPEECH);
   await assert.rejects(transcribe("mistral", PERSONAL_FIRST), { code: "DICTIONARY_ECHO" });
   const spoken = await transcribe("mistral", WHISPER_ORDER);
@@ -278,7 +278,7 @@ test("a recital out of the sent order is left in the transcript", async (t) => {
 
   // Tinfoil's prompt is in Whisper order, so that is the recital it drops.
   const tinfoil = await transcribe("tinfoil", `${SPEECH} ${WHISPER_ORDER}`);
-  assert.equal(tinfoil.payload.prompt, "Zentrum, Qdrant, Piha, Biscuit");
+  assert.equal(tinfoil.payload.prompt, "Zentrum, Qdrant, Park, Biscuit");
   assert.equal(tinfoil.result.rawText, SPEECH);
   const tinfoilPersonalFirst = await transcribe("tinfoil", `${SPEECH} ${PERSONAL_FIRST}`);
   assert.equal(tinfoilPersonalFirst.result.rawText, `${SPEECH} ${PERSONAL_FIRST}`);
@@ -308,7 +308,7 @@ test("keyterm providers treat a recital of every sent keyterm as an echo", async
   const { transcribe } = await setUp(t);
   // More shared words than the Whisper window holds, all of them sent as keyterms.
   const hints = { space: [], workspace: Array.from({ length: 60 }, (_, i) => `Termword${i}`) };
-  const recital = ["Piha", "Biscuit", ...hints.workspace].join(", ");
+  const recital = ["Park", "Biscuit", ...hints.workspace].join(", ");
 
   for (const provider of KEYTERM_PROVIDERS) {
     await t.test(provider, async () => {
@@ -325,9 +325,9 @@ test("keyterm providers keep the personal-only echo check", async (t) => {
 
   for (const provider of KEYTERM_PROVIDERS) {
     await t.test(provider, async () => {
-      await assert.rejects(transcribe(provider, "Piha, Biscuit.", hints), /No audio detected/);
-      const speech = await transcribe(provider, `${SPEECH} Piha`, hints);
-      assert.equal(speech.result.rawText, `${SPEECH} Piha`);
+      await assert.rejects(transcribe(provider, "Park, Biscuit.", hints), /No audio detected/);
+      const speech = await transcribe(provider, `${SPEECH} Park`, hints);
+      assert.equal(speech.result.rawText, `${SPEECH} Park`);
     });
   }
 });
