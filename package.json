@@ -250,6 +250,8 @@
     "ip-address": "10.2.0",
     "markdown-it": "14.3.3",
     "shell-quote": "1.12.0",
+    "node-gyp": "^13.2.0",
+    "tar": "$tar",
     "tmp": "0.2.7",
     "tinfoil": {
       "ehbp": "0.2.5"

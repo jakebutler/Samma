@@ -149,12 +149,12 @@ same leaf. Otherwise replace the app by hand.
 A personal build embeds `PERSONAL-UNNOTARIZED` and sets the updater channel to
 `personal-unnotarized-arm64` or `personal-unnotarized-x64`. That requests
 `personal-unnotarized-<arch>-mac.yml`, not the public `latest-<arch>-mac.yml`
-Developer ID feed.
+feed.
 
 Upload the labeled DMG, ZIP, both blockmaps, and
 `personal-unnotarized-<arch>-mac.yml` as _additional_ assets on the same
 published Desktop `vX.Y.Z` release the public updater already selects. Keep
-`latest-arm64-mac.yml` and `latest-x64-mac.yml` as the Developer ID feeds on
+`latest-arm64-mac.yml` and `latest-x64-mac.yml` as the public feeds on
 that release. Do not rename personal files to `latest-*-mac.yml`. Until those
 personal assets are hosted, install later personal builds by replacing the app
 from the DMG.
@@ -163,15 +163,15 @@ from the DMG.
 
 Do not upload these files as `latest-arm64-mac.yml` or `latest-x64-mac.yml`.
 
-A public stable release still comes from the Developer ID workflow. Both architecture feeds
+Use the [public workflow](mac-release-signing.md). Both architecture feeds
 have to be present before that release is published. Personal packaging refuses to write
 `latest-*-mac.yml` names into its output, and `scripts/stage-macos-update.cjs` only
-accepts the exact Developer ID `Samma-<version>-<arch>` names, so personal files cannot
+accepts the exact public `Samma-<version>-<arch>` names, so personal files cannot
 become the public feed. Personal assets may sit beside those feeds on the same GitHub
-release; they do not replace them.
+release. Keep both public feeds.
 
 ## What stays unchanged
 
 No Apple Developer enrollment, no App Store submission, and no change to
-Gatekeeper's policy for other apps. The public notarization setting and the
-signed release workflow stay as they are.
+Gatekeeper's policy for other apps. The personal identity remains separate
+from both public signing modes.

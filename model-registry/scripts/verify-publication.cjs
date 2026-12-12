@@ -13,7 +13,7 @@ try {
   assertSucceeds(candidate, currentDir ? readPublicationDir(currentDir, trusted) : null);
   const { manifestVersion, sourceCommit } = candidate.manifest;
   // A publication is signed from a registry commit on main. One signed from anywhere else
-  // (the old repository, after the move) holds changes main lacks; the next publication
+  // holds changes main lacks; the next publication
   // from main would silently undo them, so it stops here until they are brought to main.
   // Main as it is now: a re-run of an older run may meet a publication made after it.
   // The full ref: a short name would take a tag called main over the branch.

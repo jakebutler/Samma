@@ -19,9 +19,16 @@ Choose the `arm64.dmg` file for Apple silicon or `x64.dmg` for Intel. Open the
 disk image, drag Samma into Applications and launch it. If you see only helper
 binaries, [build from source](#build-from-source) until a desktop release is available.
 
+**First launch.** Samma v2.0 is self-signed and has no Apple notarization.
+If macOS blocks the app because it cannot verify the developer, confirm you
+downloaded it from the official release above. Then go to **System Settings →
+Privacy & Security**, click **Open Anyway** for Samma and confirm.
+
 Allow **Microphone** access to dictate and **Accessibility** access to paste into
 other apps. Meeting capture may also request system audio access. Get permission
-from participants before recording.
+from participants before recording. Microphone, Accessibility and Screen
+Recording permissions normally carry over across updates signed with the same
+certificate.
 
 The [release workflow](.github/workflows/release.yml) targets macOS. The source
 includes Windows and Linux code, but this fork has no release builds for those

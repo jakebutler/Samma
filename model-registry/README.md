@@ -1,8 +1,6 @@
-# OpenWhispr model registry
+# Samma model registry
 
-The list of models OpenWhispr desktop offers, kept as reviewed data in this folder of the main repository. A merged change here is signed and published, and installed apps pick it up without a new release. Provider integrations and native engines still ship in the app, so some models need app code as well; that code goes in the same pull request (see [CONTRIBUTING.md](CONTRIBUTING.md)).
-
-Until November 2026 the registry was its own repository, `OpenWhispr/model-registry`. Its history is part of this repository's, and apps released before the move still read its `published` branch, which every publication from here is mirrored to.
+Samma desktop bundles the reviewed catalog in this folder and polls only [Samma’s publication branch](https://github.com/jakebutler/Samma/tree/model-registry-published). A signed catalog can update installed apps without an app release. Provider integrations and native engines still ship with the app. Include any necessary code in the same pull request (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## Files
 
@@ -67,11 +65,13 @@ When a change alters the reader (`lib/schema.cjs`, `lib/envelope.cjs` or `lib/re
 
 - `v2/manifest.json`: the current publication. `v2/history/<n>.json` keeps every version.
 - `v2/schema.cjs`, `v2/envelope.cjs`, `v2/registrySelection.js`: the exact reader that published it.
-- `manifest.json` and `history/` at the root: the retired v1 format, frozen at version 3.
+- `v2/trusted-keys.json` records the public keys for inspection. The app trusts only keys bundled in the app.
 
-A publication's source is the last commit that changed this folder, so an app merge neither republishes the catalog nor makes a waiting publication stale. A serialized, non-cancelling queue and a final "is this still the registry at the latest main?" check stop an older run from overwriting a newer publication. A commit that leaves the catalog, its reader and the readers it is tested with as published (documentation, tests, a dependency update) still starts a run, which publishes nothing: apps are not sent a new version of the same data.
+A publication's source is the last commit that changed this folder, so an app merge neither republishes the catalog nor makes a waiting publication stale. A serialized, non-cancelling queue and a final "is this still the registry at the latest main?" check stop an older run from overwriting a newer publication. A commit that leaves the catalog, its reader, signer and the readers it is tested with as published (documentation, tests, a dependency update) still starts a run, which publishes nothing: apps are not sent a new version of the same data.
 
-Apps released before the move read `OpenWhispr/model-registry`'s `published` branch. The last step of every run pushes the commit this repository serves to that branch, and the run fails if it cannot. Before publishing, a run also takes in any version that repository published itself, so there is one version sequence while both exist. Neither branch is copied on trust: before each push the run checks that the publication is signed by a pinned key, is the newest entry of a history that never lost or changed a version, is not older than what it replaces, and was signed from a registry commit on `main`.
+Samma starts at **version 18**. Only the exact inherited branch tip `c5b1b529d91c195055d55917fb3cc3d3de8df5c0` counts as unpublished. CI uses the shipping floor, and the publisher appends v18 without reading the inherited v7 as trusted data. Earlier files stay in Git for history. Every subsequent run verifies the current Samma signature and checks the branch for missing or rewritten history. Rollbacks can target only Samma versions.
+
+The loader checks both cache files against the bundled keys before comparing versions. Even a higher upstream version cannot displace the bundle. With updates enabled, an unusable cache prompts an immediate refresh. A verified v18 replaces it even when the release already bundles v18. Ordinary rollback refusal and the 10,000-version step limit still apply.
 
 An app release bundles the signed publication of the catalog at its commit (`npm run model-registry:pin-release`). A release cut while a registry change is merged but not yet published fails with a message to approve the waiting publication first.
 
@@ -81,6 +81,21 @@ A publication must keep testing every reader the last one was tested with. To st
 
 ## Keys
 
-`REGISTRY_SIGNING_KEY` and the two deploy keys (one that may update `model-registry-published`, one for the mirror) live only in the `registry-publish` environment, which is limited to `main` and needs a reviewer's approval for every run; pull requests and other workflows never see them. Only public keys are checked in (`trusted-keys.json`). A second, offline recovery key is held separately by the maintainer; switching the signer to it, or recovering from a stolen key, needs an app release that trusts the new key. Apps refuse a version number more than 10,000 above the one they hold, so a stolen key cannot lock them out with one huge number.
+The two entries in `trusted-keys.json` are Ed25519 public keys in SPKI PEM format. Placeholder strings cannot verify signatures. CI dry runs use an ephemeral key. Real publication requires two distinct public keys and checks that the signing secret matches the key ID in `signing.json`.
+
+1. Generate each pair separately with OpenSSL 3 in a fresh private directory **outside any checkout**. Run the commands once for the primary and again on offline storage for recovery. Only the public files should reach the checkout.
+
+   ```sh
+   umask 077
+   openssl genpkey -algorithm ED25519 -out signing.pem
+   openssl pkey -in signing.pem -pubout -out public.pem
+   node -p 'JSON.stringify(require("node:fs").readFileSync("public.pem", "utf8"))'
+   ```
+
+2. Put each printed JSON string under its matching ID, `samma-primary` or `samma-recovery`, in `model-registry/trusted-keys.json`. Keep the final escaped newline. From the repository root run `npm run model-registry:sync` and `npm run model-registry:verify`. Commit the public file and generated `src/models/registryTrustedKeys.json` together.
+3. Restrict the GitHub environment `registry-publish` to `main` and require reviewer approval. Set `REGISTRY_SIGNING_KEY` to the full primary `signing.pem` (PKCS#8 PEM). Keep the recovery private key offline. Register a separate write-enabled SSH deploy key on `jakebutler/Samma` and store its private half in `REGISTRY_PUBLISH_DEPLOY_KEY` in the same environment. Restrict publication branch writes to this deploy key and disallow force pushes and deletion.
+4. After merge, approve **Publish model registry** on `main`, or dispatch it with `rollback_to` empty. Confirm `node scripts/sync-model-registry.mjs --status` from the repository root reports v18 and reader support before releasing.
+
+For recovery, change `signing.json` to select `samma-recovery` in a reviewed change and supply its matching private key as `REGISTRY_SIGNING_KEY` before approving publication. A signer change publishes a new version even with unchanged data. Apps that already trust both keys accept the switch. Adding a new trust root or revoking a compromised key requires an app release. Retain the prior public key long enough to verify the current branch during the switch, then remove a compromised pin and ship the replacement. History signed by a removed key cannot be used for rollback.
 
 This registry does not replace API inference routing, organisation policy catalogs, admin required-model choices, mobile catalogs or credential storage.

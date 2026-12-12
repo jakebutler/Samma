@@ -26,7 +26,7 @@ Blocking it is safe: the app keeps its bundled and last verified model list.
 
 | Host                        | Protocol | Port | Purpose                                                                                                                                                                                                                                                                                          |
 | --------------------------- | -------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `raw.githubusercontent.com` | HTTPS    | 443  | Signed model list (the `model-registry-published` branch of `Samma/samma`; apps released before the list moved there read `Samma/model-registry`), fetched at launch and checked every 15 minutes; later checks in a session answer 304 with no body while the list is unchanged. |
+| `raw.githubusercontent.com` | HTTPS    | 443  | Signed model list (the `model-registry-published` branch of `jakebutler/Samma`), fetched at launch and checked every 15 minutes; later checks in a session answer 304 with no body while the list is unchanged. |
 
 ## Required for streaming transcription
 

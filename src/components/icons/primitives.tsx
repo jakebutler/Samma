@@ -1,5 +1,5 @@
 import type { SVGProps } from "react";
-import { createIcon } from "./createIcon";
+import { createIcon, type IconProps } from "./createIcon";
 
 type MarkProps = SVGProps<SVGSVGElement> & { strokeWidth?: number | string };
 
@@ -40,11 +40,9 @@ function SquareMark({ strokeWidth = 2, ...props }: MarkProps) {
   );
 }
 
-// Glyphs Nucleo lacks (the note editor's formatting marks, a slash command),
-// drawn to the same 24px grid as the vendored Nucleo outline set (2px stroke,
-// round caps, 3–21 bounds).
+// Hand-drawn glyphs use the same 24px grid and round 2px strokes as the outline set.
 const glyph = (children: SVGProps<SVGSVGElement>["children"]) =>
-  function Glyph({ strokeWidth = 2, ...props }: MarkProps) {
+  function Glyph({ strokeWidth = 2, corners = "round", ...props }: IconProps) {
     return (
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -54,14 +52,45 @@ const glyph = (children: SVGProps<SVGSVGElement>["children"]) =>
         fill="none"
         stroke="currentColor"
         strokeWidth={strokeWidth}
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        strokeLinecap={corners === "round" ? "round" : "square"}
+        strokeLinejoin={corners === "round" ? "round" : "miter"}
         {...props}
       >
         {children}
       </svg>
     );
   };
+
+// Dictionary sort, prompt preview and the space emoji picker.
+const ArrowUpDownMark = glyph(
+  <>
+    <path d="M7 15V3m-4 4 4-4 4 4" />
+    <path d="M17 9v12m-4-4 4 4 4-4" />
+  </>
+);
+const PlayMark = glyph(<path d="M5.5 4 19 12 5.5 20Z" />);
+const SmileMark = glyph(
+  <>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M8.5 9.5v.5M15.5 9.5v.5M8 14q4 6 8 0" />
+  </>
+);
+
+// Appearance settings and command-line tools.
+const SunMark = glyph(
+  <>
+    <circle cx="12" cy="12" r="5.5" />
+    <path d="M12 2v1M12 21v1M2 12h1M21 12h1" />
+    <path d="m5 5 .7.7M18.3 18.3l.7.7M5 19l.7-.7M18.3 5.7 19 5" />
+  </>
+);
+const MoonMark = glyph(<path d="M10 3a9.2 9.2 0 1 0 11 11A9 9 0 0 1 10 3Z" />);
+const TerminalMark = glyph(
+  <>
+    <rect x="3" y="3" width="18" height="18" rx="1" />
+    <path d="m7 9 3 3-3 3M13 8h4m-4 4h4m-4 4h4" />
+  </>
+);
 
 // Text-style marks for the note editor's formatting toolbar (highlight,
 // sub/superscript, colour, font, alignment, ruby), on the same 24px grid.
@@ -112,6 +141,14 @@ const alignRows = (indents: [number, number][]) => (
       <path key={i} d={`M${from} ${5 + i * 4.67}H${to}`} />
     ))}
   </>
+);
+const AlignLeftMark = glyph(
+  alignRows([
+    [4, 20],
+    [4, 14],
+    [4, 20],
+    [4, 14],
+  ])
 );
 const AlignCenterMark = glyph(
   alignRows([
@@ -475,6 +512,12 @@ const ChevronsUpDownMark = glyph(
 );
 
 export const ChevronsUpDown = createIcon("chevrons-up-down", ChevronsUpDownMark);
+export const ArrowUpDown = createIcon("arrow-up-down", ArrowUpDownMark);
+export const Moon = createIcon("moon", MoonMark);
+export const Play = createIcon("play", PlayMark);
+export const Smile = createIcon("smile", SmileMark);
+export const Sun = createIcon("sun", SunMark);
+export const Terminal = createIcon("terminal", TerminalMark);
 export const Circle = createIcon("circle", CircleMark);
 export const ArrowUp = createIcon("arrow-up", ArrowUpMark);
 export const Square = createIcon("square", SquareMark);
@@ -506,6 +549,7 @@ export const Table = createIcon("table", TableMark);
 export const SquareSparkle = createIcon("square-sparkle", SquareSparkleMark);
 export const AlignCenter = createIcon("align-center", AlignCenterMark);
 export const AlignJustify = createIcon("align-justify", AlignJustifyMark);
+export const AlignLeft = createIcon("align-left", AlignLeftMark);
 export const AlignRight = createIcon("align-right", AlignRightMark);
 export const FontFamily = createIcon("font-family", FontFamilyMark);
 export const Highlighter = createIcon("highlighter", HighlighterMark);
