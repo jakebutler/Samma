@@ -68,7 +68,7 @@ printf '\n' >> "$out/$name.configure.txt"
 grep -F 'FFMPEG_LICENSE "LGPL version 2.1 or later"' config.h
 make -j"$jobs" ffmpeg
 cp ffmpeg "$out/$name"
-lipo -verify_arch "$(uname -m)" "$out/$name"
+lipo "$out/$name" -verify_arch "$(uname -m)"
 otool -L "$out/$name"
 if otool -L "$out/$name" | tail -n +2 | grep -Ev '^[[:space:]]+(/usr/lib/|/System/Library/)'; then
   echo 'Unexpected dynamic dependency' >&2
