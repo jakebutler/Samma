@@ -1,4 +1,4 @@
-const SYNC_SCHEMA_VERSION = 6;
+const SYNC_SCHEMA_VERSION = 7;
 function repairMemberAccounts(db) {
   for (const entity of ["folder", "note"]) {
     db.exec(`UPDATE ${entity}s AS r SET account_id=(SELECT account_id FROM sync_binding)
@@ -140,6 +140,10 @@ function createSyncSchema(database) {
       db.exec("ALTER TABLE sync_cancelled_creates ADD COLUMN generated_fields TEXT");
     if (!db.pragma("table_info(sync_membership)").some((c) => c.name === "restored_from"))
       db.exec("ALTER TABLE sync_membership ADD COLUMN restored_from TEXT");
+    if (!db.pragma("table_info(sync_dirty)").some((c) => c.name === "withdraw"))
+      db.exec("ALTER TABLE sync_dirty ADD COLUMN withdraw INTEGER NOT NULL DEFAULT 0");
+    if (!db.pragma("table_info(sync_shadow)").some((c) => c.name === "withdrawn"))
+      db.exec("ALTER TABLE sync_shadow ADD COLUMN withdrawn INTEGER NOT NULL DEFAULT 0");
     if (!db.pragma("table_info(sync_dirty)").some((c) => c.name === "restore_tombstone"))
       db.exec("ALTER TABLE sync_dirty ADD COLUMN restore_tombstone INTEGER NOT NULL DEFAULT 0");
     db.exec(`CREATE TRIGGER IF NOT EXISTS sync_release_hold AFTER UPDATE OF generation ON sync_dirty

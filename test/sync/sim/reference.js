@@ -38,6 +38,7 @@ class Reference {
       dictionary_word: "custom_dictionary",
       snippet: "snippets",
       template: "actions",
+      conversation: "agent_conversations",
     }))
       assert.deepEqual(
         mac.db
@@ -47,6 +48,18 @@ class Reference {
           .all(entity, binding.account_id),
         []
       );
+    assert.deepEqual(
+      mac.db
+        .prepare(
+          `SELECT m.item_id FROM sync_membership m
+      JOIN agent_messages r ON r.id=m.local_id JOIN agent_conversations c ON c.id=r.conversation_id
+      WHERE m.entity='message' AND (c.account_id IS NOT ? OR c.device_only OR c.space_id IS NOT NULL
+        OR c.folder_id IS NOT NULL OR c.deleted_at IS NOT NULL OR NOT EXISTS (
+          SELECT 1 FROM sync_membership p WHERE p.entity='conversation' AND p.local_id=c.id))`
+        )
+        .all(binding.account_id),
+      []
+    );
     for (const [id, expected] of mac.detached) {
       const row = mac.db
         .prepare("SELECT content,space_id FROM notes WHERE client_note_id=?")

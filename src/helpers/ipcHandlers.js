@@ -3606,6 +3606,7 @@ class IPCHandlers {
     // One renderer owns a running turn or a recoverable question. Process lifecycle
     // events release it even when the renderer cannot run its effect cleanup.
     const conversationOwners = new Map();
+    this.isConversationBusy = (id) => conversationOwners.has(id);
     const conversationScope = () => `${this.databaseManager.activeAccountId ?? ""}:${0}`;
     ipcMain.handle("claim-agent-conversation", (event, id, ownerId) => {
       if (
@@ -3631,6 +3632,7 @@ class IPCHandlers {
       const release = () => {
         if (conversationOwners.get(id) !== entry) return;
         conversationOwners.delete(id);
+        this.syncService?.conversationReleased?.();
         sender.removeListener("destroyed", release);
         sender.removeListener("render-process-gone", release);
         sender.removeListener("did-navigate", release);
