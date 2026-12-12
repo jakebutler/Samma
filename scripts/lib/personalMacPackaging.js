@@ -225,14 +225,16 @@ function assertInspectCodesignArgs(args) {
  * mac.sign hook then makes MacTargetHelper skip signing silently. Patch the
  * lookup so the personal leaf SHA-1 still produces an Identity.
  */
-function installPersonalFindIdentityFallback(leafSha1, deps = {}) {
+function installPersonalFindIdentityFallback(leafSha1, deps) {
+  return installSelfSignedIdentityFallback(PERSONAL_IDENTITY_NAME, leafSha1, deps);
+}
+
+function installSelfSignedIdentityFallback(name, leafSha1, deps = {}) {
   const leaf = String(leafSha1 || "")
     .replace(/:/g, "")
     .toUpperCase();
   if (!/^[0-9A-F]{40}$/.test(leaf)) {
-    throw new Error(
-      "Personal packaging must select the signing leaf by SHA-1. Run npm run package:personal-mac."
-    );
+    throw new Error(`Select the ${name} signing leaf by SHA-1.`);
   }
   const macCodeSign =
     deps.macCodeSign || require("app-builder-lib/out/codeSign/macCodeSign");
@@ -241,7 +243,7 @@ function installPersonalFindIdentityFallback(leafSha1, deps = {}) {
     (() => require("@electron/osx-sign/dist/cjs/util-identities").Identity);
   const log = deps.log || ((message) => console.log(message));
 
-  if (macCodeSign.findIdentity && macCodeSign.findIdentity.__sammaPersonalFallback) {
+  if (macCodeSign.findIdentity && macCodeSign.findIdentity.__sammaSelfSignedFallback) {
     return macCodeSign.findIdentity;
   }
 
@@ -250,12 +252,10 @@ function installPersonalFindIdentityFallback(leafSha1, deps = {}) {
     const found = await original.call(this, certType, qualifier, keychain);
     if (found || String(qualifier || "").toUpperCase() !== leaf) return found;
     const Identity = loadIdentity();
-    log(
-      `Personal packaging: find-identity trusted list missed leaf ${leaf}; using Samma Personal fallback.`,
-    );
-    return new Identity(PERSONAL_IDENTITY_NAME, leaf);
+    log(`find-identity trusted list missed leaf ${leaf}; using ${name} fallback.`);
+    return new Identity(name, leaf);
   }
-  findIdentity.__sammaPersonalFallback = true;
+  findIdentity.__sammaSelfSignedFallback = true;
   macCodeSign.findIdentity = findIdentity;
   return findIdentity;
 }
@@ -344,7 +344,7 @@ function publicStablePublishBlock(assetNames) {
     return (
       `Personal / unnotarized files cannot be published as a public stable release ` +
       `(${personal.join(", ")}). Both architecture feeds (${PUBLIC_STABLE_FEEDS.join(", ")}) ` +
-      `from the Developer ID release are required before any public stable publish.`
+      `from the public release are required before any public stable publish.`
     );
   }
   if (missing.length > 0) {
@@ -422,7 +422,7 @@ function planPersonalMacRelease({
     "# Not a public stable feed.",
     "# ShipIt accepts a later build only when this leaf certificate matches.",
     `# Leaf SHA-256: ${leafSha256}`,
-    `# Both ${PUBLIC_STABLE_FEEDS.join(" and ")} from the Developer ID release`,
+    `# Both ${PUBLIC_STABLE_FEEDS.join(" and ")} from the public release`,
     "# are required before any public stable publish.",
     "",
   ].join("\n");
@@ -476,7 +476,7 @@ function personalReleaseBanner({ version, arch, leafSha256 }) {
     "",
     `This feed is ${personalUpdateInfoFileName(arch)}. The personal app requests that channel.`,
     "Do not upload it as latest-arm64-mac.yml or latest-x64-mac.yml.",
-    "Both of those Developer ID feeds are required before any public stable publish.",
+    "Both of those public feeds are required before any public stable publish.",
     "",
     `Owner steps: ${DOC}`,
     "",
@@ -768,7 +768,7 @@ function successMessage(decision, plan) {
     `Feed: ${decision.outputDir}/${plan.manifestName}`,
     "Gatekeeper will reject this app until you Open Anyway. See docs/personal-mac-packaging.md.",
     "Do not upload this feed as latest-arm64-mac.yml or latest-x64-mac.yml.",
-    "Both Developer ID architecture feeds are required before any public stable publish.",
+    "Both public architecture feeds are required before any public stable publish.",
     "",
   ].join("\n");
 }
@@ -905,6 +905,7 @@ module.exports = {
   personalBuilderInvocation,
   personalElectronBuilderConfig,
   installPersonalFindIdentityFallback,
+  installSelfSignedIdentityFallback,
   isRemovablePersonalArtifact,
   removeFailedPersonalArtifacts,
   personalLeafPath,
