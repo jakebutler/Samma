@@ -29,7 +29,7 @@ test("posts the recording and its config with the raw key, and returns both text
       audioBuffer: AUDIO,
       contentType: "audio/webm;codecs=opus",
       language: "es",
-      keyterms: ["Piha"],
+      keyterms: ["Park"],
       apiKey: "aai-key",
     },
     fetchImpl
@@ -38,7 +38,7 @@ test("posts the recording and its config with the raw key, and returns both text
   assert.equal(calls[0].url, "https://dictation.assemblyai.com/v1/transcribe");
   assert.equal(calls[0].init.method, "POST");
   assert.deepEqual(calls[0].init.headers, { Authorization: "aai-key" });
-  assert.deepEqual(await sentConfig(calls), { language_codes: ["es"], keyterms_prompt: ["Piha"] });
+  assert.deepEqual(await sentConfig(calls), { language_codes: ["es"], keyterms_prompt: ["Park"] });
   const audio = calls[0].init.body.get("audio");
   assert.equal(audio.type, "audio/webm");
   assert.equal(audio.name, "audio.webm");

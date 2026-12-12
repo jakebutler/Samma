@@ -4,7 +4,7 @@ const { createRendererServer, installBrowserGlobals } = require("../lib/renderer
 
 const table = require("../../src/models/localSetupTable.json");
 
-// Josh's must-have: a switched-off, unavailable or policy-hidden feature ends up
+// A switched-off, unavailable or policy-hidden feature ends up
 // off, on this device with no model — never on Samma Cloud, even for a
 // signed-in user and after a restart.
 

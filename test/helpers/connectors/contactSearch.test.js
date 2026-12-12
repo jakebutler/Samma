@@ -55,7 +55,7 @@ const SOURCES = {
     ]),
     // Addresses outside the account table: an Apple account, a Google alias.
     meeting("2026-09-24T08:00:00Z", [
-      { email: "chad@icloud.com", displayName: "Chad", self: true },
+      { email: "self@example.org", displayName: "Chad", self: true },
     ]),
     meeting("2026-09-24T09:00:00Z", [
       { email: "chad@alias.test", displayName: "Chad", self: true },
@@ -215,7 +215,7 @@ test("the user's own addresses and the rooms stored events flag are one excluded
     assert.ok(excluded.has(email), email);
   }
   // …plus every address a meeting flags as the user.
-  assert.ok(excluded.has("chad@icloud.com"));
+  assert.ok(excluded.has("self@example.org"));
   assert.ok(excluded.has("chad@alias.test"));
   assert.equal(excluded.has("gabe.torres@example.com"), false);
   assert.deepEqual([...excludedAddresses({})], []);

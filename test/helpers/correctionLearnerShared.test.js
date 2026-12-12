@@ -110,7 +110,7 @@ test.after(() => {
 function learnFrom(originalText, newFieldValue) {
   const added = [];
   target.databaseManager = {
-    getDictionary: () => ["Piha"],
+    getDictionary: () => ["Park"],
     applyDictionaryChanges: (changes) => {
       added.push(...(changes.add ?? []));
       return { success: true };

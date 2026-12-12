@@ -1528,11 +1528,11 @@ test("the signed-in user's name reaches the prompt, so emails are signed with it
   const prompts = await promptsFor(t, {
     "/hooks/useAuth": `
       export function useAuth() {
-        return { isLoaded: true, isSignedIn: true, user: { name: "Chad Piha", email: "chad@example.com" } };
+        return { isLoaded: true, isSignedIn: true, user: { name: "Casey Park", email: "chad@example.com" } };
       }
     `,
   });
-  assert.match(prompts[0], /The user's name is Chad Piha\./);
+  assert.match(prompts[0], /The user's name is Casey Park\./);
   assert.doesNotMatch(prompts[0], /You don't know the user's name/);
 });
 

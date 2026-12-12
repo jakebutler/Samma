@@ -598,7 +598,7 @@ test("a Microsoft account keeps its tenant and aliases until it's disconnected",
   const db = createDb(t);
   if (!db) return;
   const tokens = {
-    microsoft_email: "cpiha@corp.test",
+    microsoft_email: "cpark@corp.test",
     access_token: "access",
     refresh_token: "refresh",
     expires_at: Date.now() + 60_000,
@@ -607,16 +607,16 @@ test("a Microsoft account keeps its tenant and aliases until it's disconnected",
   db.saveMicrosoftTokens({ ...tokens, tenant_id: "tenant-1" });
   // A refresh without an id_token carries no tenant.
   db.saveMicrosoftTokens(tokens);
-  db.saveMicrosoftOwnAddresses("cpiha@corp.test", ["chad.piha@corp.test"]);
-  db.saveMicrosoftCalendars([{ id: "m-cal", summary: "Calendar" }], "cpiha@corp.test");
+  db.saveMicrosoftOwnAddresses("cpark@corp.test", ["chad.park@corp.test"]);
+  db.saveMicrosoftCalendars([{ id: "m-cal", summary: "Calendar" }], "cpark@corp.test");
 
-  assert.deepEqual(db.getMicrosoftAccounts(), [{ email: "cpiha@corp.test", tenantId: "tenant-1" }]);
-  assert.deepEqual(db.getMicrosoftOwnAddresses("cpiha@corp.test"), ["chad.piha@corp.test"]);
+  assert.deepEqual(db.getMicrosoftAccounts(), [{ email: "cpark@corp.test", tenantId: "tenant-1" }]);
+  assert.deepEqual(db.getMicrosoftOwnAddresses("cpark@corp.test"), ["chad.park@corp.test"]);
   assert.deepEqual(db.getContactLookupSources().excludedEmails, [
-    "cpiha@corp.test",
-    "chad.piha@corp.test",
+    "cpark@corp.test",
+    "chad.park@corp.test",
   ]);
-  db.removeMicrosoftAccount("cpiha@corp.test");
+  db.removeMicrosoftAccount("cpark@corp.test");
   assert.deepEqual(db.getContactLookupSources().excludedEmails, []);
   db.db.close();
 });

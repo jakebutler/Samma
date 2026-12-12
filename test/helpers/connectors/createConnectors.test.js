@@ -61,6 +61,25 @@ test("the shipped connectors include Salesforce, built from the same deps", asyn
   );
 });
 
+test("a public build offers drafts and hides every unconfigured OAuth login", async () => {
+  const { createConnectors } = await load();
+  const connectors = createConnectors(fakeDeps());
+  for (const connector of connectors) {
+    const status = await connector.getStatus();
+    if (connector.id === "email") assert.notEqual(status.configured, false);
+    else assert.equal(status.configured, false, connector.id);
+  }
+});
+
+test("Slack keeps Disconnect available when the build no longer has its client", async () => {
+  const { createConnectors } = await load();
+  const credentials = memoryCredentials({ userName: "me", teamName: "team" });
+  const slack = createConnectors(fakeDeps({ credentials })).find(({ id }) => id === "slack");
+  const status = await slack.getStatus();
+  assert.equal(status.connected, true);
+  assert.equal(status.configured, true);
+});
+
 test("Salesforce stays unconfigured until a public client id is supplied", async () => {
   const { createConnectors } = await load();
   const env = {};
@@ -94,25 +113,28 @@ test("Gmail reads its Google client from deps.env lazily, not at build time", as
 // is used without rebuilding the connector list.
 test("Slack reads its client id from deps.env lazily, not at build time", async () => {
   const { createConnectors } = await load();
-  const env = {};
+  const env = { SLACK_OAUTH_REDIRECT_URI: "https://relay.example/slack" };
   const authUrls = [];
   const connectors = createConnectors(
     fakeDeps({
       env,
-      runOAuthLoopbackFlow: async ({ buildAuthUrl }) => {
-        authUrls.push(buildAuthUrl("http://127.0.0.1:1/slack/callback", "state", "challenge"));
+      runOAuthLoopbackFlow: async ({ buildAuthUrl, publicRedirectUri }) => {
+        authUrls.push(buildAuthUrl(publicRedirectUri, "state", "challenge"));
         throw new Error("no browser in tests");
       },
     })
   );
   const slack = connectors.find((connector) => connector.id === "slack");
 
+  assert.equal((await slack.getStatus()).configured, false);
   await assert.rejects(slack.authorize(), { code: "not_configured" });
   assert.deepEqual(authUrls, [], "no browser opens without a client id");
 
   env.SLACK_CLIENT_ID = "slack-client";
+  assert.equal((await slack.getStatus()).configured, true);
   await assert.rejects(slack.authorize(), /no browser in tests/);
   assert.equal(new URL(authUrls[0]).searchParams.get("client_id"), "slack-client");
+  assert.equal(new URL(authUrls[0]).searchParams.get("redirect_uri"), env.SLACK_OAUTH_REDIRECT_URI);
 });
 
 // Revoke must check the login's own issuing client, not today's

@@ -235,7 +235,7 @@ Business and Enterprise teams now share a dictionary, the assistant can follow s
 - **A workspace is picked once the list loads.** After signing in again with several workspaces, the app made none active, so the switcher showed one as current while its managed Enterprise providers stayed off. An entitled Enterprise workspace is now picked first, otherwise the first one. (#2876)
 - **Workspaces show while the server is unreachable.** The last list you loaded is kept for this account for up to 30 days and marked out of date with Retry, instead of "Couldn't load workspaces". The list also retries when you're back online or return to the window. (#2876, #2921)
 - **What you can do in a workspace or space comes from the server,** so Settings, the switcher, space settings and the leaderboard agree with what the server allows. Space admins who aren't workspace admins no longer see an Invite that the server refused, and renaming a space no longer drops your access to it on this device. (#2921)
-- **Avatars show real initials,** "CP" for Chad Piha instead of "Ch". (#2876)
+- **Avatars show real initials,** "CP" for Casey Park instead of "Ca". (#2876)
 
 ### Organization controls
 
@@ -377,7 +377,7 @@ Tone & Style writes your dictation, and the assistant's drafts, in the tone you 
 
 ### Windows
 
-- **Local Whisper works on profiles with non-ASCII names.** The bundled VAD model's path crashed whisper-server for profiles like `C:\Users\Rémi`, so notes, meetings and uploads failed. (#2623)
+- **Local Whisper works on profiles with non-ASCII names.** The bundled VAD model's path crashed whisper-server for profiles like `C:\Users\Exémple`, so notes, meetings and uploads failed. (#2623)
 - **GPU pack notices reach you when the app starts minimized,** instead of Whisper silently falling back to CPU. (#2565, thanks @Adityakk9031)
 
 ### Security and build

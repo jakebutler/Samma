@@ -71,9 +71,9 @@ const audioBlob = () => new Blob([new ArrayBuffer(8)], { type: "audio/webm" });
 
 test("whisper prompt includes shared words after personal", async (t) => {
   const { setSettings, createManager } = await setUp(t, "samma-dictionary-prompt-tiers-");
-  setSettings(dictionarySettings({ personal: ["Piha"], workspace: ["ARR"] }));
+  setSettings(dictionarySettings({ personal: ["Park"], workspace: ["ARR"] }));
 
-  assert.equal(createManager().getCustomDictionaryPrompt(), "ARR, Piha");
+  assert.equal(createManager().getCustomDictionaryPrompt(), "ARR, Park");
 });
 
 test("a word in Personal and a shared list is sent once, in the personal spelling", async (t) => {
@@ -94,7 +94,7 @@ test("the OpenAI transcription request carries the formatted prompt", async (t) 
 
   await t.test("whisper-1 ends the prompt with the personal words", async (st) => {
     setSettings(
-      dictionarySettings({ personal: ["Piha", "Biscuit"], space: ["S1"], workspace: ["W1"] })
+      dictionarySettings({ personal: ["Park", "Biscuit"], space: ["S1"], workspace: ["W1"] })
     );
     const requests = captureRequests(st);
 
@@ -102,15 +102,15 @@ test("the OpenAI transcription request carries the formatted prompt", async (t) 
 
     assert.equal(result.success, true);
     assert.equal(requests.length, 1);
-    assert.equal(requests[0].prompt, "W1, S1, Piha, Biscuit");
-    assert.ok(requests[0].prompt.endsWith("Piha, Biscuit"));
+    assert.equal(requests[0].prompt, "W1, S1, Park, Biscuit");
+    assert.ok(requests[0].prompt.endsWith("Park, Biscuit"));
   });
 
   await t.test("a long team list on Groq drops shared words, never personal ones", async (st) => {
     setSettings(
       dictionarySettings({
         cloudTranscriptionProvider: "groq",
-        personal: ["Piha", "Biscuit"],
+        personal: ["Park", "Biscuit"],
         snippets: [{ trigger: "my sig", replacement: "Chad" }],
         workspace: teamWords("Team", 300),
       })
@@ -128,7 +128,7 @@ test("the OpenAI transcription request carries the formatted prompt", async (t) 
       `shared words stop at the decoder window, got ${prompt.length}`
     );
     assert.ok(prompt.length > 530, "the decoder window is filled");
-    assert.ok(prompt.endsWith("Piha, Biscuit, my sig"), "personal words and triggers are the tail");
+    assert.ok(prompt.endsWith("Park, Biscuit, my sig"), "personal words and triggers are the tail");
     assert.ok(prompt.startsWith("Team0000"), "shared words are cut from the end of their tier");
   });
 
@@ -136,7 +136,7 @@ test("the OpenAI transcription request carries the formatted prompt", async (t) 
     setSettings(
       dictionarySettings({
         cloudTranscriptionProvider: "groq",
-        personal: ["Piha"],
+        personal: ["Park"],
         workspace: teamWords("Team", 300),
       })
     );
@@ -151,12 +151,12 @@ test("the OpenAI transcription request carries the formatted prompt", async (t) 
     const prompt = requests[0].prompt;
     assert.ok(prompt.startsWith(`${ZH_CN_BIAS} Team0000, `), "the bias leads, then shared words");
     assert.ok(prompt.length <= 890, `bias plus dictionary must fit, got ${prompt.length}`);
-    assert.ok(prompt.endsWith(", Piha"));
+    assert.ok(prompt.endsWith(", Park"));
   });
 
   await t.test("gpt-transcribe sends personal words first and at most 100 shared", async (st) => {
     setSettings(
-      dictionarySettings({ personal: ["Piha"], space: ["S1"], workspace: teamWords("Team", 950) })
+      dictionarySettings({ personal: ["Park"], space: ["S1"], workspace: teamWords("Team", 950) })
     );
     const requests = captureRequests(st);
 
@@ -164,7 +164,7 @@ test("the OpenAI transcription request carries the formatted prompt", async (t) 
 
     const { keywords, prompt } = requests[0];
     assert.equal(keywords.length, 1 + 100);
-    assert.deepEqual(keywords.slice(0, 3), ["Piha", "S1", "Team0000"]);
+    assert.deepEqual(keywords.slice(0, 3), ["Park", "S1", "Team0000"]);
     assert.equal(prompt, null, "no shared word rides in the overflow prompt");
   });
 
@@ -181,29 +181,29 @@ test("the OpenAI transcription request carries the formatted prompt", async (t) 
   });
 
   await t.test("gpt-4o-transcribe carries at most 100 shared words", async (st) => {
-    setSettings(dictionarySettings({ personal: ["Piha"], workspace: teamWords("Team", 500) }));
+    setSettings(dictionarySettings({ personal: ["Park"], workspace: teamWords("Team", 500) }));
     const requests = captureRequests(st);
 
     await openAIManager({ model: "gpt-4o-transcribe" }).processWithOpenAIAPI(audioBlob(), {});
 
     assert.equal(
       requests[0].prompt,
-      [...teamWords("Team", 100), "Piha"].join(", "),
+      [...teamWords("Team", 100), "Park"].join(", "),
       "the 4o budget is large, but the shared list is capped like every other STT path"
     );
   });
 
   await t.test("a personal-only list is sent as it always was", async (st) => {
-    setSettings(dictionarySettings({ personal: ["Piha", "Biscuit"] }));
+    setSettings(dictionarySettings({ personal: ["Park", "Biscuit"] }));
     const requests = captureRequests(st);
 
     await openAIManager({ model: "gpt-4o-transcribe" }).processWithOpenAIAPI(audioBlob(), {});
     await openAIManager({}).processWithOpenAIAPI(audioBlob(), {});
     await openAIManager({ model: "gpt-transcribe" }).processWithOpenAIAPI(audioBlob(), {});
 
-    assert.equal(requests[0].prompt, "Piha, Biscuit");
-    assert.equal(requests[1].prompt, "Piha, Biscuit");
-    assert.deepEqual(requests[2].keywords, ["Piha", "Biscuit"]);
+    assert.equal(requests[0].prompt, "Park, Biscuit");
+    assert.equal(requests[1].prompt, "Park, Biscuit");
+    assert.deepEqual(requests[2].keywords, ["Park", "Biscuit"]);
     assert.equal(requests[2].prompt, null);
   });
 
@@ -212,7 +212,7 @@ test("the OpenAI transcription request carries the formatted prompt", async (t) 
     setSettings(
       dictionarySettings({
         cloudTranscriptionProvider: "groq",
-        personal: [long, "Piha"],
+        personal: [long, "Park"],
         workspace: ["Team"],
       })
     );
@@ -252,14 +252,14 @@ test("paths with no provider limit still send a long personal list whole", async
 
     // The Cloud API's Groq route keeps the head of an over-long prompt, so a
     // prompt that opens with shared words stays inside Groq's limit.
-    setSettings(dictionarySettings({ personal: ["Piha"], workspace: teamWords("Team", 300) }));
+    setSettings(dictionarySettings({ personal: ["Park"], workspace: teamWords("Team", 300) }));
     const prompt = createManager().getCustomDictionaryPrompt();
     assert.ok(
       prompt.length <= 550,
       `shared words stop at the decoder window, got ${prompt.length}`
     );
     assert.ok(prompt.length > 530, "the window is used, not a smaller one");
-    assert.ok(prompt.endsWith(", Piha"));
+    assert.ok(prompt.endsWith(", Park"));
 
     // The Cloud API's Gemini route keeps the first 100 terms, which the shared
     // words open, so they stop before the total reaches it.
@@ -271,14 +271,14 @@ test("paths with no provider limit still send a long personal list whole", async
   });
 
   await t.test("with a Chinese script bias the whole prompt stays inside Groq's limit", () => {
-    setSettings(dictionarySettings({ personal: ["Piha"], workspace: teamWords("Team", 300) }));
+    setSettings(dictionarySettings({ personal: ["Park"], workspace: teamWords("Team", 300) }));
     const manager = createManager({ getEffectiveSttLanguage: () => "zh-CN" });
 
     const prompt = manager.getWhisperPrompt();
 
     assert.ok(prompt.startsWith(`${ZH_CN_BIAS} Team0000, `));
     assert.ok(prompt.length <= 550, `bias plus dictionary must fit, got ${prompt.length}`);
-    assert.ok(prompt.endsWith(", Piha"));
+    assert.ok(prompt.endsWith(", Park"));
   });
 
   await t.test("local whisper is sent the same string the echo check reads", async () => {
@@ -286,7 +286,7 @@ test("paths with no provider limit still send a long personal list whole", async
       dictionarySettings({
         useLocalWhisper: true,
         localTranscriptionProvider: "whisper",
-        personal: ["Piha"],
+        personal: ["Park"],
         workspace: teamWords("Team", 300),
       })
     );
@@ -301,17 +301,17 @@ test("paths with no provider limit still send a long personal list whole", async
 
     assert.equal(result.success, true);
     assert.equal(seen[0], manager.getCustomDictionaryPrompt());
-    assert.ok(seen[0].endsWith(", Piha"));
+    assert.ok(seen[0].endsWith(", Park"));
   });
 });
 
 test("dictation keyterms keep every personal word and fill shared ones to 100", async (t) => {
   const { setSettings, createManager } = await setUp(t, "samma-dictionary-keyterms-");
-  setSettings(dictionarySettings({ personal: ["Piha"], workspace: teamWords("Team", 500) }));
+  setSettings(dictionarySettings({ personal: ["Park"], workspace: teamWords("Team", 500) }));
 
   const keyterms = createManager().getKeyterms();
 
-  assert.equal(keyterms[0], "Piha");
+  assert.equal(keyterms[0], "Park");
   assert.equal(keyterms.length, 100);
   // The echo strip still knows every shared word the prompt may have carried.
   assert.equal(createManager().getCustomDictionaryArray().length, 1 + 500);
@@ -338,36 +338,36 @@ test("Mistral's contextBias keeps personal words when a team list is long", asyn
   setSettings(
     dictionarySettings({
       cloudTranscriptionProvider: "mistral",
-      personal: ["Piha", "Biscuit"],
+      personal: ["Park", "Biscuit"],
       workspace: teamWords("Team", 300),
     })
   );
   await manager().processWithOpenAIAPI(audioBlob(), {});
-  assert.deepEqual(payloads[0].contextBias.slice(0, 3), ["Piha", "Biscuit", "Team0000"]);
+  assert.deepEqual(payloads[0].contextBias.slice(0, 3), ["Park", "Biscuit", "Team0000"]);
   assert.ok(payloads[0].contextBias.length <= 100);
 
   setSettings(
-    dictionarySettings({ cloudTranscriptionProvider: "mistral", personal: ["Piha", "Gizmo Labs"] })
+    dictionarySettings({ cloudTranscriptionProvider: "mistral", personal: ["Park", "Gizmo Labs"] })
   );
   await manager().processWithOpenAIAPI(audioBlob(), {});
-  assert.deepEqual(payloads[1].contextBias, ["Piha", "Gizmo", "Labs"], "personal-only unchanged");
+  assert.deepEqual(payloads[1].contextBias, ["Park", "Gizmo", "Labs"], "personal-only unchanged");
 });
 
 test("echoes are caught with shared words in the prompt", async (t) => {
   const { setSettings, createManager } = await setUp(t, "samma-dictionary-echo-shared-");
   setSettings(
-    dictionarySettings({ personal: ["Piha", "Biscuit"], workspace: teamWords("Team", 300) })
+    dictionarySettings({ personal: ["Park", "Biscuit"], workspace: teamWords("Team", 300) })
   );
   const manager = createManager({ getEffectiveSttLanguage: () => "auto" });
   const prompt = manager.getCustomDictionaryPrompt();
 
-  assert.equal(manager.isDictionaryEcho("Piha, Biscuit."), true, "an echo of the personal words");
+  assert.equal(manager.isDictionaryEcho("Park, Biscuit."), true, "an echo of the personal words");
   assert.equal(manager.isDictionaryEcho(prompt), true, "an echo of the decoder window");
-  assert.equal(manager.isDictionaryEcho("Piha said the biscuit was great."), false);
+  assert.equal(manager.isDictionaryEcho("Park said the biscuit was great."), false);
 
   // Personal-only behaves as before: the personal list is the whole prompt.
-  setSettings(dictionarySettings({ personal: ["Piha", "Biscuit"] }));
-  assert.equal(manager.isDictionaryEcho("Piha, Biscuit."), true);
+  setSettings(dictionarySettings({ personal: ["Park", "Biscuit"] }));
+  assert.equal(manager.isDictionaryEcho("Park, Biscuit."), true);
   assert.equal(manager.getPersonalDictionaryPrompt(), manager.getCustomDictionaryPrompt());
 });
 
@@ -380,14 +380,14 @@ test("local whisper discards an echo of the personal words with shared words pre
     dictionarySettings({
       useLocalWhisper: true,
       localTranscriptionProvider: "whisper",
-      personal: ["Piha", "Biscuit"],
+      personal: ["Park", "Biscuit"],
       workspace: teamWords("Team", 300),
     })
   );
   const calls = [];
   window.electronAPI.transcribeLocalWhisper = async (_buf, options) => {
     calls.push(options);
-    return { success: true, text: calls.length === 1 ? "Piha, Biscuit." : "real speech here" };
+    return { success: true, text: calls.length === 1 ? "Park, Biscuit." : "real speech here" };
   };
   const manager = createManager({ getEffectiveSttLanguage: () => "auto" });
 

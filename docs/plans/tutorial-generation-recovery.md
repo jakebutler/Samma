@@ -60,7 +60,7 @@ Represent progress with persisted phases `ready | transcribing | writing | expor
 
 ## 5. Work orders and ownership
 
-For a Codex-primary run use Astra 6.2 High for planning and cross-layer implementation, GPT **6.1** Sol High for the bounded units below, Terra 6.1 Extra High for optional visual inspection, and an independent Opus 5.5 High reviewer via the owner's T3 Claude Code subscription. Astra 6.2 High is the authorized review fallback if Opus cannot run. For Claude-primary, use Fable 5.2 High for planning/architecture, Opus 5.5 Medium for bounded units and High for complex units, and Astra 6.2 High for independent review. Apply the repo harness when available. Give each implementer this document, the exact base commit and named work order. Deliver a commit, diff summary, executed tests and any pending hardware evidence. Ownership below includes the corresponding tests.
+Ownership below includes the corresponding tests.
 
 ### T1 — Repair capture integrity (bounded; first)
 

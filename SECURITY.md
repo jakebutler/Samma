@@ -1,64 +1,37 @@
-# Security Policy
+# Security policy
 
-## Supported Versions
+## Report a vulnerability
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 1.10.x  | :white_check_mark: |
-| < 1.10  | :x:                |
+Please keep vulnerability details private. Use [Report a vulnerability](https://github.com/jakebutler/Samma/security/advisories/new)
+in the **Security** tab of `jakebutler/Samma` when private reporting is enabled.
 
-## Reporting a Vulnerability
+If the form is unavailable, [open an issue](https://github.com/jakebutler/Samma/issues)
+asking the maintainers to enable private vulnerability reporting. Include **no
+technical details** in the issue. Wait for a private channel before sending
+your report.
 
-**Please do not open public issues for security vulnerabilities.**
+In the private report, include the affected version or commit, operating system,
+steps to reproduce with synthetic data, and the impact. Omit credentials, private
+recordings, transcripts and pairing links. Please coordinate disclosure with
+the maintainers through the private advisory.
 
-Use [GitHub's private vulnerability reporting](https://github.com/jakebutler/Samma/security/advisories/new)
-to submit a report. You can also email info@corvolabs.com.
+## Supported versions
 
-We will acknowledge your report within **48 hours** and aim to release a fix
-within **7 days** for critical issues.
+Report issues affecting the current `main` branch or the latest published
+Sammā desktop release, when available. Older versions have no guaranteed
+backports. For a source build, include the commit you tested.
 
 ## Scope
 
-The following are in scope:
+We welcome reports about vulnerabilities in this fork, including these areas.
 
-- Remote code execution via crafted audio files or transcription output
-- Privilege escalation through native binaries (key listeners, paste helpers)
-- Credential exposure (API keys, OAuth tokens, database credentials)
-- Cross-site scripting (XSS) in the Electron renderer
-- Insecure IPC between main and renderer processes
-- Supply chain attacks via dependencies or native compilation
+- Handling of untrusted audio, notes, transcripts and model files
+- Electron renderer isolation, the preload bridge, IPC and native helpers
+- Exposure of recordings, notes, credentials or session data
+- Sync access controls, device enrollment and isolation between libraries
+- Dependency, build and update integrity
 
-Out of scope:
-
-- Issues requiring physical access to an already-unlocked machine
-- Denial of service against the local application
-- Social engineering
-
-## Security Model
-
-- **Local-first audio processing** — Audio is transcribed on-device using
-  whisper.cpp or nvidia parakeet. Recordings are not sent to external servers unless explicitly
-  configured by the user.
-- **Credential storage** — API keys provided by users (BYOK) and enterprise
-  cloud credentials (AWS, Azure, Vertex) are encrypted at rest using
-  Electron's `safeStorage` API, which delegates to the OS keychain (Keychain
-  on macOS, DPAPI on Windows, libsecret on Linux). Encrypted blobs are stored
-  under `userData/secure-keys/`. Non-secret preferences (regions, endpoints,
-  hotkeys, flags) continue to live in `.env`. On Linux systems without a
-  keyring, secrets fall back to plaintext to match Electron's default
-  behavior.
-- **Native binaries** — Platform-specific helpers (key listeners, paste
-  utilities) are compiled from source during the build process.
-- **Context isolation** — The Electron renderer runs with context isolation
-  enabled and a restricted preload bridge.
-
-## Automated Scanning
-
-[`.oss-scanner/`](.oss-scanner/) holds the build image and threat model for Anthropic's
-[OSS Scanner](https://github.com/anthropics/oss-scanner), which sends its model-generated
-vulnerability reports for both the desktop and mobile apps to info@corvolabs.com.
-
-## Disclosure Policy
-
-We follow coordinated disclosure. Once a fix is released, we will credit
-reporters in the changelog (unless they prefer to remain anonymous).
+For a problem confined to an external provider, use that provider's security
+reporting process. If Sammā's integration exposes data or grants unintended
+access, please report that impact here. Use only test accounts, projects and
+devices you control.

@@ -6,7 +6,7 @@ const load = () => import("../../src/lib/avatarInitials.ts");
 test("avatars show the first and last word's initials", async () => {
   const { avatarInitials } = await load();
 
-  assert.equal(avatarInitials("Chad Piha", null), "CP");
+  assert.equal(avatarInitials("Casey Park", null), "CP");
   assert.equal(avatarInitials("  ada  lovelace byron ", null), "AB");
   assert.equal(avatarInitials("Acme", null), "A");
   assert.equal(avatarInitials("Émile Zola", null), "ÉZ");
