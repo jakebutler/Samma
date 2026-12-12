@@ -59,7 +59,7 @@ test("enterprise-only transcription policy resolves meeting mode and provider be
       isTranscriptionContextAllowed(usePolicyStore.getState(), getSettings(), "meeting"),
       true
     );
-    assert.equal(useSettingsStore.getState().meetingTranscriptionMode, "samma");
+    assert.equal(useSettingsStore.getState().meetingTranscriptionMode, "providers");
   }
 });
 

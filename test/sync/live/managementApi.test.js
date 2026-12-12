@@ -20,9 +20,11 @@ test("management errors never expose response or transport secrets, and key list
   await assert.rejects(errorApi.getProject("ref"), (error) => error.status === 403 && !error.message.includes("private-token"));
   const networkApi = createManagementApi({ accessToken: "private-token", fetch: async () => { throw Error("private-token"); } });
   await assert.rejects(networkApi.getProject("ref"), (error) => error.status === 0 && !error.message.includes("private-token"));
-  const keysApi = createManagementApi({ accessToken: "private-token", fetch: async () => Response.json([
+  const keysApi = createManagementApi({ accessToken: "private-token", fetch: async (url) => {
+    assert.equal(new URL(url).search, "?reveal=false");
+    return Response.json([
     { type: "secret", name: "default", api_key: "private" },
     { type: "publishable", name: "default", api_key: "public" },
-  ]) });
+  ]); } });
   assert.deepEqual(await keysApi.getApiKeys("ref"), [{ type: "publishable", name: "default", api_key: "public" }]);
 });

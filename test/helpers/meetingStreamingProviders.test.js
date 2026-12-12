@@ -77,11 +77,6 @@ test("note recording sends a language only Sarvam transcribes to Sarvam alone", 
     });
     assert.equal(route.language, selectedProvider === "sarvam" ? "or" : undefined);
   }
-  const cloud = resolveMeetingTranscriptionOptions({
-    transcriptionMode: "samma",
-    language: "or",
-  });
-  assert.equal(cloud.language, undefined);
   const local = resolveMeetingTranscriptionOptions({
     transcriptionMode: "local",
     localProvider: "whisper",

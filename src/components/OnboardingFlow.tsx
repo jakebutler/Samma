@@ -58,8 +58,6 @@ import { getValidationMessage } from "../utils/hotkeyValidator";
 import { validateHotkeyForSlot } from "../utils/hotkeyValidation";
 import { getPlatform } from "../utils/platform";
 import { ACCESSIBILITY_SKIPPED_KEY, areRequiredPermissionsMet } from "../utils/permissions";
-import { cloudPost } from "../services/cloudApi";
-import { signOut } from "../lib/auth";
 import logger from "../utils/logger";
 import {
   COMPACT_STEPS,
@@ -71,11 +69,9 @@ import {
   getOnboardingWindowMode,
   isSetupDecisionStep,
   reconcileStepWithRoute,
-  resetOnboardingProgress,
   resolveEnterpriseWorkspaceForOnboarding,
   shouldInitializeMacAccessibilityFeatures,
   shouldSkipOnboardingSetupChoice,
-  type OnboardingAuthDraft,
   type OnboardingByokDraft,
   type OnboardingResumeState,
   type OnboardingSetupMode,
@@ -130,7 +126,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     setSession,
     goTo,
     goBack,
-    setAuthPath,
     setSetupMode,
     setSelfHostedRequested,
     setScreenContextRequested,
@@ -138,11 +133,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     clearSession,
   } = useOnboardingSession();
 
-  const handleLogout = useCallback(async () => {
-    await signOut();
-    resetOnboardingProgress(localStorage);
-    window.location.reload();
-  }, []);
   const { dictationHotkeyConfirmed, assistantHotkeyConfirmed } = session.resume;
   const [dictationHotkey, setDictationHotkey] = useState(() =>
     resolveOnboardingDictationHotkey({
@@ -219,19 +209,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     (successful: boolean) => updateResumeFlag("assistantDemoCompleted", successful),
     [updateResumeFlag]
   );
-  const updateAuthResumeState = useCallback(
-    (patch: Partial<OnboardingAuthDraft>) => {
-      setSession((current) => ({
-        ...current,
-        resume: {
-          ...current.resume,
-          auth: { ...current.resume.auth, ...patch },
-        },
-      }));
-    },
-    [setSession]
-  );
-
   useClipboard((dialog) =>
     setPermissionAlert({ title: dialog.title, description: dialog.description })
   );
@@ -628,21 +605,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     [settings, t]
   );
 
-  const syncUseCases = useCallback(() => {
-    if (!isSignedIn || session.authPath === "guest") return;
-    cloudPost("/api/onboarding-intent", {
-      useCases: settings.onboardingUseCases,
-      note: settings.onboardingUseCaseNote || undefined,
-      spokenLanguages: settings.spokenLanguages,
-    }).catch((error) => logger.warn("Failed to sync onboarding intent", { error }, "onboarding"));
-  }, [
-    isSignedIn,
-    session.authPath,
-    settings.onboardingUseCaseNote,
-    settings.onboardingUseCases,
-    settings.spokenLanguages,
-  ]);
-
   const finalizeOnboarding = useCallback(
     // beforeComplete runs once nothing else can stop the finish, so its writes never
     // outlive a failed one.
@@ -657,14 +619,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
           return;
         }
 
-        if (mode === "cloud") {
-          const health = await window.electronAPI?.cloudHealthCheck?.();
-          if (health && !health.ok && health.status === undefined) {
-            showFatalError(t(health.messageKey || "streaming.errors.cloudUnreachable.generic"));
-            return;
-          }
-        }
-
         await window.electronAPI?.saveAllKeysToEnv?.();
         await window.electronAPI?.markBundleMigrated?.();
         await window.electronAPI?.setOnboardingWindowMode?.("restore");
@@ -674,9 +628,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
         discardPendingLocalSetup();
         beforeComplete?.();
 
-        const skippedAuth = session.authPath === "guest";
-        localStorage.setItem("authenticationSkipped", String(skippedAuth));
-        localStorage.setItem("skipAuth", String(skippedAuth));
         clearSession();
         localStorage.setItem("onboardingCompleted", "true");
         onComplete({ setupMode: mode });
@@ -779,8 +730,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
       settings.setPreferredLanguage(
         settings.spokenLanguages.length === 1 ? settings.spokenLanguages[0] : "auto"
       );
-    } else if (currentStepId === "use-cases") {
-      syncUseCases();
     } else if (currentStepId === "dictation-hotkey") {
       const registered = await registerHotkey(withExtraDictationHotkeys(dictationHotkey));
       if (!registered) {
@@ -840,7 +789,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     settings,
     settingsStore,
     showFatalError,
-    syncUseCases,
     t,
     withExtraDictationHotkeys,
     setupDecisionPending,

@@ -14,6 +14,7 @@ async function verify() {
   const api = createManagementApi({ accessToken: process.env.SUPABASE_ACCESS_TOKEN });
   const sql = (query) => api.runQuery(ref, query);
   const users = [], libraries = [];
+  const inviteLibrary = randomUUID();
   let discoveryIncomplete = false;
   const check = (name) => console.log(`PASS ${name}`);
   async function request(endpoint, { token = key, apiKey = key, method = "GET", body, headers = {} } = {}) {
@@ -39,21 +40,21 @@ async function verify() {
   };
   const rpc = (name, body, token = key) => request(`/rest/v1/rpc/samma_${name}`, { method: "POST", body, token });
   async function createUser() {
-    const email = `samma-live-${randomUUID()}@example.com`;
-    const password = randomBytes(32).toString("hex");
-    const user = await required("/auth/v1/admin/users", { method: "POST", apiKey: secret, token: secret, body: { email, password, email_confirm: true } });
-    users.push(user.id);
-    const session = await required("/auth/v1/token?grant_type=password", { method: "POST", body: { email, password } });
-    assert.ok(session.access_token);
-    return { id: user.id, token: session.access_token };
+    const code = randomBytes(16).toString("hex");
+    const hash = createHash("sha256").update(code).digest("hex");
+    await sql(`insert into samma.invites(code_hash,library_id) values(decode('${hash}','hex'),'${inviteLibrary}')`);
+    const session = await required("/auth/v1/signup", { method:"POST", body:{data:{samma_invite:code}} });
+    assert.ok(session.access_token && /^[a-f0-9-]{36}$/.test(session.user?.id));
+    users.push(session.user.id);
+    return { id:session.user.id, token:session.access_token };
   }
   let verificationError;
   try {
     const rows = await sql(`select
-      (select count(*)=9 and bool_and(relrowsecurity and relforcerowsecurity) from pg_class where relnamespace='samma'::regnamespace and relkind='r') as rls,
+      (select count(*)=10 and bool_and(relrowsecurity and relforcerowsecurity) from pg_class where relnamespace='samma'::regnamespace and relkind='r') as rls,
       (select bool_and(not has_table_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') and not has_any_column_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')) from pg_class c cross join pg_roles r where c.relnamespace='samma'::regnamespace and c.relkind='r' and r.rolname in ('anon','authenticated','service_role')) as table_grants,
-      (select count(*)=6 and bool_and(pg_get_userbyid(proowner)='samma_api' and prosecdef and proconfig @> array['search_path=""'] and has_function_privilege('authenticated',p.oid,'execute') and not has_function_privilege('anon',p.oid,'execute') and not has_function_privilege('service_role',p.oid,'execute')) from pg_proc p where pronamespace='public'::regnamespace and proname like 'samma\\_%' escape '\\') as rpc_security,
-      (select count(*)=5 and bool_and(prosecdef and proconfig @> array['search_path=""'] and pg_get_userbyid(proowner)=case when proname in ('caller','caller_library','dev_enrol') then 'samma_admin' else current_user end) from pg_proc where pronamespace='samma'::regnamespace) as internal_security,
+      (select count(*)=10 and bool_and(pg_get_userbyid(proowner)=case when proname in ('samma_devices','samma_remove_device','samma_create_invite','samma_redeem_invite') then 'samma_admin' else 'samma_api' end and prosecdef and proconfig @> array['search_path=""'] and has_function_privilege('authenticated',p.oid,'execute') and not has_function_privilege('anon',p.oid,'execute') and not has_function_privilege('service_role',p.oid,'execute')) from pg_proc p where pronamespace='public'::regnamespace and proname like 'samma\\_%' escape '\\') as rpc_security,
+      (select count(*)=8 and bool_and(prosecdef=(proname not in ('before_user_created','samma_self_test')) and proconfig @> array['search_path=""'] and pg_get_userbyid(proowner)=case when proname in ('caller','caller_library','dev_enrol') then 'samma_admin' else current_user end) from pg_proc where pronamespace='samma'::regnamespace) as internal_security,
       (select count(*)=2 and bool_and(not rolcanlogin and not rolbypassrls and not rolsuper) from pg_roles where rolname in ('samma_api','samma_admin')) as roles`);
     for (const [name, value] of Object.entries(rows[0])) { assert.equal(value, true, `SQL ${name}`); check(`SQL ${name}`); }
     // Authoritative exposure checks: what PostgREST serves, what the full API listing
@@ -69,8 +70,8 @@ async function verify() {
     assert.equal(listing.ok, true, `secret-key API listing failed HTTP ${listing.status}`);
     assert.equal(Object.keys(listing.data?.definitions || {}).some((x) => /samma/i.test(x)), false, "samma tables in API listing");
     const rpcPaths = Object.keys(listing.data?.paths || {}).filter((x) => /samma/i.test(x)).sort();
-    assert.deepEqual(rpcPaths, ["/rpc/samma_get_blob", "/rpc/samma_hello", "/rpc/samma_inventory", "/rpc/samma_pull", "/rpc/samma_push", "/rpc/samma_put_blob_chunks"]);
-    check("API listing shows only the six samma_* RPCs and no samma tables");
+    assert.deepEqual(rpcPaths, ["/rpc/samma_create_invite","/rpc/samma_devices","/rpc/samma_get_blob", "/rpc/samma_hello", "/rpc/samma_inventory", "/rpc/samma_pull", "/rpc/samma_push", "/rpc/samma_put_blob_chunks","/rpc/samma_redeem_invite","/rpc/samma_remove_device"]);
+    check("API listing shows only the installed samma_* RPCs and no samma tables");
     const graphqlInstalled = (await sql("select 1 from pg_extension where extname = 'pg_graphql'")).length > 0;
     if (graphqlInstalled) {
       const gql = await request("/graphql/v1", { apiKey: secret, token: secret, method: "POST", body: { query: "{ __schema { types { name } } }" } });
@@ -114,6 +115,8 @@ async function verify() {
       assert.ok(!result.ok, `anon ${name} permitted`);
     }
     check("anon refused by all six RPCs");
+    await sql(`insert into samma.libraries(library_id) values ('${inviteLibrary}')`);
+    libraries.push(inviteLibrary);
     const a = await createUser();
     for (const [name, body] of Object.entries(args)) {
       const result = await rpc(name, body, a.token);
@@ -172,7 +175,7 @@ async function verify() {
   }
   let cleanupFailed = false;
   for (const library of libraries) {
-    try { await sql(`begin; delete from samma.blob_chunks where library_id='${library}'; delete from samma.blobs where library_id='${library}'; delete from samma.changes where library_id='${library}'; delete from samma.items where library_id='${library}'; delete from samma.writer_receipts where library_id='${library}'; delete from samma.devices where library_id='${library}'; delete from samma.libraries where library_id='${library}'; commit;`); } catch { cleanupFailed = true; }
+    try { await sql(`begin; delete from samma.invites where library_id='${library}'; delete from samma.blob_chunks where library_id='${library}'; delete from samma.blobs where library_id='${library}'; delete from samma.changes where library_id='${library}'; delete from samma.items where library_id='${library}'; delete from samma.writer_receipts where library_id='${library}'; delete from samma.devices where library_id='${library}'; delete from samma.libraries where library_id='${library}'; commit;`); } catch { cleanupFailed = true; }
   }
   for (const id of users) {
     try { const result = await request(`/auth/v1/admin/users/${id}`, { method: "DELETE", apiKey: secret, token: secret }); if (!result.ok) cleanupFailed = true; } catch { cleanupFailed = true; }

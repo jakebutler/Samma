@@ -109,8 +109,6 @@ const target = {
   databaseManager: { activeAccountId: null },
   audioStorageManager: audioStorageStub,
 };
-let handleAuthTokenChange;
-let backgroundProductRequest;
 
 test.before(() => {
   delete require.cache[handlersModulePath];
@@ -125,8 +123,6 @@ test.before(() => {
     get: (value, property) => (property in value ? value[property] : anything()),
   });
   Ctor.prototype.setupHandlers.call(withDevicePolicy(fakeThis));
-  backgroundProductRequest = target.productEvents.request;
-  handleAuthTokenChange = (state) => Ctor.prototype._handleAuthTokenChange.call(fakeThis, state);
 });
 
 test.after(() => {
@@ -148,141 +144,6 @@ function setup(t) {
 }
 
 const invoke = (channel, ...args) => handlers.get(channel)({}, ...args);
-
-for (const [path, status, isPublic] of [
-  ["/api/conversations/create", 401, false],
-  ["/api/conversations/create", 409, false],
-  ["/api/conversations/create", 503, false],
-  ["/api/conversations/list", 200, false],
-  ["/api/conversations/create", 200, true],
-]) {
-  test(`chat receipt exception keeps the fence for ${status} ${path}, public=${isPublic}`, async (t) => {
-    const db = setup(t);
-    if (!db) return;
-    const apiUrl = process.env.SAMMA_API_URL;
-    process.env.SAMMA_API_URL = "https://api.openwhispr.test";
-    t.after(() => {
-      if (apiUrl === undefined) delete process.env.SAMMA_API_URL;
-      else process.env.SAMMA_API_URL = apiUrl;
-    });
-    t.mock.method(electronStub.net, "fetch", async (url) => {
-      if (url.endsWith("/api/workspace-policy"))
-        return Response.json({ data: { managed: false, policy: null, policyUpdatedAt: null } });
-      if (new URL(url).pathname !== path) return Response.json({});
-      tokenState = { token: null, generation: 4 };
-      handleAuthTokenChange(tokenState);
-      return Response.json({ id: "cloud-a" }, { status });
-    });
-    await invoke("set-active-account-scope", "account-a", 3);
-    await target.refreshEffectivePolicy();
-    const result = await invoke("cloud-api-request", {
-      path,
-      method: "POST",
-      expectedAuthGeneration: 3,
-      public: isPublic,
-    });
-    assert.equal(result.success, false);
-    assert.equal(result.code, "AUTH_CONTEXT_CHANGED");
-    assert.equal(result.data, undefined);
-  });
-}
-
-for (const stage of ["admission", "active request"]) {
-  test(`chat receipt exception still enforces backup policy at ${stage}`, async (t) => {
-    const db = setup(t);
-    if (!db) return;
-    const { deferred } = require("./harness/deferred");
-    const entered = deferred();
-    const policy = require("../../src/helpers/managedDevicePolicy").defaultDevicePolicy();
-    const { normalizeDeviceValues } = require("../../src/helpers/managedDevicePolicy");
-    policy.dataRetention.cloudBackupAllowed = stage !== "admission";
-    const apiUrl = process.env.SAMMA_API_URL;
-    const retire = target._retireDisallowedProductWork;
-    const readDevice = target.managedDevicePolicy.getSnapshot;
-    process.env.SAMMA_API_URL = "https://api.openwhispr.test";
-    target._retireDisallowedProductWork =
-      require(handlersModulePath).prototype._retireDisallowedProductWork.bind(target);
-    t.after(() => {
-      if (apiUrl === undefined) delete process.env.SAMMA_API_URL;
-      else process.env.SAMMA_API_URL = apiUrl;
-      if (retire === undefined) delete target._retireDisallowedProductWork;
-      else target._retireDisallowedProductWork = retire;
-      target.managedDevicePolicy.getSnapshot = readDevice;
-      target.effectivePolicyManager.getCurrent();
-    });
-    let createCalls = 0,
-      requestSignal;
-    t.mock.method(electronStub.net, "fetch", async (url, init) => {
-      if (url.endsWith("/api/workspace-policy"))
-        return Response.json({ data: { managed: false, policy: null, policyUpdatedAt: null } });
-      if (!url.endsWith("/api/conversations/create")) return Response.json({});
-      createCalls++;
-      requestSignal = init.signal;
-      entered.resolve();
-      return new Promise((_resolve, reject) =>
-        init.signal.addEventListener("abort", () => reject(init.signal.reason), { once: true })
-      );
-    });
-    await invoke("set-active-account-scope", "account-a", 3);
-    await target.refreshEffectivePolicy();
-    target.managedDevicePolicy.getSnapshot = () =>
-      normalizeDeviceValues({ Policy: JSON.stringify(policy) });
-    target.effectivePolicyManager.getCurrent();
-    const pending = invoke("cloud-api-request", {
-      path: "/api/conversations/create",
-      method: "POST",
-      expectedAuthGeneration: 3,
-    });
-    if (stage === "active request") {
-      await entered.promise;
-      policy.dataRetention.cloudBackupAllowed = false;
-      target.effectivePolicyManager.getCurrent();
-    }
-    const result = await pending;
-    assert.equal(result.code, "DEVICE_POLICY_BLOCKED");
-    assert.equal(createCalls, stage === "admission" ? 0 : 1);
-    if (requestSignal) assert.equal(requestSignal.aborted, true);
-  });
-}
-
-test("a queued transcription addition is broadcast only while its account can see it", async (t) => {
-  const db = setup(t);
-  if (!db) return;
-  // A second account has signed in here, so signing out hides A's history.
-  db.setActiveAccountId("account-b");
-  db.setActiveAccountId("account-a");
-  const current = await invoke("db-save-transcription", "A's current dictation");
-  await new Promise(setImmediate);
-  assert.deepEqual(
-    broadcasts.filter(([channel]) => channel === "transcription-added"),
-    [["transcription-added", current.transcription]]
-  );
-
-  broadcasts.length = 0;
-  await invoke("db-save-transcription", "A's delayed dictation");
-  tokenState = { token: null, generation: tokenState.generation + 1 };
-  handleAuthTokenChange(tokenState);
-  await new Promise(setImmediate);
-  assert.deepEqual(
-    broadcasts.filter(([channel]) => channel === "transcription-added"),
-    [],
-    "the queued addition cannot restore A's private history after sign-out"
-  );
-});
-
-test("on a device only one account has used, its queued addition is still broadcast after sign-out", async (t) => {
-  const db = setup(t);
-  if (!db) return;
-  db.setActiveAccountId("account-a");
-  const saved = await invoke("db-save-transcription", "A's delayed dictation");
-  tokenState = { token: null, generation: tokenState.generation + 1 };
-  handleAuthTokenChange(tokenState);
-  await new Promise(setImmediate);
-  assert.deepEqual(
-    broadcasts.filter(([channel]) => channel === "transcription-added"),
-    [["transcription-added", saved.transcription]]
-  );
-});
 
 test("a fork or a saved-message edit reaches only the active account's chats", async (t) => {
   const db = setup(t);
@@ -346,23 +207,6 @@ test("another account cannot read, reveal, or retry a cached history recording",
   assert.deepEqual(revealedAudio, [`audio-${id}.webm`]);
 });
 
-test("a whole-list save is refused for a replaced sign-in", async (t) => {
-  const db = setup(t);
-  if (!db) return;
-  await invoke("set-active-account-scope", "account-a", tokenState.generation);
-  db.applyDictionaryChanges({ add: ["Word"] });
-
-  db.setSnippets([{ trigger: "addr", replacement: "home" }]);
-
-  // A window still showing another account's lists can't save them over this one's.
-  assert.equal((await invoke("db-set-dictionary", ["Stale"], "account-b"))?.stale, true);
-  assert.equal((await invoke("db-set-snippets", [], "account-b"))?.stale, true);
-  assert.deepEqual(db.getDictionary(), ["Word"]);
-  assert.equal(db.getSnippets().length, 1);
-  await invoke("db-set-dictionary", ["Fresh"], "account-a");
-  assert.deepEqual(db.getDictionary(), ["Fresh"]);
-});
-
 test("another account can't edit a dictation's text", async (t) => {
   const db = setup(t);
   if (!db) return;
@@ -402,127 +246,6 @@ test("deleting all audio and its storage count leave another account's recording
   db.setActiveAccountId("account-a");
   assert.equal(db.getTranscriptionById(a.id).has_audio, 1);
   assert.equal((await invoke("get-audio-storage-usage")).fileCount, 1);
-});
-
-test("an account change sends every window the new account's dictionary and snippets, once", async (t) => {
-  const db = setup(t);
-  if (!db) return;
-  db.setActiveAccountId("account-a");
-  db.applyDictionaryChanges({ add: ["Kubernetes"] });
-  db.setSnippets([{ trigger: "addr", replacement: "A's address" }]);
-  db.setActiveAccountId(null);
-  const scopedLists = () =>
-    broadcasts.filter(
-      ([channel]) => channel === "dictionary-updated" || channel === "snippets-updated"
-    );
-
-  const scope = await invoke("set-active-account-scope", "account-a", tokenState.generation);
-  assert.equal(scope.success, true);
-  assert.deepEqual(scopedLists(), [
-    ["dictionary-updated", ["Kubernetes"]],
-    ["snippets-updated", [{ trigger: "addr", replacement: "A's address" }]],
-  ]);
-
-  await invoke("set-active-account-scope", "account-a", tokenState.generation);
-  assert.equal(scopedLists().length, 2, "the same account again sends nothing");
-  db.setActiveAccountId(null);
-  const guestChat = db.createAgentConversation("container chat", null, 1);
-  await invoke("set-active-account-scope", "account-a", tokenState.generation);
-  assert.equal(
-    db.getAgentConversation(guestChat.id)?.account_id,
-    "account-a",
-    "signing in takes the signed-out chats that never sync"
-  );
-  broadcasts.length = 0;
-
-  // Nobody else has signed in on this device, so A's lists stay in use.
-  tokenState = { token: null, generation: tokenState.generation + 1 };
-  handleAuthTokenChange(tokenState);
-  assert.deepEqual(scopedLists(), [
-    ["dictionary-updated", ["Kubernetes"]],
-    ["snippets-updated", [{ trigger: "addr", replacement: "A's address" }]],
-  ]);
-});
-
-test("signing out of a device two accounts have used sends every window empty lists", async (t) => {
-  const db = setup(t);
-  if (!db) return;
-  db.setActiveAccountId("account-b");
-  db.setActiveAccountId("account-a");
-  db.applyDictionaryChanges({ add: ["Kubernetes"] });
-  db.setSnippets([{ trigger: "addr", replacement: "A's address" }]);
-
-  tokenState = { token: null, generation: tokenState.generation + 1 };
-  handleAuthTokenChange(tokenState);
-  assert.deepEqual(
-    broadcasts.filter(
-      ([channel]) => channel === "dictionary-updated" || channel === "snippets-updated"
-    ),
-    [
-      ["dictionary-updated", []],
-      ["snippets-updated", []],
-    ]
-  );
-});
-
-test("between a token rotation and the re-scope, the database scope keeps the account and its saves go through", async (t) => {
-  const db = setup(t);
-  if (!db) return;
-  assert.equal(
-    (await invoke("set-active-account-scope", "account-a", tokenState.generation)).success,
-    true
-  );
-  db.setSnippets([{ trigger: "addr", replacement: "A's address" }]);
-  broadcasts.length = 0;
-
-  // The bearer rotates for the same account; the renderer hasn't re-scoped yet.
-  tokenState = { token: "token-a-rotated", generation: tokenState.generation + 1 };
-  handleAuthTokenChange(tokenState);
-  assert.equal(await invoke("get-active-account-scope"), null, "the binding no longer matches");
-  const scope = await invoke("get-database-account-scope");
-  assert.deepEqual(scope, { accountId: "account-a", visibleAccountId: "account-a" });
-
-  const sig = { trigger: "sig", replacement: "Best, A" };
-  const saved = await invoke(
-    "db-set-snippets",
-    [{ trigger: "addr", replacement: "A's address" }, sig],
-    scope.accountId
-  );
-  assert.equal(saved.success, true);
-  assert.deepEqual(
-    db.getSnippets().map((row) => row.trigger),
-    ["addr", "sig"]
-  );
-
-  await invoke("set-active-account-scope", "account-a", tokenState.generation);
-  assert.deepEqual(
-    broadcasts.filter(([channel]) => channel === "database-account-scope-changed"),
-    [["database-account-scope-changed", { accountId: "account-a", visibleAccountId: "account-a" }]]
-  );
-});
-
-test("signing out sends the database scope: a sole account stays in view, a shared device shows none", async (t) => {
-  const db = setup(t);
-  if (!db) return;
-  const signIn = async (accountId) => {
-    tokenState = { token: `token-${accountId}`, generation: tokenState.generation + 1 };
-    await invoke("set-active-account-scope", accountId, tokenState.generation);
-  };
-  const signOut = () => {
-    tokenState = { token: null, generation: tokenState.generation + 1 };
-    handleAuthTokenChange(tokenState);
-  };
-  const lastScope = () =>
-    broadcasts.filter(([channel]) => channel === "database-account-scope-changed").at(-1)?.[1];
-
-  await signIn("account-a");
-  signOut();
-  assert.deepEqual(lastScope(), { accountId: null, visibleAccountId: "account-a" });
-  assert.deepEqual(await invoke("get-database-account-scope"), lastScope());
-
-  await signIn("account-b");
-  signOut();
-  assert.deepEqual(lastScope(), { accountId: null, visibleAccountId: null });
 });
 
 test("the seed IPCs write a cached list only into a database that has never held one", async (t) => {
@@ -686,22 +409,6 @@ test("a guest who signs in mid-recording, or a scope restored late, changed no a
   assert.equal(await invoke("db-account-changed-since", startedSignedOut), false);
 });
 
-test("signing in on a device nobody else used claims the rows from before attribution", async (t) => {
-  const db = setup(t);
-  if (!db) return;
-  db.setActiveAccountId(null);
-  const { id } = db.saveTranscription("from before the upgrade");
-  db.db.prepare("UPDATE transcriptions SET legacy_unattributed = 1").run();
-
-  const result = await invoke("set-active-account-scope", "account-a", tokenState.generation);
-
-  assert.equal(result.success, true);
-  assert.equal(
-    db.db.prepare("SELECT account_id FROM transcriptions WHERE id = ?").get(id).account_id,
-    "account-a"
-  );
-});
-
 test("a queued dictionary delta from another account is refused", async (t) => {
   const db = setup(t);
   if (!db) return;
@@ -722,61 +429,10 @@ test("a queued dictionary delta from another account is refused", async (t) => {
   assert.deepEqual(db.getDictionary().sort(), ["A's word", "SharedProduct"]);
 });
 
-test("dictionary deltas remain editable signed out and across a same-account token rotation", async (t) => {
-  const db = setup(t);
-  if (!db) return;
-  await invoke("set-active-account-scope", "account-a", tokenState.generation);
-  db.applyDictionaryChanges({ add: ["Original"] });
-  tokenState = { token: "token-a-rotated", generation: tokenState.generation + 1 };
-  handleAuthTokenChange(tokenState);
-
-  assert.equal(
-    (await invoke("db-apply-dictionary-changes", { add: ["Rotated"] }, "account-a")).success,
-    true
-  );
-  tokenState = { token: null, generation: tokenState.generation + 1 };
-  handleAuthTokenChange(tokenState);
-  assert.equal(
-    (await invoke("db-apply-dictionary-changes", { remove: ["Original"] }, null)).success,
-    true
-  );
-  assert.deepEqual(db.getDictionary(), ["Rotated"]);
-});
-
-test("signing in gives the account its signed-out notes, after the chats the sign-in claims", async (t) => {
-  const db = setup(t);
-  if (!db) return;
-  const standInId = db._standInPrivateSpaceId();
-  const note = db.saveNote("Written signed out", "").note;
-  const chat = db.createAgentConversation("Signed-out chat", null, standInId);
-  assert.equal(chat.account_id, null);
-
-  assert.equal(
-    (await invoke("set-active-account-scope", "account-a", tokenState.generation)).success,
-    true
-  );
-
-  const home = db.getDefaultPrivateSpaceId();
-  assert.notEqual(home, standInId);
-  assert.deepEqual(
-    { ...db.db.prepare("SELECT space_id, account_id FROM notes WHERE id = ?").get(note.id) },
-    { space_id: home, account_id: "account-a" }
-  );
-  assert.deepEqual(
-    {
-      ...db.db
-        .prepare("SELECT space_id, folder_id, account_id FROM agent_conversations WHERE id = ?")
-        .get(chat.id),
-    },
-    { space_id: home, folder_id: null, account_id: "account-a" },
-    "the chat #2924 attributed at sign-in left the stand-in with the notes"
-  );
-});
-
 test("the private-space IPCs check their arguments and the account they were sent for", async (t) => {
   const db = setup(t);
   if (!db) return;
-  await invoke("set-active-account-scope", "account-a", tokenState.generation);
+  db.setActiveAccountId("account-a");
 
   for (const scope of [null, "w1", ["w1"], { activeWorkspaceId: 3 }, { defaultWorkspaceId: "" }]) {
     assert.equal((await invoke("set-active-workspace-scope", scope)).success, false);
@@ -830,7 +486,7 @@ test("the private-space IPCs check their arguments and the account they were sen
     "w1"
   );
 
-  await invoke("set-active-account-scope", null, tokenState.generation);
+  db.setActiveAccountId(null);
   assert.equal((await invoke("bind-default-private-space", "w1")).code, "SIGNED_OUT");
   assert.equal(await invoke("get-private-space-id", "w2"), db._standInPrivateSpaceId());
 });
@@ -838,7 +494,7 @@ test("the private-space IPCs check their arguments and the account they were sen
 test("copy-note-to-space copies a note into the account's Private and announces it", async (t) => {
   const db = setup(t);
   if (!db) return;
-  await invoke("set-active-account-scope", "account-a", tokenState.generation);
+  db.setActiveAccountId("account-a");
   await invoke("set-active-workspace-scope", {
     activeWorkspaceId: "w1",
     defaultWorkspaceId: "w1",
@@ -884,7 +540,7 @@ test("copy-note-to-space copies a note into the account's Private and announces 
 test("relocate-private-space checks its arguments and the account it was sent for", async (t) => {
   const db = setup(t);
   if (!db) return;
-  await invoke("set-active-account-scope", "account-a", tokenState.generation);
+  db.setActiveAccountId("account-a");
   await invoke("set-active-workspace-scope", {
     activeWorkspaceId: "w2",
     defaultWorkspaceId: "w1",
@@ -893,6 +549,7 @@ test("relocate-private-space checks its arguments and the account it was sent fo
   await invoke("bind-default-private-space", "w1", "account-a");
   const home = db.getDefaultPrivateSpaceId();
   const note = db.saveNote("In w2", "").note;
+  db.ensureDefaultFolders(home);
   const homeFolderIds = db.getFolders(home).map((folder) => folder.id);
   const w2 = note.space_id;
   assert.notEqual(w2, home);
@@ -927,7 +584,7 @@ test("relocate-private-space checks its arguments and the account it was sent fo
     folders: 0,
   });
 
-  await invoke("set-active-account-scope", null, tokenState.generation);
+  db.setActiveAccountId(null);
   assert.equal((await invoke("relocate-private-space", "w1", null)).code, "SIGNED_OUT");
 });
 
@@ -1071,7 +728,11 @@ for (const operation of ["create", "update"]) {
         const beforeWrite = async (kind, channel, args) => {
           if (kind === pauseAt) {
             if (boundary === "account") joinTeamSpace(db, null, { accountId: "account-b" });
-            else tokenState = { ...tokenState, generation: tokenState.generation + 1 };
+            else {
+              const last = args[args.length - 1];
+              const guard = last.writeGuard ?? last;
+              guard.authGeneration = 1;
+            }
           }
           return invoke(channel, ...args);
         };
@@ -1138,7 +799,7 @@ test("guarded note/folder writes accept the original signed-in and signed-out ac
   for (const accountId of ["owner", null]) {
     db.setActiveAccountId(accountId);
     const guard = await invoke("get-note-write-guard");
-    assert.deepEqual(guard, { accountId, authGeneration: tokenState.generation });
+    assert.deepEqual(guard, { accountId, authGeneration: 0 });
     const spaceId = db.getPrivateSpaceId();
     const folder = await invoke("db-create-folder", "Guarded folder", spaceId, guard);
     assert.equal(folder.success, true);
@@ -1173,364 +834,4 @@ test("guarded note/folder writes accept the original signed-in and signed-out ac
       );
     }
   }
-});
-
-function collectDictationFacts(t) {
-  const { ProductEvents } = require("../../src/helpers/productEvents");
-  const previousEvents = target.productEvents;
-  const previousWindows = target.windowManager;
-  const uploads = [];
-  const events = new ProductEvents({
-    store: { load: () => ({ events: [] }), save: () => {} },
-    getScope: () => invoke("get-active-account-scope"),
-    request: async (request) => {
-      uploads.push(request);
-      return {
-        success: true,
-        data: { accepted: request.body.events.map((event) => event.event_id) },
-      };
-    },
-  });
-  target.productEvents = events;
-  target.windowManager = new Proxy(
-    { isOnboardingActive: () => false },
-    { get: (value, property) => (property in value ? value[property] : anything()) }
-  );
-  t.after(() => {
-    events.dispose();
-    target.productEvents = previousEvents;
-    target.windowManager = previousWindows;
-  });
-  return { events, uploads };
-}
-
-const FACT_CAPTURE = "11111111-2222-4333-8444-555555555555";
-
-test("a dictation fact finishing after an account switch waits for the original account", async (t) => {
-  const db = setup(t);
-  if (!db) return;
-  const { events, uploads } = collectDictationFacts(t);
-  await invoke("set-active-account-scope", "account-a", tokenState.generation);
-  await tick();
-  const startedAt = new Date().toISOString();
-  await tick();
-  tokenState = { token: "token-b", generation: 4 };
-  await invoke("set-active-account-scope", "account-b", tokenState.generation);
-
-  await invoke("product-events-record-dictation", {
-    captureId: FACT_CAPTURE,
-    words: 25,
-    mode: "byok",
-    startedAt,
-  });
-  await events.flush();
-  assert.deepEqual(events.state.dictationWords, { "account-a": 25 });
-  assert.equal(events.state.events[0].account_id, "account-a");
-  assert.equal(events.state.events[0].identity_generation, null);
-  assert.equal(uploads.flatMap((upload) => upload.body.events).length, 0);
-
-  tokenState = { token: "token-a-again", generation: 5 };
-  await invoke("set-active-account-scope", "account-a", tokenState.generation);
-  await events.flush();
-  const sent = uploads.filter((upload) => upload.body.events.length > 0);
-  assert.equal(sent.length, 1);
-  assert.equal(sent[0].expectedAuthGeneration, 5);
-  assert.equal(sent[0].body.events[0].event_id, FACT_CAPTURE);
-});
-
-test("a guest dictation fact remains excluded when sign-in wins the completion race", async (t) => {
-  const db = setup(t);
-  if (!db) return;
-  const { events, uploads } = collectDictationFacts(t);
-  await invoke("set-active-account-scope", null, tokenState.generation);
-  await tick();
-  const startedAt = new Date().toISOString();
-  await tick();
-  await invoke("set-active-account-scope", "account-b", tokenState.generation);
-
-  await invoke("product-events-record-dictation", {
-    captureId: FACT_CAPTURE,
-    words: 25,
-    mode: "local",
-    startedAt,
-  });
-  await events.flush();
-  assert.deepEqual(events.state.dictationWords, {});
-  assert.deepEqual(events.state.events, []);
-  assert.equal(uploads.flatMap((upload) => upload.body.events).length, 0);
-});
-
-test("a dictation fact with an unknown or recovered origin cannot adopt the current account", async (t) => {
-  const db = setup(t);
-  if (!db) return;
-  const { events, uploads } = collectDictationFacts(t);
-  await invoke("set-active-account-scope", "account-a", tokenState.generation);
-
-  for (const startedAt of [
-    undefined,
-    "invalid",
-    new Date(db._accountTrackedSince - 1).toISOString(),
-  ]) {
-    await invoke("product-events-record-dictation", {
-      captureId: FACT_CAPTURE,
-      words: 25,
-      mode: "local",
-      startedAt,
-    });
-  }
-  await events.flush();
-  assert.deepEqual(events.state.dictationWords, {});
-  assert.deepEqual(events.state.events, []);
-  assert.equal(uploads.flatMap((upload) => upload.body.events).length, 0);
-});
-
-test("a captured dictation without generation metadata still honors the active account's policy block", async (t) => {
-  const db = setup(t);
-  if (!db) return;
-  const { events } = collectDictationFacts(t);
-  await invoke("set-active-account-scope", "account-a", tokenState.generation);
-  await events.flush();
-  await tick();
-  const startedAt = new Date().toISOString();
-  let requests = 0;
-  events.request = async () => {
-    requests += 1;
-    return { success: false, status: 403, code: "POLICY_CLOUD_BACKUP_BLOCKED" };
-  };
-  await invoke("product-events-record-dictation", {
-    captureId: FACT_CAPTURE,
-    words: 25,
-    mode: "local",
-    startedAt,
-  });
-  await events.flush();
-  await invoke("product-events-record-dictation", {
-    captureId: "11111111-2222-4333-8444-555555555556",
-    words: 30,
-    mode: "local",
-    startedAt,
-  });
-  await events.flush();
-
-  assert.equal(requests, 1);
-  assert.deepEqual(events.state.events, []);
-  assert.equal(events.state.dictationWords["account-a"], 0);
-
-  await tick();
-  tokenState = { token: "token-b", generation: 4 };
-  await invoke("set-active-account-scope", "account-b", tokenState.generation);
-  await events.flush();
-  await invoke("product-events-record-dictation", {
-    captureId: "11111111-2222-4333-8444-555555555557",
-    words: 35,
-    mode: "local",
-    startedAt,
-  });
-  assert.deepEqual(events.state.events, []);
-  assert.equal(events.state.dictationWords["account-a"], 0);
-});
-
-test("an erased account's delayed dictation cannot charge the replacement account", async (t) => {
-  const db = setup(t);
-  if (!db) return;
-  const { events, uploads } = collectDictationFacts(t);
-  await invoke("set-active-account-scope", "account-a", tokenState.generation);
-  await tick();
-  const startedAt = new Date().toISOString();
-  await tick();
-  events.purge("account-a");
-  tokenState = { token: "token-b", generation: 4 };
-  await invoke("set-active-account-scope", "account-b", tokenState.generation);
-
-  await invoke("product-events-record-dictation", {
-    captureId: FACT_CAPTURE,
-    words: 25,
-    mode: "byok",
-    startedAt,
-  });
-  await events.flush();
-
-  assert.deepEqual(events.state.dictationWords, {});
-  assert.deepEqual(events.state.events, []);
-  assert.equal(uploads.flatMap((upload) => upload.body.events).length, 0);
-});
-
-async function settleProductEvents(events) {
-  await events.flush();
-  while (events.running) await events.running;
-}
-
-function collectPolicyGuardedFacts(t) {
-  const { events } = collectDictationFacts(t);
-  events.request = backgroundProductRequest;
-  const uploads = [];
-  let workspacePolicy = null;
-  const apiUrl = process.env.SAMMA_API_URL;
-  process.env.SAMMA_API_URL = "https://api.openwhispr.test";
-  t.after(() => {
-    if (apiUrl === undefined) delete process.env.SAMMA_API_URL;
-    else process.env.SAMMA_API_URL = apiUrl;
-  });
-  // Publish authoritative verdicts without the policy endpoint's refresh cooldown.
-  t.mock.method(target, "refreshEffectivePolicy", async () => {
-    target.effectivePolicyManager.updateWorkspace({
-      success: true,
-      accountId: target.databaseManager.activeAccountId,
-      authGeneration: tokenState.generation,
-      managed: workspacePolicy !== null,
-      policy: workspacePolicy,
-      policyUpdatedAt: workspacePolicy ? new Date().toISOString() : null,
-    });
-    return target.effectivePolicyManager.getCurrent();
-  });
-  t.mock.method(electronStub.net, "fetch", async (url, init) => {
-    assert.equal(url, "https://api.openwhispr.test/api/product-events/batch");
-    const body = JSON.parse(init.body);
-    uploads.push(...body.events);
-    return Response.json({ accepted: body.events.map((event) => event.event_id) });
-  });
-  return {
-    events,
-    uploads,
-    async setWorkspacePolicy(policy) {
-      workspacePolicy = policy;
-      await target.refreshEffectivePolicy(undefined, { refresh: true });
-    },
-  };
-}
-
-for (const source of ["device", "workspace"]) {
-  test(`settled ${source} backup denial discards pending facts and preserves acknowledged progress`, async (t) => {
-    const db = setup(t);
-    if (!db) return;
-    const { events, uploads, setWorkspacePolicy } = collectPolicyGuardedFacts(t);
-    const {
-      defaultDevicePolicy,
-      normalizeDeviceValues,
-    } = require("../../src/helpers/managedDevicePolicy");
-    const policy = defaultDevicePolicy();
-    const deviceSnapshot = target.managedDevicePolicy.getSnapshot;
-    t.after(() => {
-      target.managedDevicePolicy.getSnapshot = deviceSnapshot;
-    });
-    await invoke("set-active-account-scope", "account-a", tokenState.generation);
-    await setWorkspacePolicy(null);
-    events.recordDictationCompleted(
-      { captureId: FACT_CAPTURE, words: 150, mode: "local", practice: false },
-      { accountId: "account-a", authGeneration: null }
-    );
-    await settleProductEvents(events);
-    assert.equal(uploads.length, 1);
-    policy.dataRetention.cloudBackupAllowed = false;
-    if (source === "device") {
-      target.managedDevicePolicy.getSnapshot = () =>
-        normalizeDeviceValues({ Policy: JSON.stringify(policy) });
-      target.effectivePolicyManager.getCurrent();
-    } else await setWorkspacePolicy(policy);
-    events.recordDictationCompleted(
-      {
-        captureId: "11111111-2222-4333-8444-555555555556",
-        words: 50,
-        mode: "local",
-        practice: false,
-      },
-      { accountId: "account-a", authGeneration: null }
-    );
-    await settleProductEvents(events);
-    assert.equal(uploads.length, 1);
-    assert.deepEqual(events.state.events, []);
-    assert.equal(events.state.dictationWords["account-a"], 150);
-    events.recordDictationCompleted(
-      {
-        captureId: "11111111-2222-4333-8444-555555555557",
-        words: 25,
-        mode: "local",
-        practice: false,
-      },
-      { accountId: "account-a", authGeneration: null }
-    );
-    await settleProductEvents(events);
-    assert.deepEqual(events.state.events, []);
-
-    policy.dataRetention.cloudBackupAllowed = true;
-    tokenState = { token: "token-a-again", generation: 4 };
-    await invoke("set-active-account-scope", "account-a", tokenState.generation);
-    await setWorkspacePolicy(source === "workspace" ? policy : null);
-    events.recordDictationCompleted(
-      {
-        captureId: "11111111-2222-4333-8444-555555555558",
-        words: 50,
-        mode: "local",
-        practice: false,
-      },
-      { accountId: "account-a", authGeneration: null }
-    );
-    await settleProductEvents(events);
-    assert.deepEqual(
-      uploads.map((event) => event.properties.word_count),
-      [150, 50]
-    );
-    assert.equal(events.state.dictationWords["account-a"], 200);
-  });
-}
-
-for (const status of ["loading", "error"]) {
-  test(`a ${status} local policy verdict keeps pending facts retryable`, async (t) => {
-    const db = setup(t);
-    if (!db) return;
-    const { events, uploads, setWorkspacePolicy } = collectPolicyGuardedFacts(t);
-    await invoke("set-active-account-scope", "account-a", tokenState.generation);
-    await setWorkspacePolicy(null);
-    await settleProductEvents(events);
-    const policy = require("../../src/helpers/managedDevicePolicy").defaultDevicePolicy();
-    policy.dataRetention.cloudBackupAllowed = false;
-    const pending = {
-      ...target.effectivePolicyManager.getCurrent(),
-      success: false,
-      status,
-      managed: true,
-      policy,
-    };
-    const getCurrent = t.mock.method(target.effectivePolicyManager, "getCurrent", () => pending);
-    const refresh = t.mock.method(target, "refreshEffectivePolicy", async () => pending);
-    events.recordDictationCompleted(
-      { captureId: FACT_CAPTURE, words: 200, mode: "local", practice: false },
-      { accountId: "account-a", authGeneration: null }
-    );
-    await settleProductEvents(events);
-    assert.equal(uploads.length, 0);
-    assert.equal(events.state.events.length, 1);
-    assert.equal(events.state.dictationWords["account-a"], 200);
-    assert.equal(events.blockedScopes.size, 0);
-    getCurrent.mock.restore();
-    refresh.mock.restore();
-    await settleProductEvents(events);
-    assert.equal(uploads.length, 1);
-    assert.deepEqual(events.state.events, []);
-  });
-}
-
-test("background policy refusals from a replacement scope remain nonterminal", async (t) => {
-  const db = setup(t);
-  if (!db) return;
-  const { events, setWorkspacePolicy } = collectPolicyGuardedFacts(t);
-  await invoke("set-active-account-scope", "account-a", tokenState.generation);
-  await setWorkspacePolicy(null);
-  await settleProductEvents(events);
-  let snapshot = target.effectivePolicyManager.getCurrent();
-  const policy = require("../../src/helpers/managedDevicePolicy").defaultDevicePolicy();
-  policy.dataRetention.cloudBackupAllowed = false;
-  t.mock.method(target.effectivePolicyManager, "getCurrent", () => snapshot);
-  t.mock.method(target, "refreshEffectivePolicy", async () => {
-    snapshot = { ...snapshot, accountId: "account-b", authGeneration: 4, policy };
-    return snapshot;
-  });
-  const result = await events.request({
-    path: "/api/product-events/batch",
-    method: "POST",
-    expectedAuthGeneration: 3,
-    body: { events: [] },
-  });
-  assert.equal(result.code, "DEVICE_POLICY_BLOCKED");
-  assert.equal(result.status, undefined);
 });

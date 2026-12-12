@@ -938,11 +938,8 @@ test("a provider the tab can't use is named, not replaced", async (t) => {
         }),
       });
       assert.deepEqual(saves, []);
-      assert.deepEqual(savedPair(panel, context), ["samma", ""]);
-      assert.equal(
-        unavailableNotice(panel),
-        'transcription.providerUnavailable {"provider":"settingsPage.transcription.modes.samma"}'
-      );
+      assert.deepEqual(savedPair(panel, context), ["needs-setup", ""]);
+      assert.ok(panel.find((node) => node.props?.children === "notes.upload.noProviderDescription").length);
     });
   }
 });

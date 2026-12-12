@@ -195,6 +195,11 @@ jobs:
           echo "APPLE_API_KEY=$API_KEY_PATH" >> $GITHUB_ENV
 
       - name: Create runtime env
+        env:
+          SAMMA_CLOUD_SUPABASE_URL: ${{ secrets.SAMMA_CLOUD_SUPABASE_URL }}
+          SUPABASE_OAUTH_CLIENT_ID: ${{ secrets.SUPABASE_OAUTH_CLIENT_ID }}
+          SUPABASE_OAUTH_FUNCTION_URL: ${{ secrets.SUPABASE_OAUTH_FUNCTION_URL }}
+          SAMMA_CLOUD_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SAMMA_CLOUD_SUPABASE_PUBLISHABLE_KEY }}
         run: |
           echo "GOOGLE_CALENDAR_CLIENT_ID=${{ secrets.GOOGLE_CALENDAR_CLIENT_ID }}" >> .env
           echo "GOOGLE_CALENDAR_CLIENT_SECRET=${{ secrets.GOOGLE_CALENDAR_CLIENT_SECRET }}" >> .env
@@ -204,6 +209,10 @@ jobs:
           echo "SLACK_CLIENT_ID=${{ secrets.SLACK_CLIENT_ID }}" >> .env
           echo "LINEAR_CLIENT_ID=${{ secrets.LINEAR_CLIENT_ID }}" >> .env
           echo "SALESFORCE_CLIENT_ID=${{ secrets.SALESFORCE_CLIENT_ID }}" >> .env
+          echo "SAMMA_CLOUD_SUPABASE_URL=$SAMMA_CLOUD_SUPABASE_URL" >> .env
+          echo "SUPABASE_OAUTH_CLIENT_ID=$SUPABASE_OAUTH_CLIENT_ID" >> .env
+          echo "SUPABASE_OAUTH_FUNCTION_URL=$SUPABASE_OAUTH_FUNCTION_URL" >> .env
+          echo "SAMMA_CLOUD_SUPABASE_PUBLISHABLE_KEY=$SAMMA_CLOUD_SUPABASE_PUBLISHABLE_KEY" >> .env
           echo "GITHUB_APP_CLIENT_ID=${{ secrets.GH_APP_CLIENT_ID }}" >> .env
           echo "GITHUB_APP_SLUG=${{ secrets.GH_APP_SLUG }}" >> .env
 

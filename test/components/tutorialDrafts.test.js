@@ -310,7 +310,7 @@ test("writer picker filters downloads, Cancel starts nothing; empty/denied model
   assert.equal(calls.length, 0);
 });
 
-test("scope switch clears old rows and dialogs synchronously, rejects late list and run results, guest drafts return on sign out", async () => {
+test("scope switch clears old rows and dialogs synchronously, rejects late list and run results, local drafts return after a scope refresh", async () => {
   const result = deferred();
   const listing = deferred();
   run = () => result.promise;
@@ -328,7 +328,7 @@ test("scope switch clears old rows and dialogs synchronously, rejects late list 
   assert.deepEqual(opened, []);
   summaries = [ready];
   list = async () => ({ success: true, drafts: summaries });
-  await ui().act(() => callbacks.auth());
+  await ui().act(() => callbacks.scope());
   assert.equal(rows().length, 1);
   summaries = [writerFailed];
   await ui().act(() => callbacks.changed());

@@ -38,9 +38,6 @@ import {
 } from "../../stores/policyRules";
 import { usePolicyStore } from "../../stores/policyStore";
 import { readSkillCardRecord, SKILL_CARD_TOOLS } from "./skillCardRecord";
-import { getUsageState } from "../../lib/usageStore";
-import { readIsSubscribed } from "../../lib/subscriptionFlag";
-import { hasConnectorPlan } from "../../utils/connectorEligibility";
 import { gmailSendStatus, resolveEmailDraftTarget } from "../../utils/emailDraftTarget";
 import {
   ensureConnectorStatus,
@@ -652,7 +649,7 @@ export function createChatTurnEngine(
         attachScreenContext && isScreenContextAllowed(usePolicyStore.getState())
           ? (options?.attachment ?? null)
           : null;
-      const llmMode = llmConfig.mode || "samma";
+      const llmMode = llmConfig.mode || "local";
       const policyState = usePolicyStore.getState();
       if (!isAgentAllowed(policyState)) {
         answerWithLine(t("common.policyAgentRestricted"));
@@ -759,9 +756,8 @@ export function createChatTurnEngine(
       // Policy rules already gate hosted web search (including Anthropic-only
       // workspaces via keepsTextOffHostedProcessing) and connectors.
       const webSearchEnabled = isWebSearchAllowed(policy);
-      const connectorPlan = hasConnectorPlan(getUsageState(), readIsSubscribed());
       const connectorsAvailable =
-        allowConnectors && settings.isSignedIn && connectorPlan && isConnectorsAllowed(policy);
+        allowConnectors && isConnectorsAllowed(policy);
       let registry: ToolRegistry | null = null;
       let connectorsOffered = false;
       let interactions: InteractionToolOptions | undefined;
@@ -864,7 +860,6 @@ export function createChatTurnEngine(
         calendarConnected,
         connectors: allowConnectors
           ? {
-              hasPlan: connectorPlan,
               allowed: isConnectorsAllowed(policy),
               blockedByOrg: isConnectorsBlockedByOrg(policy),
               statuses: useConnectorStatusStore.getState().statuses,

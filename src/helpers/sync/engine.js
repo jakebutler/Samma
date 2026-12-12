@@ -44,6 +44,7 @@ function createSyncEngine({
   writerIdStore,
   writerIdKey,
   writerVersion = 1,
+  onRemoteApply,
   maxPullItems = 500,
   maxPullBytes = 4000000,
   maxBlobBytes = 4 * blobs.CHUNK_SIZE,
@@ -257,12 +258,14 @@ function createSyncEngine({
     }
     try {
       const fields = item.deleted ? {} : blobs.decodeFields(db, item.fields);
-      return adapters[item.entity].applyItem({
+      const result = adapters[item.entity].applyItem({
         db: database,
         binding: bound(),
         item: { ...item, fields },
         now,
-      }).applied;
+      });
+      if (result.applied) onRemoteApply?.(item.entity, item.id);
+      return result.applied;
     } catch (error) {
       blobs.rememberMissing(db, item.fields);
       adapters.folder.inbox(db, item, error.message);
@@ -778,6 +781,8 @@ function createSyncEngine({
         response.results.some((r, i) => r.id !== requests[i].id)
       )
         throw new Error("invalid_push_response");
+      if (response.results.some((r, i) => requests[i].op === "delete" && r.outcome === "applied"))
+        db.prepare("UPDATE sync_dirty SET held_reason=NULL WHERE held_reason='library_full'").run();
       response.results.forEach((result, i) => {
         const request = requests[i];
         const meta = metadata[i];
@@ -1108,6 +1113,7 @@ function createSyncEngine({
     }
     const partition = code === "too_large" || code === "invalid_request";
     if (
+      code !== "library_full" &&
       !partition &&
       !["batch_hash_mismatch", "batch_too_old", "batch_out_of_order"].includes(code)
     )
@@ -1118,6 +1124,19 @@ function createSyncEngine({
         JSON.stringify(response),
         ...key
       );
+      if (code === "library_full") {
+        const requests = parse(op.request_bytes);
+        const hold = db.prepare(
+          "UPDATE sync_dirty SET held_reason=? WHERE entity=? AND item_id=? AND generation=?"
+        );
+        metadata.forEach((item, i) => {
+          if (requests[i].op !== "delete")
+            hold.run(code, item.entity, item.id, item.generation);
+        });
+        retryInbox();
+        resetWriter();
+        return;
+      }
       const singleton = metadata.length === 1;
       if (code === "invalid_request" || (partition && singleton)) {
         const itemId = singleton ? metadata[0].id : "";
@@ -1518,6 +1537,8 @@ function createSyncEngine({
     withOrigin(db, "remote", () => {
       checkBinding(b);
       const pending = pendingItems();
+      if (page.items.some((item) => item.deleted))
+        db.prepare("UPDATE sync_dirty SET held_reason=NULL WHERE held_reason='library_full'").run();
       for (const item of page.items) {
         processRemote(item, pending);
         rememberSnapshot(db, item, item.seq === page.next_cursor ? page.next_chain : null);
@@ -1562,7 +1583,7 @@ function createSyncEngine({
         }
         if (!s.inbox && s.dirty === s.held) {
           if (s.held) {
-            lastStatus = "outbound_held";
+            lastStatus = s.heldReasons.library_full ? "library_full" : "outbound_held";
             return {
               status: lastStatus,
               rounds: round + 1,

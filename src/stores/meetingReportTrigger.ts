@@ -207,7 +207,7 @@ export function bindMeetingReportTrigger(): void {
   if (!window.electronAPI.onNoteUpdated) return;
   bound = true;
   window.electronAPI.onNoteUpdated((note) => {
-    if (note)
+    if (note && note.origin !== "remote")
       void maybeGenerateReport(note).catch((error) => {
         logger.error(
           "Typed report generation failed",

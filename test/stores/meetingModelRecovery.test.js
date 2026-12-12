@@ -93,42 +93,6 @@ test("missing model pauses the original note before media or timer, then records
   assert.equal(useSettingsStore.getState().meetingParakeetModel, installed);
 });
 
-test("a cloud recovery is scoped to one recording and cancelling the next request leaves capture idle", async (t) => {
-  const { vite, store, starts, micRequests, api, useSettingsStore } = await setup(t);
-  const recovery = await vite.ssrLoadModule("/stores/meetingModelRecovery.ts");
-  assert.equal(recovery.canUseMeetingRecoveryCloud(), false, "a cached sign-in is insufficient");
-  const auth = await vite.ssrLoadModule("/lib/authRequestContext.ts");
-  globalThis.window.location = { origin: "https://desktop.openwhispr.test" };
-  const credential = { token: "fixture", generation: 1 };
-  api.authGetTokenState = async () => credential;
-  await auth.handleAuthRequestSuccess({
-    data: { user: { id: "member" }, session: { id: "session" } },
-    response: new Response("{}"),
-    request: {
-      url: "/get-session",
-      headers: new Headers({ Authorization: "Bearer fixture" }),
-      sammaAuthGeneration: 1,
-    },
-  });
-  assert.equal(auth.commitValidatedAuthContext(1, "member"), true);
-  assert.equal(recovery.canUseMeetingRecoveryCloud(), true);
-  const first = store.startRecording(startArgs);
-  const request = await nextRequest(recovery);
-  recovery.answerMeetingModelRecovery(request.sessionId, { kind: "cloud" });
-  await first;
-  assert.equal(starts.length, 1);
-  assert.equal(starts[0].mode, "samma");
-  assert.equal(useSettingsStore.getState().meetingTranscriptionMode, "local");
-  const second = store.startRecording(startArgs);
-  const next = await nextRequest(recovery);
-  assert.notEqual(next.sessionId, request.sessionId);
-  const before = micRequests();
-  recovery.answerMeetingModelRecovery(next.sessionId, { kind: "cancel" });
-  assert.equal(await second, "cancelled");
-  assert.equal(micRequests(), before);
-  assert.equal(starts.length, 1);
-});
-
 test("a later note supersedes a pending choice and a stale answer cannot start either note", async (t) => {
   const { vite, store, starts, micRequests } = await setup(t);
   const recovery = await vite.ssrLoadModule("/stores/meetingModelRecovery.ts");
@@ -508,26 +472,23 @@ test("an explicit Record uses manual consent after automatic recording is disabl
   );
 });
 
-for (const mode of ["local", "samma"]) {
-  test(`an explicit Record uses the newly configured ${mode} route after a background request`, async (t) => {
-    const { vite, store, starts, useSettingsStore } = await setup(t);
-    const recovery = await vite.ssrLoadModule("/stores/meetingModelRecovery.ts");
-    const detected = store.startRecording({ ...startArgs, startSource: "calendar-join" });
-    await nextRequest(recovery);
-    useSettingsStore.setState({ meetingTranscriptionMode: mode, meetingParakeetModel: installed });
-    const manual = store.startRecording({ ...startArgs, startSource: "record-button" });
-    // Drain the local IPC mocks, then dismiss any stale chooser so a regression fails promptly.
-    await new Promise((resolve) => setImmediate(resolve));
-    const stale = recovery.useMeetingModelRecovery.getState().request;
-    if (stale) recovery.answerMeetingModelRecovery(stale.sessionId, { kind: "cancel" });
-    await Promise.all([detected, manual]);
-    assert.equal(stale, null);
-    assert.equal(starts.length, 1);
-    assert.equal(starts[0].startSource, "record-button");
-    if (mode === "local") assert.equal(starts[0].localModel, installed);
-    else assert.equal(starts[0].mode, mode);
-  });
-}
+test("an explicit Record uses the newly configured local route after a background request", async (t) => {
+  const { vite, store, starts, useSettingsStore } = await setup(t);
+  const recovery = await vite.ssrLoadModule("/stores/meetingModelRecovery.ts");
+  const detected = store.startRecording({ ...startArgs, startSource: "calendar-join" });
+  await nextRequest(recovery);
+  useSettingsStore.setState({ meetingTranscriptionMode: "local", meetingParakeetModel: installed });
+  const manual = store.startRecording({ ...startArgs, startSource: "record-button" });
+  // Drain the local IPC mocks, then dismiss any stale chooser so a regression fails promptly.
+  await new Promise((resolve) => setImmediate(resolve));
+  const stale = recovery.useMeetingModelRecovery.getState().request;
+  if (stale) recovery.answerMeetingModelRecovery(stale.sessionId, { kind: "cancel" });
+  await Promise.all([detected, manual]);
+  assert.equal(stale, null);
+  assert.equal(starts.length, 1);
+  assert.equal(starts[0].startSource, "record-button");
+  assert.equal(starts[0].localModel, installed);
+});
 
 test("recovery refuses a note moved out of the workspace and accepts one moved within it", async (t) => {
   const { vite, store, starts, api, micRequests, useSettingsStore } = await setup(t);

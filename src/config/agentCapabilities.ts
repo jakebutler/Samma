@@ -10,10 +10,8 @@ import { getCachedPlatform } from "../utils/platform";
  */
 
 export type UnavailableReason =
-  | "signedOut"
   | "policyOff"
   | "policyLoading"
-  | "planRequired"
   | "notConnected"
   | "needsReconnect"
   | "modelTooSmall";
@@ -52,7 +50,6 @@ export interface UnavailableCapabilityInput {
   calendarConnected: boolean;
   /** Omitted on surfaces that never offer connectors (container chat, onboarding demo). */
   connectors?: {
-    hasPlan: boolean;
     allowed: boolean;
     blockedByOrg: boolean;
     statuses: Readonly<Record<string, ConnectorAvailability>>;
@@ -107,7 +104,7 @@ export function resolveUnavailableCapabilities(
 ): UnavailableCapability[] {
   const { locations } = input;
   if (!input.supportsTools) {
-    const tools = ["web search", "calendar", "searching or changing notes"];
+    const tools = ["calendar", "searching or changing notes"];
     if (input.connectors) tools.push("integrations");
     return [
       { name: `Tools (${tools.join(", ")})`, reason: "modelTooSmall", where: locations.models },
@@ -117,15 +114,6 @@ export function resolveUnavailableCapabilities(
   const unavailable: UnavailableCapability[] = [];
   const connectable = (target: ConnectionTarget) =>
     input.connectionTargets?.includes(target) ? { connectTarget: target } : {};
-
-  if (!input.isSignedIn) {
-    unavailable.push({ name: "Web search", reason: "signedOut", where: locations.account });
-  } else if (!input.webSearch.allowed) {
-    unavailable.push({
-      name: "Web search",
-      reason: input.webSearch.blockedByOrg ? "policyOff" : "policyLoading",
-    });
-  }
 
   if (!input.calendarConnected) {
     unavailable.push({
@@ -155,15 +143,9 @@ export function resolveUnavailableCapabilities(
     });
   };
 
-  if (!input.isSignedIn) {
-    unavailableConnector(CONNECTORS_NAME, "signedOut", locations.account);
-  } else if (connectors.blockedByOrg) {
+  if (connectors.blockedByOrg) {
     // Before the plan: paying wouldn't help while the organization keeps them off.
     unavailableConnector(CONNECTORS_NAME, "policyOff");
-  } else if (!connectors.hasPlan) {
-    // Personal builds treat plan as entitled; keep the branch for managed
-    // snapshots that still report no plan, worded like a sign-in gap.
-    unavailableConnector(CONNECTORS_NAME, "signedOut", locations.account);
   } else if (!connectors.allowed) {
     unavailableConnector(CONNECTORS_NAME, "policyLoading");
   } else {
@@ -191,14 +173,10 @@ export function resolveUnavailableCapabilities(
 function describeOne({ name, reason, where }: UnavailableCapability): string {
   const at = where ? ` in ${where}` : "";
   switch (reason) {
-    case "signedOut":
-      return `${name}: needs the user to sign in to Sammā${at}.`;
     case "policyOff":
       return `${name}: turned off by the user's organization; only their admin can turn it back on.`;
     case "policyLoading":
       return `${name}: not available right now; the user can try again in a moment.`;
-    case "planRequired":
-      return `${name}: needs the user to sign in to Sammā${at}.`;
     case "notConnected":
       return `${name}: not connected; the user can connect it${at}.`;
     case "needsReconnect":
@@ -238,8 +216,6 @@ export function describeUnavailable(unavailable: ReadonlyArray<UnavailableCapabi
     );
   }
   if (delivering.length > 0) {
-    // Writing the text never needed a connector: only sending it does. Connecting helps only a
-    // connector that isn't connected; one that needs a paid plan or a sign-in can't be connected yet.
     const canConnect = delivering.every(
       (item) => item.reason === "notConnected" || item.reason === "needsReconnect"
     );
@@ -250,9 +226,7 @@ export function describeUnavailable(unavailable: ReadonlyArray<UnavailableCapabi
         (canConnect
           ? 'on how they can have you send it for them (for example: "Connect Slack and I can ' +
             'post this for you.")'
-          : "on what sending it needs, as its line below says, never on connecting it, which " +
-            "they can't do yet (for example: \"Sign in to Sammā and I can send this for you, " +
-            'or copy it from here.")') +
+          : "describing the restriction shown below") +
         "; leave that sentence out when only their admin can turn it on. For anything else, " +
         "briefly tell them how to enable it:\n" +
         describeList(delivering)

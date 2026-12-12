@@ -19,7 +19,6 @@ import {
 import logger from "../utils/logger";
 import { assertValidCleanupOutput } from "../utils/cleanupOutput";
 import { isAzureOpenAIEndpoint } from "../utils/urlUtils";
-import { withSessionRefresh } from "../lib/auth";
 import {
   getBaseLanguageCode,
   getCloudTranscriptionLanguageHint,
@@ -3782,7 +3781,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
           route.cleanupConfig?.language
         );
         const customPrompt = this.getCustomPrompt();
-        const reasonResult = await withSessionRefresh(async () => {
+        const reasonResult = await (async () => {
           throwIfRecordingCancelled(wasCancelled);
           const res = await window.electronAPI.cloudReason(currentText, {
             agentName,
@@ -3800,7 +3799,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
             throw err;
           }
           return res;
-        });
+        })();
         if (!customPrompt && hasTextContent(reasonResult.text)) {
           assertValidCleanupOutput(currentText, reasonResult.text);
         }
@@ -4358,9 +4357,8 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
     )
       opts.fourierAccount = this.sttConfig.optionalBatchModelAccount;
 
-    // Use withSessionRefresh to handle AUTH_EXPIRED automatically
     const transcriptionStart = performance.now();
-    const result = await withSessionRefresh(async () => {
+    const result = await (async () => {
       throwIfRecordingCancelled(wasCancelled);
       const res = await window.electronAPI.cloudTranscribe(arrayBuffer, opts);
       if (!res.success) {
@@ -4374,7 +4372,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
         throw err;
       }
       return res;
-    });
+    })();
     timings.transcriptionProcessingDurationMs = Math.round(performance.now() - transcriptionStart);
 
     throwIfRecordingCancelled(wasCancelled, result.text);
@@ -4423,7 +4421,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
         } else if (route.kind === "cleanup" && isCloudCleanup) {
           const customPrompt = this.getCustomPrompt();
           const context = this.getEffectiveCleanupLanguageContext(settings);
-          const reasonResult = await withSessionRefresh(async () => {
+          const reasonResult = await (async () => {
             throwIfRecordingCancelled(wasCancelled);
             const res = await window.electronAPI.cloudReason(processedText, {
               agentName,
@@ -4453,7 +4451,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
               throw err;
             }
             return res;
-          });
+          })();
 
           // Cloud cleanup can return success with empty text; keep the raw transcription instead of wiping it.
           if (reasonResult.success && hasTextContent(reasonResult.text)) {
@@ -5770,7 +5768,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
       const provider = STREAMING_PROVIDERS[providerName];
       const [, wsResult] = await Promise.all([
         this.cacheMicrophoneDeviceId(),
-        withSessionRefresh(async () => {
+        (async () => {
           const settings = getSettings();
           const res = await provider.warmup(
             buildStreamingSessionOptions({
@@ -5800,7 +5798,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
             throw err;
           }
           return res;
-        }),
+        })(),
       ]);
 
       if (wsResult.success) {
@@ -6354,7 +6352,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
             });
 
       // 4. Connect WebSocket.
-      const result = await withSessionRefresh(async () => {
+      const result = await (async () => {
         if (!sameOwner()) throw new DOMException("Transcription cancelled", "AbortError");
         const streamingSettings = getSettings();
         const { useLocalWhisper } = streamingSettings;
@@ -6380,7 +6378,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
         if (startWasCancelled()) return res;
 
         return this.classifyStreamingStartResult(res, { useLocalWhisper });
-      });
+      })();
       const tWs = performance.now();
       this._settleStreamingStart();
       if (startWasCancelled()) return false;
@@ -7286,7 +7284,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
             hasTextContent(orukeetFinal.cleanupText);
           const reasonResult = combinedCleanup
             ? { success: true, text: orukeetFinal.cleanupText, model: orukeetCleanup?.model }
-            : await withSessionRefresh(async () => {
+            : await (async () => {
                 throwIfRecordingCancelled(wasCancelled);
                 const res = await window.electronAPI.cloudReason(finalText, {
                   agentName,
@@ -7314,7 +7312,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
                   throw err;
                 }
                 return res;
-              });
+              })();
 
           usedCloudReasoning = !combinedCleanup;
           if (reasonResult.success && hasTextContent(reasonResult.text)) {
@@ -7590,7 +7588,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
       if (!usedBatchFallback && meteredByCloud) {
         (async () => {
           try {
-            await withSessionRefresh(async () => {
+            await (async () => {
               if (!sameOwner()) return;
               const res = await window.electronAPI.cloudStreamingUsage(
                 combinedCleanup ? rawStreamingText : finalText,
@@ -7626,7 +7624,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
                 err.code = res.code;
                 throw err;
               }
-            });
+            })();
           } catch (err) {
             logger.error("Failed to report streaming usage", { error: err.message }, "streaming");
           }

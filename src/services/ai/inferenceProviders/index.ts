@@ -4,7 +4,6 @@ import { geminiProvider } from "./gemini";
 import { groqProvider } from "./groq";
 import { localProvider } from "./local";
 import { enterpriseProvider } from "./enterprise";
-import { sammaProvider } from "./samma";
 import { lanProvider } from "./lan";
 import { openaiProvider } from "./openai";
 import { tinfoilProvider } from "./tinfoil";
@@ -23,7 +22,6 @@ export const PROVIDER_REGISTRY: Readonly<Record<string, InferenceProvider>> = Ob
   bedrock: enterpriseProvider,
   azure: enterpriseProvider,
   vertex: enterpriseProvider,
-  samma: sammaProvider,
   lan: lanProvider,
 });
 

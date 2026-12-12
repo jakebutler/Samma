@@ -931,17 +931,17 @@ export default function TranscriptionModelPicker({
   // Only dictation saves its corrected pair. Settings mounts the Note Recording and Upload
   // pickers beside it, so a correction there rewrote a tab nobody opened (#3100): a blank
   // provider there runs on dictation's, and one the tab can't use is named, not replaced.
-  const savesCorrectedSelection = transcriptionContext === "dictation";
+  const needsSetup = committedCloudProvider === "needs-setup" || committedCloudProvider === "samma";
+  const savesCorrectedSelection = transcriptionContext === "dictation" && !needsSetup;
   const unavailableProvider =
     !savesCorrectedSelection &&
+    !needsSetup &&
     !browsedCloudProvider &&
     committedCloudProvider &&
     committedCloudProvider !== displayedCloudProvider
       ? committedCloudProvider === "custom"
         ? t("transcription.customProvider")
-        : committedCloudProvider === "samma"
-          ? t("settingsPage.transcription.modes.samma")
-          : (providerName(committedCloudProvider) ?? committedCloudProvider)
+        : (providerName(committedCloudProvider) ?? committedCloudProvider)
       : undefined;
 
   useEffect(() => {
@@ -1759,7 +1759,10 @@ export default function TranscriptionModelPicker({
             />
           )}
 
-          {unavailableProvider && (
+          {needsSetup && !browsedCloudProvider && (
+            <p role="status" className="text-xs text-muted-foreground">{t("notes.upload.noProviderDescription")}</p>
+          )}
+          {!needsSetup && unavailableProvider && (
             <p role="status" className="text-xs text-muted-foreground">
               {t("transcription.providerUnavailable", { provider: unavailableProvider })}
             </p>

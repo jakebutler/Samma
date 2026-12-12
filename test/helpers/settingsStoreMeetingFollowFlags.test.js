@@ -155,8 +155,8 @@ test("Note Recording modes survive the follow-flag migration", async (t) => {
       [{ cloudReasoningMode: "byok", reasoningProvider: "vertex" }, "enterprise"],
       [{ cloudReasoningMode: "byok", reasoningProvider: "anthropic" }, "providers"],
       [{ cloudReasoningMode: "byok" }, "providers"],
-      [{ cloudReasoningMode: "samma", reasoningProvider: "llama" }, "samma"],
-      [{ reasoningProvider: "llama" }, "samma"],
+      [{ cloudReasoningMode: "samma", reasoningProvider: "llama" }, "local"],
+      [{ reasoningProvider: "llama" }, "local"],
     ];
     for (const [seed, expected] of cases) {
       const { state } = await load({
@@ -211,15 +211,15 @@ test("Note Recording modes survive the follow-flag migration", async (t) => {
     }
   );
 
-  await t.test("a ≤1.6.7 Samma Cloud profile stays on Samma Cloud", async () => {
+  await t.test("a legacy hosted profile requires setup", async () => {
     const { state } = await load({
       useLocalWhisper: "false",
       cloudTranscriptionMode: "samma",
       cloudReasoningMode: "samma",
       isSignedIn: "true",
     });
-    assert.equal(state.meetingTranscriptionMode, "samma");
-    assert.equal(state.noteFormattingMode, "samma");
+    assert.equal(state.meetingTranscriptionMode, "providers");
+    assert.equal(state.noteFormattingMode, "local");
   });
 
   await t.test("a profile that ran 1.6.8 before 1.6.10 was already right", async () => {
@@ -242,15 +242,10 @@ test("Note Recording modes survive the follow-flag migration", async (t) => {
     "a fresh install gets the default modes from the copy and nothing else",
     async () => {
       const { state } = await load({});
-      assert.equal(storage.getItem("meetingTranscriptionMode"), "samma");
-      assert.equal(storage.getItem("noteFormattingMode"), "samma");
-      assert.equal(storage.getItem("meetingUseLocalWhisper"), null);
-      assert.equal(storage.getItem("meetingCloudTranscriptionMode"), null);
-      assert.equal(storage.getItem("noteFormattingCloudMode"), null);
-      assert.equal(storage.getItem("meetingFollowsTranscription"), "false", "latched empty");
-      assert.equal(state.meetingTranscriptionMode, "samma");
-      assert.equal(countWrites("meetingTranscriptionMode"), 1, "the copy, nothing after it");
-      assert.equal(countWrites("noteFormattingMode"), 1);
+      assert.equal(state.meetingTranscriptionMode, "local");
+      assert.equal(state.noteFormattingMode, "local");
+      assert.equal(state.meetingUseLocalWhisper, true);
+      assert.equal(storage.getItem("meetingFollowsTranscription"), "false");
     }
   );
 
@@ -291,7 +286,7 @@ test("Note Recording modes survive the follow-flag migration", async (t) => {
     }
   });
 
-  await t.test("a latched cloud profile keeps the cloud it chose", async () => {
+  await t.test("a latched cloud profile requires setup", async () => {
     const { state } = await load({
       ...LATCHED_LOCAL,
       transcriptionMode: "samma",
@@ -300,12 +295,12 @@ test("Note Recording modes survive the follow-flag migration", async (t) => {
       meetingCloudTranscriptionMode: "samma",
       noteFormattingCloudMode: "samma",
     });
-    assert.equal(storage.getItem("meetingTranscriptionMode"), "samma", "persisted");
-    assert.equal(state.meetingTranscriptionMode, "samma", "reconstructed, not localized");
+    assert.equal(storage.getItem("meetingTranscriptionMode"), "providers", "persisted");
+    assert.equal(state.meetingTranscriptionMode, "providers");
     // A cloud reasoning snapshot is left absent, so note formatting keeps
     // following dictation cleanup. Same effective value here, no pin.
     assert.equal(storage.getItem("noteFormattingMode"), null);
-    assert.equal(state.noteFormattingMode, "samma");
+    assert.equal(state.noteFormattingMode, "local");
   });
 
   // groq has no streaming model, so Note Recording will refuse it — parity with
@@ -346,7 +341,7 @@ test("Note Recording modes survive the follow-flag migration", async (t) => {
       assert.equal(storage.getItem("noteFormattingMode"), "local");
       assert.equal(mod.selectResolvedNoteFormatting(state).mode, "local");
       assert.equal(mod.selectIsCloudNoteFormattingMode(state), false, "not our servers");
-      assert.equal(state.cleanupMode, "samma", "dictation cleanup untouched");
+      assert.equal(state.cleanupMode, "local");
     }
   );
 
@@ -368,7 +363,7 @@ test("Note Recording modes survive the follow-flag migration", async (t) => {
     );
     // processText treats an override carrying no provider as implicit cleanup
     // and dispatches from the cleanup scope, which is local.
-    assert.equal(overrides.provider, undefined, "no pin, so no anthropic dispatch");
+    assert.equal(overrides.provider, "local");
   });
 
   await t.test(
@@ -382,12 +377,12 @@ test("Note Recording modes survive the follow-flag migration", async (t) => {
         cloudTranscriptionMode: "samma",
       });
       assert.equal(state.meetingTranscriptionMode, "local");
-      assert.equal(state.transcriptionMode, "samma", "dictation untouched");
+      assert.equal(state.transcriptionMode, "providers");
     }
   );
 
   await t.test("an explicit Note Recording choice is never overwritten", async () => {
-    for (const mode of ["samma", "providers", "local"]) {
+    for (const mode of ["providers", "local"]) {
       const { state } = await load({
         ...LATCHED_LOCAL,
         meetingTranscriptionMode: mode,
@@ -408,7 +403,7 @@ test("Note Recording modes survive the follow-flag migration", async (t) => {
     const { noteFormattingCloudMode, meetingUseLocalWhisper, ...seed } = LATCHED_LOCAL;
     const { state } = await load({ ...seed, noteFormattingProvider: "anthropic" });
     assert.equal(storage.getItem("noteFormattingMode"), null);
-    assert.equal(state.noteFormattingMode, "samma", "store default, not derived");
+    assert.equal(state.noteFormattingMode, "local", "account-free default");
     assert.equal(writes.includes("noteFormattingMode"), false);
   });
 

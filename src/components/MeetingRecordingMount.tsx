@@ -22,7 +22,6 @@ import {
   LOCAL_MODEL_REFUSAL_MESSAGE_KEYS,
 } from "../stores/policyRules";
 import { providerErrorActions } from "../utils/describeProviderError";
-import { requestSignIn } from "../utils/requestSignIn";
 import type { MeetingStopReason } from "../types/electron";
 
 const MeetingModelRecoveryDialog = lazy(() =>
@@ -66,9 +65,8 @@ const MEETING_ERROR_KEYS: Record<string, string> = {
   noProviderSelected: "notes.meeting.noProviderSelected",
   // The connection retries ran out while the note wasn't open to say so in place.
   connectionStartFailed: "notes.editor.connectionStartFailed",
-  signInRequired: "notes.meeting.signInRequired",
-  // Mid-recording, so no Sign in action: signing in reloads this window and the recording with it.
-  signInExpired: "notes.meeting.signInExpired",
+  signInRequired: "notes.meeting.noProviderSelected",
+  signInExpired: "notes.editor.connectionStartFailed",
 };
 
 // Whether the Input 2 prompt is on screen (see the effect that shows it).
@@ -152,9 +150,7 @@ export default function MeetingRecordingMount(): ReactElement | null {
       description: isBusyNotice ? undefined : message,
       variant: isBusyNotice ? "default" : "destructive",
       duration: needsSignIn || sentinel === "signInExpired" ? 8000 : undefined,
-      actions: needsSignIn
-        ? [{ label: t("common.signIn"), onClick: requestSignIn }]
-        : isLocalChoiceRefusal(sentinel)
+      actions: needsSignIn || isLocalChoiceRefusal(sentinel)
           ? providerErrorActions({ settingsTarget: "noteRecording" }, t)
           : undefined,
     });

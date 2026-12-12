@@ -142,7 +142,7 @@ async function startPgCluster(t, { migrate = true } = {}) {
   databaseCreated = true;
   // Bootstrap cluster-wide roles on shared servers, including PG16+ ADMIN OPTION.
   if (!stop) {
-    for (const role of ["anon", "authenticated", "service_role", "samma_api", "samma_admin"]) {
+    for (const role of ["anon", "authenticated", "service_role", "supabase_auth_admin", "samma_api", "samma_admin"]) {
       if (!(await admin.query("select from pg_roles where rolname=$1", [role])).rowCount) {
         await admin.query(`create role ${role} nologin`);
         createdRoles.push(role);

@@ -318,7 +318,12 @@ test.before(async (t) => {
   fakeThis.transcribeLocalFile = Ctor.prototype.transcribeLocalFile.bind(fakeThis);
   fakeThis._retireDisallowedProductWork =
     Ctor.prototype._retireDisallowedProductWork.bind(fakeThis);
-  Ctor.prototype.setupHandlers.call(withDevicePolicy(fakeThis));
+  withDevicePolicy(fakeThis);
+  fakeThis.managedDevicePolicy.getSnapshot = () => ({
+    status: policyLookupGate ? "loading" : "valid", managed: policySnapshot.managed, policy: policySnapshot.policy ?? null,
+    requireSignIn: false, localOnly: false,
+  });
+  Ctor.prototype.setupHandlers.call(fakeThis);
   await fakeThis.refreshEffectivePolicy();
   retryHandler = handlers.get("retry-transcription");
   assert.ok(retryHandler, "retry-transcription must be registered");
@@ -750,21 +755,6 @@ test("retry: a queued completion does not broadcast to the next account", async 
   );
 });
 
-test("retry: no speech from Samma Cloud is translated like a local engine's", async (t) => {
-  const result = await withCloudResponse(
-    t,
-    () => ({
-      status: 422,
-      body: { code: "NO_SPEECH_DETECTED", error: "No speech detected in audio" },
-    }),
-    7
-  );
-  assert.equal(result.success, false);
-  assert.equal(result.code, "NO_SPEECH_DETECTED");
-  assert.equal(result.messageKey, "notes.upload.noSpeechDetected");
-  assert.equal(textUpdates.length, 0);
-});
-
 test("retry: an empty answer from a BYOK engine is no speech, not a missing engine", async (t) => {
   const originalFetchResponse = fetchResponse;
   const originalCortiBehavior = cortiBehavior;
@@ -905,27 +895,6 @@ test("retry: a recording over the upload cap still goes to ElevenLabs", async (t
   const result = await invoke(ELEVENLABS_SETTINGS);
   assert.equal(result.success, true);
   assert.equal(fetches.length, 1);
-});
-
-test("retry: a chunked cloud retry that lost a chunk saves the rest and returns the warning", async (t) => {
-  const result = await withCloudResponse(
-    t,
-    (init) =>
-      init.body.includes("chunk-001.mp3")
-        ? { status: 400, body: { error: "Bad chunk" } }
-        : { status: 200, body: { text: "part" } },
-    9
-  );
-  assert.equal(result.success, true, JSON.stringify(result));
-  assert.equal(result.warning, "1 of 4 chunks failed");
-  assert.equal(textUpdates.length, 1);
-  assert.match(textUpdates[0].text, /part/);
-});
-
-test("retry: a clean chunked cloud retry reports no warning", async (t) => {
-  const result = await withCloudResponse(t, () => ({ status: 200, body: { text: "part" } }), 9);
-  assert.equal(result.success, true, JSON.stringify(result));
-  assert.equal("warning" in result, false);
 });
 
 test("retry: mistral goes to Mistral with x-api-key", async () => {
@@ -2439,7 +2408,7 @@ test("upload: an HTTP failure logs its status and a redacted body", async (t) =>
   assert.equal(failure.meta.body.includes("sk-proj-leakedKey12345"), false);
 });
 
-test("file IPCs preserve dictation when uploads are disabled, including cloud source metadata", async (t) => {
+test("file IPCs preserve dictation when uploads are disabled", async (t) => {
   const { createAudioFeaturePolicy } = require("../../src/helpers/audioFeaturePolicy");
   const originalPolicy = fakeThis._audioFeaturePolicy;
   const originalLocal = fakeThis.transcribeLocalFile;
@@ -2470,7 +2439,6 @@ test("file IPCs preserve dictation when uploads are disabled, including cloud so
 
   for (const channel of [
     "transcribe-audio-file",
-    "transcribe-audio-file-cloud",
     "transcribe-audio-file-byok",
   ]) {
     const invokeFile = (filePath, purpose) => {
@@ -2487,9 +2455,6 @@ test("file IPCs preserve dictation when uploads are disabled, including cloud so
     };
     fetches.length = 0;
     assert.equal((await invokeFile(draftFile, "dictation")).success, true, channel);
-    if (channel.endsWith("-cloud")) {
-      assert.match(fetches[0].init.body.toString(), /name="source"\r\n\r\ndictation\r\n/);
-    }
     const networkCalls = fetches.length;
     for (const [filePath, purpose] of [
       [uploadTempFile, undefined],
@@ -2787,7 +2752,8 @@ test("voice files cancelled before the product policy verdict send no audio", as
   }
   lookup.resolve();
   for (const result of await Promise.all([cloud, byok])) {
-    assert.equal(result.code, "UPLOAD_CANCELLED");
+    // An unresolved device policy can block the request before cancellation arrives.
+    assert.ok(["UPLOAD_CANCELLED", "DEVICE_POLICY_BLOCKED"].includes(result.code));
   }
   assert.equal(fetches.length, 0);
 });

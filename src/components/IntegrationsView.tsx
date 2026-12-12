@@ -1,15 +1,10 @@
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Plus } from "./icons";
-import { Button } from "./ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { useSettingsStore } from "../stores/settingsStore";
 import { ensureConnectorStatus, useConnectorStatusStore } from "../stores/connectorStatusStore";
 import { useConnectorAccess } from "../hooks/useConnectorAccess";
 import { useApiAccessRestriction } from "../hooks/usePolicy";
-import { usePolicyStore } from "../stores/policyStore";
-import { isPolicyActionAllowed } from "../stores/policyRules";
-import ApiKeysSection from "./ApiKeysSection";
 import { ConnectorsSection } from "./ConnectorsSection";
 import { BetaBadge } from "./connectors/BetaBadge";
 import { CONNECTOR_ROWS } from "./connectors/connectorRows";
@@ -17,9 +12,7 @@ import { IntegrationsNav } from "./integrations/IntegrationsNav";
 import { IntegrationsPane } from "./integrations/IntegrationsPane";
 import { CalendarsPane } from "./integrations/CalendarsPane";
 import { SkillsPane } from "./integrations/SkillsPane";
-import { McpPane } from "./integrations/McpPane";
 import { CliPane } from "./integrations/CliPane";
-import { ApiAccessNotice } from "./integrations/ApiAccessNotice";
 import type { SkillChatStart, SkillOpenRequest } from "../types/skills";
 import {
   INTEGRATIONS_SECTION_ICONS,
@@ -29,10 +22,7 @@ import {
   type SectionMeta,
 } from "./integrations/integrationsSections";
 
-import { DOCS_ORIGIN } from "../config/siteOrigin";
 
-const API_DOCS_URL = `${DOCS_ORIGIN}/api/overview`;
-const { mcp: McpIcon, cli: CliIcon } = INTEGRATIONS_SECTION_ICONS;
 
 interface IntegrationsViewProps {
   isPaid: boolean;
@@ -58,7 +48,6 @@ export default function IntegrationsView({
   const isMac = window.electronAPI?.getPlatform?.() === "darwin";
   const connectorAccess = useConnectorAccess();
   const apiRestriction = useApiAccessRestriction();
-  const policyActionsAllowed = usePolicyStore(isPolicyActionAllowed);
   const readyConnectors = useConnectorStatusStore(
     (state) =>
       CONNECTOR_ROWS.filter((row) => {
@@ -81,8 +70,6 @@ export default function IntegrationsView({
     () => new Set<IntegrationsSection>(["calendars", section])
   );
   if (!mounted.has(section)) setMounted(new Set(mounted).add(section));
-  const [createKeyRequest, setCreateKeyRequest] = useState(0);
-  const [canCreateKey, setCanCreateKey] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const paneElements = useRef<Partial<Record<IntegrationsSection, HTMLDivElement | null>>>({});
   const focusOpenedSection = useRef(false);
@@ -143,72 +130,7 @@ export default function IntegrationsView({
       />
     ),
     calendars: <CalendarsPane title={titleOf("calendars")} />,
-    api: (
-      <IntegrationsPane
-        title={titleOf("api")}
-        description={t("integrations.api.description")}
-        docsUrl={API_DOCS_URL}
-        actions={
-          !apiRestriction && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={!canCreateKey}
-              onClick={() => setCreateKeyRequest((request) => request + 1)}
-            >
-              <Plus className="h-3.5 w-3.5 me-1.5" />
-              {t("apiKeysSection.createButton")}
-            </Button>
-          )
-        }
-      >
-        {apiRestriction && <ApiAccessNotice restriction={apiRestriction} />}
-        {/* Existing keys stay listed while access is off, so a leaked one can still be revoked.
-            A policy that refuses actions blocks the list too: hidden, but kept mounted so a
-            remount doesn't replay a settled create request. */}
-        <ApiKeysSection
-          createRequest={createKeyRequest}
-          onCanCreateChange={setCanCreateKey}
-          allowCreate={!apiRestriction}
-          listBlocked={apiRestriction !== null && !policyActionsAllowed}
-        />
-        {!apiRestriction && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 ps-1 text-xs text-muted-foreground">
-            <span>{t("integrations.api.useWith")}</span>
-            {(
-              [
-                ["mcp", McpIcon],
-                ["cli", CliIcon],
-              ] as const
-            ).map(([id, Icon]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => openSection(id)}
-                className="inline-flex items-center gap-1 rounded-sm text-primary/80 hover:text-primary outline-none focus-visible:ring-1 focus-visible:ring-primary/30 transition-colors"
-              >
-                <Icon size={13} />
-                {titleOf(id)}
-              </button>
-            ))}
-          </div>
-        )}
-      </IntegrationsPane>
-    ),
-    mcp: apiRestriction ? (
-      <IntegrationsPane title={titleOf("mcp")} description={t("integrations.mcp.description")}>
-        <ApiAccessNotice restriction={apiRestriction} />
-      </IntegrationsPane>
-    ) : (
-      <McpPane
-        title={titleOf("mcp")}
-        onCreateKey={() => {
-          setCreateKeyRequest((request) => request + 1);
-          openSection("api");
-        }}
-      />
-    ),
-    cli: <CliPane title={titleOf("cli")} apiRestriction={apiRestriction} />,
+    cli: <CliPane title={titleOf("cli")} />,
   };
 
   return (

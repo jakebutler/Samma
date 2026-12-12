@@ -445,6 +445,11 @@ function ensureIpcListeners() {
   if (window.electronAPI.onNoteSynced) {
     const dispose = window.electronAPI.onNoteSynced((note) => {
       if (!note) return;
+      if (note.origin === "remote" && note.deleted_at) {
+        removeNote(note.id);
+        void loadFolders();
+        return;
+      }
       const state = useNoteStore.getState();
       // Backfilled team content can reference a space the store hasn't seen.
       if (!state.spaces.some((s) => s.id === note.space_id)) void loadSpaces();

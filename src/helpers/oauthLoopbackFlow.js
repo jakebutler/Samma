@@ -4,16 +4,6 @@ const { openExternalUrl } = require("./externalUrlOpener");
 const { sammaDesktopResultPage } = require("./connectors/oauthResultPage");
 
 const OAUTH_TIMEOUT_MS = 120000;
-// Hosted OpenWhispr interstitial; kept only for VITE_SAMMA_OAUTH_CALLBACK_URL
-// overrides. Loopback flows default to a local Sammā page instead.
-const DEFAULT_DESKTOP_CALLBACK_URL = "https://openwhispr.com/auth/desktop-callback";
-
-const PROTOCOL_BY_CHANNEL = {
-  development: "samma-dev",
-  staging: "samma-staging",
-  production: "samma",
-};
-
 // Thrown by handleCallback to control the error code shown on the hosted
 // desktop-callback page (defaults to "server_error").
 class OAuthFlowError extends Error {
@@ -21,29 +11,6 @@ class OAuthFlowError extends Error {
     super(message);
     this.redirectCode = redirectCode;
   }
-}
-
-function getDesktopCallbackUrl() {
-  return process.env.VITE_SAMMA_OAUTH_CALLBACK_URL || DEFAULT_DESKTOP_CALLBACK_URL;
-}
-
-function getProtocol() {
-  const channel = process.env.SAMMA_CHANNEL || "production";
-  return PROTOCOL_BY_CHANNEL[channel] || PROTOCOL_BY_CHANNEL.production;
-}
-
-function buildCallbackRedirect(params) {
-  const url = new URL(getDesktopCallbackUrl());
-  url.searchParams.set("protocol", getProtocol());
-  for (const [key, value] of Object.entries(params)) {
-    url.searchParams.set(key, value);
-  }
-  return url.toString();
-}
-
-function redirect(res, params) {
-  res.writeHead(302, { Location: buildCallbackRedirect(params) });
-  res.end();
 }
 
 function codedError(code, message, extra = {}) {
@@ -84,6 +51,7 @@ function runOAuthLoopbackFlow({
   // Connectors pass their own copy; calendars and other loopbacks use this.
   renderResultPage = sammaDesktopResultPage,
   publicRedirectUri = null,
+  issuedState = null,
   timeoutMs = OAUTH_TIMEOUT_MS,
   signal = null,
 }) {
@@ -98,18 +66,14 @@ function runOAuthLoopbackFlow({
     const nonce = crypto.randomBytes(32).toString("hex");
     // Behind a relay the provider never sees this server, so the relay finds it
     // by the port in state. It is set once listening, before the browser opens.
-    let state = nonce;
+    let state = issuedState ?? nonce;
     const redirectUriFor = (port) =>
       publicRedirectUri ?? `http://${redirectHost}:${port}${callbackPath}`;
     let callbackClaimed = false;
 
-    const respond = (res, ok, params) => {
-      if (renderResultPage) {
-        res.writeHead(ok ? 200 : 400, { "Content-Type": "text/html; charset=utf-8" });
-        res.end(renderResultPage({ ok }));
-        return;
-      }
-      redirect(res, params);
+    const respond = (res, ok) => {
+      res.writeHead(ok ? 200 : 400, { "Content-Type": "text/html; charset=utf-8" });
+      res.end((renderResultPage ?? sammaDesktopResultPage)({ ok }));
     };
 
     const invalidRequest = (res) => {
@@ -140,7 +104,7 @@ function runOAuthLoopbackFlow({
 
         // Behind a relay, an error counts only with this flow's state:
         // without it, it is a stray request, not the user's answer.
-        if (error && publicRedirectUri && returnedState !== state) {
+        if (error && (publicRedirectUri || issuedState) && returnedState !== state) {
           invalidRequest(res);
           return;
         }
@@ -167,6 +131,7 @@ function runOAuthLoopbackFlow({
         }
 
         callbackClaimed = true;
+        if (issuedState) clearTimeout(timeoutId);
         const result = await handleCallback(
           code,
           redirectUriFor(server.address().port),
@@ -244,7 +209,15 @@ function runOAuthLoopbackFlow({
         if (callbackClaimed && ipv6Server.listening) ipv6Server.close();
         openBrowser();
       };
-      ipv6Server.on("error", openOnce);
+      ipv6Server.on("error", (err) => {
+        if (issuedState && err.code === "EADDRINUSE" && !opened) {
+          callbackClaimed = true;
+          cleanup();
+          reject(codedError("ports_busy", "The localhost callback port is in use"));
+          return;
+        }
+        openOnce();
+      });
       ipv6Server.listen(port, "::1", openOnce);
     });
 

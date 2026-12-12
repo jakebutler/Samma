@@ -56,12 +56,10 @@ function inventoryByFile(inventory) {
 // multiple fields in the same component and makes any new or reclassified
 // consumer require an explicit policy decision in this test.
 const EXPECTED_SHARED_FIELD_DIRECTIONS = {
-  "src/components/ApiKeysSection.tsx": ["auto"],
-  "src/components/AuthenticationStep.tsx": ["ltr", "auto", "ltr", "ltr", "ltr"],
   "src/components/DictionaryView.tsx": ["auto"],
   "src/components/EnterpriseProviderConfig.tsx": ["ltr", "ltr", "ltr", "ltr", "ltr", "ltr"],
-  "src/components/ForgotPasswordView.tsx": ["ltr"],
   "src/components/SnippetsView.tsx": ["auto", "auto", "auto", "auto"],
+  "src/components/SyncSettings.tsx": ["ltr", "ltr", "ltr", "ltr"],
   // A typed answer in any script; an API key, always LTR.
   // A Salesforce sign-in host is always written left to right.
   "src/components/connectors/ConnectorLoginRow.tsx": ["ltr"],
@@ -73,7 +71,6 @@ const EXPECTED_SHARED_FIELD_DIRECTIONS = {
   // Names, emails and teams typed in one field: a name may be in any script.
   "src/components/notes/UploadAudioView.tsx": ["auto"],
   "src/components/settings/DictationAgentSettings.tsx": ["auto"],
-  "src/components/settings/ProfileSection.tsx": ["auto", "ltr", "ltr", "ltr"],
   "src/components/SettingsPage.tsx": ["ltr", "ltr", "ltr", "ltr", "ltr", "ltr"],
   // Member search: names in any script.
   // A skill's name and the skills search accept text in any script.
@@ -87,7 +84,7 @@ const EXPECTED_SHARED_FIELD_DIRECTIONS = {
 };
 
 const EXPECTED_NATIVE_FIELD_DIRECTIONS = {
-  "src/components/ApiKeysSection.tsx": ["inherit"],
+  "src/components/SyncSettings.tsx": ["inherit"], // Optional account-deletion checkbox.
   "src/components/CommandSearch.tsx": ["auto"],
   // A checkbox holds no text; direction does not apply (ApiKeysSection precedent).
   "src/components/MeetingPremiumPicker.tsx": ["inherit"],
@@ -124,8 +121,6 @@ const EXPECTED_NATIVE_FIELD_DIRECTIONS = {
   "src/components/onboarding/UseCaseStep.tsx": ["auto"],
   "src/components/settings/ChatAgentSettings.tsx": ["auto"],
   // Feedback is prose in any script; the screenshot file picker is hidden.
-  "src/components/settings/FeedbackForm.tsx": ["auto", "inherit"],
-  "src/components/settings/ProfileSection.tsx": ["inherit"],
   // A skill's description is prose; the file pickers are hidden.
   "src/components/skills/CreateSkillScreen.tsx": ["auto", "inherit"],
   "src/components/skills/UploadSkillsScreen.tsx": ["inherit"],
@@ -183,10 +178,6 @@ test("native text fields use the same reviewed direction policy", () => {
 });
 
 test("representative prose, identity, secret, and rich-editor surfaces keep their policy", () => {
-  assert.match(
-    source("src/components/AuthenticationStep.tsx"),
-    /<Input\s+dir="ltr"\s+type="password"/
-  );
   assert.match(
     source("src/components/ui/ProviderCheckField.tsx"),
     /<Input\s+dir="ltr"\s+\{\.\.\.inputProps\}/

@@ -151,39 +151,9 @@ test("a local meeting keeps the selected Cohere Nano model", async () => {
   );
 });
 
-test("managed mode ignores stale BYOK state", async () => {
+test("a retired hosted selection requires a new provider even with an available catalog", async () => {
   const { resolveMeetingTranscriptionOptions } = await load();
-
-  assert.deepEqual(
-    resolveMeetingTranscriptionOptions({
-      ...baseOptions,
-      transcriptionMode: "samma",
-    }),
-    {
-      provider: "assemblyai-realtime",
-      model: "universal-streaming",
-      mode: "samma",
-      language: "en",
-    }
-  );
-});
-
-test("managed mode keeps its established OpenAI default before the catalog loads", async () => {
-  const { resolveMeetingTranscriptionOptions } = await load();
-
-  assert.deepEqual(
-    resolveMeetingTranscriptionOptions({
-      ...baseOptions,
-      transcriptionMode: "samma",
-      managedProviders: null,
-    }),
-    {
-      provider: "openai-realtime",
-      model: "gpt-4o-mini-transcribe",
-      mode: "samma",
-      language: "en",
-    }
-  );
+  assert.throws(() => resolveMeetingTranscriptionOptions({ ...baseOptions, transcriptionMode: "samma" }), /noProviderSelected/);
 });
 
 test("Corti keeps the meeting-specific connection settings", async () => {
@@ -281,21 +251,7 @@ test("gpt-live-transcribe is never offered for Note Recording", async () => {
     }).model,
     "gpt-4o-mini-transcribe"
   );
-  const managedCatalogs = [
-    null,
-    [{ id: "openai", models: [{ id: "gpt-4o-mini-transcribe", default: true }] }],
-  ];
-  for (const managedProviders of managedCatalogs) {
-    assert.equal(
-      resolveMeetingTranscriptionOptions({
-        ...baseOptions,
-        transcriptionMode: "samma",
-        managedProviders,
-        selectedModel: "gpt-live-transcribe",
-      }).model,
-      "gpt-4o-mini-transcribe"
-    );
-  }
+
 });
 
 test("BYOK ElevenLabs streams Scribe Realtime with the dictionary as keyterms", async () => {

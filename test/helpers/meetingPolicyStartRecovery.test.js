@@ -183,7 +183,7 @@ test("a policy-rejected automatic meeting start consumes the request and restore
   assert.deepEqual(lifecycle, ["handled", "restored"]);
   assert.equal(
     useMeetingRecordingStore.getState().error,
-    "policyRestricted",
+    "POLICY_LOCAL_MODE_BLOCKED",
     "the store must hold the sentinel key so the mount can localize it"
   );
 
@@ -225,7 +225,7 @@ test("a repeated policy denial re-notifies the toast effect", async (t) => {
 
   assert.equal(await startRecording({ noteId: 1, noteTitle: "A", folderId: null }), false);
   const first = useMeetingRecordingStore.getState();
-  assert.equal(first.error, "policyRestricted");
+  assert.equal(first.error, "POLICY_LOCAL_MODE_BLOCKED");
 
   assert.equal(await startRecording({ noteId: 1, noteTitle: "A", folderId: null }), false);
   assert.equal(
@@ -254,6 +254,7 @@ for (const cancel of [false, true]) {
             checking.resolve();
             return access.promise;
           },
+          checkModelStatus: async () => ({ success: true, downloaded: true }),
           meetingTranscriptionStart: async () => {
             captures++;
             throw new Error("unexpected main capture");
@@ -315,7 +316,7 @@ for (const cancel of [false, true]) {
       granted: false,
     });
     await Promise.all([first, second, stopping]);
-    assert.deepEqual(results, cancel ? ["cancelled", "cancelled"] : [false, false]);
+    assert.deepEqual(results, cancel ? ["cancelled", "cancelled"] : ["cancelled", false]);
     assert.equal(captures, 0);
     assert.equal(useMeetingRecordingStore.getState().isRecording, false);
     assert.equal(engine._meetingModeActive, false);
@@ -385,6 +386,7 @@ for (const cancel of [false, true]) {
             status: "unsupported",
             granted: false,
           }),
+          checkModelStatus: async () => ({ success: true, downloaded: true }),
           meetingTranscriptionStart: async (args) => {
             await engine.beginRecordingSession(args);
             return {

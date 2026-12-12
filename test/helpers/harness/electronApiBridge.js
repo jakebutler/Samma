@@ -27,6 +27,20 @@ function createElectronApi(db, options = {}) {
       authState.isReplaced(expected) || scopedAccount(expected) !== db.activeAccountId,
   };
   return {
+    syncGetStatus: async () => options.sync?.status() ?? { state: "idle", library: null },
+    syncStartSetup: (region) => options.sync.startSetup(region),
+    syncAnswerSetup: (question, answer) => options.sync.answer(question, answer),
+    syncCancelSetup: () => options.sync.cancel(),
+    syncCreatePairingLink: () => options.sync.createLink(),
+    syncPreviewPairingLink: (link) => options.sync.preview(link),
+    syncJoinPairingLink: (link, previewId) => options.sync.join(link, previewId),
+    syncTurnOff: () => options.sync.turnOff(),
+    syncListDevices: () => options.sync.listDevices(),
+    syncRemoveDevice: (id) => options.sync.removeDevice(id),
+    syncResume: () => options.sync.resume(),
+    syncNow: () => options.sync.syncNow(),
+    onSyncStatusChanged: (fn) => options.subscribeSync?.("sync-status-changed", fn),
+    onSyncPairingAvailable: (fn) => options.subscribeSync?.("sync-pairing-available", fn),
     authState,
 
     cloudApiRequest: async (opts) => {

@@ -43,7 +43,6 @@ export function SharedDictionaryUpsell({
   workspaceName,
   scopes,
   canManage,
-  onUpgrade,
 }: SharedDictionaryUpsellProps): ReactElement {
   const { t } = useTranslation();
   if (ACCESS_BLOCKED.has(access)) {
@@ -66,7 +65,6 @@ export function SharedDictionaryUpsell({
     return canManage ? (
       <UpsellBar
         message={t("dictionary.shared.locked.paused", { workspace: workspaceName, count })}
-        onUpgrade={onUpgrade}
       />
     ) : (
       <UpsellBar
@@ -78,7 +76,7 @@ export function SharedDictionaryUpsell({
     access === "noWorkspace"
       ? t("dictionary.shared.locked.noWorkspace")
       : t("dictionary.shared.locked.upgradeAdmin", { workspace: workspaceName });
-  return <UpsellBar message={message} onUpgrade={onUpgrade} />;
+  return <UpsellBar message={message} />;
 }
 
 /** The upsell above the lists Business would give, or keeps paused, dimmed and locked. */

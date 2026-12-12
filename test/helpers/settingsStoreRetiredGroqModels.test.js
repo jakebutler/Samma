@@ -29,6 +29,10 @@ test("retired groq model selections migrate to served replacements", async (t) =
 
   await t.test("groq scopes remap, other providers keep their model", async () => {
     storage.clear();
+    for (const scope of ["cleanup", "dictationAgent", "chatAgent", "translation", "noteFormatting"]) {
+      storage.setItem(scope + "Mode", "providers");
+      storage.setItem(scope + "CloudMode", "byok");
+    }
     storage.setItem("cleanupProvider", "groq");
     storage.setItem("cleanupModel", "llama-3.3-70b-versatile");
     storage.setItem("dictationAgentProvider", "groq");
@@ -46,6 +50,10 @@ test("retired groq model selections migrate to served replacements", async (t) =
 
   await t.test("compound selections remap under the rotated sentinel", async () => {
     storage.clear();
+    for (const scope of ["cleanup", "dictationAgent", "chatAgent", "translation", "noteFormatting"]) {
+      storage.setItem(scope + "Mode", "providers");
+      storage.setItem(scope + "CloudMode", "byok");
+    }
     // Set by every build since the August sweep, so only the rotated key reaches these.
     storage.setItem("_retiredGroqModelsMigrated", "1");
     storage.setItem("cleanupProvider", "groq");
@@ -72,6 +80,10 @@ test("retired groq model selections migrate to served replacements", async (t) =
 
   await t.test("migration is one-shot", async () => {
     storage.clear();
+    for (const scope of ["cleanup", "dictationAgent", "chatAgent", "translation", "noteFormatting"]) {
+      storage.setItem(scope + "Mode", "providers");
+      storage.setItem(scope + "CloudMode", "byok");
+    }
     storage.setItem("_retiredGroqModelsMigrated2", "1");
     storage.setItem("cleanupProvider", "groq");
     storage.setItem("cleanupModel", "llama-3.3-70b-versatile");

@@ -1,7 +1,6 @@
 import { getSettings } from "../stores/settingsStore";
 import { getEffectiveDictionaryWords } from "../utils/snippets";
 import { refreshEnterpriseIdentityForUse } from "../stores/enterpriseIdentityStore";
-import { withSessionRefresh } from "../lib/auth";
 import {
   resolveTranscriptionRoute,
   type ManagedTranscriptionResolution,
@@ -179,16 +178,7 @@ export async function transcribeFile(
   }
 
   if (!managed && cfg.isSammaCloud) {
-    return withSessionRefresh(async () => {
-      signal?.throwIfAborted();
-      const r = await window.electronAPI.transcribeAudioFileCloud!(filePath, opts);
-      if (!r.success && r.code) {
-        throw Object.assign(new Error(r.error || "Cloud transcription failed"), {
-          code: r.code,
-        });
-      }
-      return r;
-    });
+    return { success: false, error: "Choose a local or BYOK transcription provider." };
   }
 
   if (!managed && cfg.useLocalWhisper) {

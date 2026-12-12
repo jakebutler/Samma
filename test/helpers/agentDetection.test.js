@@ -232,10 +232,7 @@ test("every locale's advertised wake phrase triggers detection in its language",
   const path = require("node:path");
 
   const localesDir = path.join(__dirname, "..", "..", "src", "locales");
-  const locales = fs
-    .readdirSync(localesDir, { withFileTypes: true })
-    .filter((e) => e.isDirectory())
-    .map((e) => e.name);
+  const { SUPPORTED_UI_LANGUAGES: locales } = require("../../src/helpers/i18nMain");
 
   for (const locale of locales) {
     const translation = JSON.parse(

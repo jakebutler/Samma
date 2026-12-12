@@ -66,6 +66,7 @@ export function buildSettingsNav(_input: SettingsNavInput): SettingsNavEntry[] {
   // app's own settings.
   return [
     { id: "general", group: "account" },
+    { id: "account", group: "account" },
     { id: "toneStyle", group: "account" },
     { id: "hotkeys", group: "account" },
     { id: "speechToText", group: "aiModels" },

@@ -239,8 +239,8 @@ for (const [label, settings, approved, keeps] of [
   ["revoking its model stops the run", {}, ["small"], false],
   ["a list that still approves its model leaves it running", {}, ["base", "small"], true],
   [
-    "a cloud upload with a stale refused model keeps running",
-    { uploadTranscriptionMode: "samma", uploadUseLocalWhisper: false },
+    "a BYOK upload with a stale local model keeps running",
+    { uploadTranscriptionMode: "providers", uploadCloudTranscriptionProvider: "openai", uploadCloudTranscriptionMode: "byok", uploadUseLocalWhisper: false },
     ["small"],
     true,
   ],
@@ -264,7 +264,7 @@ for (const [label, settings, approved, keeps] of [
         status: "managed",
         appVersion: "1.11.1",
         policy: managedPolicy({
-          transcription: { allowedModes: ["local", "samma"], allowedLocalModels },
+          transcription: { allowedModes: ["local", "providers"], allowedByokProviders: ["openai"], allowedLocalModels },
         }),
       });
     approve(["base"]);

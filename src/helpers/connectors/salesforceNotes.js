@@ -5,7 +5,7 @@ function createSalesforceNoteReader({ database, getAccountId }) {
     if (
       !ownerAccountId ||
       ownerAccountId !== getAccountId() ||
-      ownerAccountId !== database.activeAccountId
+      database.activeAccountId !== null
     )
       return null;
     return database.getNote(noteId);

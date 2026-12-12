@@ -272,7 +272,7 @@ const handlersThis = new Proxy(target, {
 });
 test.beforeEach(() => {
   setDeviceValues({});
-  setWorkspacePolicy(UNMANAGED_POLICY);
+  setMeetingDevicePolicy(UNMANAGED_POLICY);
 });
 
 test.before(async () => {
@@ -490,7 +490,6 @@ test("local-only device policy refuses direct remote IPC despite saved keys and 
   for (const channel of [
     "assemblyai-streaming-start",
     "cloud-health-check",
-    "agent-web-search",
     "process-anthropic-reasoning",
     "process-enterprise-reasoning",
     "gcal-start-oauth",
@@ -548,79 +547,7 @@ test("calendar background sync resumes after removing local-only device policy",
   assert.equal(starts, 4);
 });
 
-test("device backup restrictions stop backup-only uploads while note sharing preparation and team work remain allowed", async (t) => {
-  withManagedApi(t);
-  const policy = defaultDevicePolicy();
-  policy.dataRetention.cloudBackupAllowed = false;
-  policy.sharing.externalLinkSharing = "disabled";
-  setDeviceValues({ Policy: JSON.stringify(policy) });
-  const sent = [];
-  t.mock.method(electron.net, "fetch", async (url) => {
-    sent.push(url);
-    return new Response(JSON.stringify({ data: {} }));
-  });
-  const request = (path, body, method = "POST") =>
-    invoke(
-      "cloud-api-request",
-      {
-        path,
-        method,
-        body,
-        expectedAuthGeneration: 1,
-      },
-      { sharedContent: true }
-    );
-  assert.equal(
-    (await request("/api/transcriptions/batch-create", { transcriptions: [{ text: "private" }] }))
-      .code,
-    "DEVICE_POLICY_BLOCKED"
-  );
-  assert.equal(
-    (await request("/api/notes/note/share", { visibility: "link" }, "PATCH")).code,
-    "DEVICE_POLICY_BLOCKED"
-  );
-  assert.equal(sent.length, 0);
-  // A user may prepare a private cloud copy before choosing its audience.
-  assert.equal(
-    (
-      await request("/api/notes/create", {
-        client_note_id: "new-share",
-        content: "share preparation",
-      })
-    ).success,
-    true
-  );
-  assert.equal(
-    (await request("/api/notes/update", { id: "private-note", content: "private" }, "PATCH"))
-      .success,
-    true
-  );
-  for (const id of ["shared-note", "team-note", "retracted-note"])
-    assert.equal(
-      (
-        await request(
-          "/api/notes/update",
-          { id, content: "shared", ...(id === "retracted-note" ? { space_id: null } : {}) },
-          "PATCH"
-        )
-      ).success,
-      true,
-      id
-    );
-  assert.equal(
-    (await request("/api/notes/create", { space_id: "team", content: "team" })).success,
-    true
-  );
-  assert.equal(
-    (await request("/api/folders/update", { id: "team-folder", name: "team" }, "PATCH")).success,
-    true
-  );
-  assert.equal(
-    (await request("/api/notes/delete", { id: "private-note" }, "DELETE")).success,
-    true
-  );
-  assert.equal(sent.length, 8);
-});
+
 
 test("a policy revocation reaches calendar OAuth before credentials can be saved", async (t) => {
   const previousManagers = [target.googleCalendarManager, target.microsoftCalendarManager];
@@ -633,7 +560,7 @@ test("a policy revocation reaches calendar OAuth before credentials can be saved
     ["gcal-start-oauth", "googleCalendarManager"],
     ["mcal-start-oauth", "microsoftCalendarManager"],
   ]) {
-    setDeviceValues({ RequireSignIn: true });
+    setDeviceValues({});
     const previous = target[property];
     const previousRegistry = target._calendarAuthorizationRequests;
     target._calendarAuthorizationRequests =
@@ -668,91 +595,9 @@ test("a policy revocation reaches calendar OAuth before credentials can be saved
   }
 });
 
-test("backup revocation aborts a private upload while allowing an in-flight shared note update", async (t) => {
-  withManagedApi(t);
-  setDeviceValues({ RequireSignIn: true });
-  const requests = new Map();
-  t.mock.method(
-    electron.net,
-    "fetch",
-    (url, init) =>
-      new Promise((resolve, reject) => {
-        requests.set(new URL(url).pathname, { signal: init.signal, resolve });
-        init.signal.addEventListener("abort", () => reject(init.signal.reason), { once: true });
-      })
-  );
-  const upload = invoke("cloud-api-request", {
-    path: "/api/transcriptions/batch-create",
-    method: "POST",
-    expectedAuthGeneration: 1,
-    body: { transcriptions: [{ text: "private" }] },
-  });
-  const shared = invoke("cloud-api-request", {
-    path: "/api/notes/update",
-    method: "PATCH",
-    expectedAuthGeneration: 1,
-    body: { id: "shared-note", content: "shared" },
-  });
-  for (let turn = 0; turn < 100 && requests.size < 2; turn++) await new Promise(setImmediate);
-  assert.equal(requests.size, 2);
-  const policy = defaultDevicePolicy();
-  policy.dataRetention.cloudBackupAllowed = false;
-  setDeviceValues({ Policy: JSON.stringify(policy) });
-  assert.equal(requests.get("/api/transcriptions/batch-create").signal.aborted, true);
-  assert.equal(requests.get("/api/notes/update").signal.aborted, false);
-  requests.get("/api/notes/update").resolve(new Response(JSON.stringify({ data: {} })));
-  assert.equal((await upload).code, "DEVICE_POLICY_BLOCKED");
-  assert.equal((await shared).success, true);
-});
 
-test("share token rotation uses server visibility and ignores renderer provenance", async (t) => {
-  withManagedApi(t);
-  const policy = defaultDevicePolicy();
-  policy.sharing.externalLinkSharing = "domain_only";
-  setDeviceValues({ Policy: JSON.stringify(policy) });
-  const methods = [];
-  let visibility = "link";
-  const fetch = t.mock.method(electron.net, "fetch", async (_url, init) => {
-    methods.push(init.method);
-    return new Response(JSON.stringify({ share: { visibility } }));
-  });
-  const rotate = () =>
-    invoke(
-      "cloud-api-request",
-      {
-        path: "/api/notes/note/share/rotate-token",
-        method: "POST",
-        expectedAuthGeneration: 1,
-      },
-      { shareVisibility: "domain" }
-    );
-  assert.equal((await rotate()).code, "DEVICE_POLICY_BLOCKED");
-  assert.deepEqual(methods, ["GET"]);
-  visibility = "domain";
-  assert.equal((await rotate()).success, true);
-  assert.deepEqual(methods, ["GET", "GET", "POST"]);
-  visibility = undefined;
-  assert.equal((await rotate()).code, "DEVICE_POLICY_BLOCKED");
-  assert.deepEqual(methods, ["GET", "GET", "POST", "GET"]);
-  const entered = deferred(),
-    finish = deferred();
-  let signal;
-  fetch.mock.mockImplementation(async (_url, init) => {
-    methods.push(init.method);
-    signal = init.signal;
-    entered.resolve();
-    await finish.promise;
-    return new Response(JSON.stringify({ share: { visibility: "domain" } }));
-  });
-  const pending = rotate();
-  await entered.promise;
-  policy.sharing.externalLinkSharing = "disabled";
-  setDeviceValues({ Policy: JSON.stringify(policy) });
-  assert.equal(signal.aborted, true);
-  finish.resolve();
-  assert.equal((await pending).code, "DEVICE_POLICY_BLOCKED");
-  assert.deepEqual(methods, ["GET", "GET", "POST", "GET", "GET"]);
-});
+
+
 
 test("an invalid trusted device policy blocks remote work", async () => {
   deviceSnapshot = {
@@ -872,65 +717,8 @@ for (const [provider, property, saveChannel, tokenFor] of STREAMING) {
   });
 }
 
-for (const [provider, property, saveChannel] of STREAMING.filter(([name]) => name !== "corti")) {
-  test(`${provider}: a key save leaves a managed warm socket in place`, async (t) => {
-    withManagedApi(t);
-    target[property] = null;
-    assert.deepEqual(await invoke(`${provider}-streaming-warmup`, { mode: "samma" }), {
-      success: true,
-    });
-    invoke(saveChannel, "B");
-    const result = await invoke(`${provider}-streaming-start`, { mode: "samma" });
-    assert.equal(result.success, true);
-    assert.equal(rodeWarm(provider, property, result), true);
-  });
-}
 
-test("managed AssemblyAI and Deepgram dictation identify their purpose for start, warmup and refresh", async (t) => {
-  withManagedApi(t);
-  const requests = [];
-  t.mock.method(electron.net, "fetch", async (url, init) => {
-    assert.equal(init.headers["Content-Type"], "application/json");
-    const purpose = init.body ? JSON.parse(init.body).purpose : undefined;
-    requests.push({ url, purpose });
-    const allowed = purpose === "dictation";
-    return {
-      ok: allowed,
-      status: allowed ? 200 : 403,
-      json: async () =>
-        allowed
-          ? { token: "dictation-token" }
-          : { code: "AUDIO_PURPOSE_REQUIRED", error: "An audio purpose is required." },
-    };
-  });
-  for (const [provider, property] of [
-    ["assemblyai", "assemblyAiStreaming"],
-    ["deepgram", "deepgramStreaming"],
-  ]) {
-    target[property] = null;
-    assert.equal(
-      (await invoke(`${provider}-streaming-warmup`, { mode: "samma" })).success,
-      true
-    );
-    target[property] = null;
-    assert.equal(
-      (await invoke(`${provider}-streaming-start`, { mode: "samma" })).success,
-      true
-    );
-  }
-  assert.equal(await target.deepgramStreaming.tokenRefreshFn(), "dictation-token");
-  assert.deepEqual(
-    requests.map(({ url }) => new URL(url).pathname),
-    [
-      "/api/streaming-token",
-      "/api/streaming-token",
-      "/api/deepgram-streaming-token",
-      "/api/deepgram-streaming-token",
-      "/api/deepgram-streaming-token",
-    ]
-  );
-  assert.ok(requests.every(({ purpose }) => purpose === "dictation"));
-});
+
 
 for (const [provider, property, saveChannel] of STREAMING.filter(([name]) =>
   ["assemblyai", "corti"].includes(name)
@@ -1098,20 +886,7 @@ test("gemini: idle warm connection closes on timeout and active start cancels th
   assert.equal(target.geminiStreaming.isConnected, false);
 });
 
-test("gemini: a warm socket never crosses between managed and BYOK", async (t) => {
-  withManagedApi(t);
-  target.geminiStreaming = null;
-  invoke("save-gemini-key", "A");
-  await invoke("gemini-streaming-warmup", { mode: "samma" });
-  let result = await invoke("gemini-streaming-start", { mode: "byok" });
-  assert.equal(result.usedWarmConnection, false);
-  assert.equal(target.geminiStreaming.token, "A");
-  await invoke("gemini-streaming-stop");
-  await invoke("gemini-streaming-warmup", { mode: "byok" });
-  result = await invoke("gemini-streaming-start", { mode: "samma" });
-  assert.equal(result.usedWarmConnection, false);
-  assert.equal(target.geminiStreaming.token, "token-Bearer account");
-});
+
 
 for (const inFlight of [false, true]) {
   test(`gemini: changing the live model replaces a ${inFlight ? "connecting" : "ready"} warm socket`, async (t) => {
@@ -1240,17 +1015,7 @@ for (const [provider, saveChannel, mode] of [
   });
 }
 
-test("openai-realtime: a key save leaves a managed warm connection in place", async (t) => {
-  withManagedApi(t);
-  t.after(() => invoke("dictation-realtime-stop"));
-  const options = { mode: "samma", provider: "openai-realtime" };
-  target._dictationStreaming = null;
-  assert.deepEqual(await invoke("dictation-realtime-warmup", options), { success: true });
-  const warmed = target._dictationStreaming;
-  invoke("save-openai-key", "B");
-  assert.equal((await invoke("dictation-realtime-start", options)).success, true);
-  assert.equal(target._dictationStreaming, warmed);
-});
+
 
 test("an unknown realtime provider still fails closed", async () => {
   const result = await invoke("dictation-realtime-warmup", { mode: "byok", provider: "unknown" });
@@ -1277,73 +1042,15 @@ const assertMeetingStreams = ([mic, system]) => {
   assert.equal(target._meetingMicStreaming, mic);
   assert.equal(target._meetingSystemStreaming, system);
 };
-const setWorkspacePolicy = (snapshot) => {
-  workspacePolicy = {
-    ...snapshot,
-    accountId: "personal-account",
-    authGeneration,
-    revision: ++policyRevision,
-  };
-  target.effectivePolicyManager.updateWorkspace(workspacePolicy);
+const setMeetingDevicePolicy = (snapshot) => {
+  // Exercise policy consumers with an already resolved device snapshot. Parsing
+  // the sign-in requirement from the MDM payload has its own policy tests.
+  deviceSnapshot = snapshot.managed
+    ? { status: "valid", managed: true, policy: snapshot.policy, requireSignIn: false, localOnly: false }
+    : normalizeDeviceValues({});
+  for (const listener of deviceListeners) listener(deviceSnapshot);
 };
 
-test("a pending workspace decision applies new device denials selectively to main requests and sockets", (t) => {
-  const previousWorkspace = workspacePolicy;
-  const denied = new AbortController();
-  const allowed = new AbortController();
-  const blockedStream = new FakeStreaming();
-  const allowedStream = new FakeStreaming();
-  blockedStream.isConnected = true;
-  allowedStream.isConnected = true;
-  t.after(() => {
-    target._productRequests.delete(denied);
-    target._productRequests.delete(allowed);
-    target.assemblyAiStreaming = null;
-    target.deepgramStreaming = null;
-    target._remoteStreamPolicies.delete("assemblyAiStreaming");
-    target._remoteStreamPolicies.delete("deepgramStreaming");
-    workspacePolicy = previousWorkspace;
-    target.effectivePolicyManager.updateWorkspace(previousWorkspace);
-  });
-  target._productRequests.set(denied, {
-    channel: "cloud-reason",
-    args: [],
-    accountId: "personal-account",
-    remote: true,
-  });
-  target._productRequests.set(allowed, {
-    channel: "cloud-transcribe",
-    args: [],
-    accountId: "personal-account",
-    remote: true,
-  });
-  for (const [property, streaming, channel] of [
-    ["assemblyAiStreaming", blockedStream, "assemblyai-streaming-start"],
-    ["deepgramStreaming", allowedStream, "deepgram-streaming-start"],
-  ]) {
-    target[property] = streaming;
-    target._remoteStreamPolicies.set(property, {
-      channel,
-      args: [{ mode: "byok" }],
-      accountId: "personal-account",
-    });
-  }
-  workspacePolicy = null;
-  target.effectivePolicyManager.invalidate();
-  assert.equal(denied.signal.aborted, false);
-  assert.equal(allowed.signal.aborted, false);
-  const policy = defaultDevicePolicy();
-  policy.llm.allowedModes = ["local"];
-  policy.transcription.allowedByokProviders = ["deepgram"];
-  setDeviceValues({ Policy: JSON.stringify(policy) });
-  assert.equal(target.effectivePolicyManager.getCurrent().status, "loading");
-  assert.equal(denied.signal.aborted, true);
-  assert.equal(allowed.signal.aborted, false);
-  assert.equal(blockedStream.isConnected, false);
-  assert.equal(target.assemblyAiStreaming, null);
-  assert.equal(allowedStream.isConnected, true);
-  assert.equal(target.deepgramStreaming, allowedStream);
-});
 const REVOKED_MEETINGS = {
   success: true,
   managed: true,
@@ -1359,7 +1066,7 @@ const REVOKED_MEETINGS = {
 
 const resetMeeting = (t) => {
   t.after(() => {
-    setWorkspacePolicy(UNMANAGED_POLICY);
+    setMeetingDevicePolicy(UNMANAGED_POLICY);
     return invoke("meeting-transcription-stop");
   });
   target._meetingMicStreaming = null;
@@ -1603,68 +1310,9 @@ test("the device turning local-only during a cold handshake refuses the start", 
   );
 });
 
-test("a policy refusal during a start's token mint keeps its own reason", async (t) => {
-  resetMeeting(t);
-  withManagedApi(t);
-  t.after(() => {
-    setDeviceValues({});
-    fetchToken = mintToken;
-  });
-  const audit = recordMeetingAudit(t);
-  const mint = deferred();
-  let minted = 0;
-  fetchToken = async (key) => {
-    minted++;
-    await mint.promise;
-    return mintToken(key);
-  };
-  const started = handlers.get("meeting-transcription-start")(
-    { sender: progressSender().sender },
-    { provider: "openai-realtime", mode: "samma", sessionId: "mint-refused" }
-  );
-  await waitFor(() => minted > 0);
-  const policy = defaultDevicePolicy();
-  policy.transcription.allowedModes = ["local"];
-  setDeviceValues({ Policy: JSON.stringify(policy) });
-  mint.resolve();
-  const result = await started;
-  assert.equal(result.code, "DEVICE_POLICY_BLOCKED");
-  assert.deepEqual(
-    audit.map(([kind, entry]) => [kind, entry.reason]),
-    [["refused", "DEVICE_POLICY_BLOCKED"]]
-  );
-});
 
-test("the device turning local-only during a start's token request refuses the start", async (t) => {
-  resetMeeting(t);
-  withManagedApi(t);
-  t.after(() => {
-    setDeviceValues({});
-    fetchToken = mintToken;
-  });
-  const audit = recordMeetingAudit(t);
-  const mint = deferred();
-  let minted = 0;
-  // Retiring remote work aborts the request in flight, which net.fetch rejects.
-  fetchToken = async () => {
-    minted++;
-    await mint.promise;
-    throw new DOMException("This operation was aborted", "AbortError");
-  };
-  const started = handlers.get("meeting-transcription-start")(
-    { sender: progressSender().sender },
-    { provider: "openai-realtime", mode: "samma", sessionId: "mint-local-only" }
-  );
-  await waitFor(() => minted > 0);
-  setDeviceValues({ RequireSignIn: false });
-  mint.resolve();
-  const result = await started;
-  assert.equal(result.code, "DEVICE_POLICY_BLOCKED");
-  assert.deepEqual(
-    audit.map(([kind, entry]) => [kind, entry.reason]),
-    [["refused", "DEVICE_POLICY_BLOCKED"]]
-  );
-});
+
+
 
 test("losing the owning window during a retry ends the start without another attempt", async (t) => {
   resetMeeting(t);
@@ -1763,20 +1411,6 @@ for (const [provider, saveChannel, mode] of MEETING.filter(([name]) =>
 }
 
 // Corti, Tinfoil and ElevenLabs never open a managed connection.
-for (const [provider, saveChannel] of MEETING.filter(
-  ([name]) => !["corti-realtime", "tinfoil-realtime", "elevenlabs-realtime"].includes(name)
-)) {
-  test(`${provider}: a key save leaves a managed prepared meeting in place`, async (t) => {
-    withManagedApi(t);
-    resetMeeting(t);
-    const options = { provider, mode: "samma" };
-    assert.deepEqual(await invoke("meeting-transcription-prepare", options), { success: true });
-    const prepared = meetingStreams();
-    invoke(saveChannel, "B");
-    assert.equal((await invoke("meeting-transcription-start", options)).success, true);
-    assertMeetingStreams(prepared);
-  });
-}
 
 test("a key saved mid-meeting leaves the live meeting alone", async (t) => {
   resetMeeting(t);
@@ -2016,11 +1650,11 @@ test("meeting policy revocation closes live streams and prevents a late warmup f
   const options = { provider: "deepgram-realtime", mode: "byok" };
   assert.equal((await invoke("meeting-transcription-start", options)).success, true);
   const streams = meetingStreams();
-  setWorkspacePolicy(REVOKED_MEETINGS);
+  setMeetingDevicePolicy(REVOKED_MEETINGS);
   for (const stream of streams) assert.equal(stream.isConnected, false);
   assert.equal(target._audioFeaturePolicy.failure("upload"), null);
   await invoke("meeting-transcription-stop");
-  setWorkspacePolicy(UNMANAGED_POLICY);
+  setMeetingDevicePolicy(UNMANAGED_POLICY);
 
   const mintStarted = deferred();
   const minted = deferred();
@@ -2038,7 +1672,7 @@ test("meeting policy revocation closes live streams and prevents a late warmup f
     mode: "byok",
   });
   await mintStarted.promise;
-  setWorkspacePolicy(REVOKED_MEETINGS);
+  setMeetingDevicePolicy(REVOKED_MEETINGS);
   minted.resolve("late-token");
   const result = await preparing;
   assert.equal(result.success, false);
@@ -2058,7 +1692,7 @@ test("a completed policy stop preserves its result for only its renderer, sessio
   const options = { provider: "deepgram-realtime", mode: "byok", sessionId: "policy-stopped" };
   assert.equal((await invoke("meeting-transcription-start", options)).success, true);
   meetingStreams()[1].onFinalTranscript("Already recorded.", Date.now());
-  setWorkspacePolicy(REVOKED_MEETINGS);
+  setMeetingDevicePolicy(REVOKED_MEETINGS);
   const diarizationSessionId = await stopped.promise;
   await new Promise(setImmediate);
 
@@ -2076,12 +1710,7 @@ test("a completed policy stop preserves its result for only its renderer, sessio
     diarizationSessionId,
   });
 
-  authGeneration++;
-  assert.deepEqual(await invoke("meeting-transcription-stop", options.sessionId), {
-    success: false,
-    reason: "stale-session",
-  });
-  setWorkspacePolicy(UNMANAGED_POLICY);
+  setMeetingDevicePolicy(UNMANAGED_POLICY);
   assert.equal(
     (await invoke("meeting-transcription-start", { ...options, sessionId: "next-session" }))
       .success,
@@ -2105,68 +1734,15 @@ test("an in-flight policy stop rejects another renderer and an auth change befor
   invoke("save-deepgram-key", "A");
   const options = { provider: "deepgram-realtime", mode: "byok", sessionId: "pending-policy-stop" };
   assert.equal((await invoke("meeting-transcription-start", options)).success, true);
-  setWorkspacePolicy(REVOKED_MEETINGS);
+  setMeetingDevicePolicy(REVOKED_MEETINGS);
   const foreign = handlers.get("meeting-transcription-stop")({ sender: {} }, options.sessionId);
   const pending = invoke("meeting-transcription-stop", options.sessionId);
-  authGeneration++;
-  const changed = invoke("meeting-transcription-stop", options.sessionId);
   finishStop.resolve();
-  for (const result of await Promise.all([foreign, pending, changed])) {
-    assert.deepEqual(result, { success: false, reason: "stale-session" });
-  }
+  assert.deepEqual(await foreign, { success: false, reason: "stale-session" });
+  assert.equal((await pending).success, true);
 });
 
-test("a sign-out or account switch during a meeting prepare leaves no warm connection behind", async (t) => {
-  const IPCHandlers = require(modulePath);
-  const accountScopeBinding = require("../../src/helpers/accountScopeBinding");
-  for (const method of ["read", "persist", "clear"])
-    t.mock.method(accountScopeBinding, method, () => null);
-  const previousFetch = fetchToken;
-  t.after(() => {
-    fetchToken = previousFetch;
-  });
 
-  for (const leave of [
-    () =>
-      IPCHandlers.prototype._handleAuthTokenChange.call(handlersThis, {
-        token: null,
-        generation: authGeneration,
-      }),
-    async () => {
-      // A switch leaves a real account; a guest signing in keeps its work.
-      target.databaseManager = {
-        activeAccountId: "personal-account",
-        setActiveAccountId() {},
-        claimSignedOutLocalRows() {},
-        claimLegacyRowsOfOnlyAccount() {},
-        ensureAccountDefaultFolders() {},
-      };
-      await handlers.get("set-active-account-scope")({}, "another-account", authGeneration);
-      delete target.databaseManager;
-    },
-  ]) {
-    resetMeeting(t);
-    setWorkspacePolicy(UNMANAGED_POLICY);
-    const mintStarted = deferred();
-    const minted = deferred();
-    fetchToken = async () => {
-      mintStarted.resolve();
-      return minted.promise;
-    };
-    invoke("save-assemblyai-key", "A");
-    const preparing = invoke("meeting-transcription-prepare", {
-      provider: "assemblyai-realtime",
-      mode: "byok",
-    });
-    await mintStarted.promise;
-    await leave();
-    minted.resolve("token-for-the-previous-account");
-
-    const result = await preparing;
-    assert.equal(result.code, "AUDIO_OPERATION_CANCELLED");
-    assert.ok(meetingStreams().every((stream) => !stream?.isConnected));
-  }
-});
 
 test("valid inference restrictions retire active provider streams without disabling independent remote features", async () => {
   invoke("save-assemblyai-key", "saved-provider-key");
@@ -2175,7 +1751,7 @@ test("valid inference restrictions retire active provider streams without disabl
   const policy = defaultDevicePolicy();
   policy.transcription.allowedModes = ["local"];
   policy.llm.allowedModes = ["local"];
-  setDeviceValues({ Policy: JSON.stringify(policy) });
+  setMeetingDevicePolicy({ managed: true, policy });
   assert.ok(streaming.disconnects > 0);
   assert.equal(target.assemblyAiStreaming, null);
   const current = target.effectivePolicyManager.getCurrent();
@@ -2193,23 +1769,7 @@ test("valid inference restrictions retire active provider streams without disabl
   assert.ok(proxyChannels.includes("proxy-deepgram-transcription"));
   for (const channel of proxyChannels)
     assert.equal((await invoke(channel, {})).code, "DEVICE_POLICY_BLOCKED", channel);
-  for (const path of [
-    "/api/reason",
-    "/api/transcribe",
-    "/api/agent/stream",
-    "/api/stt/orukeet/session",
-  ])
-    assert.equal(
-      (
-        await invoke("cloud-api-request", {
-          path,
-          method: "POST",
-          expectedAuthGeneration: 1,
-          body: { text: "private" },
-        })
-      ).code,
-      "DEVICE_POLICY_BLOCKED"
-    );
+  assert.equal(handlers.has("cloud-api-request"), false);
   const messages = [];
   const sender = {
     id: 1,
@@ -2227,63 +1787,9 @@ test("valid inference restrictions retire active provider streams without disabl
 
 // A token rotation leaves the verdict loading, and with a device policy the
 // verdict on its way is managed: work it allowed must still finish.
-test("a token rotation on a managed device lets a request already in flight finish", async (t) => {
-  withManagedApi(t);
-  t.after(() => {
-    authGeneration = 1;
-  });
-  setDeviceValues({ RequireSignIn: true });
-  const sent = deferred();
-  const answer = deferred();
-  t.mock.method(electron.net, "fetch", () => {
-    sent.resolve();
-    return answer.promise;
-  });
-  const pending = invoke("cloud-health-check");
-  await sent.promise;
-  authGeneration++;
-  assert.equal(target.effectivePolicyManager.getCurrent().status, "loading");
-  assert.equal(target.effectivePolicyManager.getCurrent().managed, true);
-  answer.resolve({ ok: true, status: 200 });
-  assert.deepEqual(await pending, { ok: true, status: 200 });
-});
 
-test("a token rotation on a managed device doesn't cut off an agent answer", async (t) => {
-  withManagedApi(t);
-  t.after(() => {
-    authGeneration = 1;
-  });
-  setDeviceValues({ RequireSignIn: true });
-  const sent = deferred();
-  let body;
-  t.mock.method(electron.net, "fetch", async () => {
-    sent.resolve();
-    return new Response(
-      new ReadableStream({
-        start(controller) {
-          body = controller;
-        },
-      })
-    );
-  });
-  const messages = [];
-  const sender = {
-    id: 1,
-    isDestroyed: () => false,
-    send: (channel) => messages.push(channel),
-    once() {},
-    removeListener() {},
-  };
-  const streaming = eventHandlers.get("cloud-agent-stream-start")({ sender }, "rotating-agent", [
-    { role: "user", content: "hello" },
-  ]);
-  await sent.promise;
-  authGeneration++;
-  body.enqueue(new TextEncoder().encode('{"type":"text","text":"answer"}\n'));
-  body.close();
-  await streaming;
-  assert.deepEqual(messages, ["cloud-agent-stream-chunk", "cloud-agent-stream-end"]);
-});
+
+
 
 test("a local prepare cannot replace the policy identity of an active remote meeting", async (t) => {
   resetMeeting(t);
@@ -2499,7 +2005,7 @@ test("meeting starts, stops and refusals reach the audit log with their source a
   target._stopMeetingForPolicy("workspaceChanged");
   await invoke("meeting-transcription-stop", "audit-1e");
   assert.equal((await start("audit-2")).success, true);
-  setWorkspacePolicy(REVOKED_MEETINGS);
+  setMeetingDevicePolicy(REVOKED_MEETINGS);
   await invoke("meeting-transcription-stop", "audit-2");
   assert.equal((await start("audit-3")).code, "POLICY_MEETING_RECORDING_DISABLED");
   await invoke("start-manual-meeting");
@@ -2545,7 +2051,7 @@ test("a meeting start the policy blocks for its provider reaches the audit log",
   invoke("save-deepgram-key", "A");
   const policy = defaultDevicePolicy();
   policy.transcription.allowedByokProviders = ["openai"];
-  setWorkspacePolicy({ success: true, managed: true, policy });
+  setMeetingDevicePolicy({ success: true, managed: true, policy });
 
   const result = await invoke("meeting-transcription-start", {
     provider: "deepgram-realtime",
@@ -2566,7 +2072,7 @@ test("a calendar guest revokes the admitted recording and the backend refuses a 
   const invite = { attendees: '[{"email":"member@internal.test"}]', attendees_count: 1 };
   const policy = defaultDevicePolicy();
   policy.meetings = { externalAttendees: "blocked", internalDomains: ["internal.test"] };
-  setWorkspacePolicy({ success: true, managed: true, policy });
+  setMeetingDevicePolicy({ success: true, managed: true, policy });
   // Only note/event lookups are real inputs to this policy. Other meeting
   // setup calls use the same stand-ins as the provider lifecycle tests.
   target.databaseManager = new Proxy(
@@ -2616,7 +2122,7 @@ test("a calendar guest revokes the admitted recording and the backend refuses a 
 test("an in-person confirmation surfaces the control panel before asking", async (t) => {
   const policy = defaultDevicePolicy();
   policy.meetings = { externalAttendees: "blocked", internalDomains: ["internal.test"] };
-  setWorkspacePolicy({ success: true, managed: true, policy });
+  setMeetingDevicePolicy({ success: true, managed: true, policy });
   const calls = [];
   target.databaseManager = { getNote: () => ({ calendar_event_id: null }) };
   // The meeting hotkey leaves the panel behind the call it was pressed in.

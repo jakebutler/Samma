@@ -84,6 +84,8 @@ A "Who can see my library?" link opens the table in §15.1, in plain words.
 > [Continue in browser] · Use an access token instead
 > *When you approve in the browser, Supabase's permission passes through Corvo Labs' server for a moment and isn't kept. [Why?]*
 
+**Before the browser opens**, both Continue in browser and What will Supabase ask? open a permission preview. It explains project discovery, scope, cost, key masking, revocation and the access-token alternative. Back returns to Screen 1. Only Continue to Supabase starts authorization.
+
 **The browser** shows Supabase's own page. A user without a Supabase account creates one there, in one click with GitHub. Supabase asks which organization to connect (most people have only one), and the user clicks **Authorize**. Samma then comes back to the front on its own.
 
 **Screen 2** is a single confirmation, and for most people it's the only decision:
@@ -145,7 +147,7 @@ This path is for people who don't want to authorize a third-party app, and it's 
 1. "Enter your email." → "We sent a 6-digit code." The code field accepts paste.
 2. One consent screen (§15.4), with **Agree and continue**.
 3. The same confirmation as §3.3 Screen 2, without the organization and cost: the library counts and the dictation-history line.
-4. The upload checklist.
+4. The upload checklist. On Mac, consent is recorded locally before enrollment or import, including anonymous signup and redemption for a paired Mac. Pairing previews identify the destination and warn about externally opened links. Deletion uses the Cloud function, which calls the erase RPC and optionally removes the email account.
 
 To add another Mac, sign in with the same email, or pair as in §3.4.
 
@@ -365,6 +367,7 @@ The existing UUID columns become item ids: `client_note_id`, `client_folder_id`,
 
 | Function | What it does |
 |---|---|
+| `samma_cloud_enroll(p_device jsonb)` | Creates the confirmed email account’s library on first enrollment and binds each live session to one device. Returns instance, library, device and epoch. |
 | `samma_hello(device jsonb)` | Returns the library's state: epoch, state, `moved_to`, policy, `last_seq`, `head_hash`, schema version, `min_writer_version` and storage. It updates `last_seen_at` and registers nothing. |
 | `samma_push(epoch, writer_id, batch_no, request_hash, items jsonb)` | Applies one numbered batch (§8.3). |
 | `samma_pull(epoch, cursor, max_items, max_bytes)` | Returns the next page (§8.6). |
@@ -388,7 +391,7 @@ The existing UUID columns become item ids: `client_note_id`, `client_folder_id`,
 
 The gate has to be the hook rather than the global sign-up switch: the Supabase Auth source shows that turning sign-ups off also refuses anonymous sign-ins.
 
-**On Samma Cloud**, sign-in uses email codes. When `enrollment_open` is on, a first sign-in creates the library. Later sign-ins with the same email enrol another device, and pairing (§3.4) works too.
+**On Samma Cloud**, sign-in uses email codes. When `enrollment_open` is on, a first sign-in creates the library. Closing enrollment blocks new email sign-ups and first libraries. Existing accounts with a library can still enroll another session. Anonymous sign-ups require a live invite even when email enrollment is open. Other providers are refused.
 
 ---
 
@@ -579,7 +582,9 @@ Setup generates the database password, uses it to create the project and then di
 | `projects:write` | Creating the project; restoring it when paused |
 | `database:write` | Installing and upgrading; discovery queries; writing a setup invite |
 | `auth:read`, `auth:write` | Checking and setting the sign-in configuration and the hook |
-| `secrets:read` | The publishable key |
+| `secrets:read` | The publishable key, requested with secret values masked (`reveal=false`) |
+
+Verification probes the Data API from outside. A request selecting the private schema must return PGRST106 (schema unavailable), so setup needs no REST management permission.
 
 Supabase can limit a grant to specific projects, but a project created later falls outside that limit. Setup therefore asks for access to the organization's projects. Once Supabase's project-scoped grants are generally available, backend care re-authorizes for the Samma project alone.
 
@@ -721,13 +726,15 @@ Before uploading, the Mac takes a snapshot of the local rows eligible for import
 
 | Area | Decision |
 |---|---|
-| Project | One Supabase project on a paid plan, so it never pauses and has daily backups, with `mode = 'cloud'`. One library per email account. |
+| Project | One Supabase project on the **Free plan** (owner decision, 2026-12-11), with `mode = 'cloud'`. One library per email account. If Samma ever charges, the backend moves to a paid plan. |
+| Free-plan limits | 500 MB database, 5 GB egress and 50,000 monthly active users; no downloadable backups; the project pauses after 7 days without activity. Every Mac holds its whole library, so the Macs are the backup: a lost or reset Cloud database is rebuilt by re-uploading (§12.3). A paused project is resumed by the owner in the dashboard; until then Macs keep working locally and show "Samma Cloud is unavailable right now". The load job (below) alerts well before the limits. The Cloud project counts toward the owner's two active free projects. |
 | Sign-in | Email code: `signInWithOtp`, then `verifyOtp({ email, token, type: "email" })`. The "Magic link" and "Confirm sign up" templates contain only `{{ .Token }}`. Other Macs sign in by email or pair. |
-| Email | Custom SMTP through Resend or Postmark, because Supabase's built-in email only reaches the organization's own team, two messages an hour. `rate_limit_email_sent` is set explicitly. |
+| Email | Custom SMTP through **Resend** (owner decision, 2026-12-11), from a domain Corvo Labs controls, because Supabase's built-in email only reaches the organization's own team, two messages an hour. `rate_limit_email_sent` is set explicitly. |
 | Price | **Free** (owner decision). If traffic ever justifies a paid tier, existing users get a grace period. New sign-ups close first, by turning off `instance.enrollment_open`, which needs no app release. |
-| Load | A daily job compares database size, egress, Realtime messages and function calls with the plan's limits, and alerts the owner at 70%. It uses counts only. `samma_push` enforces per-library limits on storage and request rate. |
+| Load | Daily at 09:15 UTC, pg_cron calls the load function through pg_net. It reports database bytes, item/change/blob/chunk counts, libraries, devices and seven-day active devices. At 350 MB (70% of 500 MB) it emails the owner through Resend when alert secrets are configured. Egress, billed MAU, Realtime and function usage require provider metering. |
+| Library limits | Defaults in the instance row are 16 MiB of live items, blob metadata and chunks, 120 push/upload requests per minute and 16 active devices. The byte limit leaves room for several personal libraries plus indexes and other database overhead. Two writes per second allows catch-up bursts while bounding sustained load. The device limit accommodates replacements and pairing. |
 | Data use | **None beyond running sync** (owner decision): no analytics, no training, no sharing. Operational metrics carry no content: error rates, latency and counts. |
-| Deletion | An Edge Function deletes the library and, if the user asks, the auth account. It bumps the epoch first, so a Mac running in the tray can't recreate the library. |
+| Deletion | The enrolled email owner confirms erase. The database retains an erased marker and purges content in one transaction. A separate, retryable service-role step deletes the auth account when requested. It bumps the epoch first, so a Mac running in the tray can't recreate the library. |
 | Region | One region, US East (owner decision), named on the consent screen. |
 
 ---
@@ -903,10 +910,10 @@ These were checked on 2026-12-10 against the Management API spec (`api.supabase.
 
 | # | Question | Fallback |
 |---|---|---|
-| 1 | Is the before-user-created hook available on the Free plan? (Its config fields are confirmed: `hook_before_user_created_enabled` and `hook_before_user_created_uri`, which takes `pg-functions://postgres/samma/before_user_created`. Settle availability by enabling it on the dev project in phase 1.) | Without the hook, anonymous users can be created but never become devices (§7.3). Add a cleanup that deletes unredeemed users older than an hour. |
+| 1 | On 2026-12-11 the dev project accepted the hook and rejected an uninvited anonymous signup with HTTP 403 and `samma:invite_required`. The organization-plan endpoint returned 403 to the dev token. Supabase lists this hook on Free and Pro in its [Auth Hooks plan table](https://supabase.com/docs/guides/auth/auth-hooks). | Without the hook, anonymous users can be created but never become devices (§7.3). Add a cleanup that deletes unredeemed users older than an hour. |
 | 2 | Does Supabase accept a loopback redirect on any port for a registered OAuth app? | The static forwarding page. |
 | 3 | Does the approval page warn that the app is unverified? | Apply early for Supabase's partner listing. The access-token path isn't affected. |
-| 4 | Can a hook written as a Postgres function read `samma.invites`, given the permissions of `supabase_auth_admin`? | Grant the hook's role `SELECT` on that table only. |
+| 4 | Verified on the dev project on 2026-12-11. With schema usage, hook execution, column-level invite reads and a SELECT policy, the hook admitted an invited anonymous user. Two sessions redeemed separate invites into the same library. Removing the second device made its next hello fail. | No cleanup fallback was needed on this project. |
 | 5 | How long does a restore take? | The copy says "a minute or two" until it's measured. |
 | 6 | Does Supabase offer dynamic client registration to third parties? | Keep the exchange function. |
 
@@ -962,6 +969,12 @@ The owner decided two of the review's recommendations differently. Dictation his
 4. **Browser sign-in goes through Corvo's token-exchange function** (§10.4), with the disclosure on Screen 1. Pasting an access token stays available as the path that avoids Corvo entirely.
 5. **Backend care is offered as "Yes (recommended)"** on the first Mac (§3.3). Without it, each wake or upgrade is a one-click prompt.
 6. **Samma Cloud runs in one region, US East** (§13), named on the consent screen.
+
+### Made by the owner (2026-12-11)
+
+7. **Samma Cloud stays on Supabase's Free plan** (§13) and lives with its limits, since the service is free. If Samma charges later, the backend moves to a paid plan.
+8. **Samma Cloud's sign-in codes go through Resend** (§13).
+9. **Own-Supabase setup keeps one organization-wide approval for now** (§10.2). Dropping "All projects, including future ones" would need the user to create the project themselves, since a grant limited to specific projects can't create one; that's deferred. Instead, Samma shows a plain-language preview of Supabase's permission screen before the browser opens (§3.3), and Samma Cloud is prioritized ahead of phase 2.
 
 ### Still open
 

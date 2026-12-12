@@ -305,16 +305,6 @@ export type ProxyTranscriptionResult<SuccessFields = unknown> =
   | ({ text: string; model?: string; error?: undefined } & SuccessFields)
   | (IpcErrorFields & { text?: undefined });
 
-export interface AuthTokenState {
-  token: string | null;
-  generation: number;
-}
-
-export interface AuthTokenMutationResult extends AuthTokenState {
-  success: boolean;
-  code?: string;
-}
-
 /** The validated account scope the main process holds, as seen by any window. */
 export interface ActiveAccountScope {
   accountId: string;
@@ -527,7 +517,36 @@ export interface DeviceNotesFailure {
   error: string;
 }
 
+export interface SyncSetupProgress {
+  cloud?: boolean;
+  step: string;
+  status: "running" | "waiting" | "error" | "complete" | "cancelled";
+  question: string | null;
+  organization?: string;
+  region?: string;
+  forgotToken?: boolean;
+  cancelPending: boolean;
+  choices: Array<string | boolean | { ref: string; library: string; libraryName?: string }> | null;
+  counts: Record<string, number> | null;
+  errorCode: string | null;
+}
+export interface SyncStatus {
+  heldReasons: Record<string, number>;
+  cloudAvailable?: boolean;
+  oauthAvailable: boolean;
+  library: { name: string; cloud?: boolean; cloudOwner?: boolean; projectRef?: string; deviceId: string; region: string | null } | null;
+  lastSynced: number | null;
+  pairingAvailable: boolean;
+  safety: { saved: number; total: number } | null;
+  state: "idle" | "syncing" | "offline" | "needs_action";
+  reason: string | null;
+  pending: number;
+  held: number;
+  setup: SyncSetupProgress | null;
+}
+
 export interface NoteItem {
+  origin?: "remote";
   id: number;
   title: string;
   content: string;
@@ -639,6 +658,7 @@ export interface NoteShareInvitation {
 }
 
 export interface FolderItem {
+  origin?: "remote";
   id: number;
   name: string;
   is_default: number;
@@ -1831,8 +1851,6 @@ declare global {
         section:
           | SettingsTarget
           | ProviderSettingsTarget
-          | "plansBilling"
-          | `plansBilling:workspace:${string}`
       ) => Promise<{ success: boolean }>;
       captureDictationTarget?: () => Promise<{ success: boolean; pid: number | null }>;
       captureDictationAppCategory?: () => Promise<ToneAppCategory>;
@@ -2391,6 +2409,40 @@ declare global {
       onNoteAdded?: (callback: (note: NoteItem) => void) => () => void;
       onNoteUpdated?: (callback: (note: NoteItem) => void) => () => void;
       onNoteDeleted?: (callback: (payload: { id: number }) => void) => () => void;
+      syncGetStatus?: () => Promise<SyncStatus>;
+      syncStartBrowserSetup?: () => Promise<SyncSetupProgress>;
+      syncStartSetup?: (region?: "americas" | "emea" | "apac") => Promise<SyncSetupProgress>;
+      syncAnswerSetup?: (question: string, answer: string | boolean) => Promise<SyncSetupProgress>;
+      syncCancelSetup?: () => Promise<SyncSetupProgress | null>;
+      syncCreatePairingLink?: () => Promise<string>;
+      syncPreviewPairingLink?: (
+        link?: string
+      ) => Promise<{
+        libraryName: string;
+        url: string;
+        cloud?: boolean;
+        previewId?: string;
+        region?: string;
+        notes?: number;
+      }>;
+      syncJoinPairingLink?: (link?: string, previewId?: string) => Promise<SyncStatus>;
+      syncListDevices?: () => Promise<
+        {
+          device_id: string;
+          name: string | null;
+          app_version?: string;
+          last_seen_at: string | null;
+        }[]
+      >;
+      syncRemoveDevice?: (id: string) => Promise<{ status: string }>;
+      syncResume?: () => Promise<SyncStatus>;
+      syncCloudCode?: (email: string) => Promise<void>;
+      syncCloudVerify?: (code: string) => Promise<SyncSetupProgress>;
+      syncCloudDelete?: (confirm: string, account?: boolean) => Promise<SyncStatus>;
+      syncTurnOff?: () => Promise<SyncStatus>;
+      syncNow?: () => Promise<SyncStatus>;
+      onSyncStatusChanged?: (callback: (value: SyncStatus) => void) => () => void;
+      onSyncPairingAvailable?: (callback: (value: { available: boolean }) => void) => () => void;
       onNoteSynced?: (callback: (note: NoteItem) => void) => () => void;
       onFolderSynced?: (callback: (folder: FolderItem) => void) => () => void;
       // noteIds: the notes the delete took with the folder (main's own delete and pulled ones).
@@ -3162,22 +3214,6 @@ declare global {
       getAutoStartEnabled?: () => Promise<{ enabled: boolean; requiresApproval: boolean }>;
       setAutoStartEnabled?: (enabled: boolean) => Promise<{ success: boolean; error?: string }>;
 
-      // Auth
-      authClearSession?: () => Promise<{
-        success: boolean;
-        tokenState?: AuthTokenState;
-        error?: string;
-      }>;
-      authGetToken?: () => Promise<string | null>;
-      authGetTokenState?: () => Promise<AuthTokenState>;
-      authSetToken?: (
-        token: string,
-        expectedGeneration: number
-      ) => Promise<AuthTokenMutationResult>;
-      onAuthTokenStateChanged?: (
-        callback: (state: { generation: number; hasToken: boolean }) => void
-      ) => () => void;
-
       // Samma Cloud API
       cloudTranscribe?: (
         audioBuffer: ArrayBuffer,
@@ -3279,22 +3315,6 @@ declare global {
           error?: string;
           code?: string;
         }
-      >;
-
-      // Authenticated cloud API proxy (`public: true` skips the auth requirement)
-      cloudApiRequest?: (opts: {
-        method?: string;
-        path: string;
-        body?: unknown;
-        public?: boolean;
-        expectedAuthGeneration?: number;
-        cache?: "no-store";
-      }) => Promise<
-        {
-          success: boolean;
-          data?: unknown;
-          serverDate?: string;
-        } & PolicyFailureMetadata
       >;
 
       // Cloud audio file transcription
@@ -3674,21 +3694,6 @@ declare global {
 
       // Agent cloud tools
       agentOpenNote?: (noteId: number) => Promise<{ success: boolean; error?: string }>;
-      agentWebSearch?: (
-        query: string,
-        numResults?: number
-      ) => Promise<
-        {
-          success: boolean;
-          results?: Array<{
-            title: string;
-            url: string;
-            text: string;
-            publishedDate?: string;
-          }>;
-        } & PolicyFailureMetadata
-      >;
-
       // Google Calendar
       gcalStartOAuth?: (
         requestId?: string

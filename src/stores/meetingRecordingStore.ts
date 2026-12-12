@@ -3341,6 +3341,7 @@ if (typeof window !== "undefined") {
   });
   window.electronAPI?.onNoteUpdated?.((note) => rememberRecordingNoteSpace(note));
   window.electronAPI?.onNoteSynced?.((note) => {
+    if (note.origin === "remote") return;
     if (!note.deleted_at && note.id === useMeetingRecordingStore.getState().recordingNoteId) {
       recordingNoteDeleted = false;
       recordingNoteDeletedByUser = false;

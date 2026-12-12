@@ -18,6 +18,16 @@ function addTeardown(t, teardown) {
   });
 }
 
+function installRecordingModelFixture(api) {
+  // Recording fixtures represent a working microphone and installed local model.
+  // Recovery tests can provide their own inventory response.
+  if (api?.meetingTranscriptionStart) {
+    const installed = async () => ({ success: true, downloaded: true });
+    api.checkModelStatus ??= installed;
+    api.checkParakeetModelStatus ??= installed;
+  }
+}
+
 function installBrowserGlobals(t, { initialStorage = {}, window: windowProps = {} } = {}) {
   const originalWindow = globalThis.window;
   const originalLocalStorage = globalThis.localStorage;
@@ -44,6 +54,7 @@ function installBrowserGlobals(t, { initialStorage = {}, window: windowProps = {
     electronAPI: {},
     ...windowProps,
   };
+  installRecordingModelFixture(globalThis.window.electronAPI);
   t.after(() => {
     if (originalWindow === undefined) delete globalThis.window;
     else globalThis.window = originalWindow;
@@ -287,6 +298,7 @@ async function createRendererServer(
 
 // Minimal Web Audio + capture stubs so the mic pipeline can run under Node.
 function installMicCaptureGlobals(t) {
+  installRecordingModelFixture(globalThis.window?.electronAPI);
   const track = {
     readyState: "live",
     label: "Fake Mic",

@@ -59,19 +59,17 @@ async function startWithResult(t, startResult) {
 }
 
 for (const code of ["AUTH_EXPIRED", "AUTH_REQUIRED"]) {
-  test(`${code}: the start failure explains the sign-in and offers it`, async (t) => {
+  test(`${code}: the start failure opens recording provider settings`, async (t) => {
     const { toast, i18n } = await startWithResult(t, {
       success: false,
       error: code === "AUTH_EXPIRED" ? "Invalid session" : "Not authenticated",
       code,
     });
 
-    assert.ok(i18n.exists("notes.meeting.signInRequired"));
-    assert.equal(toast.description, i18n.t("notes.meeting.signInRequired"));
+    assert.ok(i18n.exists("notes.meeting.noProviderSelected"));
+    assert.equal(toast.description, i18n.t("notes.meeting.noProviderSelected"));
     assert.equal(toast.actions.length, 1);
-    assert.equal(toast.actions[0].label, i18n.t("common.signIn"));
-    toast.actions[0].onClick();
-    assert.equal(globalThis.__signInRequests, 1);
+    assert.equal(toast.actions[0].label, i18n.t("providerErrors.openSettings"));
   });
 }
 
@@ -101,8 +99,8 @@ test("a session that expires mid-recording is explained without a Sign in action
   );
 
   const toast = globalThis.__signInToasts[1];
-  assert.ok(i18n.exists("notes.meeting.signInExpired"));
-  assert.equal(toast.description, i18n.t("notes.meeting.signInExpired"));
+  assert.ok(i18n.exists("notes.editor.connectionStartFailed"));
+  assert.equal(toast.description, i18n.t("notes.editor.connectionStartFailed"));
   assert.equal(toast.actions, undefined);
 });
 

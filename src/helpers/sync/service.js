@@ -1,0 +1,799 @@
+const path = require("node:path");
+const { createHash } = require("node:crypto");
+const { createSyncEngine } = require("./engine");
+const { createSyncSchema } = require("./localSchema");
+const { createHttpTransport } = require("./transport/httpTransport");
+const { readInventory, contentHash } = require("./inventory");
+const { canonicalJson } = require("./canonicalJson");
+const { loadMigrations, applyMigrations } = require("./setup/migrationRunner");
+const { createSetup } = require("./setup/setup");
+const { createSecretStore, createPatGrant } = require("./setup/secretStore");
+const { createManagementApi } = require("./setup/managementApi");
+const { verifyBackend } = require("./setup/verify");
+const { parsePairing, encodePairing } = require("./setup/pairing");
+const { isUuid } = require("./ids");
+const adapters = { note: require("./adapters/note"), folder: require("./adapters/folder") };
+
+function createSyncService({
+  database,
+  protocol,
+  notify,
+  online = () => true,
+  promptToken,
+  onBrowserAuthorized = () => {},
+  createOAuth = require("./setup/supabaseOAuth").createSupabaseOAuth,
+  management = (accessToken) => createManagementApi({ accessToken }),
+  makeTransport = createHttpTransport,
+  cloud = require("./setup/cloudConfig").cloudConfig(),
+  secretCrypto,
+  writerIdStore = {
+    get(key) {
+      const { Entry } = require("@napi-rs/keyring");
+      return new Entry(
+        "Samma sync writer",
+        createHash("sha256").update(key).digest("hex")
+      ).getPassword();
+    },
+    set(key, value) {
+      const { Entry } = require("@napi-rs/keyring");
+      new Entry("Samma sync writer", createHash("sha256").update(key).digest("hex")).setPassword(
+        value
+      );
+    },
+  },
+  makeEngine = createSyncEngine,
+  verify = verifyBackend,
+}) {
+  const db = database.db;
+  const deviceName =
+    require("node:os")
+      .hostname()
+      .replace(/\.local$/i, "")
+      .slice(0, 200) || "Mac";
+  const secret = createSecretStore(db, secretCrypto);
+  createSyncSchema(database);
+  const pat = createPatGrant(secret("management"));
+  const refreshStore = secret("management-oauth");
+  const oauth = createOAuth({ refreshStore });
+  const activeGrant = () => (refreshStore.get() ? oauth : pat);
+  const grant = {
+    getAccessToken: () => activeGrant().getAccessToken(),
+    revoke: () => activeGrant().revoke(),
+  };
+  let browserAttempt,
+    otpEmail,
+    resendAt = 0;
+  const migrations = loadMigrations(path.resolve(__dirname, "../../../resources/sync/migrations"));
+  // Version 6 adds a device-list display field. Existing version 5 libraries can still sync.
+  const requiredSchema = 5;
+  const current = () => db.prepare("SELECT * FROM sync_binding").get();
+  let sessionGeneration = 0;
+  const client = (backend, sessionKey = "device-session") => {
+    const generation = sessionGeneration;
+    const session = secret(sessionKey);
+    return makeTransport({
+      ...backend,
+      appVersion: require("../../../package.json").version,
+      minSchemaVersion: requiredSchema,
+      sessions: {
+        get: () => (generation === sessionGeneration ? session.get() : null),
+        set(value) {
+          if (generation !== sessionGeneration) throw new Error("binding_required");
+          session.set(value);
+        },
+      },
+    });
+  };
+  let engine,
+    device,
+    timer,
+    worker,
+    setupTimer,
+    retryAt = 0,
+    failures = 0,
+    lastCheck = 0,
+    lastSynced = 0,
+    leaving = false,
+    busy = false;
+  let state = "idle",
+    reason = null,
+    stopped = false;
+  // The receipt participates in the same SQLite transaction as the adapter write.
+  db.exec(
+    "CREATE TEMP TABLE IF NOT EXISTS sync_remote_applied (id TEXT PRIMARY KEY, entity TEXT NOT NULL)"
+  );
+  const rememberApply = db.prepare(
+    "INSERT OR REPLACE INTO temp.sync_remote_applied(id,entity) VALUES(?,?)"
+  );
+  // Transport errors can include arbitrary server details. Expose only known reason categories.
+  function summarizeHolds(info) {
+    const summary = {};
+    for (const reasons of [info?.heldReasons, info?.inboxReasons]) {
+      for (const [code, count] of Object.entries(reasons || {})) {
+        let category = "review";
+        if (["request_too_large", "batch_too_large", "item_too_large", "too_large"].includes(code))
+          category = "size";
+        else if (["blob_missing", "blob_upload_incomplete", "missing_blob"].includes(code))
+          category = "attachment";
+        else if (["missing_parent", "folder_graph", "awaiting_ack"].includes(code))
+          category = "dependency";
+        else if (["unknown_entity", "invalid_local_fields", "invalid_request"].includes(code))
+          category = "format";
+        summary[category] = (summary[category] || 0) + count;
+      }
+    }
+    return summary;
+  }
+  function status() {
+    const info = engine?.status();
+    const suspended = info?.state === "suspended";
+    const progress = setup.progress();
+    const denied = progress?.errorCode === "verification_failed";
+    const binding = current();
+    let backend;
+    try {
+      backend = JSON.parse(binding?.backend || "{}") || {};
+    } catch {
+      backend = {};
+    }
+    const projectRef = /^https:\/\/([a-z0-9-]+)\.supabase\.co\/?$/.exec(backend.url)?.[1];
+    const safety =
+      binding &&
+      db
+        .prepare(
+          `
+      SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE s.seq > 0 AND s.deleted=0
+        AND d.item_id IS NULL AND i.item_id IS NULL AND m.item_id NOT IN (
+          SELECT json_extract(j.value,'$.id') FROM sync_ops o,json_each(o.items) j WHERE o.state <> 'done')) AS saved
+      FROM sync_membership m LEFT JOIN sync_shadow s USING(entity,item_id)
+      LEFT JOIN sync_dirty d USING(entity,item_id) LEFT JOIN sync_inbox i USING(entity,item_id)
+      WHERE m.library_id=?`
+        )
+        .get(binding.library_id);
+    return {
+      cloudAvailable: !!cloud,
+      oauthAvailable: oauth.available,
+      library: binding
+        ? {
+            name: backend.libraryName,
+            cloud: backend.mode === "cloud",
+            cloudOwner: !!backend.cloudOwner,
+            projectRef: backend.mode === "cloud" ? undefined : projectRef,
+            deviceId: binding.device_id,
+            region: backend.region || null,
+          }
+        : null,
+      lastSynced: lastSynced || null,
+      pairingAvailable: !!db.prepare("SELECT 1 FROM sync_secrets WHERE name='pair-link'").get(),
+      safety: safety || null,
+      state: suspended || denied ? "needs_action" : state,
+      reason: suspended ? "suspended" : denied ? "verification_failed" : reason,
+      pending: info
+        ? db
+            .prepare(
+              `SELECT COUNT(*) AS n FROM (
+        SELECT item_id FROM sync_dirty WHERE held_reason IS NULL
+        UNION SELECT json_extract(j.value,'$.id') FROM sync_ops o,json_each(o.items) j WHERE o.state<>'done'
+      )`
+            )
+            .get().n
+        : 0,
+      heldReasons: summarizeHolds(info),
+      held: (info?.held || 0) + (info?.inbox || 0),
+      setup: progress,
+    };
+  }
+  const changed = () => notify("sync-status-changed", status());
+  function attach(binding) {
+    device = client(binding.backend);
+    engine = makeEngine({
+      db: database,
+      transport: device,
+      binding,
+      writerIdStore,
+      onRemoteApply: (entity, id) => rememberApply.run(id, entity),
+    });
+  }
+  function flush() {
+    const b = current();
+    if (b?.state === "active")
+      for (const { id, entity } of db.prepare("SELECT * FROM temp.sync_remote_applied").all()) {
+        const row = adapters[entity].readRow(db, id);
+        if (row && row.account_id === b.account_id && row.space_id === b.space_id)
+          notify(entity + "-synced", { ...row, origin: "remote" });
+      }
+    db.exec("DELETE FROM temp.sync_remote_applied");
+  }
+  function schedule(delay = 350) {
+    if (stopped || !engine) return;
+    clearTimeout(timer);
+    timer = setTimeout(
+      () => {
+        void syncNow();
+      },
+      Math.max(delay, retryAt - Date.now())
+    );
+    timer.unref?.();
+  }
+  async function maintain(b, backend, restore) {
+    const ref = new URL(backend.url).hostname.split(".")[0];
+    const api = management(await grant.getAccessToken());
+    if (restore) {
+      const project = await api.getProject(ref);
+      if (project.status === "INACTIVE") await api.restoreProject(ref);
+      if (project.status !== "ACTIVE_HEALTHY") return false;
+    }
+    await applyMigrations({
+      migrations,
+      appliedBy: "Samma backend care",
+      query: (q) => api.runQuery(ref, q),
+    });
+    await verify({ api, ref, ...backend });
+    if (current()?.device_id !== b.device_id) throw new Error("binding_changed");
+    lastCheck = Date.now();
+    return true;
+  }
+  async function tick() {
+    const b = current();
+    if (leaving || !engine || b?.state !== "active") {
+      changed();
+      return status();
+    }
+    const backend = JSON.parse(b.backend);
+    state = "syncing";
+    reason = null;
+    changed();
+    try {
+      if (!online()) throw Object.assign(new Error(), { code: "network" });
+      const pendingUpgrade = (backend.migrationVersion || 0) < migrations.at(-1).version;
+      if ((backend.migrationVersion || 0) < requiredSchema && !backend.care)
+        throw Object.assign(new Error(), { code: "upgrade_needed" });
+      if (backend.care && (pendingUpgrade || Date.now() - lastCheck > 86400000)) {
+        // Check the device endpoint first so a sleeping project takes the restore path.
+        await device.hello(b.epoch, {});
+        await maintain(b, backend, false);
+        if (pendingUpgrade)
+          db.prepare("UPDATE sync_binding SET backend=? WHERE device_id=?").run(
+            JSON.stringify({ ...backend, migrationVersion: migrations.at(-1).version }),
+            b.device_id
+          );
+      }
+      const result = await engine.syncUntilQuiet();
+      if (!["quiet", "ok"].includes(result.status))
+        throw Object.assign(new Error(), { code: result.status });
+      lastSynced = Date.now();
+      failures = 0;
+      retryAt = 0;
+      state = "idle";
+    } catch (e) {
+      const code = e.code;
+      state = code === "network" ? "offline" : "needs_action";
+      reason =
+        code === "outbound_held" || code === "inbox_pending"
+          ? "held_items"
+          : [
+                "rate_limited",
+                "library_full",
+                "paused",
+                "upgrade_needed",
+                "verification_failed",
+                "refused_device",
+                "refresh_failed",
+                "suspended",
+                "network",
+              ].includes(code)
+            ? code
+            : "sync_failed";
+      retryAt = Date.now() + Math.min(300000, 1000 * 2 ** Math.min(failures++, 9));
+      if (backend.mode === "cloud" && ["network", "paused"].includes(code))
+        reason = "cloud_unavailable";
+      if (code === "rate_limited") retryAt = Math.max(retryAt, Date.now() + 60000);
+      if (code === "upgrade_needed" && backend.care) {
+        lastCheck = 0;
+        schedule(1000);
+      }
+      if (code === "paused" && backend.care) {
+        try {
+          await maintain(b, backend, true);
+          retryAt = Date.now() + 5000;
+        } catch (err) {
+          if (err.status === 402) reason = "restore_payment_required";
+        }
+      }
+      if (state === "offline" || (code === "paused" && backend.care)) schedule(0);
+    } finally {
+      flush();
+      changed();
+    }
+    return status();
+  }
+  function syncNow() {
+    if (reason === "rate_limited" && retryAt > Date.now()) return Promise.resolve(status());
+    if (!worker)
+      worker = tick().finally(() => {
+        worker = null;
+      });
+    return worker;
+  }
+  function snapshot(s) {
+    const space = database.getPrivateSpaceId();
+    if (s.space && (s.space !== space || s.account !== database.activeAccountId))
+      throw Object.assign(new Error(), { code: "account_changed" });
+    s.space = space;
+    s.account = database.activeAccountId;
+    const rows = {};
+    for (const entity of Object.keys(adapters))
+      rows[entity] = db
+        .prepare(
+          `SELECT * FROM ${entity}s WHERE space_id=? AND deleted_at IS NULL AND (account_id IS NULL OR account_id IS ?) ORDER BY id`
+        )
+        .all(space, s.account);
+    return rows;
+  }
+  function snapshotVersion(rows) {
+    const hash = createHash("sha256");
+    for (const [entity, records] of Object.entries(rows)) {
+      for (const row of records)
+        hash.update(
+          canonicalJson([
+            entity,
+            row.id,
+            row["client_" + entity + "_id"],
+            adapters[entity].toFields(db, row),
+          ])
+        );
+    }
+    return hash.digest("hex");
+  }
+  async function counts(s) {
+    const rows = snapshot(s);
+    s.snapshotVersion = snapshotVersion(rows);
+    const inv = await readInventory({ transport: client(s.backend), epoch: s.binding.epoch });
+    if (inv.status !== "ok") throw new Error("inventory_failed");
+    const tally = {
+      notes: rows.note.length,
+      folders: rows.folder.length,
+      identical: 0,
+      different: 0,
+      deleted: 0,
+      localOnly: 0,
+    };
+    s.imports = { notes: [], folders: [] };
+    for (const [entity, records] of Object.entries(rows))
+      for (const row of records) {
+        s.imports[entity + "s"].push({ id: row.id, clientId: row["client_" + entity + "_id"] });
+        const remote = inv.items.get(row["client_" + entity + "_id"]);
+        if (!remote) {
+          tally.localOnly++;
+        } else if (remote.deleted) tally.deleted++;
+        else if (
+          contentHash({
+            entity,
+            fields: require("./blobs").encodeFields(db, adapters[entity].toFields(db, row)),
+          }) === remote.content_hash
+        )
+          tally.identical++;
+        else tally.different++;
+      }
+    return tally;
+  }
+  function bind(s) {
+    if (
+      !s.binding ||
+      !["library_id", "instance_id", "device_id"].every((k) => isUuid(s.binding[k])) ||
+      !Number.isSafeInteger(s.binding.epoch) ||
+      s.binding.epoch < 1
+    )
+      throw new Error("invalid_binding");
+    if (s.backend.mode === "cloud" && !s.cloudConsentAt) throw new Error("consent_required");
+    const rows = snapshot(s);
+    if (!current() && snapshotVersion(rows) !== s.snapshotVersion)
+      throw Object.assign(new Error("import_changed"), { code: "import_changed" });
+    const binding = {
+      ...s.binding,
+      backend: {
+        ...s.backend,
+        region: s.actualRegion || s.region,
+        care: !!s.care,
+        migrationVersion: migrations.at(-1).version,
+        libraryName: s.libraryName || "Samma",
+      },
+    };
+    db.transaction(() => {
+      if (current()?.device_id === binding.device_id) return;
+      if (current()) throw new Error("binding_not_empty");
+      attach(binding);
+      if (s.importChoice === "include") {
+        const imports = {};
+        for (const [entity, records] of Object.entries(rows)) {
+          const ids = new Map(records.map((r) => [r.id, r["client_" + entity + "_id"]]));
+          imports[entity + "s"] = s.imports[entity + "s"]
+            .filter((r) => ids.has(r.id) && ids.get(r.id) === r.clientId)
+            .map((r) => r.id);
+        }
+        engine.importLocal(imports);
+      }
+    })();
+    if (!engine) attach(binding);
+    installWakeups();
+    schedule(0);
+  }
+  const setup = createSetup({
+    db,
+    grant,
+    management,
+    migrations,
+    secret,
+    transport: client,
+    redeemCloudPair: async (backend) => {
+      const invite = pairing(secret("joining").get());
+      const deviceClient = client(backend);
+      if (!secret("device-session").get()) await deviceClient.signup(invite.code);
+      return deviceClient.redeem(invite.code, deviceName);
+    },
+    counts,
+    deviceName,
+    dictationCount: () =>
+      db
+        .prepare(
+          "SELECT COUNT(*) AS n FROM transcriptions WHERE deleted_at IS NULL AND status != 'discarded' AND (account_id IS NULL OR account_id IS ?)"
+        )
+        .get(database.activeAccountId).n,
+    localCounts: () =>
+      Object.fromEntries(
+        ["notes", "folders"].map((table) => [
+          table,
+          db
+            .prepare(
+              `SELECT COUNT(*) AS n FROM ${table} WHERE deleted_at IS NULL AND space_id=?
+        AND (account_id IS NULL OR account_id IS ?)`
+            )
+            .get(database.getPrivateSpaceId(), database.activeAccountId).n,
+        ])
+      ),
+    bind,
+    verify,
+    changed,
+  });
+  function installWakeups() {
+    db.function("sync_local_wakeup", () => {
+      schedule();
+      return 0;
+    });
+    db.exec(
+      "CREATE TEMP TRIGGER IF NOT EXISTS sync_wake_binding AFTER UPDATE OF state ON sync_binding WHEN OLD.state<>NEW.state BEGIN SELECT sync_local_wakeup(); END"
+    );
+    for (const event of ["INSERT", "UPDATE"])
+      db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS sync_wake_${event} AFTER ${event} ON sync_dirty
+        WHEN sync_origin()='user' BEGIN SELECT sync_local_wakeup(); END`);
+  }
+  // A quit between OTP verification and saving the setup intent leaves only a staging token.
+  secret("cloud-signin").forget();
+  const existing = current();
+  if (existing) {
+    try {
+      attach({ ...existing, backend: JSON.parse(existing.backend) });
+      installWakeups();
+      schedule(0);
+    } catch (e) {
+      if (!(e instanceof SyntaxError) && e.code !== "invalid_project_url") throw e;
+      state = "needs_action";
+      reason = "binding_configuration";
+    }
+  }
+  let wasOnline = online();
+  const connectionTimer = setInterval(() => {
+    const nowOnline = online();
+    if (!wasOnline && nowOnline) {
+      if (reason !== "rate_limited") retryAt = 0;
+      schedule(0);
+    }
+    wasOnline = nowOnline;
+  }, 5000);
+  const periodic = setInterval(() => schedule(0), 60000);
+  connectionTimer.unref?.();
+  periodic.unref?.();
+  function runSetup(action) {
+    return action.then((p) => {
+      clearTimeout(setupTimer);
+      if (!stopped && ((p?.status === "waiting" && !p.question) || p?.errorCode === "network")) {
+        setupTimer = setTimeout(() => void runSetup(setup.advance()), 5000);
+        setupTimer.unref?.();
+      }
+      return p;
+    });
+  }
+  const prior = setup.progress();
+  if (
+    prior &&
+    (["running", "waiting"].includes(prior.status) || prior.errorCode === "network") &&
+    (!prior.question || prior.cancelPending)
+  )
+    void runSetup(setup.advance());
+  function assertAvailable() {
+    if (current() || busy) throw new Error("binding_not_empty");
+  }
+  async function guarded(fn) {
+    assertAvailable();
+    busy = true;
+    try {
+      return await fn();
+    } finally {
+      busy = false;
+    }
+  }
+  async function disconnect(erase, deleteAccount = false) {
+    const b = current();
+    if (!b || leaving || busy) throw new Error("binding_required");
+    leaving = true;
+    try {
+      clearTimeout(timer);
+      if (worker) await worker;
+      if (erase) await device.deleteCloud(deleteAccount);
+      else
+        try {
+          await device?.removeDevice(b.device_id);
+        } catch {
+          /* Local disconnect works offline. */
+        }
+      if (refreshStore.get()) await oauth.revoke();
+      db.transaction(() => {
+        for (const table of [
+          "binding",
+          "membership",
+          "dirty",
+          "ops",
+          "shadow",
+          "history",
+          "inbox",
+          "deferred_links",
+          "blobs",
+          "blob_chunks",
+          "cancelled_creates",
+          "evicted",
+          "decisions",
+          "setup",
+          "secrets",
+          "remote_applied",
+        ])
+          db.exec("DELETE FROM sync_" + table);
+      })();
+      sessionGeneration++;
+      engine = device = null;
+      state = "idle";
+      reason = null;
+      lastSynced = lastCheck = failures = retryAt = 0;
+      changed();
+      return status();
+    } finally {
+      leaving = false;
+    }
+  }
+  const invitationId = (p) => createHash("sha256").update(encodePairing(protocol, p)).digest("hex");
+  function pairing(link) {
+    const invite = parsePairing(protocol, link || secret("pair-link").get());
+    if (invite.mode === "cloud" && !cloud) throw new Error("cloud_unconfigured");
+    if (invite.mode === "cloud" && invite.url !== cloud.url)
+      throw new Error("invalid_pairing_link");
+    return invite;
+  }
+  return {
+    status,
+    syncNow,
+    requestCloudCode: (email) =>
+      guarded(async () => {
+        if (!cloud) throw new Error("cloud_unconfigured");
+        if (
+          secret("joining").get() ||
+          (setup.progress() && !["cancelled", "complete"].includes(setup.progress().status))
+        )
+          throw new Error("setup_in_progress");
+        if (
+          typeof email !== "string" ||
+          email.length > 254 ||
+          !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+        )
+          throw new Error("invalid_email");
+        if (Date.now() < resendAt) throw new Error("cooldown");
+        resendAt = Date.now() + 60000;
+        await client(cloud).requestCode(email);
+        otpEmail = email;
+      }),
+    verifyCloudCode: (token) =>
+      guarded(async () => {
+        if (
+          !cloud ||
+          !otpEmail ||
+          secret("joining").get() ||
+          (setup.progress() && !["cancelled", "complete"].includes(setup.progress().status))
+        )
+          throw new Error("invalid_code");
+        const scope = {};
+        snapshot(scope);
+        await client(cloud, "cloud-signin").verifyCode(otpEmail, token);
+        otpEmail = null;
+        return db.transaction(() => {
+          const signin = secret("cloud-signin");
+          secret("device-session").set(signin.get());
+          signin.forget();
+          return setup.startCloud({
+            ...scope,
+            backend: { ...cloud, cloudOwner: true },
+            region: "us-east-1",
+          });
+        })();
+      }),
+    startBrowserSetup: () =>
+      guarded(async () => {
+        if (!oauth.available || secret("joining").get()) throw new Error("auth_refused");
+        browserAttempt = new AbortController();
+        try {
+          try {
+            await oauth.authorize(browserAttempt.signal);
+          } catch (error) {
+            if (browserAttempt.signal.aborted) throw new Error("cancelled");
+            throw error;
+          }
+          pat.revoke();
+          if (browserAttempt.signal.aborted) {
+            await oauth.revoke();
+            throw new Error("cancelled");
+          }
+        } finally {
+          browserAttempt = null;
+        }
+        onBrowserAuthorized();
+        return runSetup(setup.start());
+      }),
+    startSetup: (region) =>
+      guarded(async () => {
+        if (
+          setup.progress()?.status !== "cancelled" &&
+          (setup.progress()?.cloud || setup.progress()?.step === "import")
+        )
+          return runSetup(setup.advance());
+        if (secret("joining").get()) throw new Error("join_in_progress");
+        if (
+          (secret("management").get() || refreshStore.get()) &&
+          !setup.progress()?.errorCode?.startsWith("permission:")
+        )
+          return runSetup(setup.start(region));
+        const token = await promptToken();
+        if (!/^sbp_[a-zA-Z0-9_-]+$/.test(token)) throw new Error("invalid_token");
+        if (refreshStore.get()) await oauth.revoke();
+        secret("management").set(token);
+        return runSetup(setup.start(region));
+      }),
+    answer: (q, a) => guarded(() => runSetup(setup.answer(q, a))),
+    async cancel() {
+      otpEmail = null;
+      if (browserAttempt) {
+        browserAttempt.abort();
+        return setup.progress();
+      }
+      if (current()) throw new Error("binding_not_empty");
+      if (
+        busy &&
+        (!setup.progress() || ["complete", "cancelled"].includes(setup.progress().status))
+      )
+        throw new Error("setup_in_progress");
+      const result = await runSetup(setup.cancel());
+      if (!result || result.status === "cancelled") {
+        secret("joining").forget();
+        secret("device-session").forget();
+        secret("pair-link").forget();
+        changed();
+      }
+      return result;
+    },
+    createLink: async () => {
+      const b = current();
+      if (leaving || b?.state !== "active") throw new Error("binding_required");
+      const backend = JSON.parse(b.backend);
+      return encodePairing(protocol, {
+        url: backend.url,
+        publishable_key: backend.publishableKey,
+        ...(backend.mode === "cloud" && { mode: "cloud" }),
+        code: await device.createInvite(),
+        library_name: backend.libraryName,
+        region: backend.region,
+        notes: db
+          .prepare("SELECT COUNT(*) AS n FROM sync_shadow WHERE entity='note' AND deleted=0")
+          .get().n,
+      });
+    },
+    preview(link) {
+      const p = pairing(link);
+      return {
+        libraryName: p.library_name,
+        url: p.url,
+        ...(cloud?.url === p.url && { cloud: true }),
+        ...(!link && { previewId: invitationId(p) }),
+        ...(p.notes !== undefined && { notes: p.notes }),
+        ...(p.region && { region: p.region }),
+      };
+    },
+    receiveLink(link) {
+      pairing(link);
+      secret("pair-link").set(link);
+      changed();
+      notify("sync-pairing-available", { available: true });
+    },
+    join: (link, previewId) =>
+      guarded(async () => {
+        if (setup.progress() && !["cancelled", "complete"].includes(setup.progress().status))
+          throw new Error("setup_in_progress");
+        const p = pairing(link),
+          old = secret("joining").get();
+        if (previewId !== undefined && invitationId(p) !== previewId)
+          throw new Error("invalid_pairing_link");
+        if (old && old !== encodePairing(protocol, p)) throw new Error("join_in_progress");
+        const backend = {
+          url: p.url,
+          publishableKey: p.publishable_key,
+          ...(p.url === cloud?.url && { mode: "cloud" }),
+        };
+        const scope = {};
+        snapshot(scope);
+        if (!old) secret("joining").set(encodePairing(protocol, p));
+        if (backend.mode === "cloud") {
+          setup.startCloud({
+            ...scope, backend, paired: true, region: p.region, libraryName: p.library_name,
+          });
+          return status();
+        }
+        const c = client(backend);
+        if (!secret("device-session").get()) {
+          try {
+            await c.signup(p.code);
+          } catch (e) {
+            if (["invalid_invite", "auth_refused"].includes(e.code)) secret("joining").forget();
+            throw e;
+          }
+        }
+        const binding = await c.redeem(p.code, deviceName);
+        await runSetup(
+          setup.adoptPair({
+            ...scope,
+            binding,
+            backend,
+            region: p.region,
+            libraryName: p.library_name,
+          })
+        );
+        secret("joining").forget();
+        secret("pair-link").forget();
+        return status();
+      }),
+    listDevices: () => {
+      if (leaving || current()?.state !== "active") throw new Error("binding_required");
+      return device.listDevices();
+    },
+    removeDevice: (id) => {
+      if (leaving || current()?.state !== "active" || !isUuid(id) || id === current()?.device_id)
+        throw new Error("invalid_device");
+      return device.removeDevice(id);
+    },
+    deleteCloud(confirm, deleteAccount = false) {
+      if (confirm !== "DELETE" || !JSON.parse(current()?.backend || "{}").cloudOwner)
+        throw new Error("confirmation_required");
+      return disconnect(true, deleteAccount === true);
+    },
+    turnOff: () => disconnect(false),
+    resume: async () => {
+      if (leaving || !engine) throw new Error("binding_required");
+      await engine.resume(database.getPrivateSpaceId());
+      schedule(0);
+      return status();
+    },
+    close() {
+      browserAttempt?.abort();
+      stopped = true;
+      clearInterval(periodic);
+      clearInterval(connectionTimer);
+      clearTimeout(timer);
+      clearTimeout(setupTimer);
+    },
+  };
+}
+module.exports = { createSyncService };

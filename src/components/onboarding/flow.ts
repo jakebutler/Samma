@@ -1,4 +1,3 @@
-import { SIGN_IN_PROMPTED_AT_KEY } from "../../utils/requestSignIn";
 import { PENDING_GRAPHICS_PACK_KEY, PENDING_LOCAL_MODELS_KEY } from "./pendingLocalModels";
 import type { PermissionGuideId } from "../../types/permissionGuide";
 
@@ -207,10 +206,7 @@ export function resetOnboardingProgress(storage: OnboardingStorage): void {
   storage.removeItem("localSetupPending");
   storage.removeItem(PENDING_LOCAL_MODELS_KEY);
   storage.removeItem(PENDING_GRAPHICS_PACK_KEY);
-  // A restart is not the sign-in that marker announces.
-  storage.removeItem(SIGN_IN_PROMPTED_AT_KEY);
-  // AppRouter uses this marker to distinguish an explicit restart from a
-  // returning signed-in user, while useOnboardingSession migrates it to auth.
+  storage.removeItem("signInPromptedAt");
   storage.setItem(LEGACY_ONBOARDING_STEP_KEY, "0");
 }
 
@@ -423,10 +419,10 @@ export function parseOnboardingSession(value: string | null): OnboardingSession 
 
     return {
       version: ONBOARDING_FLOW_VERSION,
-      currentStepId: parsed.currentStepId,
-      history: parsed.history.filter(isOnboardingStepId),
-      authPath,
-      setupMode,
+      currentStepId: parsed.currentStepId === "auth" ? "permissions" : parsed.currentStepId,
+      history: parsed.history.filter(isOnboardingStepId).filter((step) => step !== "auth"),
+      authPath: "guest",
+      setupMode: setupMode === "cloud" ? null : setupMode,
       selfHostedRequested: parsed.selfHostedRequested ?? false,
       screenContextRequested: parsed.screenContextRequested ?? false,
       permissionGuide: isPermissionGuideId(parsed.permissionGuide) ? parsed.permissionGuide : null,
@@ -475,12 +471,13 @@ export function keepsOnboardingStepThroughPolicyRefetch(input: {
 }
 
 export function migrateLegacyOnboardingStep(value: string | null): OnboardingStepId {
-  if (!value) return "auth";
+  if (!value || value === "auth") return "permissions";
   if (isOnboardingStepId(value)) return value;
 
   const index = Number.parseInt(value, 10);
-  if (!Number.isFinite(index) || index < 0) return "auth";
-  return LEGACY_STEP_MAP[Math.min(index, LEGACY_STEP_MAP.length - 1)] ?? "auth";
+  if (!Number.isFinite(index) || index < 0) return "permissions";
+  const step = LEGACY_STEP_MAP[Math.min(index, LEGACY_STEP_MAP.length - 1)];
+  return !step || step === "auth" ? "permissions" : step;
 }
 
 /**
@@ -499,7 +496,7 @@ export function reconcileStepWithRoute(
 ): OnboardingStepId {
   if (route.includes(stepId)) return stepId;
   const target = STEP_ORDER.indexOf(stepId);
-  if (target === -1 || route.length === 0) return route[0] ?? "auth";
+  if (target === -1 || route.length === 0) return route[0] ?? "permissions";
   return route.reduce((best, candidate) => {
     const bestDistance = Math.abs(STEP_ORDER.indexOf(best) - target);
     const candidateDistance = Math.abs(STEP_ORDER.indexOf(candidate) - target);

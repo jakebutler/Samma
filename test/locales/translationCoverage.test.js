@@ -176,3 +176,16 @@ test("every messageKey literal resolves in en", () => {
 
   assert.deepEqual(missing, [], `unresolved messageKey values:\n${missing.join("\n")}`);
 });
+
+test("sync copy has matching keys and interpolation variables in all eleven translations", () => {
+  const copy = (lang) => {
+    return flatten(load(lang, "translation").sync);
+  };
+  const en = copy("en");
+  for (const lang of ["ar", "de", "es", "fr", "it", "ja", "pt", "ru", "zh-CN", "zh-TW"]) {
+    const translated = copy(lang);
+    assert.deepEqual([...translated.keys()].sort(), [...en.keys()].sort(), lang);
+    assert.deepEqual(interpolationMismatches(en, translated), [], lang);
+    assert.ok([...translated.values()].every(value => typeof value === "string" && value.trim()), lang);
+  }
+});

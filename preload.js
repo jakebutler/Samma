@@ -174,11 +174,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
   getTranscriptions: (limit, options) =>
     ipcRenderer.invoke("db-get-transcriptions", limit, options),
   recordAnalyticsEvent: (input) => ipcRenderer.invoke("analytics-record-event", input),
-  closeActivationStream: () => ipcRenderer.invoke("activation-close"),
-  beginActivationCapture: () => ipcRenderer.invoke("activation-begin"),
-  stopActivationCapture: (id) => ipcRenderer.invoke("activation-stop", id),
-  finishActivationCapture: (id, words) => ipcRenderer.invoke("activation-finish", id, words),
-  cancelActivationCapture: (id) => ipcRenderer.invoke("activation-cancel", id),
   getAnalyticsSummary: () => ipcRenderer.invoke("analytics-get-summary"),
   clearTranscriptions: () => ipcRenderer.invoke("db-clear-transcriptions"),
   deleteTranscription: (id) => ipcRenderer.invoke("db-delete-transcription", id),
@@ -367,12 +362,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
   setActiveAccountScope: (accountId, expectedAuthGeneration) =>
     ipcRenderer.invoke("set-active-account-scope", accountId, expectedAuthGeneration),
   getActiveAccountScope: () => ipcRenderer.invoke("get-active-account-scope"),
-  recordProductEventAppSession: (context) =>
-    ipcRenderer.invoke("product-events-record-app-session", context),
-  recordOnboardingCompleted: (completion) =>
-    ipcRenderer.invoke("product-events-record-onboarding-completed", completion),
-  recordDictationCompleted: (dictation) =>
-    ipcRenderer.invoke("product-events-record-dictation", dictation),
   getNoteWriteGuard: () => ipcRenderer.invoke("get-note-write-guard"),
   getDatabaseAccountScope: () => ipcRenderer.invoke("get-database-account-scope"),
   onDatabaseAccountScopeChanged: registerListener(
@@ -457,6 +446,36 @@ contextBridge.exposeInMainWorld("electronAPI", {
     const listener = (_event, data) => callback?.(data);
     ipcRenderer.on("note-deleted", listener);
     return () => ipcRenderer.removeListener("note-deleted", listener);
+  },
+  syncGetStatus: () => ipcRenderer.invoke("sync-get-status"),
+  syncStartBrowserSetup: () => ipcRenderer.invoke("sync-start-browser-setup"),
+  syncStartSetup: (region = "americas") => {
+    if (!["americas", "apac", "emea"].includes(region))
+      return Promise.reject(new Error("invalid_region"));
+    return ipcRenderer.invoke("sync-start-setup", region);
+  },
+  syncAnswerSetup: (question, answer) => ipcRenderer.invoke("sync-answer-setup", question, answer),
+  syncCancelSetup: () => ipcRenderer.invoke("sync-cancel-setup"),
+  syncCreatePairingLink: () => ipcRenderer.invoke("sync-create-pairing-link"),
+  syncPreviewPairingLink: (link) => ipcRenderer.invoke("sync-preview-pairing-link", link),
+  syncJoinPairingLink: (link, previewId) => ipcRenderer.invoke("sync-join-pairing-link", link, previewId),
+  syncListDevices: () => ipcRenderer.invoke("sync-list-devices"),
+  syncRemoveDevice: (id) => ipcRenderer.invoke("sync-remove-device", id),
+  syncResume: () => ipcRenderer.invoke("sync-resume"),
+  syncCloudCode: email => ipcRenderer.invoke("sync-cloud-code", email),
+  syncCloudVerify: code => ipcRenderer.invoke("sync-cloud-verify", code),
+  syncCloudDelete: (confirm, account) => ipcRenderer.invoke("sync-cloud-delete", confirm, account),
+  syncTurnOff: () => ipcRenderer.invoke("sync-turn-off"),
+  syncNow: () => ipcRenderer.invoke("sync-now"),
+  onSyncStatusChanged: (callback) => {
+    const listener = (_event, value) => callback(value);
+    ipcRenderer.on("sync-status-changed", listener);
+    return () => ipcRenderer.removeListener("sync-status-changed", listener);
+  },
+  onSyncPairingAvailable: (callback) => {
+    const listener = (_event, value) => callback(value);
+    ipcRenderer.on("sync-pairing-available", listener);
+    return () => ipcRenderer.removeListener("sync-pairing-available", listener);
   },
   onNoteSynced: (callback) => {
     const listener = (_event, note) => callback?.(note);
@@ -713,7 +732,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
   getPostMigrationState: () => ipcRenderer.invoke("get-post-migration-state"),
   getOAuthProtocolRegistered: () => ipcRenderer.invoke("get-oauth-protocol-registered"),
   getOAuthProtocol: () => ipcRenderer.invoke("get-oauth-protocol"),
-  beginDesktopOAuthSignIn: () => ipcRenderer.invoke("auth-begin-oauth-signin"),
   markBundleMigrated: () => ipcRenderer.invoke("mark-bundle-migrated"),
   markBundleMigrationDismissed: () => ipcRenderer.invoke("mark-bundle-migration-dismissed"),
   getUpdateStatus: () => ipcRenderer.invoke("get-update-status"),
@@ -925,16 +943,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
   resumeMediaPlayback: () => ipcRenderer.invoke("resume-media-playback"),
   getModelCacheRoot: () => ipcRenderer.invoke("get-model-cache-root"),
   openWhisperModelsFolder: () => ipcRenderer.invoke("open-whisper-models-folder"),
-  authClearSession: () => ipcRenderer.invoke("auth-clear-session"),
-  authGetToken: () => ipcRenderer.invoke("auth-get-token"),
-  authGetTokenState: () => ipcRenderer.invoke("auth-get-token-state"),
-  authSetToken: (token, expectedGeneration) =>
-    ipcRenderer.invoke("auth-set-token", token, expectedGeneration),
-  onAuthTokenStateChanged: registerListener(
-    "auth-token-state-changed",
-    (callback) => (_event, state) => callback(state)
-  ),
-
   // Samma Cloud API
   cloudHealthCheck: () => ipcRenderer.invoke("cloud-health-check"),
   cloudTranscribe: (audioBuffer, opts) => ipcRenderer.invoke("cloud-transcribe", audioBuffer, opts),
@@ -943,8 +951,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
   cancelCloudReason: () => ipcRenderer.send("cloud-reason-cancel"),
   cloudStreamingUsage: (text, audioDurationSeconds, opts) =>
     ipcRenderer.invoke("cloud-streaming-usage", text, audioDurationSeconds, opts),
-  cloudUsage: () => ipcRenderer.invoke("cloud-usage"),
-  cloudApiRequest: (opts) => ipcRenderer.invoke("cloud-api-request", opts),
   getSttConfig: () => ipcRenderer.invoke("get-stt-config"),
   getEffectivePolicy: (options) => ipcRenderer.invoke("get-effective-policy", options),
   onEffectivePolicyChanged: registerListener(
@@ -964,11 +970,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
     "upload-transcription-progress",
     (callback) => (_event, data) => callback(data)
   ),
-
-  // Referral stats
-  getReferralStats: () => ipcRenderer.invoke("get-referral-stats"),
-  sendReferralInvite: (email) => ipcRenderer.invoke("send-referral-invite", email),
-  getReferralInvites: () => ipcRenderer.invoke("get-referral-invites"),
 
   // Assembly AI Streaming
   assemblyAiStreamingWarmup: (options) =>
@@ -1166,13 +1167,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
   notifyLimitReached: (data) => ipcRenderer.send("limit-reached", data),
   onLimitReached: registerListener("limit-reached", (callback) => (_event, data) => callback(data)),
 
-  // Workspace invitation deep link
-  onWorkspaceInvitationToken: registerListener(
-    "workspace-invitation-token",
-    (callback) => (_event, token) => callback(token)
-  ),
-  getPendingInvitationToken: () => ipcRenderer.invoke("get-pending-invitation-token"),
-
   // Globe key listener for hotkey capture (macOS only)
   onGlobeKeyPressed: (callback) => {
     const listener = () => callback?.();
@@ -1295,7 +1289,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
   productHelp: (id, input) => ipcRenderer.invoke("product-help", id, input),
   cancelProductHelp: (id) => ipcRenderer.send("product-help-cancel", id),
   productHelpBasics: () => ipcRenderer.invoke("product-help-basics"),
-  agentWebSearch: (query, numResults) => ipcRenderer.invoke("agent-web-search", query, numResults),
   agentOpenNote: (noteId) => ipcRenderer.invoke("agent-open-note", noteId),
 
   // Agent conversation persistence

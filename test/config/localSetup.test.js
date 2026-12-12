@@ -39,7 +39,7 @@ const rtx = { name: "NVIDIA GeForce RTX 4060", vramMb: 8188 };
 
 const UNMANAGED = { status: "unmanaged", policy: null, appVersion: null };
 const managed = ({
-  llmModes = ["samma", "local"],
+  llmModes = ["providers", "local"],
   agentEnabled = true,
   speechModels,
   textModels,
@@ -49,7 +49,7 @@ const managed = ({
   policy: {
     version: 1,
     transcription: {
-      allowedModes: ["samma", "local"],
+      allowedModes: ["providers", "local"],
       allowedByokProviders: [],
       ...(speechModels ? { allowedLocalModels: speechModels } : {}),
     },
@@ -372,7 +372,7 @@ test("the plan names Chinese by its script and every other language by its base"
 });
 
 test("policy hides rows", async () => {
-  const noLocalLlm = await plan(mac({}), { policy: managed({ llmModes: ["samma"] }) });
+  const noLocalLlm = await plan(mac({}), { policy: managed({ llmModes: ["providers"] }) });
   assert.deepEqual(
     noLocalLlm.rows.map((r) => r.id),
     ["dictation"]
@@ -476,7 +476,7 @@ test("Cloud is only recommendable where the policy allows an off-device service"
 test("a policy that keeps AI models off the device says chat and notes run where it chose", async () => {
   // Policy clamps a local chat or notes scope to its allowed mode, Cloud here.
   assert.equal(
-    (await plan(mac({}), { policy: managed({ llmModes: ["samma"] }) })).organizationRunsText,
+    (await plan(mac({}), { policy: managed({ llmModes: ["providers"] }) })).organizationRunsText,
     true
   );
   assert.equal((await plan(mac({}), { policy: managed() })).organizationRunsText, false);

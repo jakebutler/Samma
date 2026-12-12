@@ -10,8 +10,6 @@ async function loadModules(t) {
     prompts: await vite.ssrLoadModule("/config/prompts.ts"),
     toneStyle: await vite.ssrLoadModule("/config/toneStyle.ts"),
     settings: await vite.ssrLoadModule("/stores/settingsStore.ts"),
-    samma: (await vite.ssrLoadModule("/services/ai/inferenceProviders/samma.ts"))
-      .sammaProvider,
   };
 }
 
@@ -75,34 +73,6 @@ test("local cleanup sends the server's exact tone sentences", async (t) => {
     });
     assert.ok(prompt.includes(`\n\n${sentence} This tone overrides`), tone);
   }
-});
-
-test("Cloud cleanup sends the tone and category only for a toned dictation", async (t) => {
-  const { window, samma } = await loadModules(t);
-  const requests = [];
-  window.electronAPI.cloudReason = async (_text, options) => {
-    requests.push(options);
-    return { success: true, text: "ok" };
-  };
-  const ctx = {
-    getCustomDictionary: () => [],
-    getPreferredLanguage: () => "en",
-    getUiLanguage: () => "en",
-  };
-  const call = (config) =>
-    samma.call({ text: "hey", model: "", agentName: null, config, ctx });
-
-  await call({
-    inferenceScope: "dictationCleanup",
-    toneStyle: { appCategory: "personal", tone: "very_casual" },
-  });
-  await call({ inferenceScope: "dictationCleanup" });
-
-  assert.equal(requests[0].tone, "very_casual");
-  assert.equal(requests[0].appCategory, "personal");
-  assert.equal(requests[0].promptMode, "cleanup");
-  assert.equal("tone" in requests[1], false);
-  assert.equal("appCategory" in requests[1], false);
 });
 
 test("stored tones keep only the options each category offers", async (t) => {

@@ -1,18 +1,4 @@
-import { useCallback, useEffect, useSyncExternalStore } from "react";
-import { useAuth } from "./useAuth";
-import { withSessionRefresh } from "../lib/auth";
-import {
-  getUsageState,
-  isPastDueUsage,
-  loadUsage,
-  retryUsage,
-  setUsageAccount,
-  storeBillingOf,
-  subscribeUsage,
-  type StoreBilling,
-  type UsageResponse,
-  type UsageState,
-} from "../lib/usageStore";
+import type { UsageState, StoreBilling } from "../lib/usageStore";
 
 export interface UseUsageResult {
   /** Entitlement is only known when this is `"success"`. Gate billing UI on it. */
@@ -48,91 +34,6 @@ export interface UseUsageResult {
   resetAt: string | null;
 }
 
-async function fetchUsageResponse(): Promise<UsageResponse> {
-  const cloudUsage = window.electronAPI?.cloudUsage;
-  if (!cloudUsage) throw new Error("App not ready");
-  return withSessionRefresh(async () => {
-    const result = await cloudUsage();
-    if (!result.success) {
-      const error: Error & { code?: string } = new Error(result.error || "Failed to fetch usage");
-      error.code = result.code;
-      throw error;
-    }
-    return result;
-  });
-}
-
 export function useUsage(): UseUsageResult | null {
-  const { isSignedIn, isLoaded, user } = useAuth();
-  const snapshot = useSyncExternalStore(subscribeUsage, getUsageState);
-
-  const accountId = isSignedIn ? (user?.id ?? null) : null;
-  const state = snapshot.accountId === accountId ? snapshot : null;
-
-  useEffect(() => {
-    if (!isLoaded) return;
-    setUsageAccount(accountId);
-  }, [isLoaded, accountId]);
-
-  useEffect(() => {
-    if (!isLoaded || !accountId) return;
-
-    void loadUsage(fetchUsageResponse);
-
-    const handleFocus = () => {
-      // Several surfaces mount useUsage; a forced refetch here duplicates /api/usage.
-      void loadUsage(fetchUsageResponse);
-    };
-    const handleUsageChanged = () => {
-      void loadUsage(fetchUsageResponse, { force: true });
-    };
-    window.addEventListener("focus", handleFocus);
-    window.addEventListener("usage-changed", handleUsageChanged);
-    return () => {
-      window.removeEventListener("focus", handleFocus);
-      window.removeEventListener("usage-changed", handleUsageChanged);
-    };
-  }, [isLoaded, accountId]);
-
-  const refetch = useCallback(() => loadUsage(fetchUsageResponse, { force: true }), []);
-  const retry = useCallback(() => retryUsage(fetchUsageResponse), []);
-
-  if (!isSignedIn) return null;
-
-  const data = state?.status === "success" ? state.data : null;
-  const wordsUsed = data?.wordsUsed ?? 0;
-  const limit = data?.limit ?? 0;
-  const isSubscribed = data?.isSubscribed ?? false;
-  const isTrial = data?.isTrial ?? false;
-  const isOverLimit = Boolean(data) && !isSubscribed && limit > 0 && wordsUsed >= limit;
-  const isApproachingLimit =
-    Boolean(data) && !isSubscribed && limit > 0 && wordsUsed >= limit * 0.8 && !isOverLimit;
-
-  return {
-    status: state?.status ?? "idle",
-    isRefreshing: state?.status === "success" && state.isRefreshing,
-    isRetrying: state?.status === "error" && state.isRetrying,
-    error: state?.status === "error" ? state.error : null,
-    retry,
-    refetch,
-    hasPaidAccess: true,
-    hasPaidAccessOptimistic: true,
-    plan: data?.plan ?? "free",
-    subscriptionStatus: data?.subscriptionStatus ?? null,
-    isPastDue: data ? isPastDueUsage(data) : false,
-    wordsUsed,
-    wordsRemaining: data?.wordsRemaining ?? 0,
-    limit,
-    isSubscribed,
-    isPersonallySubscribed: data?.entitlementSources.personal ?? false,
-    storeBilling: data ? storeBillingOf(data) : null,
-    entitledWorkspaceIds: data?.entitlementSources.workspaceIds ?? [],
-    isTrial,
-    trialDaysLeft: data?.trialDaysLeft ?? null,
-    currentPeriodEnd: data?.currentPeriodEnd ?? null,
-    billingInterval: data?.billingInterval ?? null,
-    isOverLimit,
-    isApproachingLimit,
-    resetAt: data?.resetAt ?? null,
-  };
+  return null;
 }

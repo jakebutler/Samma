@@ -46,10 +46,8 @@ import {
   MEETINGS_FOLDER_NAME,
   folderMutationErrorDescription,
 } from "./shared";
-import { useAuth } from "../../hooks/useAuth";
-import { useUsage } from "../../hooks/useUsage";
+
 import { useSettings } from "../../hooks/useSettings";
-import { requestSignIn } from "../../utils/requestSignIn";
 import { describeProviderError } from "../../utils/describeProviderError";
 import {
   getAllReasoningModels,
@@ -109,9 +107,6 @@ import { UploadCompleteWarnings, UploadModelSettingsButton } from "./UploadAudio
 import { isSupportedUploadFile, uploadFileUrlPattern } from "../../utils/uploadAudioFormats";
 
 type UploadState = "idle" | "selected" | "downloading" | "transcribing" | "complete" | "error";
-
-const CLOUD_FREE_MAX_FILE_SIZE = 25 * 1024 * 1024; // 25 MB — free plan cloud limit
-const CLOUD_PRO_MAX_FILE_SIZE = 500 * 1024 * 1024; // 500 MB — pro plan cloud limit
 
 const MAX_BATCH_URLS = 50;
 
@@ -296,12 +291,6 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
 
   const [providerReady, setProviderReady] = useState<boolean | null>(null);
 
-  const { isSignedIn } = useAuth();
-  const usage = useUsage();
-  // The server enforces the free-tier size limit regardless, so an unresolved
-  // entitlement should not block a payer's upload.
-  const isProUser = usage?.hasPaidAccessOptimistic ?? false;
-
   const apiKeys = useSettings();
   const {
     openaiApiKey,
@@ -328,7 +317,6 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
     cloudTranscriptionProvider,
     cloudTranscriptionModel,
     cloudTranscriptionBaseUrl,
-    cloudTranscriptionMode,
     transcriptionMode,
     remoteTranscriptionUrl,
     remoteTranscriptionModel,
@@ -368,11 +356,9 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
   );
   const managed = useManagedScopeResolution("transcription", enterpriseTranscriptionSetupMode);
 
-  const isSammaCloud = isSignedIn && cloudTranscriptionMode === "samma" && !useLocalWhisper;
-
   // Mode detection
   const isSelfHosted = transcriptionMode === "self-hosted" && !useLocalWhisper;
-  const isByok = !useLocalWhisper && !isSammaCloud;
+  const isByok = !useLocalWhisper;
   // OpenRouter uploads (its tab, or a Custom endpoint on its host) go out in
   // 4-minute pieces and Sarvam's in 30-second ones, so no whole-file cap applies
   // and progress is per piece.
@@ -393,37 +379,11 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
   // Managed audio never reaches the saved personal provider, so its diarize notes don't apply.
   const byokDiarizeProvider = isByok && !isSelfHosted ? cloudTranscriptionProvider : null;
 
-  // Mode-aware file size validation
-  // Local: no limits at all
-  // BYOK: 25 MB hard max regardless of plan (14 MB for Gemini's inline cap)
-  // Cloud free: 25 MB max (upgrade to Pro for more)
-  // Cloud pro: 500 MB max
   const byokMaxFileSize = byokFileSizeLimit(cloudTranscriptionProvider);
   const byokMaxFileSizeMb = Math.floor(byokMaxFileSize / (1024 * 1024));
-  let fileTooLarge = false;
-  let requiresUpgrade = false;
-  let requiresAccount = false;
-  let byokTooLarge = false;
-  let isLargeFile = false;
-
-  if (file) {
-    if (useLocalWhisper) {
-      // Managed audio is prepared/chunked to its endpoint cap; local decoding has no size limit.
-    } else if (isSelfHosted || cloudTranscriptionProvider === "custom" || uploadInPieces) {
-      // Self-hosted / custom endpoints set their own limits; OpenRouter and Sarvam
-      // uploads go out in pieces far under their per-request caps
-    } else if (isByok) {
-      byokTooLarge = file.sizeBytes > byokMaxFileSize;
-      if (byokTooLarge && !isSignedIn) {
-        requiresAccount = true;
-      }
-    } else {
-      // Cloud (Samma) — user is always signed in here
-      fileTooLarge = file.sizeBytes > CLOUD_PRO_MAX_FILE_SIZE;
-      requiresUpgrade = !isProUser && file.sizeBytes > CLOUD_FREE_MAX_FILE_SIZE;
-      isLargeFile = file.sizeBytes > CLOUD_FREE_MAX_FILE_SIZE;
-    }
-  }
+  // Custom endpoints set their own caps. Local and chunked uploads have no whole-file cap.
+  const cappedUpload = isByok && !isSelfHosted && cloudTranscriptionProvider !== "custom" && !uploadInPieces;
+  const byokTooLarge = Boolean(file && cappedUpload && file.sizeBytes > byokMaxFileSize);
 
   useEffect(() => {
     return () => {
@@ -488,10 +448,6 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
   useEffect(() => {
     let cancelled = false;
     const checkProviderReady = async (): Promise<void> => {
-      if (isSammaCloud) {
-        setProviderReady(true);
-        return;
-      }
       if (!useLocalWhisper) {
         if (isSelfHosted) {
           if (!cancelled) setProviderReady(!!remoteTranscriptionUrl?.trim());
@@ -555,7 +511,6 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
       cancelled = true;
     };
   }, [
-    isSammaCloud,
     isSelfHosted,
     remoteTranscriptionUrl,
     useLocalWhisper,
@@ -582,7 +537,7 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
   ]);
 
   const getActiveModelLabel = (): string => {
-    if (isSammaCloud) return t("notes.upload.sammaCloud");
+    if (!useLocalWhisper && cloudTranscriptionProvider === "needs-setup") return t("notes.upload.noProviderAction");
     if (useLocalWhisper) {
       if (uploadChoiceRefusal) return t("models.policy.chooseModel");
       if (localTranscriptionProvider === "nvidia")
@@ -614,7 +569,7 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
     whisperModel,
     parakeetModel,
     cohereModel,
-    isSammaCloud,
+    isSammaCloud: false,
     getApiKey: () => getTranscriptionApiKey(cloudTranscriptionProvider, apiKeys),
     cloudTranscriptionProvider: cloudTranscriptionProvider as string,
     cloudTranscriptionBaseUrl: cloudTranscriptionBaseUrl || "",
@@ -632,20 +587,8 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
   const byokDiarize = shouldUseByokDiarize(buildTranscriptionConfig(), true);
 
   // Batch counterpart of the single-file size gating above; returns keys under notes.upload.*.
-  const getBatchSizeErrorKey = (sizeBytes: number): string | null => {
-    if (
-      useLocalWhisper ||
-      isSelfHosted ||
-      cloudTranscriptionProvider === "custom" ||
-      uploadInPieces
-    ) {
-      return null;
-    }
-    if (isByok) return sizeBytes > byokMaxFileSize ? "byokTooLarge" : null;
-    if (sizeBytes > CLOUD_PRO_MAX_FILE_SIZE) return "fileTooLarge";
-    if (!isProUser && sizeBytes > CLOUD_FREE_MAX_FILE_SIZE) return "paidPlanRequired";
-    return null;
-  };
+  const getBatchSizeErrorKey = (sizeBytes: number): string | null =>
+    cappedUpload && sizeBytes > byokMaxFileSize ? "byokTooLarge" : null;
 
   const generateTitle = async (text: string): Promise<string> => {
     if (!useCleanupModel) return "";
@@ -811,7 +754,7 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
     // Managed, OpenRouter and Sarvam uploads go out in pieces, and a single piece
     // reports nothing until it is done, so the simulated bar covers it.
     const uploadsPieces = uploadInPieces;
-    const useChunkProgress = uploadsPieces || (isSammaCloud && isLargeFile);
+    const useChunkProgress = uploadsPieces;
 
     if (useChunkProgress) {
       progressCleanupRef.current =
@@ -1110,14 +1053,8 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
     }
   };
 
-  const switchToCloud = () => {
-    setUploadTranscriptionMode("samma");
-    setUploadCloudTranscriptionMode("samma");
-    setUploadUseLocalWhisper(false);
-  };
 
   const getTranscribingLabel = (): string => {
-    if (isSammaCloud) return t("notes.upload.transcribingCloud");
     if (useLocalWhisper) return t("notes.upload.transcribingLocal");
     if (isSelfHosted) {
       return t("notes.upload.transcribingProvider", {
@@ -1324,17 +1261,8 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
             reset={reset}
             handleTranscribe={handleTranscribe}
             transcribeDisabled={batch.isProcessing || !uploadAllowedByPolicy}
-            requiresUpgrade={!!requiresUpgrade}
-            fileTooLarge={fileTooLarge}
-            isLargeFile={isLargeFile}
-            isSammaCloud={isSammaCloud}
             byokTooLarge={byokTooLarge}
             byokMaxFileSizeMb={byokMaxFileSizeMb}
-            requiresAccount={requiresAccount}
-            isProUser={!!isProUser}
-            onUpgrade={() => onOpenSettings?.("uploadTranscription")}
-            onCreateAccount={requestSignIn}
-            onSwitchToCloud={switchToCloud}
             onOpenSettings={onOpenSettings}
           />
         )}
@@ -1458,11 +1386,6 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
                     </p>
                   )}
 
-                  {diarizationEnabled && isSammaCloud && (
-                    <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                      {t("notes.upload.diarizationRunsLocally")}
-                    </p>
-                  )}
                 </div>
               </div>
               <Toggle
@@ -1674,17 +1597,8 @@ interface SelectedViewProps {
   reset: () => void;
   handleTranscribe: () => void;
   transcribeDisabled: boolean;
-  requiresUpgrade: boolean;
-  fileTooLarge: boolean;
-  isLargeFile: boolean;
-  isSammaCloud: boolean;
   byokTooLarge: boolean;
   byokMaxFileSizeMb: number;
-  requiresAccount: boolean;
-  isProUser: boolean;
-  onUpgrade: () => void;
-  onCreateAccount: () => void;
-  onSwitchToCloud: () => void;
   onOpenSettings?: (section: string) => void;
 }
 
@@ -1695,20 +1609,11 @@ function SelectedView({
   reset,
   handleTranscribe,
   transcribeDisabled,
-  requiresUpgrade,
-  fileTooLarge,
-  isLargeFile,
-  isSammaCloud,
   byokTooLarge,
   byokMaxFileSizeMb,
-  requiresAccount,
-  isProUser,
-  onUpgrade,
-  onCreateAccount,
-  onSwitchToCloud,
   onOpenSettings,
 }: SelectedViewProps) {
-  const canTranscribe = !fileTooLarge && !requiresUpgrade && !byokTooLarge;
+  const canTranscribe = !byokTooLarge;
 
   return (
     <div className="flex flex-col gap-3" style={{ animation: "float-up 0.3s ease-out" }}>
@@ -1744,79 +1649,16 @@ function SelectedView({
         </button>
       </div>
 
-      {/* Cloud absolute limit (500 MB) */}
-      {fileTooLarge && (
-        <div className="rounded-xl border border-destructive/20 bg-destructive/5 px-4 py-3 dark:bg-destructive/10">
-          <p className="text-[13px] leading-relaxed text-destructive">
-            {t("notes.upload.fileTooLarge")}
-          </p>
-        </div>
-      )}
-
       {/* BYOK file too large — shared explanation */}
       {byokTooLarge && (
         <div className="rounded-xl border border-primary/15 bg-primary/5 px-4 py-3 dark:bg-primary/10">
           <p className="text-[13px] leading-relaxed text-foreground/80">
             {t("notes.upload.byokTooLarge", { size: byokMaxFileSizeMb })}
           </p>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
-            {t("notes.upload.byokTooLargeDetail", { size: byokMaxFileSizeMb })}
-          </p>
-          <p className="mt-1.5 text-[13px] font-medium leading-relaxed text-foreground">
-            {requiresAccount
-              ? t("notes.upload.byokTooLargeNeedsAccount")
-              : isProUser
-                ? t("notes.upload.switchToCloudForLargeFiles")
-                : t("notes.upload.byokTooLargeNeedsUpgrade")}
-          </p>
         </div>
-      )}
-
-      {/* Cloud free user, file > 25 MB → needs paid plan */}
-      {requiresUpgrade && !fileTooLarge && (
-        <div className="rounded-xl border border-primary/15 bg-primary/5 px-4 py-3 dark:bg-primary/10">
-          <p className="text-[13px] leading-relaxed text-foreground/80">
-            {t("notes.upload.paidPlanRequired")}
-          </p>
-        </div>
-      )}
-
-      {/* Cloud large file info (Pro user, will be chunked) */}
-      {isLargeFile && !requiresUpgrade && !fileTooLarge && isSammaCloud && (
-        <p className="text-center text-[13px] text-muted-foreground">
-          {t("notes.upload.largeFileNote")}
-        </p>
       )}
 
       <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-        {/* BYOK too large — not signed in: Create Account */}
-        {byokTooLarge && requiresAccount && (
-          <Button onClick={onCreateAccount} className={PRIMARY_ACTION_CLASS}>
-            {t("notes.upload.createAccount")}
-          </Button>
-        )}
-
-        {/* BYOK too large — signed in, Pro: Switch to Cloud */}
-        {byokTooLarge && !requiresAccount && isProUser && (
-          <Button onClick={onSwitchToCloud} className={PRIMARY_ACTION_CLASS}>
-            {t("notes.upload.switchToCloud")}
-          </Button>
-        )}
-
-        {/* BYOK too large — signed in, Free: Upgrade */}
-        {byokTooLarge && !requiresAccount && !isProUser && (
-          <Button onClick={onUpgrade} className={PRIMARY_ACTION_CLASS}>
-            {t("notes.upload.upgrade")}
-          </Button>
-        )}
-
-        {/* Cloud requires upgrade */}
-        {!byokTooLarge && requiresUpgrade && (
-          <Button onClick={onUpgrade} className={PRIMARY_ACTION_CLASS}>
-            {t("notes.upload.upgrade")}
-          </Button>
-        )}
-
         {/* Normal: can transcribe */}
         {canTranscribe && (
           <Button

@@ -1,7 +1,5 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const {
   NOW,
   FIXTURES,
@@ -984,11 +982,7 @@ test("a link to a message as the destination replies in its thread", async () =>
 
 test("the Reply in thread note shows when the thread started, in every language", async () => {
   const i18next = (await import("i18next")).default.createInstance();
-  const languages = fs
-    .readdirSync(path.join(__dirname, "../../../src/locales"))
-    .filter((name) =>
-      fs.existsSync(path.join(__dirname, "../../../src/locales", name, "translation.json"))
-    );
+  const { SUPPORTED_UI_LANGUAGES: languages } = require("../../../src/helpers/i18nMain");
   await i18next.init({
     lng: "en",
     resources: Object.fromEntries(

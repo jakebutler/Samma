@@ -453,7 +453,7 @@ test("an old build's local model drafts are parsed past and dropped", async () =
   assert.equal("localModels" in parsed.resume, false);
 });
 
-test("an explicit restart clears every persisted route choice and returns to auth", async () => {
+test("an explicit restart clears every persisted route choice and returns to permissions", async () => {
   const { resetOnboardingProgress } = await load();
   const values = new Map([
     ["onboardingSessionV2", '{"currentStepId":"permissions"}'],
@@ -483,8 +483,8 @@ test("an explicit restart clears every persisted route choice and returns to aut
 
 test("legacy numeric steps migrate conservatively", async () => {
   const { migrateLegacyOnboardingStep } = await load();
-  assert.equal(migrateLegacyOnboardingStep(null), "auth");
-  assert.equal(migrateLegacyOnboardingStep("0"), "auth");
+  assert.equal(migrateLegacyOnboardingStep(null), "permissions");
+  assert.equal(migrateLegacyOnboardingStep("0"), "permissions");
   // Old steps 1-2 predate the old permissions step, so they must resume at
   // the new flow's permissions step rather than past it.
   assert.equal(migrateLegacyOnboardingStep("1"), "permissions");

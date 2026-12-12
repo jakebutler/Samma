@@ -37,7 +37,7 @@ test("help tools remain read-only and return bounded evidence", async (t) => {
   const { createToolRegistry } = await vite.ssrLoadModule("/services/tools/index.ts");
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
-  useSettingsStore.setState({ isSignedIn: true });
+  useSettingsStore.setState({ isSignedIn: true, transcriptionMode: "providers" });
   usePolicyStore.setState({ status: "unmanaged" });
   const registry = createToolRegistry({
     isSignedIn: true,
@@ -125,7 +125,7 @@ test("signed-out, fully-local and disabled-agent help never leaves the renderer;
   useSettingsStore.setState({ isSignedIn: false });
   assert.equal((await lookupHelp("hotkeys", signal)).reason, "privacy");
   assert.equal(calls, 0);
-  useSettingsStore.setState({ isSignedIn: true });
+  useSettingsStore.setState({ isSignedIn: true, transcriptionMode: "providers" });
   usePolicyStore.setState({
     status: "managed",
     policy: {
@@ -198,7 +198,7 @@ test("tool registration excludes demos and model output bounds articles; durable
   const vite = await createRendererServer(t, { cachePrefix: "samma-help-persistence-test-" });
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
-  useSettingsStore.setState({ isSignedIn: true });
+  useSettingsStore.setState({ isSignedIn: true, transcriptionMode: "providers" });
   usePolicyStore.setState({ status: "unmanaged" });
   const { createToolRegistry } = await vite.ssrLoadModule("/services/tools/index.ts");
   const { productHelpMetadata } = await vite.ssrLoadModule("/services/help/productHelp.ts");

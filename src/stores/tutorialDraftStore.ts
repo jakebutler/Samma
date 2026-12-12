@@ -52,12 +52,10 @@ function subscribeToDrafts() {
     refresh();
   };
   const offScope = window.electronAPI.onDatabaseAccountScopeChanged?.(clearAndRefresh);
-  const offAuth = window.electronAPI.onAuthTokenStateChanged?.(clearAndRefresh);
   refresh();
   return () => {
     offChanged();
     offScope?.();
-    offAuth?.();
     requestVersion++;
     useTutorialDraftStore.setState((state) => ({
       drafts: null,

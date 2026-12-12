@@ -1,14 +1,6 @@
 import type { NoteAccessGrant, NoteAccessState, ShareSettings } from "../../types/electron";
 
-const SHARE_VIEWER_BASE_URL = "https://notes.openwhispr.com";
-
 type ShareLinkSettings = Pick<ShareSettings, "visibility" | "token_prefix">;
-
-type ShareLinkResolution =
-  | { kind: "copy"; url: string }
-  // Rotating mints a new prefix, which kills every emailed /invite/<prefix>
-  // link, so it needs consent whenever a prefix already exists.
-  | { kind: "rotate"; needsConfirmation: boolean };
 
 export type LocalShareState = { isShared: boolean; shareToken: string | null };
 
@@ -20,26 +12,6 @@ export function currentShareToken(
   prefix: string | null
 ): string | null {
   return token && prefix && token.startsWith(prefix) ? token : null;
-}
-
-/** A private note has no link: callers handle it before asking. */
-export function resolveShareLink(
-  share: ShareLinkSettings,
-  knownTokens: ReadonlyArray<string | null | undefined>
-): ShareLinkResolution {
-  const prefix = share.token_prefix;
-  // Invitation emails carry this link. It admits exactly the invited
-  // audience and, unlike the bearer link, stays closed if visibility widens.
-  if (share.visibility === "invited" && prefix) {
-    return { kind: "copy", url: `${SHARE_VIEWER_BASE_URL}/invite/${encodeURIComponent(prefix)}` };
-  }
-  for (const candidate of knownTokens) {
-    const token = currentShareToken(candidate, prefix);
-    if (token) {
-      return { kind: "copy", url: `${SHARE_VIEWER_BASE_URL}/n/${encodeURIComponent(token)}` };
-    }
-  }
-  return { kind: "rotate", needsConfirmation: prefix !== null };
 }
 
 /**

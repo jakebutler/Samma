@@ -17,6 +17,7 @@ test("the local-only nav lists the app's own settings, in order", async () => {
     const nav = buildSettingsNav(input);
     assert.deepEqual(ids(nav), [
       "general",
+      "account",
       "toneStyle",
       "hotkeys",
       "speechToText",
@@ -25,7 +26,7 @@ test("the local-only nav lists the app's own settings, in order", async () => {
       "system",
       "help",
     ]);
-    assert.deepEqual(ids(nav, "account"), ["general", "toneStyle", "hotkeys"]);
+    assert.deepEqual(ids(nav, "account"), ["general", "account", "toneStyle", "hotkeys"]);
     assert.deepEqual(ids(nav, "aiModels"), ["speechToText", "llms"]);
     assert.deepEqual(ids(nav, "system"), ["privacyData", "system", "help"]);
   }

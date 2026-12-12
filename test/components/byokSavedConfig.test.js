@@ -141,7 +141,7 @@ test("ElevenLabs onboarding keeps the streaming provider an existing meeting inh
   assert.equal(step.state().transcriptionModelByProvider["meeting:elevenlabs"], undefined);
 });
 
-test("ElevenLabs onboarding preserves a Cloud recording model inherited from dictation", async (t) => {
+test("ElevenLabs onboarding preserves the local recording mode after hosted dictation is retired", async (t) => {
   const step = await mountByokStep(t, {
     settings: {
       cloudTranscriptionProvider: "samma",
@@ -157,7 +157,7 @@ test("ElevenLabs onboarding preserves a Cloud recording model inherited from dic
   ];
   assert.equal(step.state().meetingCloudTranscriptionModel, "");
   const before = await meetingRecording(step, managedProviders);
-  assert.equal(before.model, "gpt-4o-transcribe");
+  assert.equal(step.state().meetingTranscriptionMode, "local");
 
   await saveElevenLabs(step);
 
@@ -179,7 +179,7 @@ test("the surcharge notice follows the ElevenLabs dictation choice before Procee
   assert.equal(step.showsText(notice), false);
 
   await saveElevenLabs(step);
-  assert.equal(step.state().meetingTranscriptionMode, "samma");
+  assert.equal(step.state().meetingTranscriptionMode, "local");
   assert.equal(step.state().meetingCloudTranscriptionProvider, "openai");
 });
 

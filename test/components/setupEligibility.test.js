@@ -124,7 +124,7 @@ test("dictation-only policies ignore LLM availability when the agent is disabled
 
   const result = await availability(policy, { agentAllowed: false });
   assert.deepEqual(result, {
-    cloud: true,
+    cloud: false,
     local: true,
     byok: true,
     selfHosted: true,
@@ -293,8 +293,8 @@ test("a Local card the policy took away is explained beside the setups that rema
   const step = await renderSetupChoice(
     t,
     managedPolicy({
-      transcription: { allowedModes: ["local", "samma"], allowedLocalModels: [] },
-      llm: { allowedModes: ["samma"] },
+      transcription: { allowedModes: ["local", "providers"], allowedByokProviders: ["groq"], allowedLocalModels: [] },
+      llm: { allowedModes: ["providers"], allowedByokProviders: ["groq"] },
     }),
     Promise.resolve({ supported: true })
   );
