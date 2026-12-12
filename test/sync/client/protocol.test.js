@@ -127,3 +127,38 @@ test("fake server fault injection, blob hash verification and epoch/state guards
     '{"entity": "note", "fields": {}, "deleted": false}'
   );
 });
+
+test("chat parent validation, immutable links and permanent withdrawal including unseen ids", () => {
+  const server = new FakeServer();
+  const parent = create("parent", "conversation", { title: "Root" });
+  const child = create("branch", "conversation", { fork_parent_id: parent.id });
+  const message = create("message", "message", { conversation_id: child.id });
+  const withdraw = { id: parent.id, entity: "conversation", op: "withdraw" };
+  assert.equal(server.apply({ ...withdraw, entity: "note" }).code, "invalid_op");
+  for (const op of [message, child]) assert.equal(server.apply(op).code, "conversation_missing");
+  const batch = push(server, [parent, child, message]);
+  assert.ok(batch.results.every((r) => r.outcome === "applied"));
+  for (const [item, field] of [
+    [child, "fork_parent_id"],
+    [message, "conversation_id"],
+  ])
+    assert.equal(
+      server.apply({ ...item, op: "patch", set: {}, clear: [field] }).code,
+      "conversation_immutable"
+    );
+  const result = push(server, [withdraw], 2);
+  assert.deepEqual(result.results[0].withdrawn_ids, [parent.id, child.id, message.id]);
+  assert.deepEqual(push(server, [withdraw], 2), result);
+  assert.equal(server.apply(withdraw).outcome, "equivalent");
+  assert.equal(server.lastSeq, 6);
+  assert.ok(
+    server.pull({ epoch: 1, cursor: 3 }).items.every((item) => item.withdrawn && item.deleted)
+  );
+  for (const op of ["create", "patch", "delete"])
+    for (const item of [parent, child, message])
+      assert.equal(server.apply({ ...item, op }).code, "conversation_withdrawn");
+  for (const item of [child, message])
+    assert.equal(server.apply({ ...item, id: id("new") }).code, "conversation_withdrawn");
+  assert.equal(server.apply({ ...withdraw, id: id("unseen") }).outcome, "applied");
+  assert.equal(server.apply(create("unseen", "conversation")).code, "conversation_withdrawn");
+});

@@ -23,6 +23,7 @@ function rememberSnapshot(db, item, chain) {
       entity: item.entity,
       fields: item.fields,
       deleted: item.deleted,
+      ...(item.withdrawn && { withdrawn: true }),
       seq: item.seq,
     }),
     chain ?? null
@@ -49,6 +50,7 @@ function seedHistory(db) {
       const { base } = meta[i],
         request = requests[i];
       if (
+        request.op === "withdraw" ||
         result.outcome !== "applied" ||
         result.prior_seq !== base.seq ||
         base.lifecycle_rev > base.seq ||

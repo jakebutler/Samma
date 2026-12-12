@@ -170,5 +170,7 @@ function makeAdapter(entity, spec) {
   };
 }
 module.exports = Object.fromEntries(
-  Object.entries(entities).map(([entity, spec]) => [entity, makeAdapter(entity, spec)])
+  Object.entries(entities)
+    .filter(([, spec]) => spec.required)
+    .map(([entity, spec]) => [entity, makeAdapter(entity, spec)])
 );

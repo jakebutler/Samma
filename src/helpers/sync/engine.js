@@ -20,6 +20,7 @@ const adapters = require("./adapters");
 const editions = adapters.transcript_edition;
 const account = require("./accountEntities");
 const { historyEnabled, storePolicy, reenrollHistory, queuePurge } = require("./policy");
+const chat = require("./chatEntities");
 const operationQueues = new WeakMap();
 const BATCH_LIMIT = 1048576;
 const parse = (text, fallback = {}) => (text == null ? fallback : JSON.parse(text));
@@ -48,6 +49,7 @@ function createSyncEngine({
   writerIdKey,
   writerVersion = 1,
   onRemoteApply,
+  isConversationBusy = () => false,
   maxPullItems = 500,
   maxPullBytes = 4000000,
   maxBlobBytes = 4 * blobs.CHUNK_SIZE,
@@ -133,6 +135,7 @@ function createSyncEngine({
   // An interrupted session has no live owner on this connection.
   editions.capturePending(db);
   let lastStatus = "idle";
+  let canPushChats = false;
   let initializedGeneration;
   let operationBinding;
   function inactiveStatus(binding) {
@@ -216,11 +219,15 @@ function createSyncEngine({
           "UPDATE sync_dirty SET held_reason=NULL WHERE entity='folder' AND item_id=? AND held_reason='folder_graph' AND deleted=1"
         ).run(previousParent);
     }
+    if (item.entity === "conversation" && !item.deleted)
+      db.prepare(
+        "UPDATE sync_dirty SET held_reason=NULL WHERE held_reason='conversation_missing'"
+      ).run();
     const known = adapters[item.entity]?.FIELDS || [];
     db.prepare(
-      `INSERT INTO sync_shadow(entity,item_id,seq,lifecycle_rev,fields,field_revs,unknown,deleted,origin,known_seq)
-      VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(entity,item_id) DO UPDATE SET seq=excluded.seq,lifecycle_rev=excluded.lifecycle_rev,
-      fields=excluded.fields,field_revs=excluded.field_revs,unknown=excluded.unknown,deleted=excluded.deleted,origin=excluded.origin,known_seq=excluded.known_seq`
+      `INSERT INTO sync_shadow(entity,item_id,seq,lifecycle_rev,fields,field_revs,unknown,deleted,origin,known_seq,withdrawn)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(entity,item_id) DO UPDATE SET seq=excluded.seq,lifecycle_rev=excluded.lifecycle_rev,
+      fields=excluded.fields,field_revs=excluded.field_revs,unknown=excluded.unknown,deleted=excluded.deleted,origin=excluded.origin,known_seq=excluded.known_seq,withdrawn=excluded.withdrawn`
     ).run(
       item.entity,
       item.id,
@@ -233,7 +240,8 @@ function createSyncEngine({
       ),
       item.deleted ? 1 : 0,
       JSON.stringify(item.origin || {}),
-      Math.max(item.seq, item.lifecycle_rev, ...Object.values(item.field_revs))
+      Math.max(item.seq, item.lifecycle_rev, ...Object.values(item.field_revs)),
+      item.withdrawn ? 1 : 0
     );
   };
   function local(entity, id) {
@@ -354,12 +362,34 @@ function createSyncEngine({
       "UPDATE sync_dirty SET held_reason='invalid_local_fields' WHERE entity=? AND item_id=?"
     ).run(dirty.entity, dirty.item_id);
   }
+  function busy(item) {
+    const parent = adapters[item.entity]?.conversationId?.(db, item);
+    if (!parent) return false;
+    const row = db
+      .prepare("SELECT id FROM agent_conversations WHERE client_conversation_id=?")
+      .get(parent);
+    return !!row && isConversationBusy(row.id);
+  }
+  function updateChatHolds() {
+    const hold = db.prepare("UPDATE sync_dirty SET held_reason=? WHERE entity=? AND item_id=?");
+    for (const row of db
+      .prepare(
+        `SELECT entity,item_id AS id,held_reason FROM sync_dirty
+        WHERE entity IN ('conversation','message')
+          AND (held_reason IS NULL OR held_reason IN ('busy','backend_too_old'))`
+      )
+      .all()) {
+      const reason = !canPushChats ? "backend_too_old" : busy(row) ? "busy" : null;
+      if (row.held_reason !== reason) hold.run(reason, row.entity, row.id);
+    }
+  }
   function freeze() {
     return withOrigin(db, "maintenance", () => {
       const pending = frozen();
       if (pending) return pending;
       const b = bound();
       if (b.state !== "active") return null;
+      updateChatHolds();
       for (const member of db
         .prepare(
           "SELECT m.* FROM sync_membership m JOIN folders f ON f.id=m.local_id WHERE m.entity='folder' AND m.library_id=? AND f.is_default=1 AND f.default_key IS NOT NULL ORDER BY f.id"
@@ -420,12 +450,14 @@ function createSyncEngine({
           `SELECT d.* FROM sync_dirty d LEFT JOIN sync_membership m ON d.entity=m.entity AND d.item_id=m.item_id
         WHERE d.held_reason IS NULL AND (d.purge OR (m.library_id=?
           AND (d.entity<>'dictation' OR ?)
-          AND NOT EXISTS (SELECT 1 FROM sync_inbox i WHERE i.item_id=d.item_id AND i.reason NOT IN ('awaiting_ack','recording_in_progress'))))
+          AND (d.withdraw OR NOT EXISTS (SELECT 1 FROM sync_inbox i WHERE i.item_id=d.item_id AND i.reason NOT IN ('awaiting_ack','recording_in_progress')))))
         ORDER BY CASE d.entity WHEN 'folder' THEN 0 ELSE 1 END,d.rowid`
         )
         .all(b.library_id, Number(historyEnabled(b)));
       // Creates need roots first; cascading deletes need children first.
       const rank = (dirty) => {
+        if (dirty.withdraw) return -3;
+        if (dirty.entity === "message") return dirty.deleted && !dirty.restore_tombstone ? -2 : 3;
         if (dirty.entity === "transcript_edition") return 1;
         if (dirty.entity !== "folder") return 2;
         const row = adapters.folder.readRow(db, dirty.item_id);
@@ -447,6 +479,35 @@ function createSyncEngine({
         const adapter = adapters[dirty.entity];
         if (!adapter || (!dirty.deleted && replacements.has(dirty.item_id))) continue;
         const base = shadow(dirty.entity, dirty.item_id);
+        const restoringChildren =
+          dirty.restore_tombstone &&
+          dirty.entity === "conversation" &&
+          db
+            .prepare(
+              `SELECT 1 FROM sync_dirty d JOIN sync_shadow s USING(entity,item_id)
+            WHERE d.entity='message' AND d.restore_tombstone AND s.lifecycle_rev=0
+              AND json_extract(d.generated_fields,'$.conversation_id')=?`
+            )
+            .get(dirty.item_id);
+        if (restoringChildren && base.lifecycle_rev) continue;
+        if (dirty.withdraw && !restoringChildren) {
+          const request = {
+            id: dirty.item_id,
+            entity: dirty.entity,
+            op: "withdraw",
+            origin: origin(),
+          };
+          if (
+            requests.length &&
+            (requests.length >= 200 ||
+              Buffer.byteLength(canonicalJson([...requests, request])) > BATCH_LIMIT)
+          )
+            break;
+          group = dirty.retry_group;
+          requests.push(request);
+          metadata.push({ id: dirty.item_id, entity: dirty.entity, generation: dirty.generation });
+          continue;
+        }
         let current, baseFields;
         try {
           current = dirty.purge
@@ -526,7 +587,10 @@ function createSyncEngine({
         let op;
         if (base.absent || base.lifecycle_rev === 0) {
           op = "create";
-          if (dirty.restore_tombstone && current.deleted)
+          if (dirty.restore_tombstone && dirty.entity === "message")
+            set = parse(dirty.generated_fields);
+          else if (dirty.restore_tombstone && dirty.entity === "conversation") set = { title: "" };
+          else if (dirty.restore_tombstone && current.deleted)
             set =
               adapter.placeholder?.(dirty.item_id) ??
               (dirty.entity === "note"
@@ -569,6 +633,25 @@ function createSyncEngine({
             );
             continue;
           }
+        }
+        // A busy or split-off create must not strand its children in a
+        // rejected batch. A fork may also precede its parent in an archive.
+        const parent =
+          dirty.entity === "message"
+            ? set.conversation_id
+            : dirty.entity === "conversation"
+              ? set.fork_parent_id
+              : null;
+        if (
+          op === "create" &&
+          parent &&
+          !shadow("conversation", parent).lifecycle_rev &&
+          !requests.some((request) => request.id === parent && request.op === "create")
+        ) {
+          db.prepare(
+            "UPDATE sync_dirty SET held_reason='conversation_missing' WHERE entity=? AND item_id=?"
+          ).run(dirty.entity, dirty.item_id);
+          continue;
         }
         if (base.deleted && op === "delete") {
           db.prepare("DELETE FROM sync_dirty WHERE entity=? AND item_id=?").run(
@@ -665,6 +748,25 @@ function createSyncEngine({
   function mergeRemote(item, base, identity) {
     if (applyPurge(item)) return;
     const b = bound();
+    if (busy(item)) {
+      adapters.folder.inbox(db, { ...item, _mergeBase: base, _identity: identity }, "busy");
+      return;
+    }
+    if (
+      item.entity === "conversation" &&
+      db
+        .prepare("SELECT 1 FROM sync_dirty WHERE entity='conversation' AND item_id=? AND withdraw")
+        .get(item.id)
+    ) {
+      saveShadow(item);
+      db.prepare("DELETE FROM sync_inbox WHERE item_id=?").run(item.id);
+      return;
+    }
+    if (item.withdrawn && chat.entities[item.entity]) {
+      apply(item);
+      saveShadow(item);
+      return;
+    }
     if (adapters[item.entity]?.immutable) {
       // The committed create owns provenance even when another Mac created
       // the same bytes. A pending deletion still has to follow that create.
@@ -906,7 +1008,8 @@ function createSyncEngine({
       adapters.folder.inbox(
         db,
         { ...item, _mergeBase: base, _identity: identity },
-        reason || "unapplied"
+        reason || "unapplied",
+        reason === "conversation_missing" ? [item.fields.conversation_id] : []
       );
     }
   }
@@ -925,6 +1028,14 @@ function createSyncEngine({
     const old = shadow(item.entity, item.id);
     if (!regressionBase && !old.absent && item.seq <= old.seq) return;
     if (applyPurge(item)) return;
+    if (busy(item)) {
+      adapters.folder.inbox(
+        db,
+        regressionBase ? { ...item, _mergeBase: regressionBase } : item,
+        "busy"
+      );
+      return;
+    }
     if (pending.has(item.id)) {
       adapters.folder.inbox(db, item, "awaiting_ack");
       return;
@@ -996,7 +1107,12 @@ function createSyncEngine({
           .get(item.id)?.reason;
         // A user may type before a missing blob or parent arrives. Retain the
         // visible row's original base, even though the server shadow advances.
-        adapters.folder.inbox(db, { ...item, _mergeBase: old }, reason || "unapplied");
+        adapters.folder.inbox(
+          db,
+          { ...item, _mergeBase: old },
+          reason || "unapplied",
+          reason === "conversation_missing" ? [item.fields.conversation_id] : []
+        );
       }
       saveShadow(item);
     }
@@ -1018,11 +1134,39 @@ function createSyncEngine({
         response.results.some((r, i) => r.id !== requests[i].id)
       )
         throw new Error("invalid_push_response");
-      if (response.results.some((r, i) => requests[i].op === "delete" && r.outcome === "applied"))
+      if (
+        response.results.some(
+          (r, i) => ["delete", "withdraw"].includes(requests[i].op) && r.outcome === "applied"
+        )
+      )
         db.prepare("UPDATE sync_dirty SET held_reason=NULL WHERE held_reason='library_full'").run();
       response.results.forEach((result, i) => {
         const request = requests[i];
         const meta = metadata[i];
+        if (request.op === "withdraw" && ["applied", "equivalent"].includes(result.outcome)) {
+          // The server sequences each descendant separately. Pull their
+          // authoritative tombstones rather than inventing shadow revisions.
+          detachLocal(db, "conversation", request.id);
+          return;
+        }
+        if (
+          result.outcome === "rejected" &&
+          result.code === "conversation_withdrawn" &&
+          chat.entities[request.entity]
+        ) {
+          // The peer can learn about withdrawal from a late create even
+          // before pull. No tombstone will arrive for an unseen message.
+          const item = {
+            entity: request.entity,
+            id: request.id,
+            deleted: true,
+            withdrawn: true,
+            fields: {},
+          };
+          if (busy(item)) adapters.folder.inbox(db, item, "busy");
+          else apply(item);
+          return;
+        }
         if (result.outcome === "conflict") {
           const latest = shadow(request.entity, request.id);
           const dirty = db
@@ -1083,6 +1227,7 @@ function createSyncEngine({
           next.fields = { ...old.fields };
           next.field_revs = { ...old.field_revs };
           next.deleted = false;
+          next.withdrawn = false;
           for (const field of [...Object.keys(request.set), ...request.clear]) {
             const rev = result.field_revs[field] || 0;
             if (rev < (old.field_revs[field] || 0)) continue;
@@ -1114,6 +1259,16 @@ function createSyncEngine({
         const dirty = db
           .prepare("SELECT * FROM sync_dirty WHERE entity=? AND item_id=?")
           .get(request.entity, request.id);
+        if (
+          dirty?.restore_tombstone &&
+          request.entity === "message" &&
+          request.op === "create" &&
+          old.withdrawn
+        ) {
+          // The pending withdrawal of the placeholder parent retires this id.
+          detachLocal(db, request.entity, request.id);
+          return;
+        }
         if (
           request.op === "delete" &&
           dirty &&
@@ -1254,7 +1409,15 @@ function createSyncEngine({
       for (const row of db.prepare("SELECT * FROM sync_inbox ORDER BY item_id").all()) {
         if (pending.has(row.item_id)) continue;
         let item = parse(row.raw);
-        if (row.reason === "awaiting_ack") {
+        if (busy(item)) {
+          if (row.reason !== "busy") adapters.folder.inbox(db, item, "busy");
+          continue;
+        }
+        if (row.reason === "busy" && item.seq == null) {
+          if (apply(item)) progress = true;
+          continue;
+        }
+        if (row.reason === "awaiting_ack" || (row.reason === "busy" && !item._mergeBase)) {
           db.prepare("DELETE FROM sync_inbox WHERE item_id=?").run(item.id);
           processRemote(item, pending);
           progress = true;
@@ -1298,6 +1461,20 @@ function createSyncEngine({
     if (refusal.status === "writer_too_old" && refusal.writerVersion >= writerVersion)
       return { status: "writer_too_old" };
     const items = parse(op.request_bytes, []);
+    if (!canPushChats && items.some((item) => chat.entities[item.entity])) {
+      // A restored backend can predate chats. Archive the entire immutable
+      // batch and rebuild authorized generations under a new writer.
+      withOrigin(db, "maintenance", () => {
+        db.prepare(
+          "UPDATE sync_ops SET state='done',outcome=? WHERE writer_id=? AND batch_no=?"
+        ).run(JSON.stringify({ status: "backend_too_old" }), op.writer_id, op.batch_no);
+        resetWriter();
+        updateChatHolds();
+        retryInbox();
+      });
+      await rememberWriter();
+      return { status: "ok", refused: "backend_too_old" };
+    }
     let uploaded;
     try {
       uploaded =
@@ -1318,7 +1495,7 @@ function createSyncEngine({
         const metadata = parse(op.items);
         for (const [i, item] of items.entries()) {
           if (
-            !Object.values(item.set).some(
+            !Object.values(item.set || {}).some(
               (value) => blobs.isBlob(value) && value.$blob === error.blobHash
             )
           )
@@ -1389,7 +1566,8 @@ function createSyncEngine({
           "UPDATE sync_dirty SET held_reason=? WHERE entity=? AND item_id=? AND generation=?"
         );
         metadata.forEach((item, i) => {
-          if (requests[i].op !== "delete") hold.run(code, item.entity, item.id, item.generation);
+          if (!["delete", "withdraw"].includes(requests[i].op))
+            hold.run(code, item.entity, item.id, item.generation);
         });
         retryInbox();
         resetWriter();
@@ -1508,6 +1686,15 @@ function createSyncEngine({
       for (const member of members) {
         const old = shadow(member.entity, member.item_id);
         if (old.absent) continue;
+        if (
+          member.entity === "conversation" &&
+          db
+            .prepare(
+              "SELECT 1 FROM sync_dirty WHERE entity='conversation' AND item_id=? AND withdraw"
+            )
+            .get(member.item_id)
+        )
+          continue;
         const item = remote.items.get(member.item_id);
         if (!item) {
           const current = local(member.entity, member.item_id);
@@ -1754,6 +1941,7 @@ function createSyncEngine({
     checkBinding(b);
     if (response.library_id !== b.library_id || response.instance_id !== b.instance_id)
       return { status: "identity_mismatch" };
+    canPushChats = response.schema_version >= 11; // 0011_chats
     const provedThrough = checkpoint?.seq ?? b.cursor;
     const witnesses = db
       .prepare(
@@ -1976,12 +2164,18 @@ function createSyncEngine({
       let count = 0;
       for (const [entity, adapter] of Object.entries(adapters))
         for (const id of (adapter.table && imports[adapter.plural]) || []) {
-          const { table, column } = adapter;
+          const { column } = adapter;
+          const table = chat.entities[entity] ? `(${chat.chatRows(entity)})` : adapter.table;
           const row =
             typeof id === "number"
               ? db.prepare(`SELECT * FROM ${table} WHERE id=?`).get(id)
               : db.prepare(`SELECT * FROM ${table} WHERE ${column}=?`).get(id);
           if (!row) throw new Error("import_row_not_found");
+          if (
+            entity === "message" &&
+            !adapters.conversation.readRow(db, row.client_conversation_id)
+          )
+            throw new Error("conversation_missing");
           if (account.entities[entity]) {
             if (
               row.account_id !== binding.account_id ||
@@ -1999,7 +2193,7 @@ function createSyncEngine({
               throw new Error("row_belongs_to_another_library");
             // Old editor rows may predate the client-id backfill.
             if (!row[column] && !adapter.key && !row.is_builtin)
-              db.prepare(`UPDATE ${table} SET ${column}=? WHERE id=?`).run(uuid(), row.id);
+              db.prepare(`UPDATE ${adapter.table} SET ${column}=? WHERE id=?`).run(uuid(), row.id);
             const itemId =
               existing?.item_id || account.itemIdentity(db, entity, row.id, binding.library_id);
             if (
@@ -2014,6 +2208,21 @@ function createSyncEngine({
             if (other && other.local_id !== row.id) continue;
             addMembership(db, entity, row.id, itemId, binding.library_id);
             markDirty(db, entity, itemId);
+            if (entity === "conversation" && !imports.messages) {
+              for (const message of db
+                .prepare("SELECT * FROM agent_messages WHERE conversation_id=?")
+                .all(row.id)) {
+                addMembership(
+                  db,
+                  "message",
+                  message.id,
+                  message.client_message_id,
+                  binding.library_id
+                );
+                markDirty(db, "message", message.client_message_id);
+                count++;
+              }
+            }
             count++;
             continue;
           }
@@ -2108,7 +2317,7 @@ function createSyncEngine({
         const members = db
           .prepare(
             `SELECT m.item_id,m.local_id,r.account_id,r.id FROM sync_membership m
-          LEFT JOIN ${spec.table} r ON r.id=m.local_id WHERE m.entity=? AND m.library_id=?`
+          LEFT JOIN ${chat.entities[entity] ? `(${chat.chatRows(entity)})` : spec.table} r ON r.id=m.local_id WHERE m.entity=? AND m.library_id=?`
           )
           .all(entity, binding.library_id);
         for (const member of members)

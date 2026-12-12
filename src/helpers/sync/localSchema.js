@@ -1,4 +1,4 @@
-const SYNC_SCHEMA_VERSION = 8;
+const SYNC_SCHEMA_VERSION = 9;
 function repairMemberAccounts(db) {
   for (const entity of ["folder", "note"]) {
     db.exec(`UPDATE ${entity}s AS r SET account_id=(SELECT account_id FROM sync_binding)
@@ -163,6 +163,10 @@ function createSyncSchema(database) {
           FROM sync_shadow JOIN sync_membership USING(entity,item_id)
           WHERE entity='note' AND NOT deleted AND json_type(fields,'$.transcript_edition')='text';`);
     }
+    if (!db.pragma("table_info(sync_dirty)").some((c) => c.name === "withdraw"))
+      db.exec("ALTER TABLE sync_dirty ADD COLUMN withdraw INTEGER NOT NULL DEFAULT 0");
+    if (!db.pragma("table_info(sync_shadow)").some((c) => c.name === "withdrawn"))
+      db.exec("ALTER TABLE sync_shadow ADD COLUMN withdrawn INTEGER NOT NULL DEFAULT 0");
     if (!db.pragma("table_info(sync_dirty)").some((c) => c.name === "restore_tombstone"))
       db.exec("ALTER TABLE sync_dirty ADD COLUMN restore_tombstone INTEGER NOT NULL DEFAULT 0");
     if (!db.pragma("table_info(sync_binding)").some((c) => c.name === "policy_rev"))
