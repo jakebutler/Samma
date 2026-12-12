@@ -1,12 +1,13 @@
 const { sha256, postgresJsonText } = require("./canonicalJson");
 // Phase 0 keeps tombstones forever. Absence can only mean a server regression;
 // it is never permission to remove an acknowledged local row.
-async function readInventory({ transport, epoch, limit = 1000 }) {
+async function readInventory({ transport, epoch, limit = 1000, checkBinding }) {
   let afterId = null;
   let asOf = null;
   const items = new Map();
   do {
     const page = await transport.inventory({ epoch, afterId, limit });
+    checkBinding?.();
     if (page.status !== "ok") return page;
     if (asOf == null) asOf = page.last_seq;
     for (const item of page.items) {
