@@ -55,6 +55,26 @@ function rememberMissing(database, fields) {
       );
     }
 }
+async function writeBlob({ transport, epoch, blob, checkBinding = () => {} }) {
+  const chunkCount = Math.ceil(blob.size / CHUNK_SIZE);
+  // Re-send even previously uploaded blobs: a server restore may have lost them.
+  for (let n = 0; n < chunkCount; n++) {
+    const response = await transport.putBlobChunks({
+      epoch,
+      hash: blob.hash,
+      size: blob.size,
+      chunkCount,
+      chunks: [
+        { n, data: blob.data.subarray(n * CHUNK_SIZE, (n + 1) * CHUNK_SIZE).toString("base64") },
+      ],
+    });
+    checkBinding();
+    if (response.status !== "ok") return response;
+    if (n === chunkCount - 1 && !response.complete)
+      throw Object.assign(new Error("blob_upload_incomplete"), { blobHash: blob.hash });
+  }
+  return { status: "ok" };
+}
 async function uploadFields({ db: database, transport, epoch, items, checkBinding }) {
   const db = database.db || database;
   const refs = new Map();
@@ -65,23 +85,9 @@ async function uploadFields({ db: database, transport, epoch, items, checkBindin
     const blob = db.prepare("SELECT * FROM sync_blobs WHERE hash=?").get(ref.$blob);
     if (!blob?.data || sha256(blob.data) !== ref.$blob)
       throw Object.assign(new Error("blob_missing"), { blobHash: ref.$blob });
-    const chunkCount = Math.ceil(blob.size / CHUNK_SIZE);
-    // Re-send even previously uploaded blobs: a server restore may have lost them.
-    for (let n = 0; n < chunkCount; n++) {
-      const response = await transport.putBlobChunks({
-        epoch,
-        hash: blob.hash,
-        size: blob.size,
-        chunkCount,
-        chunks: [
-          { n, data: blob.data.subarray(n * CHUNK_SIZE, (n + 1) * CHUNK_SIZE).toString("base64") },
-        ],
-      });
-      checkBinding();
-      if (response.status !== "ok") return response;
-      if (n === chunkCount - 1 && !response.complete)
-        throw Object.assign(new Error("blob_upload_incomplete"), { blobHash: ref.$blob });
-    }
+    const result = await writeBlob({ transport, epoch, blob, checkBinding });
+    checkBinding();
+    if (result.status !== "ok") return result;
     db.transaction(() => {
       checkBinding();
       db.prepare("UPDATE sync_blobs SET state='remote' WHERE hash=?").run(blob.hash);
@@ -164,5 +170,6 @@ module.exports = {
   decodeFields,
   rememberMissing,
   uploadFields,
+  writeBlob,
   fetchMissing,
 };
