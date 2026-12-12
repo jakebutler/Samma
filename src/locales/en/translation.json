@@ -277,7 +277,7 @@
         "titleLineOne": "Try your",
         "titleLineTwo": "first dictation",
         "description": "Press {{hotkey}} and start speaking. Sammā will turn your voice into text.",
-        "founder": "Welcome! Thanks for trying Sammā!",
+        "founder": "Hey, I’m Jake, the founder. Thanks for trying Sammā!",
         "prompt": "Click the box below, press your shortcut, and tell me: what would you love Sammā to do for you?",
         "placeholder": "Click here, then press your shortcut. Sammā types into any text box."
       },
