@@ -3897,6 +3897,10 @@ test("transcript editions import legacy rows, inventory and restore the whole ch
   assert.equal(fresh.items.get(n.id).fields.transcript_edition, mapped(next));
   assert.equal(fresh.items.get(mapped(next)).fields.parent_edition, mapped(p));
   assert.deepEqual(JSON.parse(row(b, n.id).transcript), [correction]);
+  const manifest = out.manifest;
+  manifest.items = manifest.items.filter((name) => name !== `items/${p}.json`);
+  fs.writeFileSync(path.join(out.directory, "manifest.json"), JSON.stringify(manifest));
+  assert.throws(() => previewRestore({ directory: out.directory }), /invalid_export_edition/);
 });
 
 for (const mode of ["trash", "purge", "team", "account"]) {
@@ -3921,6 +3925,7 @@ for (const mode of ["trash", "purge", "team", "account"]) {
     }
     const out = archive(t, a);
     assert.equal(out.counts.transcriptEditions, 0);
+    if (mode !== "account") assert.equal(out.counts.notes, 0);
     assert.equal(out.counts.blobs, 0);
     assert.deepEqual(out.manifest.transcripts, {});
     assert.equal(

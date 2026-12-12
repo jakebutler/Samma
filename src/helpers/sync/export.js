@@ -46,7 +46,7 @@ function exportLibrary({ db: database, directory }) {
       const dirtyDelete = db
         .prepare("SELECT 1 FROM sync_dirty WHERE entity=? AND item_id=? AND deleted")
         .get(member.entity, member.item_id);
-      if ((entities[member.entity] || adapter?.immutable) && dirtyDelete) {
+      if (dirtyDelete && (member.entity === "note" || entities[member.entity] || adapter?.immutable)) {
         items.set(member.item_id, {
           ...items.get(member.item_id),
           id: member.item_id,
@@ -158,8 +158,25 @@ function previewRestore({ directory }) {
       throw new Error("invalid_export_item");
     return item;
   });
-  if (new Set(items.map((item) => item.id)).size !== items.length)
-    throw new Error("duplicate_export_item");
+  const byId = new Map(items.map((item) => [item.id, item]));
+  if (byId.size !== items.length) throw new Error("duplicate_export_item");
+  for (const item of items) {
+    if (item.deleted) continue;
+    if (item.entity === "transcript_edition") {
+      const { note_id, blob, parent_edition } = item.fields;
+      const owner = byId.get(note_id);
+      if (owner?.entity !== "note" || owner.deleted || !isBlob(blob) ||
+          editions.editionId(manifest.library_id, note_id, blob.$blob) !== item.id ||
+          manifest.files[`blobs/${blob.$blob}`]?.sha256 !== blob.$blob ||
+          (parent_edition && byId.get(parent_edition)?.fields.note_id !== note_id))
+        throw new Error("invalid_export_edition");
+    }
+    if (item.entity === "note" && item.fields.transcript_edition) {
+      const target = byId.get(item.fields.transcript_edition);
+      if (target?.entity !== "transcript_edition" || target.deleted || target.fields.note_id !== item.id)
+        throw new Error("invalid_export_edition");
+    }
+  }
   for (const [id, name] of Object.entries(manifest.transcripts || {})) {
     if (!isUuid(id) || name !== `transcripts/${id}.json` || !Object.hasOwn(manifest.files, name))
       throw new Error("invalid_export_transcript");
@@ -192,8 +209,6 @@ function restoreItems(db, preview, binding) {
       const spec = entities[item.entity];
       if (item.entity === "transcript_edition" && !item.deleted) {
         const { note_id, blob } = item.fields;
-        if (!isBlob(blob) || editions.editionId(from, note_id, blob.$blob) !== item.id)
-          throw new Error("invalid_export_edition");
         ids.set(item.id, editions.editionId(to, note_id, blob.$blob));
       }
       if (item.entity === "template") {
@@ -348,9 +363,10 @@ async function restoreExport({
         }
         const transcript = preview.manifest.transcripts?.[item.id];
         if (item.entity === "note" && transcript && !fields.transcript_edition) {
+          // Older archives stored raw editor JSON, including Mac-local hints.
+          const raw = fs.readFileSync(path.join(directory, transcript), "utf8");
           db.prepare("UPDATE notes SET transcript=? WHERE id=?").run(
-            fs.readFileSync(path.join(directory, transcript), "utf8"),
-            row.id
+            canonicalJson(editions.segmentsForSync(raw)), row.id
           );
           db.prepare(
             "UPDATE sync_membership SET transcript_dirty=1 WHERE entity='note' AND item_id=?"
