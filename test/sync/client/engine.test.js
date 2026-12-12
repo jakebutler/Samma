@@ -2520,7 +2520,7 @@ test("v2 claim_split upgrades to durable suspension with the journal intact", as
   );
   const engine = createSyncEngine({ db: a.db, transport: a.transport });
   await assertSuspended(engine, server);
-  assert.equal(db.prepare("SELECT version FROM sync_meta").get().version, 9);
+  assert.equal(db.prepare("SELECT version FROM sync_meta").get().version, 10);
   assert.equal(engine.status().dirty, 1);
   assert.equal(engine.status().pending, 1);
   assert.equal(row(a, item.id).content, "Base body");
@@ -3105,7 +3105,8 @@ for (const version of [1, 2, 3]) {
     const reopened = new DatabaseManager();
     t.after(() => reopened.db.close());
     const upgraded = reopened.db;
-    assert.equal(upgraded.prepare("SELECT version FROM sync_meta").get().version, 9);
+    assert.equal(upgraded.prepare("SELECT version FROM sync_meta").get().version, 10);
+    assert.deepEqual(upgraded.prepare("SELECT * FROM sync_moves").all(), []);
     assert.deepEqual(objects(upgraded, "trigger"), triggers);
     for (const name of ["sync_membership", "sync_dirty", "sync_shadow", "sync_history", "sync_ops"])
       assert.deepEqual(upgraded.prepare(`SELECT * FROM ${name}`).all(), data[name], name);

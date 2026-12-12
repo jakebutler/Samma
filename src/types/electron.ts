@@ -531,7 +531,23 @@ export interface SyncSetupProgress {
   counts: Record<string, number> | null;
   errorCode: string | null;
 }
+export type SyncRegion = "americas" | "emea" | "apac";
+export type SyncMoveTarget = { mode: "cloud" } | { mode: "own"; region: SyncRegion };
+export interface SyncMove {
+  id: string;
+  role: "mover" | "follower";
+  state: string;
+  direction: "to_cloud" | "to_own";
+  target: { mode: "cloud" | "own"; region: string | null; libraryName: string | null };
+  progress: { copied: number; total: number };
+  verified: boolean;
+  pendingDevices: Array<{ id: string; name: string | null }>;
+  error: string | null;
+  canCancel: boolean;
+  canDeleteSource: boolean;
+}
 export interface SyncStatus {
+  move: SyncMove | null;
   heldReasons: Record<string, number>;
   cloudAvailable?: boolean;
   oauthAvailable: boolean;
@@ -2428,7 +2444,7 @@ declare global {
         policyRev: number;
       }) => Promise<SyncStatus>;
       syncStartBrowserSetup?: () => Promise<SyncSetupProgress>;
-      syncStartSetup?: (region?: "americas" | "emea" | "apac") => Promise<SyncSetupProgress>;
+      syncStartSetup?: (region?: SyncRegion) => Promise<SyncSetupProgress>;
       syncAnswerSetup?: (question: string, answer: string | boolean) => Promise<SyncSetupProgress>;
       syncCancelSetup?: () => Promise<SyncSetupProgress | null>;
       syncCreatePairingLink?: () => Promise<string>;
@@ -2455,6 +2471,12 @@ declare global {
       syncCloudCode?: (email: string) => Promise<void>;
       syncCloudVerify?: (code: string) => Promise<SyncSetupProgress>;
       syncCloudDelete?: (confirm: string, account?: boolean) => Promise<SyncStatus>;
+      syncMoveStart?: (target: SyncMoveTarget) => Promise<SyncStatus>;
+      syncMoveAnswer?: (question: string, answer: string | boolean) => Promise<SyncStatus>;
+      syncMoveResume?: () => Promise<SyncStatus>;
+      syncMoveCancel?: () => Promise<SyncStatus>;
+      syncMoveDeleteSource?: (confirm: string) => Promise<SyncStatus>;
+      syncMoveDismiss?: () => Promise<SyncStatus>;
       syncTurnOff?: () => Promise<SyncStatus>;
       syncNow?: () => Promise<SyncStatus>;
       onSyncStatusChanged?: (callback: (value: SyncStatus) => void) => () => void;

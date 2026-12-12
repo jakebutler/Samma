@@ -132,10 +132,12 @@ test("management setup IPC accepts a region, filters diagnostics and rejects ano
       transcriptVariant: (id) => (id === 12 ? { name: "Other Mac" } : null),
     }),
   });
-  assert.equal(handlers.size, 19);
+  assert.equal(handlers.size, 25);
   assert.ok(handlers.has("sync-set-policy"));
   assert.ok(handlers.has("sync-purge-history"));
   assert.deepEqual(await handlers.get("sync-transcript-variant")(event, 12), { name: "Other Mac" });
+  for (const action of ["start", "answer", "resume", "cancel", "delete-source", "dismiss"])
+    assert.ok(handlers.has("sync-move-" + action));
   assert.ok(handlers.has("sync-start-browser-setup"));
   assert.deepEqual(await handlers.get("sync-turn-off")(event), { library: null });
   await assert.rejects(handlers.get("sync-start-setup")(event, "americas"), {

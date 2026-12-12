@@ -6,6 +6,7 @@ const { createPgTransport } = require("../../../src/helpers/sync/transport/pgTra
 
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const emptyHash = hash("");
+const move = `'${randomUUID()}'`;
 const rpcArgs = {
   hello: "(1,'{}')",
   set_policy: "(1,0,'{}')",
@@ -14,6 +15,23 @@ const rpcArgs = {
   inventory: "(1)",
   put_blob_chunks: `(1,'${emptyHash}',0,0,'[]')`,
   get_blob: `(1,'${emptyHash}')`,
+  move_freeze: `(1,${move},'{}')`,
+  move_export: `(1,${move},0)`,
+  move_receipts: `(1,${move})`,
+  move_blobs: `(1,${move})`,
+  move_digest: `(1,${move})`,
+  move_finish: `(1,${move},'{}')`,
+  move_abort: `(1,${move})`,
+  move_purge: `(${move},true)`,
+  move_adopt: `(${move},'${randomUUID()}','{}')`,
+  move_import: `(${move},'[]','[]')`,
+  move_import_receipts: `(${move},'[]')`,
+  move_put_blob_chunks: `(${move},'${emptyHash}',0,0,'[]')`,
+  move_digest_target: `(${move})`,
+  move_create_invites: `(${move},'{}')`,
+  move_activate: `(${move},'${emptyHash}',0,'',2)`,
+  move_cancel: `(${move})`,
+  move_status: `(${move})`,
 };
 
 test("sync permissions", async (t) => {
@@ -77,6 +95,21 @@ test("sync permissions", async (t) => {
     for (const sql of pub) await assert.rejects(as("anon", jwt(a), sql), { code: "42501" });
   });
 
+  await t.test("self-test catches leaked execution and missing move grants", async () => {
+    for (const change of [
+      "grant execute on function public.samma_move_status(uuid) to service_role",
+      "revoke execute on function public.samma_move_cancel(uuid) from authenticated",
+      "grant execute on function samma.move_digest(uuid,bigint) to anon",
+      "alter function samma.push_batch(int,uuid,int,bigint,text,jsonb) reset search_path",
+      "alter function public.samma_move_purge(uuid,boolean) owner to current_user",
+    ]) {
+      assert.equal(
+        (await as(h.owner, {}, change + "; select samma.samma_self_test() as ok"))[1].rows[0].ok,
+        false
+      );
+    }
+  });
+
   await t.test(
     "every private table forces RLS and every client role lacks private grants",
     async () => {
@@ -85,7 +118,7 @@ test("sync permissions", async (t) => {
       (select attname from pg_attribute where attrelid=c.oid and attnum=1) col
       from pg_class c where relnamespace='samma'::regnamespace and relkind='r'`)
       ).rows;
-      assert.equal(tables.length, 10);
+      assert.equal(tables.length, 11);
       for (const table of tables) {
         assert.equal(table.relrowsecurity, true);
         assert.equal(table.relforcerowsecurity, true);
@@ -109,7 +142,14 @@ test("sync permissions", async (t) => {
         }
       }
       for (const role of ["anon", "authenticated", "service_role"]) {
-        for (const helper of ["caller()", "caller_library()", "dev_enrol(null,null,null,null)"]) {
+        for (const helper of [
+          "caller()",
+          "caller_library()",
+          "dev_enrol(null,null,null,null)",
+          "move_digest(null,0)",
+          "move_lock()",
+          "move_rekey(null)",
+        ]) {
           await assert.rejects(as(role, jwt(a), `select samma.${helper}`), { code: "42501" });
         }
       }
@@ -183,6 +223,23 @@ test("sync permissions", async (t) => {
         ),
         { code: "42501" }
       );
+    }
+  );
+
+  await t.test(
+    "move records and invite digests are scoped by RLS even without a library filter",
+    async () => {
+      const target = await h.enrol(await h.createLibrary());
+      const tag = { moveId: randomUUID() };
+      await target.transport.moveAdopt({ ...tag, libraryId: target.libraryId, source: {} });
+      await target.transport.moveCreateInvites({ ...tag, deviceIds: [randomUUID()] });
+      for (const table of ["moves", "invites"]) {
+        const query = "select library_id from samma." + table;
+        assert.deepEqual((await as("samma_api", jwt(a), query)).rows, []);
+        assert.deepEqual((await as("samma_api", jwt(target), query)).rows, [
+          { library_id: target.libraryId },
+        ]);
+      }
     }
   );
 

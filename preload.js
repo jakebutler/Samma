@@ -452,6 +452,12 @@ contextBridge.exposeInMainWorld("electronAPI", {
   syncGetStatus: () => ipcRenderer.invoke("sync-get-status"),
   syncSetPolicy: (change) => ipcRenderer.invoke("sync-set-policy", change),
   syncPurgeHistory: (confirmation) => ipcRenderer.invoke("sync-purge-history", confirmation),
+  syncMoveStart: (target) => ipcRenderer.invoke("sync-move-start", target),
+  syncMoveAnswer: (question, answer) => ipcRenderer.invoke("sync-move-answer", question, answer),
+  syncMoveResume: () => ipcRenderer.invoke("sync-move-resume"),
+  syncMoveCancel: () => ipcRenderer.invoke("sync-move-cancel"),
+  syncMoveDeleteSource: (confirm) => ipcRenderer.invoke("sync-move-delete-source", confirm),
+  syncMoveDismiss: () => ipcRenderer.invoke("sync-move-dismiss"),
   syncStartBrowserSetup: () => ipcRenderer.invoke("sync-start-browser-setup"),
   syncStartSetup: (region = "americas") => {
     if (!["americas", "apac", "emea"].includes(region))

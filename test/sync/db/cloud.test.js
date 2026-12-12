@@ -191,11 +191,14 @@ test("fresh Cloud installation and retry share one migration ledger", async (t) 
   const h = await startPgCluster(t, { migrate: false });
   if (!h) return;
   const { applyCloudMigrations } = require("../../../scripts/sync-cloud-install");
+  const { loadMigrations } = require("../../../src/helpers/sync/setup/migrationRunner");
+  const migrations = loadMigrations(h.migrationsDir);
   await applyCloudMigrations(h.asOwner);
   await applyCloudMigrations(h.asOwner);
+  assert.equal((await h.asOwner("select samma.samma_self_test() as ok")).rows[0].ok, true);
   assert.deepEqual((await h.asOwner("select mode,schema_version from samma.instance")).rows, [
-    { mode: "cloud", schema_version: 11 },
+    { mode: "cloud", schema_version: migrations.at(-1).version },
   ]);
-  assert.equal((await h.asOwner("select version from samma.schema_migrations")).rowCount, 11);
+  assert.equal((await h.asOwner("select version from samma.schema_migrations")).rowCount, migrations.length);
   assert.equal((await h.asOwner("select samma.samma_self_test() as ok")).rows[0].ok, true);
 });

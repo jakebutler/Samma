@@ -1,6 +1,12 @@
 const { createSyncService } = require("./service");
 const { isFromWindow } = require("../ipcSender");
 const actions = {
+  "sync-move-start": "moveStart",
+  "sync-move-answer": "moveAnswer",
+  "sync-move-resume": "moveResume",
+  "sync-move-cancel": "moveCancel",
+  "sync-move-delete-source": "moveDeleteSource",
+  "sync-move-dismiss": "moveDismiss",
   "sync-cloud-code": "requestCloudCode",
   "sync-cloud-verify": "verifyCloudCode",
   "sync-cloud-delete": "deleteCloud",
@@ -32,6 +38,14 @@ function registerSyncIpc({ ipcMain, owners, service }) {
       } catch (error) {
         const code = error.code || error.message;
         const allowed = [
+          "move_in_progress",
+          "move_target_not_empty",
+          "move_digest_mismatch",
+          "move_conflict",
+          "move_not_owner",
+          "move_repair_needed",
+          "move_unreachable",
+          "confirmation_required",
           "account_delete_pending",
           "invalid_code",
           "invalid_email",
