@@ -52,12 +52,18 @@ const entities = {
   },
 };
 
+// Rows from before attribution belong to the signed-out user when no account has
+// ever used this device (database.js reads them the same way).
+const LEGACY_OWNED_SQL = "NOT EXISTS (SELECT 1 FROM device_accounts)";
+function legacyOwned(db) {
+  return !db.prepare("SELECT 1 FROM device_accounts LIMIT 1").get();
+}
 function importRows(db, entity, accountId) {
   const { table } = entities[entity];
   const eligible =
     entity === "template"
       ? "(is_builtin=0 OR builtin_edited=1)"
-      : "deleted_at IS NULL AND (account_id IS NOT NULL OR legacy_unattributed=0)";
+      : `deleted_at IS NULL AND (account_id IS NOT NULL OR legacy_unattributed=0 OR ${LEGACY_OWNED_SQL})`;
   return db
     .prepare(`SELECT * FROM ${table} WHERE account_id IS ? AND ${eligible} ORDER BY id`)
     .all(accountId);
@@ -155,4 +161,11 @@ function installAccountTriggers(db) {
         WHEN NEW.deleted_at IS NOT NULL AND OLD.deleted_at IS NULL AND sync_origin()='maintenance' BEGIN ${detach} END;`);
   }
 }
-module.exports = { entities, importRows, itemIdentity, nextLife, installAccountTriggers };
+module.exports = {
+  entities,
+  importRows,
+  legacyOwned,
+  itemIdentity,
+  nextLife,
+  installAccountTriggers,
+};

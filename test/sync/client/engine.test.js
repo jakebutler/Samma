@@ -590,7 +590,8 @@ test("a quota refusal releases the writer and retries the held note after a dele
   let full = true;
   const push = a.transport.push;
   a.transport.push = async (request) => {
-    if (full && request.items.some((item) => item.op !== "delete")) return { status: "library_full" };
+    if (full && request.items.some((item) => item.op !== "delete"))
+      return { status: "library_full" };
     full = false;
     return push(request);
   };
@@ -746,8 +747,15 @@ test("export hashes and restore preview counts, then restore into an empty bindi
   exportLibrary({ db: a.db, directory: dir });
   const preview = previewRestore({ directory: dir });
   assert.deepEqual(preview.counts, {
-    items: 2, notes: 1, folders: 1, dictations: 0, dictionaryWords: 0,
-    snippets: 0, templates: 0, tombstones: 0, blobs: 0,
+    items: 2,
+    notes: 1,
+    folders: 1,
+    dictations: 0,
+    dictionaryWords: 0,
+    snippets: 0,
+    templates: 0,
+    tombstones: 0,
+    blobs: 0,
   });
   const targetServer = new FakeServer({ libraryId: id("restored-library") });
   const b = mac(t, targetServer, "b");
@@ -3397,20 +3405,25 @@ test("v5 upgrade installs account triggers without importing, and explicit impor
   const engine = createSyncEngine({ db: a.db, transport: a.transport });
   assert.equal(engine.status().dirty, 0);
   assert.equal(db.prepare("SELECT version FROM sync_meta").get().version, 6);
-  for (const name of ["foreign", "unknown"])
-    assert.throws(
-      () =>
-        engine.importLocal({
-          dictionaryWords: [
-            db.prepare("SELECT id FROM custom_dictionary WHERE word=?").get(name).id,
-          ],
-        }),
-      /outside_bound_account/
-    );
-  engine.importLocal({ dictations: [transcript.id], dictionaryWords: [word.id] });
+  const wordId = (name) => db.prepare("SELECT id FROM custom_dictionary WHERE word=?").get(name).id;
+  assert.throws(
+    () => engine.importLocal({ dictionaryWords: [wordId("foreign")] }),
+    /outside_bound_account/
+  );
+  // Pre-attribution rows are the signed-out user's until another account uses this device.
+  db.prepare("INSERT INTO device_accounts(account_id) VALUES ('other')").run();
+  assert.throws(
+    () => engine.importLocal({ dictionaryWords: [wordId("unknown")] }),
+    /outside_bound_account/
+  );
+  db.prepare("DELETE FROM device_accounts").run();
+  engine.importLocal({
+    dictations: [transcript.id],
+    dictionaryWords: [word.id, wordId("unknown")],
+  });
   a.db.setSnippets([{ trigger: "new", replacement: "new" }]);
   assert.equal((await engine.syncUntilQuiet()).status, "quiet");
-  assert.equal(server.items.size, 3);
+  assert.equal(server.items.size, 4);
 });
 
 test("edited built-in keeps its editor key, order and prompt through download and restart", async (t) => {

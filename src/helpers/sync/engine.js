@@ -1752,7 +1752,7 @@ function createSyncEngine({
           if (account.entities[entity]) {
             if (
               row.account_id !== binding.account_id ||
-              (row.account_id == null && row.legacy_unattributed) ||
+              (row.account_id == null && row.legacy_unattributed && !account.legacyOwned(db)) ||
               row.deleted_at ||
               (row.is_builtin && !row.builtin_edited)
             )
