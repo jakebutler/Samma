@@ -36,25 +36,35 @@ Check the actual artifacts when overriding a version, mirror or build configurat
 
 ### FFmpeg and yt-dlp
 
-**Do not redistribute the default macOS arm64 FFmpeg binary.** The locked
-[ffmpeg-static 5.3.0](https://www.npmjs.com/package/ffmpeg-static/v/5.3.0) npm package
-(GPL-3.0-or-later) installs a separate executable from
-[release b6.1.1](https://github.com/eugeneware/ffmpeg-static/releases/tag/b6.1.1).
-The release tag alone does not identify the binary's version or licence. The following
-checks use the embedded build configurations and SHA-256 of the decompressed files
-before signing.
+**[FFmpeg 8.1.4](https://ffmpeg.org/)**, copyright 2000–2026 the FFmpeg developers,
+is a separate command-line program under [LGPL-2.1-or-later](third-party-licenses/LGPL-2.1.txt).
+It statically links [LAME 3.100](https://lame.sourceforge.io/) for MP3 encoding
+([LGPL-2.0-or-later](third-party-licenses/LAME-LGPL-2.0.txt)) and
+[Opus 1.5.2](https://opus-codec.org/) for recording recovery
+([BSD notice and patent links](third-party-licenses/Opus-BSD.txt)).
+Samma invokes the executable as a subprocess. The npm package `ffmpeg-static`
+is for development only and must never be distributed with Samma.
 
-- `ffmpeg-darwin-arm64.gz` — FFmpeg 6.0, `--enable-gpl --enable-version3 --enable-nonfree`.
-  Its libraries identify themselves as nonfree and unredistributable.
-  SHA-256 `a90e3db6a3fd35f6074b013f948b1aa45b31c6375489d39e572bea3f18336584`.
-- `ffmpeg-darwin-x64.gz` — FFmpeg 6.1.1-tessus, `--enable-gpl --enable-version3`
-  (GPL-3.0-or-later).
-  SHA-256 `ebdddc936f61e14049a2d4b549a412b8a40deeff6540e58a9f2a2da9e6b18894`.
+The build starts with `--disable-everything --disable-autodetect --disable-network
+--disable-devices --disable-shared --enable-static` and enables `--enable-ffmpeg
+--enable-protocol=file --enable-libmp3lame --enable-libopus` plus selected audio
+components. GPL, version 3, nonfree and FDK AAC options are off.
+Run the executable with `-buildconf` for the full configuration or `-L` for its license.
 
-Replace the arm64 executable with a verified redistributable build before publishing.
-A source offer cannot cure the [nonfree restriction](https://github.com/FFmpeg/FFmpeg/blob/master/LICENSE.md).
-Check each replacement with `ffmpeg -buildconf` and `ffmpeg -L`, including its linked
-libraries. See [FFmpeg licensing](https://ffmpeg.org/legal.html).
+**Corresponding source and rebuilding.** The
+[FFmpeg sidecar release](https://github.com/jakebutler/Samma/releases/tag/ffmpeg-lgpl-v8.1.4-1)
+provides all three unmodified source archives, SHA256SUMS, per-architecture configure
+commands and build scripts. Check out that tag on the target Mac, install Xcode
+Command Line Tools, pkg-config, xz and Node 24, and run
+`bash scripts/build-ffmpeg.sh /path/to/archive-directory`. To modify or relink the
+program, edit the extracted sources before compilation in that script and rebuild.
+Distributors should keep these sources and instructions available alongside the downloads.
+
+**Using a modified build.** Quit Samma, make a copy of the application and replace
+`Samma.app/Contents/Resources/bin/ffmpeg` in that copy with an executable for your
+architecture (`chmod +x`). Changing a signed bundle invalidates its signature.
+Re-sign your local copy before launching it. The runtime does not enforce the
+download hash. An update can replace your changes.
 
 **[yt-dlp 2026.07.04](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.07.04)** —
 the [PyInstaller executables](https://github.com/yt-dlp/yt-dlp/tree/2026.07.04#licensing),

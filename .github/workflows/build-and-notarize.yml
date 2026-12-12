@@ -114,13 +114,10 @@ jobs:
           cache: "npm"
 
       - name: Install dependencies
+        # Skip the dev-only ffmpeg-static download during packaging.
+        env:
+          FFMPEG_BIN: /usr/bin/false
         run: npm ci
-
-      - name: Install ffmpeg-static for target architecture
-        if: matrix.arch == 'x64'
-        run: |
-          rm -f node_modules/ffmpeg-static/ffmpeg
-          npm_config_arch=x64 node node_modules/ffmpeg-static/install.js
 
       - name: Cache native binaries
         uses: actions/cache@v4
@@ -130,6 +127,9 @@ jobs:
             resources/bin
             !resources/bin/.swift-module-cache
           key: macos-${{ matrix.arch }}-bin-${{ hashFiles('scripts/download-*.js', 'src/helpers/*CppRelease.js', 'scripts/build-globe-listener.js', 'resources/macos-globe-listener.swift', 'scripts/build-click-listener.js', 'resources/macos-click-listener.swift', 'scripts/build-macos-fast-paste.js', 'resources/macos-fast-paste.swift', 'scripts/build-media-remote.js', 'resources/macos-media-remote.swift', 'scripts/build-macos-audio-tap.js', 'resources/macos-audio-tap.swift', 'scripts/build-macos-parakeet-coreml.js', 'resources/macos-parakeet-coreml/Package.swift', 'resources/macos-parakeet-coreml/Package.resolved', 'resources/macos-parakeet-coreml/Sources/ParakeetCoreMLServer/main.swift') }}
+
+      - name: Verify and install pinned LGPL FFmpeg
+        run: npm run download:ffmpeg -- --platform darwin --arch ${{ matrix.arch }}
 
       - name: Compile macos-globe-listener binary
         run: npm run compile:globe -- --arch ${{ matrix.arch }}
@@ -269,7 +269,7 @@ jobs:
       - name: Verify packaged macOS native binaries
         run: |
           APP_PATH=$(ls -d dist/mac*/Samma.app | head -n1)
-          for bin in macos-audio-tap macos-globe-listener macos-click-listener macos-fast-paste macos-mic-listener macos-calendar-listener macos-text-monitor macos-window-bounds macos-media-remote; do
+          for bin in ffmpeg macos-audio-tap macos-globe-listener macos-click-listener macos-fast-paste macos-mic-listener macos-calendar-listener macos-text-monitor macos-window-bounds macos-media-remote; do
             test -x "$APP_PATH/Contents/Resources/bin/$bin" || { echo "Missing in bundle: $bin"; exit 1; }
           done
           if [ "${{ matrix.arch }}" = "arm64" ]; then

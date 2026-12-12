@@ -39,6 +39,7 @@
     "!node_modules/.cache/**/*",
     "!src/node_modules/**/*",
     "!**/node_modules/electron/**",
+    "!**/node_modules/ffmpeg-static/**",
     "!**/node_modules/electron-builder/**",
     "!**/node_modules/app-builder-bin/**",
     "!**/node_modules/app-builder-lib/**",
@@ -85,7 +86,6 @@
     "!**/node_modules/**/.github/**"
   ],
   "asarUnpack": [
-    "**/node_modules/ffmpeg-static/**/*",
     "**/node_modules/ps-list/**/*",
     "**/node_modules/better-sqlite3/**/*",
     "**/node_modules/onnxruntime-node/**/*",
@@ -107,6 +107,7 @@
       "from": "resources/bin/",
       "to": "bin/",
       "filter": [
+        "ffmpeg",
         "whisper-cpp-*",
         "whisper-server-*",
         "llama/**",

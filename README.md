@@ -96,4 +96,4 @@ See the [contributing guide](CONTRIBUTING.md) for development checks and
 Sammā's source is distributed under the [MIT license](LICENSE). See
 [NOTICE](NOTICE) for attribution. Third-party components have separate terms.
 Before publishing source or binaries, review the [third-party notices](THIRD_PARTY_NOTICES.md),
-especially the Nucleo icons and the macOS arm64 FFmpeg binary.
+especially the Nucleo icons and the source distribution requirements for FFmpeg and yt-dlp.
