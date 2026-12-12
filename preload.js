@@ -260,7 +260,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
   tutorialSessionAbortStart: (sessionId) =>
     ipcRenderer.invoke("tutorial-session-abort-start", { sessionId }),
   tutorialSessionStatus: () => ipcRenderer.invoke("tutorial-session-status"),
-  tutorialDismissCaptureWarning: (request) => ipcRenderer.invoke("tutorial-dismiss-capture-warning", request),
+  tutorialDismissCaptureWarning: (request) =>
+    ipcRenderer.invoke("tutorial-dismiss-capture-warning", request),
   tutorialSessionAbandon: (request) => ipcRenderer.invoke("tutorial-session-abandon", request),
   tutorialDraftList: () => ipcRenderer.invoke("tutorial-draft-list"),
   tutorialDraftRun: (request) => ipcRenderer.invoke("tutorial-draft-run", request),
@@ -468,13 +469,14 @@ contextBridge.exposeInMainWorld("electronAPI", {
   syncCancelSetup: () => ipcRenderer.invoke("sync-cancel-setup"),
   syncCreatePairingLink: () => ipcRenderer.invoke("sync-create-pairing-link"),
   syncPreviewPairingLink: (link) => ipcRenderer.invoke("sync-preview-pairing-link", link),
-  syncJoinPairingLink: (link, previewId) => ipcRenderer.invoke("sync-join-pairing-link", link, previewId),
+  syncJoinPairingLink: (link, previewId) =>
+    ipcRenderer.invoke("sync-join-pairing-link", link, previewId),
   syncListDevices: () => ipcRenderer.invoke("sync-list-devices"),
   syncTranscriptVariant: (noteId) => ipcRenderer.invoke("sync-transcript-variant", noteId),
   syncRemoveDevice: (id) => ipcRenderer.invoke("sync-remove-device", id),
   syncResume: () => ipcRenderer.invoke("sync-resume"),
-  syncCloudCode: email => ipcRenderer.invoke("sync-cloud-code", email),
-  syncCloudVerify: code => ipcRenderer.invoke("sync-cloud-verify", code),
+  syncCloudCode: (email) => ipcRenderer.invoke("sync-cloud-code", email),
+  syncCloudVerify: (code) => ipcRenderer.invoke("sync-cloud-verify", code),
   syncCloudDelete: (confirm, account) => ipcRenderer.invoke("sync-cloud-delete", confirm, account),
   syncTurnOff: () => ipcRenderer.invoke("sync-turn-off"),
   syncNow: () => ipcRenderer.invoke("sync-now"),

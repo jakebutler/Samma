@@ -423,6 +423,15 @@ function createMoveController({
           fail("digest_mismatch");
         s.total = digest.items;
         s.blobs = digest.blobs;
+        // The library's policy travels with it. Clients keep their stored revision.
+        if (
+          !digest.policy ||
+          typeof digest.policy !== "object" ||
+          !Number.isSafeInteger(digest.policy_rev)
+        )
+          fail("digest_mismatch");
+        s.policy = digest.policy;
+        s.policyRev = digest.policy_rev;
         m.digest = digest.digest;
         m.state = "copying";
         s.name = "items";
@@ -495,6 +504,8 @@ function createMoveController({
             cutoffSeq: m.cutoff_seq,
             chainHead: s.chainHead,
             epoch: s.epoch,
+            policy: s.policy,
+            policyRev: s.policyRev,
           })
         );
         m.state = "activated";

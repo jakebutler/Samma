@@ -107,8 +107,16 @@ function createPgTransport({ pool, authUserId, sessionId, amr, isAnonymous, time
       call("move_put_blob_chunks", [moveId, hash, size, chunkCount, JSON.stringify(chunks)]),
     moveDigestTarget: ({ moveId }) => call("move_digest_target", [moveId]),
     moveCreateInvites: ({ moveId, deviceIds }) => call("move_create_invites", [moveId, deviceIds]),
-    moveActivate: ({ moveId, sourceDigest, cutoffSeq, chainHead, epoch }) =>
-      call("move_activate", [moveId, sourceDigest, cutoffSeq, chainHead, epoch]),
+    moveActivate: ({ moveId, sourceDigest, cutoffSeq, chainHead, epoch, policy, policyRev }) =>
+      call("move_activate", [
+        moveId,
+        sourceDigest,
+        cutoffSeq,
+        chainHead,
+        epoch,
+        policy === undefined ? null : JSON.stringify(policy),
+        policyRev ?? null,
+      ]),
     moveCancel: ({ moveId }) => call("move_cancel", [moveId]),
     moveStatus: ({ moveId }) => call("move_status", [moveId]),
   };

@@ -155,6 +155,16 @@ async function fullMove(from, to) {
   ]);
   const receipt = await a.push(last);
   assert.equal(receipt.last_seq, 5);
+  // The library policy and a chat privacy tombstone both travel with the move.
+  // Hello and pull equality after activation prove they arrived.
+  assert.equal(
+    (await a.setPolicy({ epoch: 1, expectedRev: 0, policy: { dictation_history: false } })).status,
+    "ok"
+  );
+  await from.asOwner("update samma.items set withdrawn=true where library_id=$1 and id=$2", [
+    libraryId,
+    tomb,
+  ]);
   const freeze = { epoch: 1, moveId, target };
   assert.deepEqual(await a.moveFreeze({ ...freeze, epoch: 0 }), {
     status: "stale_epoch",
@@ -240,6 +250,8 @@ async function fullMove(from, to) {
   const activate = {
     moveId,
     sourceDigest: digest.digest,
+    policy: digest.policy,
+    policyRev: digest.policy_rev,
     epoch: head.epoch,
     cutoffSeq: head.cutoff_seq,
     chainHead: head.chain_head,
@@ -258,7 +270,9 @@ async function fullMove(from, to) {
     afterHash = page.next_after_hash;
   } while (afterHash !== null);
   assert.deepEqual(copied, [big.hash, small.hash].sort());
-  assert.deepEqual(await retry(() => b.moveDigestTarget(tag)), digest);
+  const { policy, policy_rev: policyRev, ...content } = digest;
+  assert.deepEqual([policy, policyRev], [{ dictation_history: false }, 1]);
+  assert.deepEqual(await retry(() => b.moveDigestTarget(tag)), content);
   assert.equal(digest.items, 3);
   assert.equal(digest.blobs, 2);
   for (const change of [
@@ -362,6 +376,7 @@ async function fullMove(from, to) {
     await other.transport.hello(1, {}),
     await other.transport.push({ ...first, epoch: 2 }),
     await other.transport.putBlobChunks({ ...small, epoch: 2 }),
+    await other.transport.setPolicy({ epoch: 2, expectedRev: 1, policy: {} }),
   ]) {
     assert.equal(reply.state, "moved");
     assert.deepEqual(reply.moved_to, redirect);
@@ -692,7 +707,7 @@ async function cloudGuards(h) {
   });
   assert.deepEqual(await t.movePutBlobChunks({ ...tag, ...small }), ok);
   const expected = hash(
-    `${item.id}:note:1:1:false:{"v": 1}:${hash('{"entity": "note", "fields": {"v": "body"}, "deleted": false}')}\nchain:${change.chain}\nblob:${small.hash}:${small.size}\n`
+    `${item.id}:note:1:1:false:{"v": 1}:${hash('{"entity": "note", "fields": {"v": "body"}, "deleted": false}')}:false\nchain:${change.chain}\nblob:${small.hash}:${small.size}\n`
   );
   assert.equal((await t.moveDigestTarget(tag)).digest, expected);
   const gaps = { ...tag, items: [{ ...item, seq: 3, id: randomUUID() }], changes: [] };

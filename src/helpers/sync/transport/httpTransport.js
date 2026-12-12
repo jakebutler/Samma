@@ -232,13 +232,15 @@ function createHttpTransport({
     moveDigestTarget: ({ moveId }) => rpc("move_digest_target", { p_move_id: moveId }),
     moveCreateInvites: ({ moveId, deviceIds }) =>
       rpc("move_create_invites", { p_move_id: moveId, p_device_ids: deviceIds }),
-    moveActivate: ({ moveId, sourceDigest, cutoffSeq, chainHead, epoch }) =>
+    moveActivate: ({ moveId, sourceDigest, cutoffSeq, chainHead, epoch, policy, policyRev }) =>
       rpc("move_activate", {
         p_move_id: moveId,
         p_source_digest: sourceDigest,
         p_cutoff_seq: cutoffSeq,
         p_chain_head: chainHead,
         p_epoch: epoch,
+        p_policy: policy ?? null,
+        p_policy_rev: policyRev ?? null,
       }),
     moveCancel: ({ moveId }) => rpc("move_cancel", { p_move_id: moveId }),
     moveStatus: ({ moveId }) => rpc("move_status", { p_move_id: moveId }),

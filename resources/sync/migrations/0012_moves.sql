@@ -120,6 +120,13 @@ create function public.samma_hello(p_epoch int,p_device jsonb,p_cursor bigint de
 returns jsonb language sql security definer set search_path = '' as $$
   select samma.device_redirect(samma.samma_hello($1,$2,$3,$4))
 $$;
+-- 0010's policy write answers moved_or_frozen with the whole redirect too.
+alter function public.samma_set_policy(int,bigint,jsonb) set schema samma;
+revoke all on function samma.samma_set_policy(int,bigint,jsonb) from public,anon,authenticated,service_role;
+create function public.samma_set_policy(p_epoch int,p_expected_rev bigint,p_policy jsonb)
+returns jsonb language sql security definer set search_path = '' as $$
+  select samma.device_redirect(samma.samma_set_policy($1,$2,$3))
+$$;
 
 -- Cloud's request guard wraps these two functions in schema samma. On own
 -- projects move them back to public below, ready for a later Cloud install.
@@ -220,7 +227,7 @@ language sql stable security definer set search_path = '' as $$
   with item_lines as (
     select count(*) n, string_agg(i.id::text || ':' || i.entity || ':' || i.seq || ':' ||
       i.lifecycle_rev || ':' || (i.deleted_at is not null)::text || ':' || i.field_revs::text ||
-      ':' || samma.content_hash(i) || E'\n','' order by i.id) lines
+      ':' || samma.content_hash(i) || ':' || i.withdrawn::text || E'\n','' order by i.id) lines
     from samma.items i where i.library_id=$1 and i.seq<=$2
   ), blob_lines as (
     select count(*) n, string_agg('blob:' || hash || ':' || size || E'\n','' order by hash collate "C") lines
@@ -329,7 +336,8 @@ declare src record; result jsonb;
 begin
   select * into src from samma.move_source(p_epoch,p_move_id);
   if src.error is not null then return src.error; end if;
-  result := samma.move_digest(src.id,src.cutoff);
+  result := samma.move_digest(src.id,src.cutoff) || (select jsonb_build_object('policy',policy,
+    'policy_rev',policy_rev) from samma.libraries where library_id=src.id);
   update samma.moves set digest=result->>'digest' where library_id=src.id and move_id=p_move_id and role='source';
   return result;
 end $$;
@@ -467,6 +475,8 @@ begin
   begin
     for i in select * from jsonb_populate_recordset(null::samma.items,p_items) loop
       i.library_id := dst.id;
+      -- Omitted means false. The digest at activation still covers the flag.
+      i.withdrawn := coalesce(i.withdrawn,false);
       if i.seq<1 or i.lifecycle_rev not between 1 and i.seq or jsonb_typeof(i.fields)<>'object'
         or jsonb_typeof(i.field_revs)<>'object' then raise exception using errcode='SM008',message='mismatch'; end if;
       insert into samma.items select i.* on conflict do nothing;
@@ -564,7 +574,7 @@ begin
 end $$;
 
 create function public.samma_move_activate(p_move_id uuid,p_source_digest text,p_cutoff_seq bigint,
-  p_chain_head text,p_epoch int) returns jsonb
+  p_chain_head text,p_epoch int,p_policy jsonb default null,p_policy_rev bigint default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare lib samma.libraries := samma.move_lock(); m samma.moves; head text; cutoff bigint; n bigint;
 begin
@@ -577,6 +587,8 @@ begin
   select chain into head from samma.changes where library_id=lib.library_id and seq=cutoff;
   if cutoff is distinct from p_cutoff_seq or n<>cutoff or p_chain_head is distinct from coalesce(head,'')
     or p_epoch is null or p_epoch<1 or p_source_digest is null
+    or (p_policy is not null and (jsonb_typeof(p_policy)<>'object' or p_policy_rev is null or p_policy_rev<0
+      or exists(select from jsonb_each(p_policy) where jsonb_typeof(value)<>'boolean')))
     or (samma.move_digest(lib.library_id,cutoff)->>'digest') is distinct from p_source_digest
     or exists(select from samma.blobs where library_id=lib.library_id and not complete)
     or exists(
@@ -584,7 +596,8 @@ begin
       full join (select id,seq from samma.items where library_id=lib.library_id) i
         on i.id=c.item_id and i.seq=c.seq where i.id is null or c.item_id is null
     ) then return '{"status":"digest_mismatch"}'; end if;
-  update samma.libraries set state='active',epoch=p_epoch,last_seq=p_cutoff_seq,chain_head=p_chain_head
+  update samma.libraries set state='active',epoch=p_epoch,last_seq=p_cutoff_seq,chain_head=p_chain_head,
+    policy=coalesce(p_policy,policy),policy_rev=coalesce(p_policy_rev,policy_rev)
     where library_id=lib.library_id;
   update samma.moves set state='activated',source_epoch=p_epoch,cutoff_seq=p_cutoff_seq,
     digest=p_source_digest,finished_at=now() where library_id=lib.library_id and move_id=p_move_id and role='target';
@@ -632,7 +645,7 @@ language sql immutable security invoker set search_path = '' as $$
     'samma_move_adopt(uuid,uuid,jsonb)','samma_move_import(uuid,jsonb,jsonb)',
     'samma_move_import_receipts(uuid,jsonb)','samma_move_put_blob_chunks(uuid,text,bigint,int,jsonb)',
     'samma_move_digest_target(uuid)','samma_move_create_invites(uuid,uuid[])',
-    'samma_move_activate(uuid,text,bigint,text,int)','samma_move_cancel(uuid)','samma_move_status(uuid)'
+    'samma_move_activate(uuid,text,bigint,text,int,jsonb,bigint)','samma_move_cancel(uuid)','samma_move_status(uuid)'
   ]
 $$;
 revoke all on function samma.move_rpcs() from public,anon,authenticated,service_role;
@@ -645,7 +658,8 @@ begin
     execute 'alter function samma.' || sig || ' owner to samma_api';
     execute 'revoke all on function samma.' || sig || ' from public,anon,authenticated,service_role';
   end loop;
-  foreach sig in array samma.move_rpcs() || array['samma_hello(int,jsonb,bigint,text)'] loop
+  foreach sig in array samma.move_rpcs() || array['samma_hello(int,jsonb,bigint,text)',
+    'samma_set_policy(int,bigint,jsonb)'] loop
     execute 'alter function public.' || sig || ' owner to samma_api';
     execute 'revoke all on function public.' || sig || ' from public,anon,authenticated,service_role';
     execute 'grant execute on function public.' || sig || ' to authenticated';
@@ -660,7 +674,7 @@ language sql stable security invoker set search_path = '' as $$
   with expected as (
     select unnest(samma.move_rpcs() || array[
       'samma_hello(int,jsonb,bigint,text)','samma_push(int,uuid,int,bigint,text,jsonb)',
-      'samma_pull(int,bigint,int,int)','samma_inventory(int,uuid,int)',
+      'samma_set_policy(int,bigint,jsonb)','samma_pull(int,bigint,int,int)','samma_inventory(int,uuid,int)',
       'samma_get_blob(int,text,int,int)','samma_put_blob_chunks(int,text,bigint,int,jsonb)',
       'samma_create_invite()','samma_devices()','samma_redeem_invite(text,text)','samma_remove_device(uuid)'
     ] || case when mode='cloud' then array['samma_cloud_load()','samma_cloud_enroll(jsonb)',
@@ -668,6 +682,7 @@ language sql stable security invoker set search_path = '' as $$
   ), helpers(sig,owner_name,definer,api_access) as (
     values
       ('samma_hello(int,jsonb,bigint,text)','samma_api',true,true),
+      ('samma_set_policy(int,bigint,jsonb)','samma_api',true,true),
       ('push_batch(int,uuid,int,bigint,text,jsonb)','samma_api',true,true),
       ('device_redirect(jsonb)','samma_api',true,true),
       ('store_chunks(text,bigint,int,jsonb)','samma_api',true,true),
@@ -679,8 +694,7 @@ language sql stable security invoker set search_path = '' as $$
       ('move_lock()',null,true,true),
       ('erase_moves()',null,true,false),
       ('move_rpcs()',null,false,false),
-      ('verify_move_schema()',null,false,false),
-      ('upgrade_move_self_test()',null,false,false)
+      ('verify_move_schema()',null,false,false)
     union all
     select * from (values
       ('samma_push(int,uuid,int,bigint,text,jsonb)','samma_api',true,true),
@@ -714,25 +728,24 @@ language sql stable security invoker set search_path = '' as $$
         or p.prosecdef<>h.definer or not coalesce(p.proconfig @> array['search_path=""'],false)
         or has_function_privilege('samma_api',p.oid,'EXECUTE')<>h.api_access)
     and not exists(select from pg_proc p cross join pg_roles r where p.pronamespace='samma'::regnamespace
-      and r.rolname in ('anon','authenticated','service_role') and has_function_privilege(r.oid,p.oid,'EXECUTE'))
+      and r.rolname in ('anon','authenticated','service_role') and has_function_privilege(r.oid,p.oid,'EXECUTE')
+      and not (p.oid='samma.active_library()'::regprocedure and r.rolname='authenticated'))
     and has_function_privilege('supabase_auth_admin','samma.before_user_created(jsonb)','EXECUTE')
 $$;
-create function samma.upgrade_move_self_test() returns trigger
+-- 0010's trigger reinstalls its self-test after 0008's on every Cloud mode
+-- assignment and schema_version update. Extend it to install this check.
+create or replace function samma.install_policy_self_test() returns trigger
 language plpgsql security invoker set search_path = '' as $$
 begin
-  execute $ddl$
-    create or replace function samma.samma_self_test() returns boolean
-    language sql stable security invoker set search_path = '' as 'select samma.verify_move_schema()'
-  $ddl$;
+  create or replace function samma.samma_self_test() returns boolean
+  language sql stable security invoker set search_path = '' as 'select samma.verify_move_schema()';
   return new;
 end $$;
-revoke all on function samma.verify_move_schema(),samma.upgrade_move_self_test()
+revoke all on function samma.verify_move_schema(),samma.install_policy_self_test()
   from public,anon,authenticated,service_role;
-create trigger upgrade_move_self_test after update of mode on samma.instance
-  for each row execute function samma.upgrade_move_self_test();
 -- Publish the new self-test on existing installs without re-running the
 -- Cloud mode triggers (including the full byte-accounting backfill in 0009).
 create or replace function samma.samma_self_test() returns boolean
 language sql stable security invoker set search_path = '' as 'select samma.verify_move_schema()';
-update samma.instance set schema_version=10 where schema_version<10;
+update samma.instance set schema_version=12 where schema_version<12;
 notify pgrst,'reload schema';

@@ -3414,7 +3414,7 @@ test("v5 upgrade installs account triggers without importing, and explicit impor
   ).run(id("unknown"));
   const engine = createSyncEngine({ db: a.db, transport: a.transport });
   assert.equal(engine.status().dirty, 0);
-  assert.equal(db.prepare("SELECT version FROM sync_meta").get().version, 9);
+  assert.equal(db.prepare("SELECT version FROM sync_meta").get().version, 10);
   const wordId = (name) => db.prepare("SELECT id FROM custom_dictionary WHERE word=?").get(name).id;
   assert.throws(
     () => engine.importLocal({ dictionaryWords: [wordId("foreign")] }),

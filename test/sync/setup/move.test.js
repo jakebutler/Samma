@@ -717,7 +717,8 @@ test("cancelling before enrollment leaves only the original binding and session"
   await a.service.requestCloudCode("test@example.invalid");
   await a.service.verifyCloudCode("123456");
   assert.equal((await a.restart().moveCancel()).move.state, "aborted");
-  assert.deepEqual(a.b(), original);
+  // The move's hello adopts the server policy revision; nothing else changes.
+  assert.deepEqual(a.b(), { ...original, policy_rev: 0 });
   assert.equal(f.dest.moves.size, 0);
   assert.equal(f.src.moves.size, 0);
   assert.deepEqual(a.db.prepare("SELECT name FROM sync_secrets").all(), [

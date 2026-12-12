@@ -769,6 +769,7 @@ class FakeServer {
         i.deleted,
         pgJson(i.field_revs),
         contentHash(i),
+        Boolean(i.withdrawn),
       ].join(":")
     );
     lines.push("chain:" + (this.changes.get(cutoff)?.chain || ""));
@@ -782,7 +783,13 @@ class FakeServer {
     };
   }
   moveDigest(args) {
-    return this.sourceGuard(args) || this.digest(this.lastSeq);
+    return (
+      this.sourceGuard(args) || {
+        ...this.digest(this.lastSeq),
+        policy: copy(this.policy),
+        policy_rev: this.policyRev,
+      }
+    );
   }
   moveFinish({ epoch, moveId, movedTo }) {
     const move = this.moves.get(moveId);
@@ -1058,7 +1065,7 @@ class FakeServer {
     }
     return { status: "ok", invites };
   }
-  moveActivate({ moveId, sourceDigest, cutoffSeq, chainHead, epoch }) {
+  moveActivate({ moveId, sourceDigest, cutoffSeq, chainHead, epoch, policy, policyRev }) {
     const move = this.moves.get(moveId);
     if (move?.state === "activated") return { status: "ok", epoch: move.epoch };
     const target = this.moveDigestTarget({ moveId });
@@ -1079,6 +1086,10 @@ class FakeServer {
     this.lastSeq = cutoffSeq;
     this.chainHead = chainHead;
     this.epoch = move.epoch = epoch;
+    if (policy) {
+      this.policy = copy(policy);
+      this.policyRev = policyRev;
+    }
     this.state = "active";
     move.state = "activated";
     return { status: "ok", epoch };
