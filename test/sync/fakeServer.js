@@ -74,6 +74,7 @@ class FakeServer {
     this.uploads = new Map();
     this.removedDevices = new Set();
     this.revokedSessions = new Set();
+    this.sessions = new Map();
     this.moveTargetImporting = moveTargetImporting;
     this.attachmentByteLimit = attachmentByteLimit;
     this.lastSeq = 0;
@@ -89,6 +90,8 @@ class FakeServer {
     libraryId = this.libraryId,
     sessionId = deviceId,
   } = {}) {
+    if (libraryId === this.libraryId && sessionId && !this.sessions.has(deviceId))
+      this.sessions.set(deviceId, sessionId);
     return Object.fromEntries(
       [
         "hello",
@@ -125,6 +128,7 @@ class FakeServer {
             libraryId !== this.libraryId ||
             !deviceId ||
             !sessionId ||
+            this.sessions.get(deviceId) !== sessionId ||
             this.removedDevices.has(deviceId) ||
             this.revokedSessions.has(sessionId) ||
             this.state === "erased"

@@ -108,6 +108,13 @@ function createSyncSchema(database) {
         DELETE FROM sync_note_attachments;
         DELETE FROM sync_attachments;
       END;
+      -- A move preserves the library and its cached files. The old TUS
+      -- endpoint belongs to the source project and the original session.
+      CREATE TRIGGER sync_attachment_move AFTER UPDATE OF instance_id,device_id ON sync_binding
+        WHEN OLD.instance_id<>NEW.instance_id OR OLD.device_id<>NEW.device_id BEGIN
+        UPDATE sync_attachments SET state='local',upload_url=NULL,upload_offset=0,
+          updated_at=CURRENT_TIMESTAMP WHERE state='uploading';
+      END;
       CREATE TABLE IF NOT EXISTS sync_cancelled_creates (
         entity TEXT NOT NULL,item_id TEXT NOT NULL,PRIMARY KEY(entity,item_id)
       );

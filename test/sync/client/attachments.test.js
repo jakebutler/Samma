@@ -281,6 +281,9 @@ test("removed sessions and cross-library paths cannot read or mutate Storage", a
     "storage_refused"
   );
   assert.equal((await transport.deleteAttachment(args)).status, "storage_refused");
+  await assert.rejects(server.transport({ deviceId, sessionId: uuidv4() }).getAttachment(args), {
+    code: "42501",
+  });
   server.revokedSessions.add(sessionId);
   await assert.rejects(transport.getAttachment(args), { code: "42501" });
   server.removedDevices.add(deviceId);
@@ -449,4 +452,20 @@ test("a missing export file holds just its manifest until the original bytes are
   await quiet(c);
   assert.equal(target.items.size, 2);
   assert.equal(target.objects.size, 1);
+});
+
+test("a move keeps pending bytes but never resumes the source project's TUS URL", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server);
+  const { id } = publish(a, [images[0]]);
+  server.injectFault("drop_request", "patchAttachmentUpload");
+  assert.equal((await a.engine.pushOnce()).status, "network");
+  assert.ok(a.sql.prepare("SELECT upload_url FROM sync_attachments").get().upload_url);
+  server.instanceId = uuidv4();
+  a.sql.prepare("UPDATE sync_binding SET instance_id=?").run(server.instanceId);
+  assert.equal(a.sql.prepare("SELECT upload_url FROM sync_attachments").get().upload_url, null);
+  assert.deepEqual(await read(a, id), images[0].bytes);
+  await quiet(a);
+  assert.equal(server.calls.filter((call) => call.method === "headAttachmentUpload").length, 0);
+  assert.deepEqual(server.objects.get(sha256(images[0].bytes)), images[0].bytes);
 });
