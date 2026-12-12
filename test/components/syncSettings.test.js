@@ -101,16 +101,27 @@ test("import and confirmation show eligible chat and message counts, including z
   const ui = await mount(t, unbound);
   try {
     const counts = {
-      notes: 1, folders: 2, dictations: 3, dictionaryWords: 4, snippets: 5, templates: 6,
-      conversations: 7, messages: 123,
+      notes: 1,
+      folders: 2,
+      dictations: 3,
+      dictionaryWords: 4,
+      snippets: 5,
+      templates: 6,
+      conversations: 7,
+      messages: 123,
     };
     for (const question of ["confirm_create", "cloud_confirm", "import"]) {
       await ui.update({ ...unbound, setup: { question, status: "waiting", counts } });
-      assert.ok(ui.container.textContent.includes("sync.counts" + JSON.stringify(counts)), question);
+      for (const [key, value] of Object.entries(counts))
+        assert.ok(ui.container.textContent.includes(`"${key}":${value}`), `${question} ${key}`);
     }
     await ui.update({
       ...unbound,
-      setup: { question: "import", status: "waiting", counts: { ...counts, conversations: 0, messages: 0 } },
+      setup: {
+        question: "import",
+        status: "waiting",
+        counts: { ...counts, conversations: 0, messages: 0 },
+      },
     });
     assert.match(ui.container.textContent, /"conversations":0,"messages":0/);
   } finally {
@@ -124,7 +135,11 @@ test("clicked pairing link opens preview; joining requires confirmation", async 
     t,
     { ...unbound, pairingAvailable: true },
     {
-      syncPreviewPairingLink: async () => ({ libraryName: "Library", url: "https://example.test", previewId: "fixture" }),
+      syncPreviewPairingLink: async () => ({
+        libraryName: "Library",
+        url: "https://example.test",
+        previewId: "fixture",
+      }),
       syncJoinPairingLink: async () => {
         joined++;
       },
@@ -196,9 +211,16 @@ test("remove and turn off each require their own confirmation", async (t) => {
 
 test("configured browser setup discloses Corvo's role and surfaces a denial", async (t) => {
   let calls = 0;
-  const ui = await mount(t, { ...unbound, oauthAvailable: true }, {
-    syncStartBrowserSetup: async () => { calls++; throw new Error("oauth_denied"); },
-  });
+  const ui = await mount(
+    t,
+    { ...unbound, oauthAvailable: true },
+    {
+      syncStartBrowserSetup: async () => {
+        calls++;
+        throw new Error("oauth_denied");
+      },
+    }
+  );
   try {
     await ui.click("sync.own");
     assert.match(ui.container.textContent, /sync.oauthDisclosure/);
@@ -210,86 +232,126 @@ test("configured browser setup discloses Corvo's role and surfaces a denial", as
     assert.equal(calls, 0);
     await ui.click("sync.consent.continue");
     assert.equal(calls, 1);
-    assert.match(ui.container.querySelector('[role="alert"]').textContent, /sync.oauthErrors.oauth_denied/);
+    assert.match(
+      ui.container.querySelector('[role="alert"]').textContent,
+      /sync.oauthErrors.oauth_denied/
+    );
   } finally {
     await ui.close();
   }
 });
 
-test("Cloud choice, code entry, consent and confirmation", async t => {
+test("Cloud choice, code entry, consent and confirmation", async (t) => {
   let requested = false;
-  const ui = await mount(t, {...unbound,cloudAvailable:true}, {syncCloudCode:async()=>{requested=true;},syncCloudVerify:async()=>{}});
+  const ui = await mount(
+    t,
+    { ...unbound, cloudAvailable: true },
+    {
+      syncCloudCode: async () => {
+        requested = true;
+      },
+      syncCloudVerify: async () => {},
+    }
+  );
   try {
     await ui.click("sync.cloud.continue");
-    ui.container.querySelector("input").value="fixture@example.invalid";
+    ui.container.querySelector("input").value = "fixture@example.invalid";
     await ui.click("sync.cloud.send");
-    assert.equal(requested,true);
-    assert.equal(ui.container.querySelector("input").getAttribute("autocomplete"),"one-time-code");
-    for (const question of ["cloud_consent","cloud_confirm"]) {
-      await ui.update({...unbound,setup:{cloud:true,step:"confirm",status:"waiting",question,choices:[true],counts:{notes:1,folders:0}}});
-      assert.match(ui.container.textContent,new RegExp("sync.cloud."+question));
+    assert.equal(requested, true);
+    assert.equal(ui.container.querySelector("input").getAttribute("autocomplete"), "one-time-code");
+    for (const question of ["cloud_consent", "cloud_confirm"]) {
+      await ui.update({
+        ...unbound,
+        setup: {
+          cloud: true,
+          step: "confirm",
+          status: "waiting",
+          question,
+          choices: [true],
+          counts: { notes: 1, folders: 0 },
+        },
+      });
+      assert.match(ui.container.textContent, new RegExp("sync.cloud." + question));
     }
-  } finally {await ui.close();}
+  } finally {
+    await ui.close();
+  }
 });
 
-test("unconfigured Cloud explains the disabled choice and paired Macs cannot delete the library", async t => {
-  const ui = await mount(t, unbound, {syncListDevices: async () => []});
+test("unconfigured Cloud explains the disabled choice and paired Macs cannot delete the library", async (t) => {
+  const ui = await mount(t, unbound, { syncListDevices: async () => [] });
   try {
-    assert.ok([...ui.container.querySelectorAll("button")].find(b => b.textContent === "sync.cloud.continue").disabled);
-    assert.match(ui.container.textContent,/sync.cloud.unconfigured/);
-    await ui.update({...bound,library:{...bound.library,cloud:true}});
-    assert.doesNotMatch(ui.container.textContent,/sync.cloud.delete/);
-    await ui.update({...bound,library:{...bound.library,cloud:true,cloudOwner:true}});
+    assert.ok(
+      [...ui.container.querySelectorAll("button")].find(
+        (b) => b.textContent === "sync.cloud.continue"
+      ).disabled
+    );
+    assert.match(ui.container.textContent, /sync.cloud.unconfigured/);
+    await ui.update({ ...bound, library: { ...bound.library, cloud: true } });
+    assert.doesNotMatch(ui.container.textContent, /sync.cloud.delete/);
+    await ui.update({ ...bound, library: { ...bound.library, cloud: true, cloudOwner: true } });
     await ui.click("sync.cloud.delete");
     const dialog = ui.container.querySelector('[role="alertdialog"]');
     assert.ok(dialog.querySelector('input[type="checkbox"]'));
     assert.ok([...dialog.querySelectorAll("button")].at(-1).disabled);
-  } finally {await ui.close();}
+  } finally {
+    await ui.close();
+  }
 });
 
 for (const menu of [false, true]) {
-  test((menu ? "History menu" : "What syncs switch") + " changes the library policy and asks once after pausing", async (t) => {
-    const calls = [];
-    let revision = 0;
-    const state = (enabled) => ({
-      ...bound, library: { ...bound.library, dictationHistory: enabled, policyRev: revision },
-    });
-    const ui = await mount(t, unbound, {
-      syncSetPolicy: async (change) => {
-        calls.push(change);
-        revision++;
-        return state(change.dictation_history);
-      },
-      syncPurgeHistory: async (confirmation) => calls.push(confirmation),
-    }, menu);
-    const toggle = () => ui.container.querySelector('[role="switch"]');
-    const change = async (enabled) => {
-      if (menu) await ui.click(enabled ? "sync.history.start" : "sync.history.stop");
-      else await React.act(async () => toggle().click());
-      await ui.update(state(enabled));
-    };
-    try {
-      assert.doesNotMatch(ui.container.textContent, /sync.history/);
-      await ui.update(state(true));
-      if (!menu) assert.equal(toggle().getAttribute("aria-checked"), "true");
-      await change(false);
-      assert.deepEqual(calls, [{ dictation_history: false }]);
-      assert.equal(ui.container.querySelectorAll('[role="alertdialog"]').length, 1);
-      assert.match(ui.container.textContent, /sync.history.question/);
-      assert.match(ui.container.textContent, /sync.history.local/);
-      await ui.click("sync.history.keep");
-      assert.equal(calls.length, 1);
-      await change(true);
-      assert.deepEqual(calls.at(-1), { dictation_history: true });
-      assert.equal(ui.container.querySelector('[role="alertdialog"]'), null);
-      await change(false);
-      await ui.click("sync.history.delete");
-      assert.deepEqual(calls.at(-1), { deviceId: "this", policyRev: 3 });
-      assert.equal(ui.container.querySelector('[role="alertdialog"]'), null);
-    } finally {
-      await ui.close();
+  test(
+    (menu ? "History menu" : "What syncs switch") +
+      " changes the library policy and asks once after pausing",
+    async (t) => {
+      const calls = [];
+      let revision = 0;
+      const state = (enabled) => ({
+        ...bound,
+        library: { ...bound.library, dictationHistory: enabled, policyRev: revision },
+      });
+      const ui = await mount(
+        t,
+        unbound,
+        {
+          syncSetPolicy: async (change) => {
+            calls.push(change);
+            revision++;
+            return state(change.dictation_history);
+          },
+          syncPurgeHistory: async (confirmation) => calls.push(confirmation),
+        },
+        menu
+      );
+      const toggle = () => ui.container.querySelector('[role="switch"]');
+      const change = async (enabled) => {
+        if (menu) await ui.click(enabled ? "sync.history.start" : "sync.history.stop");
+        else await React.act(async () => toggle().click());
+        await ui.update(state(enabled));
+      };
+      try {
+        assert.doesNotMatch(ui.container.textContent, /sync.history/);
+        await ui.update(state(true));
+        if (!menu) assert.equal(toggle().getAttribute("aria-checked"), "true");
+        await change(false);
+        assert.deepEqual(calls, [{ dictation_history: false }]);
+        assert.equal(ui.container.querySelectorAll('[role="alertdialog"]').length, 1);
+        assert.match(ui.container.textContent, /sync.history.question/);
+        assert.match(ui.container.textContent, /sync.history.local/);
+        await ui.click("sync.history.keep");
+        assert.equal(calls.length, 1);
+        await change(true);
+        assert.deepEqual(calls.at(-1), { dictation_history: true });
+        assert.equal(ui.container.querySelector('[role="alertdialog"]'), null);
+        await change(false);
+        await ui.click("sync.history.delete");
+        assert.deepEqual(calls.at(-1), { deviceId: "this", policyRev: 3 });
+        assert.equal(ui.container.querySelector('[role="alertdialog"]'), null);
+      } finally {
+        await ui.close();
+      }
     }
-  });
+  );
 }
 
 test("import shows all six counts and setup forwards the history choice", async (t) => {
@@ -305,7 +367,14 @@ test("import shows all six counts and setup forwards the history choice", async 
     assert.match(ui.container.textContent, /sync.history.wontSync/);
     await ui.click("sync.history.include");
     assert.deepEqual(answers.at(-1), ["dictation_history", true]);
-    const counts = { notes: 1, folders: 2, dictations: 3, dictionaryWords: 4, snippets: 5, templates: 6 };
+    const counts = {
+      notes: 1,
+      folders: 2,
+      dictations: 3,
+      dictionaryWords: 4,
+      snippets: 5,
+      templates: 6,
+    };
     await ui.update({ ...unbound, setup: { status: "waiting", question: "import", counts } });
     for (const [key, count] of Object.entries(counts))
       assert.ok(ui.container.textContent.includes('"' + key + '":' + count));
