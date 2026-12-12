@@ -309,4 +309,10 @@ end $$;
 $push$;
 end $migration$;
 
+-- 0010 installs its self-test only when schema_version is 10. Keep that true
+-- for later versions, or activating Cloud after this restores 0008's check.
+drop trigger install_policy_self_test on samma.instance;
+create trigger install_policy_self_test after update of mode,schema_version on samma.instance
+  for each row when (new.schema_version>=10) execute function samma.install_policy_self_test();
+
 update samma.instance set schema_version = 11 where schema_version < 11;
