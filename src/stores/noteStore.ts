@@ -515,7 +515,6 @@ function ensureIpcListeners() {
     }
   }
 
-
   if (window.electronAPI.onSpacePurged) {
     const dispose = window.electronAPI.onSpacePurged(({ spaceId }) => {
       handleSpacePurged(spaceId);

@@ -2824,7 +2824,9 @@ class DatabaseManager {
           this.db.pragma("user_version = 7");
         })();
       }
-      this.hasDefaultFolderKeys = this.db.pragma("table_info(folders)").some((c) => c.name === "default_key");
+      this.hasDefaultFolderKeys = this.db
+        .pragma("table_info(folders)")
+        .some((c) => c.name === "default_key");
       require("./sync/journal").setDefaultOrigin(this.db, "user");
       this.tutorialDatabaseReady = this.db.pragma("user_version", { simple: true }) >= 6;
       return true;
@@ -5748,9 +5750,10 @@ class DatabaseManager {
     foreignCloudIds = [],
     { topLevelOnly = false, builtin = false } = {}
   ) {
-    const matches = builtin && this.hasDefaultFolderKeys
-      ? "(name = @name OR (is_default=1 AND default_key=lower(@name) AND parent_folder_id IS NULL))"
-      : "name = @name";
+    const matches =
+      builtin && this.hasDefaultFolderKeys
+        ? "(name = @name OR (is_default=1 AND default_key=lower(@name) AND parent_folder_id IS NULL))"
+        : "name = @name";
     return (
       this.db
         .prepare(
@@ -5762,7 +5765,7 @@ class DatabaseManager {
              ${topLevelOnly ? "AND parent_folder_id IS NULL" : ""}
            ORDER BY account_id IS @accountId DESC, is_default DESC, id LIMIT 1`
         )
-        .get({spaceId,name,accountId,foreign:JSON.stringify(foreignCloudIds)})?.id ?? null
+        .get({ spaceId, name, accountId, foreign: JSON.stringify(foreignCloudIds) })?.id ?? null
     );
   }
 
@@ -5770,7 +5773,10 @@ class DatabaseManager {
   // name, made first if it's missing. A subfolder never stands for a default.
   _privateDefaultFolderId(spaceId, accountId, name) {
     this.ensureDefaultFolders(spaceId);
-    return this._privateFolderNamed(spaceId, accountId, name, [], { topLevelOnly: true, builtin: true });
+    return this._privateFolderNamed(spaceId, accountId, name, [], {
+      topLevelOnly: true,
+      builtin: true,
+    });
   }
 
   // Gives a private space its own Personal and Meetings folders, the first
@@ -5790,7 +5796,11 @@ class DatabaseManager {
          VALUES (?, 1, ?, ?, 'synced', ?, ?)`
       );
       for (const { name, sortOrder } of PRIVATE_DEFAULT_FOLDERS) {
-        if (this._privateFolderNamed(spaceId, space.account_id, name, foreignCloudIds, {builtin:true}) != null) {
+        if (
+          this._privateFolderNamed(spaceId, space.account_id, name, foreignCloudIds, {
+            builtin: true,
+          }) != null
+        ) {
           continue;
         }
         insert.run(name, sortOrder, randomUUID(), spaceId, space.account_id);
@@ -5931,7 +5941,9 @@ class DatabaseManager {
       .all(fromId);
     const becameFolder = new Map();
     const retirable = (row) =>
-      row.cloud_id == null && !heldDelete.get(row.id) && !this._protectSyncIdentity("folder", row.id);
+      row.cloud_id == null &&
+      !heldDelete.get(row.id) &&
+      !this._protectSyncIdentity("folder", row.id);
     // A retired folder's subfolders join the survivor first, or deleting it
     // would leave them top-level (ON DELETE SET NULL) with nothing to sync.
     const fold = (fromFolderId, intoFolderId) => {
@@ -10406,8 +10418,11 @@ class DatabaseManager {
         const responseIdentityHolder = this.db
           .prepare("SELECT id FROM folders WHERE client_folder_id = ? AND id != ?")
           .get(responseClientFolderId, id);
-        if (responseIdentityHolder ||
-            (current.client_folder_id !== responseClientFolderId && this._protectSyncIdentity("folder", id))) {
+        if (
+          responseIdentityHolder ||
+          (current.client_folder_id !== responseClientFolderId &&
+            this._protectSyncIdentity("folder", id))
+        ) {
           return { success: true, outcome: "unresolved", changes: 0 };
         }
 
@@ -10599,24 +10614,40 @@ class DatabaseManager {
 // Classify at the boundary so nested repairs, cascades and cloud acknowledgements
 // inherit the origin, including when called after startup.
 const syncOrigins = {
-  private_rehome: [
-    "_mergePrivateSpace", "_rehomeStrandedPrivateNotes",
-  ],
+  private_rehome: ["_mergePrivateSpace", "_rehomeStrandedPrivateNotes"],
   account_change: [
-    "_claimProvenStandInNotes", "_claimStandInNotes", "_placeStandInNote", "_moveAccountsOutOfStandIn",
-    "resolveStandInOwnership", "moveDeviceNotesToPrivate", "deleteAccountData",
+    "_claimProvenStandInNotes",
+    "_claimStandInNotes",
+    "_placeStandInNote",
+    "_moveAccountsOutOfStandIn",
+    "resolveStandInOwnership",
+    "moveDeviceNotesToPrivate",
+    "deleteAccountData",
   ],
-  sign_in: ["claimSignedOutLocalRows", "claimLegacyRowsOfOnlyAccount", "claimSignedOutPrivateNotes"],
+  sign_in: [
+    "claimSignedOutLocalRows",
+    "claimLegacyRowsOfOnlyAccount",
+    "claimSignedOutPrivateNotes",
+  ],
   maintenance: [
-    "ensureDefaultFolders", "ensureAccountDefaultFolders", "purgeSpace",
-    "_removeNeverSyncedTombstones", "mergeDuplicateCloudNotes", "deleteTranscriptionsExpiredBefore",
-    "bindDefaultPrivateSpace", "relocatePrivateSpace",
+    "ensureDefaultFolders",
+    "ensureAccountDefaultFolders",
+    "purgeSpace",
+    "_removeNeverSyncedTombstones",
+    "mergeDuplicateCloudNotes",
+    "deleteTranscriptionsExpiredBefore",
+    "bindDefaultPrivateSpace",
+    "relocatePrivateSpace",
     "_releaseOutOfScopeChildNotes",
   ],
   remote: [
-    "upsertNoteFromCloud", "upsertFolderFromCloud", "restoreFolderAfterDeniedDelete",
-    "keepTranscriptOnDeletedNote", "acknowledgeFolderCreate",
-    "forkFolderIdentity", "updateNoteShareState",
+    "upsertNoteFromCloud",
+    "upsertFolderFromCloud",
+    "restoreFolderAfterDeniedDelete",
+    "keepTranscriptOnDeletedNote",
+    "acknowledgeFolderCreate",
+    "forkFolderIdentity",
+    "updateNoteShareState",
   ],
 };
 for (const [origin, methods] of Object.entries(syncOrigins)) {
@@ -10628,7 +10659,9 @@ for (const [origin, methods] of Object.entries(syncOrigins)) {
       if (!journal.hasJournal(this.db)) return run();
       if (origin === "sign_in" && !this.activeAccountId) return run();
       if (origin === "account_change" || origin === "sign_in")
-        return journal.withAccountChange(this.db, run, { deleting: method === "deleteAccountData" });
+        return journal.withAccountChange(this.db, run, {
+          deleting: method === "deleteAccountData",
+        });
       return journal.withOrigin(this.db, origin, run);
     };
   }
