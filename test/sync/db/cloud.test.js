@@ -102,7 +102,8 @@ test("Cloud enrollment, scoped writes, removal, report and erase", async (t) => 
           },
         ]),
       ]);
-    const pairedUser = randomUUID(), pairedSession = randomUUID();
+    const pairedUser = randomUUID(),
+      pairedSession = randomUUID();
     await h.asOwner("insert into auth.users(id) values($1)", [pairedUser]);
     await h.asOwner("insert into auth.sessions values($1,$2)", [pairedSession, pairedUser]);
     await c.query("select set_config('request.jwt.claims',$1,false)", [
@@ -135,18 +136,27 @@ test("Cloud enrollment, scoped writes, removal, report and erase", async (t) => 
     assert.equal((await h.asOwner("select from realtime.messages")).rowCount, 1);
     await h.asOwner("update samma.instance set library_byte_limit=2048,library_writes_per_minute=120");
     let item = randomUUID();
-    const writeItem = async (op, expected, set) => call("public.samma_push(1,$1,1,1,$2,$3)", [
-      randomUUID(), hash, JSON.stringify([{ id: item, entity: "note", op, expected, set }]),
-    ]);
+    const writeItem = async (op, expected, set) =>
+      call("public.samma_push(1,$1,1,1,$2,$3)", [
+        randomUUID(),
+        hash,
+        JSON.stringify([{ id: item, entity: "note", op, expected, set }]),
+      ]);
     const created = await writeItem("create", { lifecycle_rev: 0 }, { body: "a" });
     let revision = created.results[0].seq;
     for (let i = 0; i < 20; i++) {
-      const edited = await writeItem("patch", { lifecycle_rev: 1, fields: { body: revision } },
-        { body: String(i) });
+      const edited = await writeItem(
+        "patch",
+        { lifecycle_rev: 1, fields: { body: revision } },
+        { body: String(i) }
+      );
       assert.equal(edited.results[0].outcome, "applied");
       revision = edited.results[0].seq;
     }
-    await h.asOwner("update samma.instance set library_byte_limit=(select used_bytes from samma.libraries where library_id=$1)", [a.library_id]);
+    await h.asOwner(
+      "update samma.instance set library_byte_limit=(select used_bytes from samma.libraries where library_id=$1)",
+      [a.library_id]
+    );
     assert.equal((await push()).status, "library_full");
     assert.equal((await writeItem("delete", { seq: revision }, {})).results[0].outcome, "applied");
     item = randomUUID();
@@ -166,7 +176,19 @@ test("Cloud enrollment, scoped writes, removal, report and erase", async (t) => 
     await assert.rejects(call("public.samma_erase_library(true)"), /email_required/);
     await assert.rejects(call("public.samma_devices()"), /not_a_device/);
     await session(owner, second);
+    const key = a.library_id + "/" + hash;
+    await call("public.samma_attachment_reserve(1,$1,7,'image/png')", [hash]);
+    await c.query(
+      "insert into storage.objects(bucket_id,name,owner,metadata) values('samma-attachments',$1,$2,$3)",
+      [key, owner, { size: 7 }]
+    );
+    assert.equal((await call("public.samma_attachment_stored(1,$1)", [hash])).state, "stored");
     const erased = await call("public.samma_erase_library(true)");
+    assert.equal(erased.library_id, a.library_id);
+    assert.equal((await h.asOwner("select from samma.attachments")).rowCount, 0);
+    assert.equal((await c.query("select from storage.objects")).rowCount, 0);
+    assert.equal((await h.asOwner("select from storage.objects where name=$1", [key])).rowCount, 1);
+    await assert.rejects(call("public.samma_attachment_inventory(1)"), /not_a_device/);
     assert.equal(erased.epoch, 2);
     assert.deepEqual(await call("public.samma_erase_library(true)"), erased);
     await assert.rejects(push(), /not_a_device/);

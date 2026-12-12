@@ -31,16 +31,21 @@ test("delete uses caller JWT to erase before optional service-role deletion, and
   const { createHandler } =
     await import("../../resources/sync/cloud/functions/samma-cloud-delete/handler.mjs");
   const calls = [],
-    uid = randomUUID();
+    uid = randomUUID(),
+    library = randomUUID();
   let eraseStatus = 403,
     accountStatus = 502;
   const handler = createHandler({
     env: (k) => (k === "SUPABASE_URL" ? "https://example.test" : k),
     fetch: async (url, opts) => {
       calls.push({ url, opts });
+      if (url.includes("/storage/")) return Response.json([]);
       return opts.method === "DELETE"
         ? new Response(null, { status: accountStatus })
-        : Response.json({ status: "erased", owner_id: uid }, { status: eraseStatus });
+        : Response.json(
+            { status: "erased", owner_id: uid, library_id: library },
+            { status: eraseStatus }
+          );
     },
   });
   assert.equal((await handler(request({}))).status, 400);
@@ -54,10 +59,61 @@ test("delete uses caller JWT to erase before optional service-role deletion, and
     (await handler(request({ confirm: true, delete_account: true, user_id: randomUUID() }))).status,
     200
   );
-  assert.equal(calls.at(-2).opts.headers.authorization, "Bearer test-token");
+  assert.equal(calls.at(-3).opts.headers.authorization, "Bearer test-token");
   assert.ok(calls.at(-1).url.endsWith("/" + uid));
   assert.equal(calls.at(-1).opts.headers.authorization, "Bearer SUPABASE_SERVICE_ROLE_KEY");
 });
+test("erase drains only the RPC-confirmed prefix, fails closed and retries before account deletion", async () => {
+  const { createHandler } =
+    await import("../../resources/sync/cloud/functions/samma-cloud-delete/handler.mjs");
+  const library = randomUUID(),
+    owner = randomUUID(),
+    first = "a".repeat(64),
+    second = "b".repeat(64);
+  const files = [first, second];
+  let fail = true,
+    deleted = false,
+    invalidName = true;
+  const handler = createHandler({
+    env: (k) => (k === "SUPABASE_URL" ? "https://example.test" : k),
+    fetch: async (url, opts) => {
+      if (url.endsWith("/samma_erase_library")) {
+        assert.equal(opts.headers.authorization, "Bearer test-token");
+        return Response.json({ status: "erased", owner_id: owner, library_id: library });
+      }
+      assert.equal(opts.headers.authorization, "Bearer SUPABASE_SERVICE_ROLE_KEY");
+      if (url.endsWith("/list/samma-attachments")) {
+        const body = JSON.parse(opts.body);
+        assert.equal(body.prefix, library + "/");
+        assert.equal(body.offset, 0);
+        return Response.json(files.length ? [{ name: invalidName ? "../invalid" : files[0] }] : []);
+      }
+      assert.equal(opts.method, "DELETE");
+      if (url.endsWith("/object/samma-attachments")) {
+        assert.deepEqual(JSON.parse(opts.body).prefixes, [library + "/" + files[0]]);
+        if (fail && files[0] === second) return new Response(null, { status: 503 });
+        files.shift();
+        return Response.json([]);
+      }
+      assert.ok(url.endsWith("/admin/users/" + owner));
+      assert.deepEqual(files, []);
+      deleted = true;
+      return Response.json({});
+    },
+  });
+  const erase = () =>
+    handler(request({ confirm: true, delete_account: true, library_id: randomUUID() }));
+  assert.equal((await erase()).status, 502);
+  assert.deepEqual(files, [first, second]);
+  invalidName = false;
+  assert.deepEqual(await (await erase()).json(), { status: "storage_delete_pending" });
+  assert.deepEqual(files, [second]);
+  assert.equal(deleted, false);
+  fail = false;
+  assert.deepEqual(await (await erase()).json(), { status: "erased" });
+  assert.equal(deleted, true);
+});
+
 test("load requires scheduler secret and emails only on measured threshold with configured mail", async () => {
   const { createHandler } =
     await import("../../resources/sync/cloud/functions/samma-cloud-load/handler.mjs");
@@ -91,7 +147,10 @@ test("release workflows include the runtime OAuth configuration", () => {
   const { readFileSync } = require("node:fs");
   const { resolve } = require("node:path");
   for (const workflow of ["build-and-notarize", "release"]) {
-    const yaml = readFileSync(resolve(__dirname, "../../.github/workflows", workflow + ".yml"), "utf8");
+    const yaml = readFileSync(
+      resolve(__dirname, "../../.github/workflows", workflow + ".yml"),
+      "utf8"
+    );
     for (const name of ["SUPABASE_OAUTH_CLIENT_ID", "SUPABASE_OAUTH_FUNCTION_URL"]) {
       assert.ok(yaml.includes(name + ": ${{ secrets." + name + " }}"));
       assert.ok(yaml.includes('echo "' + name + "=$" + name + '" >> .env'));
