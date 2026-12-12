@@ -784,11 +784,12 @@ function createSyncService({
       }),
     async transcriptVariant(localId) {
       const binding = current();
-      if (binding?.state !== "active" || !Number.isSafeInteger(localId)) return null;
+      if (leaving || binding?.state !== "active" || !Number.isSafeInteger(localId)) return null;
       const id = adapters.transcript_edition.variantDevice(db, localId);
       if (!id) return null;
       const devices = await device.listDevices().catch(() => []);
-      if (current()?.generation !== binding.generation) return null;
+      if (current()?.generation !== binding.generation || adapters.transcript_edition.variantDevice(db, localId) !== id)
+        return null;
       return { name: devices.find((d) => d.device_id === id)?.name || null };
     },
     listDevices: () => {

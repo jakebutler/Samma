@@ -4102,3 +4102,59 @@ test("a patched edition is quarantined even on first download and cannot supply 
   assert.equal(editions.toFields(b.db.db, editions.readRow(b.db, eid)).created_by_device, a.binding.device_id);
   assert.ok(!row(c, n.id)?.transcript);
 });
+
+test("resuming in another account detaches frozen editions without deleting the old library copies", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "account-switch");
+  if (!a) return;
+  const n = note(a);
+  const published = saveTranscript(a, n.id, [{ text: "already shared" }]);
+  await a.engine.syncUntilQuiet();
+  const abandoned = saveTranscript(a, n.id, [{ text: "frozen correction" }]);
+  server.injectFault("drop_request");
+  assert.equal((await a.engine.pushOnce()).status, "network");
+  a.db.setActiveAccountId("different-owner");
+  const space = a.db.getPrivateSpaceId();
+  const other = a.db.saveNote("", "", "meeting", null, null, null, space, '[{"text":"other account"}]').note;
+  assert.equal((await a.engine.syncUntilQuiet()).status, "suspended");
+  assert.equal(editions.current(a.db.db, other.client_note_id), null);
+  await a.engine.resume(space);
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(server.items.get(n.id).fields.transcript_edition, published);
+  assert.equal(server.items.get(published).deleted, false);
+  assert.ok(!server.items.has(abandoned));
+  assert.ok(!editions.readRow(a.db, abandoned));
+  const fresh = server.items.get(other.client_note_id).fields.transcript_edition;
+  assert.equal(server.items.get(fresh).fields.note_id, other.client_note_id);
+  const out = archive(t, a);
+  assert.deepEqual(Object.keys(out.manifest.transcripts), [other.client_note_id]);
+  assert.equal(out.counts.blobs, 1);
+});
+
+test("an acknowledged note delete retires every edition and restores content-free tombstones", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "delete-archive");
+  if (!a) return;
+  const n = note(a);
+  const first = saveTranscript(a, n.id, [{ text: "a" }]);
+  const second = saveTranscript(a, n.id, [{ text: "b" }]);
+  await a.engine.syncUntilQuiet();
+  edit(a, n.id, "deleted_at", NOW);
+  edit(a, n.id, "deleted_at", null);
+  await a.engine.syncUntilQuiet();
+  assert.ok(storedEditions(server).every((e) => !e.deleted));
+  edit(a, n.id, "deleted_at", NOW);
+  await a.engine.syncUntilQuiet();
+  const out = archive(t, a);
+  assert.equal(out.counts.tombstones, 3);
+  assert.equal(out.counts.blobs, 0);
+  const target = new FakeServer({ libraryId: id("archive-delete-target") });
+  const b = mac(t, target, "restore-deletes");
+  await restoreExport({ db: b.db, transport: b.transport, directory: out.directory });
+  assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
+  for (const key of [n.id, first, second]) {
+    assert.equal(target.items.get(key).deleted, true);
+    assert.deepEqual(target.items.get(key).fields, {});
+  }
+  assert.equal(target.blobs.size, 0);
+});
