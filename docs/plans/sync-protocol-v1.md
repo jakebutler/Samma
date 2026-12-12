@@ -236,3 +236,50 @@ After email OTP verification, call `samma_cloud_enroll(p_device)` with the user'
 Cloud push and chunk upload share a fixed UTC-minute request budget. `rate_limited` permits retry in the next minute. `library_full` rolls back the entire write and leaves the batch number available. The quota counts live items and blobs, including incomplete uploads. Clients hold refused non-delete generations, send pending deletes, and retry held changes after a deletion. Reads and export remain available.
 
 POST `{ "confirm": true, "delete_account": false }` to `samma-cloud-delete` with the owner's enrolled email session. Erase serializes with writes, advances the epoch, retains an erased library marker, and purges content. Calls from paired anonymous users cannot erase. An erased session receives `samma:not_a_device` on sync and cannot recreate the library by enrolling. Only a session created after the erase timestamp can enroll a fresh library. When account deletion is requested, the Edge Function deletes the auth user after erase commits. Retry with the same owner session after `account_delete_pending`.
+
+## 7. Attachments in Storage (schema 10)
+
+Additive extension for design §11.2 and §16 phase 4. Section, migration and `user_version` numbers are renumbered on rebase if another phase lands first.
+
+### 7.1 What syncs where
+
+- **Manifest as items.** Each attachment a note references is an ordinary item with `entity = 'attachment'`, pushed and pulled like any other: `fields = { note: <note item id>, ref: <reference as written in the note body, e.g. "tutorial-<uuid>-assets/shot-0001.png">, hash: <sha256 hex of the file>, size: <bytes>, mime: "image/png", origin_device: <device_id that added it> }`. The item id is UUIDv5 of `note item id + ":" + ref` in the namespace of `ids.js`, so the Mac that publishes a note and any later Mac agree. Deleting the note or dropping the reference deletes the item (an ordinary tombstone).
+- **Bytes in Storage.** One private bucket, `samma-attachments`, created by the migration (`public = false`, `file_size_limit = 50 MiB`, `allowed_mime_types = {image/png,image/jpeg,image/gif,image/webp}`). Object name: `<library_id>/<hash>`. Content-addressed and write-once: no upsert, no update.
+- **Server ledger.** `samma.attachments(library_id, hash, size bigint, mime text, state text check in ('reserved','stored'), reserved_by uuid, reserved_at, stored_at, unreferenced_since timestamptz null, pk (library_id, hash))`, RLS forced and fenced like every other `samma` table.
+
+### 7.2 Functions
+
+All follow §1 and §2 (caller, epoch, `moved_or_frozen` for writes, Cloud rate limit and quota where §Cloud applies).
+
+- `samma_attachment_reserve(p_epoch, p_hash, p_size, p_mime) → {"status":"ok","state":"reserved"|"stored"}`. Idempotent. Refuses `invalid_request` (bad hash, size ≤ 0 or > 50 MiB, mime outside the bucket list) and `library_full`: on Cloud, reserved and stored attachment bytes count toward a separate `instance.attachment_byte_limit` (default 64 MiB per library; the Free plan's whole project has 1 GB of Storage and 5 GB egress). A reservation is what lets the device upload (§7.3).
+- `samma_attachment_stored(p_epoch, p_hash) → {"status":"ok","state":"stored"}` or `{"status":"not_found"}`. Marks the row `stored` only when `storage.objects` holds `<library_id>/<hash>` in the bucket with `metadata->>'size'` equal to the reserved size. The server never reads the bytes; every reader verifies the SHA-256 on download.
+- `samma_attachment_inventory(p_epoch, p_after_hash text default null, p_limit int default 1000) → {"status":"ok","items":[{"hash","size","mime","state"}],"next_after_hash"}` — keyset over the library's ledger.
+- `samma_attachment_gc(p_epoch, p_grace_seconds int default 604800) → {"status":"ok","deletable":[hash…]}`. Under the library lock: sets `unreferenced_since = now()` on rows no live `attachment` item references (clears it on rows referenced again), and returns rows unreferenced for longer than the grace period (minimum 7 days, server-enforced) plus `reserved` rows older than 7 days. Never returns a hash a live item references.
+- `samma_attachment_forget(p_epoch, p_hash) → {"status":"ok"}` deletes the ledger row after the client deleted the object, only if it's still GC-eligible and the object is gone.
+- Push: an `attachment` item whose `fields.hash` has no `stored` ledger row is `rejected` with `code = "attachment_missing"`, as blobs are (§11.1). The Mac uploads first.
+
+### 7.3 Storage policies
+
+Policies on `storage.objects` for `authenticated`, bucket `samma-attachments` only, each calling one `samma_admin`-owned definer function `samma.attachment_access(p_name text, p_op text) → bool` that never raises:
+
+- the caller resolves as in §2 (live device, live session, library not erased);
+- the first path segment is the caller's `library_id` and the second is a 64-hex hash;
+- `select`: always (the device's own library);
+- `insert`: library `active`, a ledger row for the hash is `reserved` (not `stored`);
+- `update`: never;
+- `delete`: the row is GC-eligible as defined by `samma_attachment_gc`.
+
+A removed device, a revoked session or another library's device gets nothing. Moves copy objects through the same API with the destination device's own session.
+
+### 7.4 Transfers
+
+- **Upload**: TUS resumable upload at `/storage/v1/upload/resumable` (6 MiB chunks, `x-upsert: false`), with the upload URL stored locally so an interrupted upload resumes after a restart; then `samma_attachment_stored`. A 409 (already exists) counts as uploaded and is confirmed by `samma_attachment_stored`.
+- **Download**: `GET /storage/v1/object/authenticated/samma-attachments/<library_id>/<hash>` on demand (when a note shows the image) and in a background loop bounded in bytes; the file is kept only if its SHA-256 and size match.
+- **Quota and errors**: `library_full`, Storage 413 and 429 are held and reported in Settings → Sync, never retried in a loop.
+
+### 7.5 Mac side
+
+- SQLite `sync_attachments(hash pk, size, mime, local_path, state check in ('local','uploading','stored','missing','downloaded'), upload_url, upload_offset, error, updated_at)`; downloaded files live under `userData/sync-attachments/<hash>` (mode 0600, written to a temp file and renamed).
+- Tutorial notes create `attachment` items for each package image their body references when the note syncs; `tutorial-read-image` falls back to the attachment cache, downloading on demand, when the package isn't on this Mac.
+- **Generic payload interface** (shared with moves and export): `src/helpers/sync/payloads.js` exports a registry of payload kinds, each `{ kind, list({ transport, epoch }) → async iterable of { key, size, hash }, read({ transport, epoch, key }) → Buffer, write({ transport, epoch, entry, bytes }), local({ db, key }) → Buffer|null }`. Kinds are `blob` (§11.1) and `attachment`. Moves copy every kind; export writes every kind's inventory and the bytes this Mac has; restore re-uploads them.
+- **Honest UI**: the safety view counts attachments whose bytes aren't in Storage yet: "Text synced · 3 images only on MacBook Pro" (the `origin_device` name), and on another Mac "3 images not downloaded yet" only when a download failed.
