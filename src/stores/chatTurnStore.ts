@@ -201,7 +201,7 @@ export function getChatSkills(selection: ChatSelection): ChatSkills {
   );
 }
 
-function bumpListRevision(): void {
+export function bumpListRevision(): void {
   useChatTurnStore.setState((state) => ({ listRevision: state.listRevision + 1 }));
 }
 

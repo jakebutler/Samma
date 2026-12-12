@@ -1,4 +1,5 @@
-import { useChatTurnStore } from "../../stores/chatTurnStore";
+import { useChatSync } from "./useChatSync";
+import { bumpListRevision, useChatTurnStore } from "../../stores/chatTurnStore";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { Plus, Search, Archive as ArchiveIcon } from "../icons";
 import { useTranslation } from "react-i18next";
@@ -73,6 +74,7 @@ export default function ConversationList({
   refreshKey,
 }: ConversationListProps) {
   const { t } = useTranslation();
+  useChatSync(bumpListRevision);
   const listRevision = useChatTurnStore((state) => state.listRevision);
   const accountGeneration = useChatTurnStore((state) => state.accountGeneration);
   const activeWorkspaceId = useWorkspaceStore((state) => state.activeWorkspaceId);

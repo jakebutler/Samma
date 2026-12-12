@@ -23,6 +23,7 @@ import {
 } from "../../stores/chatTurnStore";
 import {
   decodeChatMessages,
+  withShownIds,
   forkOriginOf,
   replyMetadata,
   saveReplyRow,
@@ -32,6 +33,7 @@ import {
 import type { SendToAIOptions, TurnDetails } from "./chatTurnEngine";
 import { isConversationInScope, resolveAssistantScopeSpaceIds } from "../../lib/assistantNoteScope";
 import { captureInferenceOwner } from "../../stores/enterpriseIdentityStore";
+import { useSyncedConversation } from "./useChatSync";
 import { useSourceNote, type SourceNote } from "./useSourceNote";
 import type { ChatSkills } from "./chatSkillMemory";
 import type { AgentState, Message, ToolCallInfo } from "./types";
@@ -102,23 +104,17 @@ const hasRestoredQuestion = (messages: Message[]): boolean =>
 
 // The conversation, and whether this chat may run it: no other window claims it.
 async function readConversation(
-  id: number
+  id: number,
+  snapshot?: StoredChatConversation | null
 ): Promise<{ row: StoredChatConversation | null; owned: boolean } | undefined> {
   const claim = await claimChatConversation(id);
   if (claim) return { row: claim.conversation, owned: claim.owned };
-  const row = await window.electronAPI?.getAgentConversation?.(id);
+  const row =
+    snapshot === undefined ? await window.electronAPI?.getAgentConversation?.(id) : snapshot;
   return row === undefined ? undefined : { row, owned: true };
 }
 
-// A saved conversation, keeping the ids of the messages already shown (a card's state is keyed by them).
-function withShownIds(row: StoredChatConversation, shown: Message[], recover = true): Message[] {
-  return decodeChatMessages(row, recover).map((message) => {
-    const existing = shown.find((candidate) => candidate.dbId === message.dbId);
-    return existing ? { ...message, id: existing.id } : message;
-  });
-}
-
-export function useMainChatSession(): MainChatSession {
+export function useMainChatSession(onDeleted?: () => void): MainChatSession {
   const { user } = useAuth();
   // Only what this conversation shows: another turn's chunks must not re-render the whole view.
   const state = useChatTurnStore(
@@ -169,7 +165,10 @@ export function useMainChatSession(): MainChatSession {
     async (
       id: number,
       source: "sidebar" | "restore",
-      { reload = false }: { reload?: boolean } = {}
+      {
+        reload = false,
+        snapshot,
+      }: { reload?: boolean; snapshot?: StoredChatConversation | null } = {}
     ): Promise<boolean | null> => {
       const expectedToken = selectionToken();
       const version = ++requestVersion.current;
@@ -177,7 +176,7 @@ export function useMainChatSession(): MainChatSession {
       const current = (): boolean =>
         mounted.current && version === requestVersion.current && selectionToken() === expectedToken;
       try {
-        const conversation = await readConversation(id);
+        const conversation = await readConversation(id, snapshot);
         if (!current()) {
           if (conversation?.owned) releaseChatConversation(id);
           return false;
@@ -236,6 +235,20 @@ export function useMainChatSession(): MainChatSession {
       }
     },
     []
+  );
+
+  useSyncedConversation(
+    selection.kind === "conversation" ? selection.conversationId : null,
+    Boolean(entry) || loaded?.token !== token || heldConversation.current !== null,
+    loaded?.messages ?? EMPTY_MESSAGES,
+    async (snapshot) => {
+      if (selection.kind !== "conversation" || selectionToken() !== token) return;
+      const opened = await validate(selection.conversationId, loadSource.current, {
+        reload: true,
+        snapshot,
+      });
+      if (opened === null) onDeleted?.();
+    }
   );
 
   // A conversation another window had is shown again, and can be run here, once it lets go.

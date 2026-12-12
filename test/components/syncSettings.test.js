@@ -97,6 +97,27 @@ test("setup follows the persisted question and checklist after authorization", a
   }
 });
 
+test("import and confirmation show eligible chat and message counts, including zero", async (t) => {
+  const ui = await mount(t, unbound);
+  try {
+    const counts = {
+      notes: 1, folders: 2, dictations: 3, dictionaryWords: 4, snippets: 5, templates: 6,
+      conversations: 7, messages: 123,
+    };
+    for (const question of ["confirm_create", "cloud_confirm", "import"]) {
+      await ui.update({ ...unbound, setup: { question, status: "waiting", counts } });
+      assert.ok(ui.container.textContent.includes("sync.counts" + JSON.stringify(counts)), question);
+    }
+    await ui.update({
+      ...unbound,
+      setup: { question: "import", status: "waiting", counts: { ...counts, conversations: 0, messages: 0 } },
+    });
+    assert.match(ui.container.textContent, /"conversations":0,"messages":0/);
+  } finally {
+    await ui.close();
+  }
+});
+
 test("clicked pairing link opens preview; joining requires confirmation", async (t) => {
   let joined = 0;
   const ui = await mount(

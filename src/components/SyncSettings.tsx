@@ -188,6 +188,8 @@ export default function SyncSettings() {
                 dictionaryWords: 0,
                 snippets: 0,
                 templates: 0,
+                conversations: 0,
+                messages: 0,
                 ...setup.counts,
               })}
             </p>
