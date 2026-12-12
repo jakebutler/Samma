@@ -4990,7 +4990,9 @@
       "show": "Show tutorial files",
       "description": "Open the original generated Markdown and screenshots",
       "revealFailed": "The tutorial files could not be opened.",
-      "imageUnavailable": "Screenshot unavailable"
+      "imageLoading": "Loading screenshot…",
+      "imageUnavailable": "Screenshot unavailable",
+      "imageMissing": "Screenshot unavailable · This image hasn’t downloaded to this Mac yet."
     },
     "tutorialPill": {
       "starting": "Starting tutorial…",

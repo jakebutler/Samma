@@ -4,7 +4,7 @@ const { TutorialPackages, imageRefs, parseRef, exists } = require("./tutorialPac
 const { fail, isId, syncDir, positive, exact, TutorialError } = require("./tutorialDraftStorage");
 
 class TutorialPublication {
-  constructor({ database, drafts, mirror, noteAdded }) {
+  constructor({ database, drafts, mirror, noteAdded, readAttachment }) {
     this.db = database;
     this.pending = new Set();
     this.drafts = drafts;
@@ -13,6 +13,7 @@ class TutorialPublication {
     );
     this.mirror = mirror;
     this.noteAdded = noteAdded;
+    this.readAttachment = readAttachment;
   }
 
   async publish(ctx) {
@@ -117,10 +118,39 @@ class TutorialPublication {
       const owner = this.drafts.getOwner();
       const note = this.scopedNote(request.noteId, owner);
       const { id, file } = parseRef(request.fileName);
-      if (!note || !this.db.tutorialPackageIds(note.id, owner).includes(id))
+      if (!note || !imageRefs(note.enhanced_content || note.content || "").includes(request.fileName))
         return { success: false, code: "not_found" };
-      const { bytes } = this.packages.image(id, file, this.packages.receipt(id));
-      return { success: true, bytes };
+      if (this.db.tutorialPackageIds(note.id, owner).includes(id)) {
+        try {
+          const { bytes } = this.packages.image(id, file, this.packages.receipt(id));
+          return { success: true, bytes };
+        } catch (error) {
+          if (error.code !== "ENOENT") throw error;
+        }
+      }
+      if (!this.readAttachment || this.db.hasOtherTutorialOwner(note.id, owner))
+        return { success: false, code: "not_found" };
+      return this.readSyncedImage(note, owner, request.fileName);
+    } catch {
+      return { success: false, code: "not_found" };
+    }
+  }
+
+  async readSyncedImage(note, owner, ref) {
+    try {
+      const bytes = await this.readAttachment(note, ref);
+      // Download can outlive an edit, deletion, identity change or account switch.
+      const current = this.scopedNote(note.id, owner);
+      if (
+        !current ||
+        current.client_note_id !== note.client_note_id ||
+        this.db.hasOtherTutorialOwner(note.id, owner) ||
+        !imageRefs(current.enhanced_content || current.content || "").includes(ref)
+      )
+        return { success: false, code: "not_found" };
+      return bytes
+        ? { success: true, bytes }
+        : { success: false, code: "not_found", imageMissing: true };
     } catch {
       return { success: false, code: "not_found" };
     }

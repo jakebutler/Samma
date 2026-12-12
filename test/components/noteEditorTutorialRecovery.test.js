@@ -200,3 +200,19 @@ test("NoteEditor read view loads owned tutorial screenshots through RichTextEdit
   const img = ui.host.querySelector(`img[alt="Step one"]`);
   assert.ok(img, "resolved tutorial screenshot is rendered in the note body");
 });
+
+test("a synced tutorial shows loading, then a missing image without offering local files", async (t) => {
+  const pending = Promise.withResolvers();
+  const ui = await loadMountedTutorialNoteEditor(t, {
+    canReveal: false,
+    electronAPI: { tutorialReadImage: () => pending.promise },
+  });
+  t.after(() => ui.unmount());
+  await ui.render({});
+  await ui.ui.settle();
+  assert.match(ui.host.textContent, /Loading screenshot…/);
+  pending.resolve({ success: false, code: "not_found", imageMissing: true });
+  await ui.ui.settle();
+  assert.match(ui.host.textContent, /Screenshot unavailable · This image hasn’t downloaded/);
+  assert.doesNotMatch(ui.host.textContent, /Loading screenshot|Show tutorial files/);
+});

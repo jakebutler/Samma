@@ -7447,6 +7447,7 @@ class IPCHandlers {
     this.tutorialPublication = new TutorialPublication({
       database: this.databaseManager,
       drafts,
+      readAttachment: (note, ref) => this.syncService().readTutorialAttachment(note, ref),
       mirror: () => {
         // The first dictation window restores the user's mirror setting.
         // Unknown at boot is not a confirmed disabled mirror.
