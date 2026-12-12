@@ -226,6 +226,8 @@ jobs:
 
       - name: Create runtime env
         env:
+          SLACK_OAUTH_REDIRECT_URI: ${{ vars.SLACK_OAUTH_REDIRECT_URI }}
+          LINEAR_OAUTH_REDIRECT_URI: ${{ vars.LINEAR_OAUTH_REDIRECT_URI }}
           SAMMA_CLOUD_SUPABASE_URL: ${{ secrets.SAMMA_CLOUD_SUPABASE_URL }}
           SUPABASE_OAUTH_CLIENT_ID: ${{ secrets.SUPABASE_OAUTH_CLIENT_ID }}
           SUPABASE_OAUTH_FUNCTION_URL: ${{ secrets.SUPABASE_OAUTH_FUNCTION_URL }}
@@ -236,6 +238,8 @@ jobs:
           echo "MICROSOFT_CALENDAR_CLIENT_ID=${{ secrets.MICROSOFT_CALENDAR_CLIENT_ID }}" >> .env
           echo "SLACK_CLIENT_ID=${{ secrets.SLACK_CLIENT_ID }}" >> .env
           echo "LINEAR_CLIENT_ID=${{ secrets.LINEAR_CLIENT_ID }}" >> .env
+          echo "SLACK_OAUTH_REDIRECT_URI=$SLACK_OAUTH_REDIRECT_URI" >> .env
+          echo "LINEAR_OAUTH_REDIRECT_URI=$LINEAR_OAUTH_REDIRECT_URI" >> .env
           echo "SALESFORCE_CLIENT_ID=${{ secrets.SALESFORCE_CLIENT_ID }}" >> .env
           echo "SAMMA_CLOUD_SUPABASE_URL=$SAMMA_CLOUD_SUPABASE_URL" >> .env
           echo "SUPABASE_OAUTH_CLIENT_ID=$SUPABASE_OAUTH_CLIENT_ID" >> .env
