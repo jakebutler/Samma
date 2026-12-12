@@ -956,9 +956,9 @@ A per-feature switch (Settings → Language Model, on each feature's tab) that r
 
 All user-facing strings **must** use the i18n system. Never hardcode UI text in components.
 
-**Setup**: react-i18next (v15) with i18next (v25). Translation files in `src/locales/{lang}/translation.json`.
+**Setup**: react-i18next (v15) with i18next (v25). UI strings live in `src/locales/en/translation.json`, prompts in `src/locales/en/prompts.json`.
 
-**Supported languages**: en, es, fr, de, pt, it, ru, ja, ar, zh-CN, zh-TW
+**Supported languages**: English only (`en`). The other ten UI locales were removed when this fork became English-only; `src/locales/translations.ts` loads `en` alone and `npm run i18n:check` (run in CI) checks against it. Don't add other locale files back.
 
 **How to use**:
 
@@ -972,10 +972,10 @@ const { t } = useTranslation();
 
 **Rules**:
 
-1. Every new UI string must have a translation key in `en/translation.json` and all other language files
+1. Every new UI string must have a translation key in `en/translation.json`
 2. Use `useTranslation()` hook in components and hooks
 3. Keep `{{variable}}` interpolation syntax for dynamic values
-4. Do NOT translate: brand names (Samma, Pro), technical terms (Markdown, Signal ID), format names (MP3, WAV), or the shared assistant `fullPrompt` in `prompts.json`. The other prompt keys (`cleanupPrompt`, `translatePrompt`, `dictionarySuffix`, `screenContextSuffix`) are translated per locale, and any change to a default prompt must update `CURRENT_DEFAULT_PROMPT_HASHES` in `src/config/retiredPrompts.js`
+4. Any change to a default prompt in `prompts.json` (`fullPrompt`, `cleanupPrompt`, `translatePrompt`, `dictionarySuffix`, `screenContextSuffix`) must update `CURRENT_DEFAULT_PROMPT_HASHES` in `src/config/retiredPrompts.js`
 5. Group keys by feature area (e.g., `notes.editor.*`, `referral.toasts.*`)
 
 ### Image and Icon Assets — REQUIRED
@@ -1010,7 +1010,7 @@ UI icons come from `src/components/icons/` (vendored Nucleo core outline compone
 2. **New Setting**: Update useSettings.ts and SettingsPage.tsx
 3. **New UI Component**: Follow shadcn/ui patterns in src/components/ui
 4. **New Manager**: Create in src/helpers/, initialize in main.js
-5. **New UI Strings**: Add translation keys to all 11 language files (see i18n section above)
+5. **New UI Strings**: Add translation keys to `src/locales/en/translation.json` (see i18n section above)
 6. **New Sidecar Binary**: Add download script in `scripts/`, add to `prebuild*` scripts in package.json, add manager in `src/helpers/`, initialize in `main.js`. Spawn the child with `detached: process.platform !== "win32"` so it has its own process group on Unix. Right after spawn call `sidecarPidFile.write(name, child.pid)` and on `close` call `sidecarPidFile.clear(name)`. Add the binary fragment to `EXPECTED_BINARY_FRAGMENTS` in `sidecarReaper.js`. Register a stop function via `sidecarRegistry.register(name, () => manager.stop())` in `registerSidecars()` — that single registration replaces the old `will-quit` line.
 
 ### Testing Checklist
@@ -1193,7 +1193,7 @@ UI icons come from `src/components/icons/` (vendored Nucleo core outline compone
 
 - Streaming transcription support
 - Custom wake word detection
-- ~~Multi-language UI~~ (implemented — 9 languages via react-i18next)
+- Multi-language UI (react-i18next is wired up, but the fork ships English only)
 - Cloud model selection
 - Batch transcription
 - Export formats beyond clipboard

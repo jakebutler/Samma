@@ -1,5 +1,5 @@
 const path = require("node:path");
-const { createHash } = require("node:crypto");
+const { createHash, createHmac, randomBytes } = require("node:crypto");
 const { createSyncEngine } = require("./engine");
 const { createSyncSchema } = require("./localSchema");
 const { createHttpTransport } = require("./transport/httpTransport");
@@ -569,7 +569,10 @@ function createSyncService({
       leaving = false;
     }
   }
-  const invitationId = (p) => createHash("sha256").update(encodePairing(protocol, p)).digest("hex");
+  // Keyed per process: the id only ties a preview to the join that follows it.
+  const previewKey = randomBytes(32);
+  const invitationId = (p) =>
+    createHmac("sha256", previewKey).update(encodePairing(protocol, p)).digest("hex");
   function pairing(link) {
     const invite = parsePairing(protocol, link || secret("pair-link").get());
     if (invite.mode === "cloud" && !cloud) throw new Error("cloud_unconfigured");
