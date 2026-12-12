@@ -165,7 +165,7 @@ As design §6.3, created by `src/helpers/sync/localSchema.js`, called from `data
 - To resume, call `await engine.resume(spaceId)` with a live Private space. The transaction imports its live rows, preserves eligible existing members and their shadows, and keeps pending user deletes for both hard-deleted and trashed rows, including a trash entry outside the selected account. Only the library tombstone follows that entry across accounts. Other missing live members and rows outside the chosen account detach locally. Normal pull and revision-checked push merge retained work by identity. Frozen batches containing detached identities are archived and retained edits and deletes are rebuilt under a new writer. An already committed request can be observed on the server even when its reply arrived after suspension.
 - Origin `merge` writes are journaled by the merge code explicitly, in the same transaction.
 
-### 6.3 Field maps (phase 0)
+### 6.3 Field maps
 
 `note` item fields ← local `notes` columns: `title`, `body` ← `content`, `note_type`, `folder_id` ← folder's `client_folder_id` (absent when NULL), `participants` (parsed JSON array), `calendar_event_id`, `meeting_type`, `audio_duration_seconds`, `created_at`, and the `summary` group as one field `summary` = `{"enhanced_content","enhancement_prompt","enhancement_template_id","enhanced_at_content_hash"}` (absent when all four are null). Any value over 64 KB as text is uploaded as a blob first and sent as `{"$blob": hash, "size": n}`.
 
@@ -173,11 +173,27 @@ As design §6.3, created by `src/helpers/sync/localSchema.js`, called from `data
 
 Binding requires `getPrivateSpaceId()` to identify a live Private space. Reopening an engine uses the stored `space_id`. Remote inserts use this space. Remote updates preserve local placement. When a member and its library parent occupy different local Private spaces, the editor shows the member at root and sync retains the parent ID as a deferred link. It resolves the link once both rows occupy the same Private. Seeded folders persist their built-in key across renames.
 
+SQLite sync schema v6 adds four account-scoped entities. Membership requires `row.account_id IS binding.account_id`. A NULL owner matches a signed-out binding. History, words and snippets marked `legacy_unattributed` need a proven account before import. New bindings and v5 upgrades leave existing rows for explicit import.
+
+| Entity | Library identity | Fields from the editor |
+|---|---|---|
+| `dictation` | `transcriptions.client_transcription_id` | `text`, `raw_text`, `provider`, `model`, `audio_duration_ms`, `status`, `created_at`. Local SQLite has no language column. Audio, its local metadata flag and file paths stay on the Mac. |
+| `dictionary_word` | First life `uuidv5(library_id, "dict:" + fold_key(word))` | `custom_dictionary.word`, `source` |
+| `snippet` | First life `uuidv5(library_id, "snippet:" + fold_key(trigger))` | `snippets.trigger`, `body` ← `replacement` |
+| `template` | Custom `actions.client_id`, edited built-in `uuidv5(library_id, "builtin:" + translation_key)` | `kind`, `name`, `description`, `prompt`, `sections` (parsed JSON), `icon`, `sort_order`, `output` |
+
+`fold_key` uses the editor’s Unicode lowercase conversion. A deleted word or trigger takes its next life at `uuidv5(library_id, "reentry:" + previous_id)`. Walk past each known tombstone or pending local delete. A create that encounters a previously unseen tombstone repeats the walk and retries under the new identity. Renaming a trigger across folds deletes the old identity and creates the new one. A live pull attaches to the existing row for that account and fold. If several live identities share the fold, the lexicographically lowest UUID represents it locally. The other snapshots remain in the shadow and export.
+
+An incoming edited built-in updates its account’s built-in row by stable key and keeps that key available to the editor. Stock seeding and launch-time order updates run under maintenance origin. Snippet bodies and template prompts use scalar conflict decisions. A dictation tombstone with `origin.reason = "library_purge"` detaches the local row. Local history retention also detaches membership.
+
+SQLite sync schema v7 records the policy and its revision on the binding. While history is off, ordinary dictation changes stay journaled with a `policy_paused` hold. A confirmed purge persists its intent, finishes pulling, then queues revision-checked deletes for live dictation shadows. Acknowledgement and pull both detach the local copy. When history resumes, each Mac releases the holds and assigns detached live rows the next `reentry:` identity before applying peer uploads. Earlier clients can still upload history while it is off.
+
 ### 6.4 Transport interface
 
 ```js
 /** @typedef {object} SyncTransport
  * hello(epoch, device, cursor, chain) → Promise<object>
+ * setPolicy({ epoch, expectedRev, policy }) → Promise<object>
  * push({ epoch, writerId, writerVersion, batchNo, requestHash, items }) → Promise<object>
  * pull({ epoch, cursor, maxItems, maxBytes }) → Promise<object>
  * putBlobChunks({ epoch, hash, size, chunkCount, chunks }) → Promise<object>
@@ -192,7 +208,7 @@ Phase 0 ships two: `pgTransport.js` (real Postgres via `pg`, used by tests and t
 
 ### 6.5 Engine API
 
-`createSyncEngine({ db, transport, binding, now, uuid })` → `{ pushOnce(), pullOnce(), syncUntilQuiet({ maxRounds }), reconcile(), status(), importLocal(rows), resume(spaceId) }`. Each transport call has a configurable deadline (`timeoutMs`, default 30 seconds). Expiry reports `network` and releases the connection mutex. The Postgres transport also bounds pool acquisition, client queries and server statements. Retries use the stored request bytes. Scheduling lives elsewhere.
+`createSyncEngine({ db, transport, binding, now, uuid })` → `{ pushOnce(), pullOnce(), syncUntilQuiet({ maxRounds }), reconcile(), status(), importLocal(rows), resume(spaceId), setPolicy({ dictation_history }), purgeHistory({ deviceId, policyRev }) }`. Each transport call has a configurable deadline (`timeoutMs`, default 30 seconds). Expiry reports `network` and releases the connection mutex. The Postgres transport also bounds pool acquisition, client queries and server statements. Retries use the stored request bytes. Scheduling lives elsewhere.
 
 Push, pull and reconcile share a connection mutex and read the active binding when their turn starts. A change to the binding invalidates outstanding replies, including when the same identity is rebound. Pulls park snapshots of in-flight items durably in the inbox before advancing the cursor. Acknowledgement replays newer snapshots against the acknowledged shadow. Parking a newer snapshot preserves the original visible merge base. A change of epoch triggers a fresh hello and full pull. When the cursor chain still verifies, the Mac keeps its writer and frozen request, parks incoming snapshots for in-flight items and replays the request against the new epoch.
 
@@ -209,7 +225,7 @@ A refused push consumes no server batch number. The Mac keeps the abandoned requ
 | `moved_or_frozen` | Keep the exact request queued and report `library_frozen`. Retry when the library accepts writes again. |
 | `stale_epoch` | Repeat hello, verify the instance and library, and reconcile against the reported epoch before writing again. |
 
-Both write-blocked states allow pulls. Split groups and item holds survive restart. An item-level rejection holds the frozen generation with its server code and records one decision per item and code. A later local generation stays eligible. A `folder_graph` rejection holds the parent delete while repair queues eligible surviving children. A child leaving the parent on the server releases the hold. A child already moved elsewhere keeps its new placement. A `blob_missing` rejection reuploads and retries once per generation, including across restart. A missing local blob or incomplete upload holds affected items before push and releases the other items for a replacement batch. An incomplete upload is eligible for retry at the next `pushOnce` or `syncUntilQuiet` invocation. Internal rounds of the same invocation leave it held. A sent request with an ambiguous reply replays its exact bytes to retrieve its receipt. Editing a held generation releases it for another attempt. Other items continue syncing. `status()` includes `state`, the total dirty count, `held` and counts by reason in `heldReasons`, and the queued blocked item count and reason in `blocked` and `blockedReason`. It also reports inbox counts by reason in `inboxReasons`. After all available pages, blobs and acknowledgements are processed, unresolved inbox work returns `inbox_pending`. When only held outbound items remain, `syncUntilQuiet()` returns `outbound_held` with their counts by reason.
+Both write-blocked states allow pulls. Split groups and item holds survive restart. An item-level rejection holds the frozen generation with its server code and records one decision per item and code. A later local generation stays eligible. A `folder_graph` rejection holds the parent delete while repair queues eligible surviving children. A child leaving the parent on the server releases the hold. A child already moved elsewhere keeps its new placement. A `blob_missing` rejection reuploads and retries once per generation, including across restart. A missing local blob or incomplete upload holds affected items before push and releases the other items for a replacement batch. An incomplete upload is eligible for retry at the next `pushOnce` or `syncUntilQuiet` invocation. Internal rounds of the same invocation leave it held. A sent request with an ambiguous reply replays its exact bytes to retrieve its receipt. Editing a held generation releases it for another attempt. Other items continue syncing. `status()` includes `state`, the total dirty count, `held` and counts by reason in `heldReasons`, and the queued blocked item count and reason in `blocked` and `blockedReason`. It also reports inbox counts by reason in `inboxReasons`. After all available pages, blobs and acknowledgements are processed, unresolved inbox work returns `inbox_pending`. When only held outbound items remain, `syncUntilQuiet()` returns `outbound_held` with their counts by reason unless all holds are `policy_paused`, in which case the round is quiet. The service reports `policyPaused` separately from errors.
 
 Concurrent changes are checked per field. A server field revision newer than the merge base counts as a change even if an intervening edit was reverted to the base value. During restore reconciliation this comparison applies only to a base witnessed within the verified shared cursor. A snapshot sequence alone cannot witness a field revision. If neither side witnesses the revision in the shared prefix and the restored value equals the Mac’s acknowledged value, the offline edit uses that value as its base, including when a peer replayed a lost write at a higher revision. If a local edit diverges from that restored value, scalar conflicts retain the committed value and record the local edit in a decision. For a reverted body, the intermediate edits cannot be located in the final Markdown, so a variant preserves the divergent local body.
 
@@ -236,3 +252,25 @@ After email OTP verification, call `samma_cloud_enroll(p_device)` with the user'
 Cloud push and chunk upload share a fixed UTC-minute request budget. `rate_limited` permits retry in the next minute. `library_full` rolls back the entire write and leaves the batch number available. The quota counts live items and blobs, including incomplete uploads. Clients hold refused non-delete generations, send pending deletes, and retry held changes after a deletion. Reads and export remain available.
 
 POST `{ "confirm": true, "delete_account": false }` to `samma-cloud-delete` with the owner's enrolled email session. Erase serializes with writes, advances the epoch, retains an erased library marker, and purges content. Calls from paired anonymous users cannot erase. An erased session receives `samma:not_a_device` on sync and cannot recreate the library by enrolling. Only a session created after the erase timestamp can enroll a fresh library. When account deletion is requested, the Edge Function deletes the auth user after erase commits. Retry with the same owner session after `account_delete_pending`.
+
+### Library policy and Realtime (schema 10)
+
+`samma.libraries` gains `policy_rev bigint not null default 0`. A successful `samma_hello(p_epoch int, p_device jsonb, p_cursor bigint default null, p_chain text default null)` adds `policy` and `policy_rev` to its existing response. **A missing key means the category is on.** The initial `{}` enables all categories, including dictation history.
+
+`public.samma_set_policy(p_epoch int, p_expected_rev bigint, p_policy jsonb) → jsonb` replaces the entire library policy. Only `authenticated` can call this `samma_api`-owned definer RPC. It resolves the device with `samma.caller()` (§2). On Cloud, each request then consumes the same per-library minute budget as push and chunk upload. An exhausted budget returns `{"status":"rate_limited"}`. The HTTP transport maps this to a `rate_limited` error as for push.
+
+The server holds the library row lock throughout these steps.
+
+1. A different epoch returns `{"status":"stale_epoch","epoch":<current>}`.
+2. A frozen or moved library returns `{"status":"moved_or_frozen","state","moved_to"}`.
+3. The policy must be a JSON object containing only boolean values. Its PostgreSQL `jsonb::text` representation must be at most 4,096 UTF-8 bytes. Otherwise the server returns `{"status":"invalid_request","code":"invalid_policy"}`.
+4. A revision mismatch (including a null expected revision) returns `{"status":"conflict","policy","policy_rev"}` with the current pair.
+5. A match stores the replacement and increments `policy_rev` even for an identical policy. It returns `{"status":"ok","policy","policy_rev"}` with the new pair. Policy changes allocate no item sequence.
+
+Each new push batch with at least one applied item sends one private `changed` event on `samma:lib:<library_id>` with `{"seq":<last_seq>,"device_id":<caller device>}`. A receipt replay or a batch that allocates no sequence sends nothing. Each successful policy replacement sends one event on the same topic with `{"policy_rev":<new revision>,"device_id":<caller device>}`. Each `realtime.send(payload, 'changed', topic, true)` runs in its own exception block when available. Missing Realtime or a failed send leaves the write intact. Clients use these hints to pull items or refresh policy through hello. Polling still works without them.
+
+When `realtime.messages` exists, its SELECT policy permits `authenticated` to read broadcasts only when both the row topic and `realtime.topic()` match the caller's library topic. The `samma_admin`-owned definer helper `samma.active_library()` returns NULL for a non-device, removed device or inactive library. The policy can call it without granting clients usage of schema `samma`. There is no client INSERT policy.
+
+The client retries a conflicting policy change once against the returned revision if the desired value still differs. Missing `policy_rev` disables policy changes only. A purge confirmation names the device and the observed off revision. A newer on policy cancels any outstanding purge work.
+
+The server stores `origin` verbatim. When a dictation tombstone carries `origin.reason: "library_purge"`, receiving clients detach membership and keep the local history row.

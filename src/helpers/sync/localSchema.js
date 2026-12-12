@@ -1,4 +1,4 @@
-const SYNC_SCHEMA_VERSION = 5;
+const SYNC_SCHEMA_VERSION = 7;
 function repairMemberAccounts(db) {
   for (const entity of ["folder", "note"]) {
     db.exec(`UPDATE ${entity}s AS r SET account_id=(SELECT account_id FROM sync_binding)
@@ -24,6 +24,7 @@ function createSyncSchema(database) {
     if (version > SYNC_SCHEMA_VERSION) throw new Error("sync_schema_too_new");
   }
   db.transaction(() => {
+    require("./actionSchema").ensureActionColumns(db);
     // Reinstall every sync-owned trigger atomically, including obsolete bodies.
     for (const { name } of db
       .prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND name GLOB 'sync_*'")
@@ -141,9 +142,19 @@ function createSyncSchema(database) {
       db.exec("ALTER TABLE sync_membership ADD COLUMN restored_from TEXT");
     if (!db.pragma("table_info(sync_dirty)").some((c) => c.name === "restore_tombstone"))
       db.exec("ALTER TABLE sync_dirty ADD COLUMN restore_tombstone INTEGER NOT NULL DEFAULT 0");
+    if (!db.pragma("table_info(sync_binding)").some((c) => c.name === "policy_rev"))
+      db.exec(`ALTER TABLE sync_binding ADD COLUMN policy TEXT NOT NULL DEFAULT '{}';
+        ALTER TABLE sync_binding ADD COLUMN policy_rev INTEGER;
+        ALTER TABLE sync_binding ADD COLUMN purge_history INTEGER NOT NULL DEFAULT 0;`);
+    if (!db.pragma("table_info(sync_dirty)").some((c) => c.name === "purge"))
+      db.exec("ALTER TABLE sync_dirty ADD COLUMN purge INTEGER NOT NULL DEFAULT 0");
     db.exec(`CREATE TRIGGER IF NOT EXISTS sync_release_hold AFTER UPDATE OF generation ON sync_dirty
-      WHEN OLD.held_reason IS NOT NULL
+      WHEN OLD.held_reason IS NOT NULL AND OLD.held_reason<>'policy_paused'
       BEGIN UPDATE sync_dirty SET held_reason=NULL WHERE entity=NEW.entity AND item_id=NEW.item_id; END`);
+    db.exec(`CREATE TRIGGER IF NOT EXISTS sync_pause_history AFTER INSERT ON sync_dirty
+      WHEN NEW.entity='dictation' AND NOT NEW.purge AND
+        (SELECT json_extract(policy,'$.dictation_history') FROM sync_binding)=0
+      BEGIN UPDATE sync_dirty SET held_reason='policy_paused' WHERE entity=NEW.entity AND item_id=NEW.item_id; END`);
     if (!db.pragma("table_info(folders)").some((c) => c.name === "default_key")) {
       db.exec("ALTER TABLE folders ADD COLUMN default_key TEXT");
       db.exec(`UPDATE folders SET default_key=coalesce(

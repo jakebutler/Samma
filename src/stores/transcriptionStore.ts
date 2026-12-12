@@ -88,6 +88,13 @@ function ensureIpcListeners() {
     disposers.push(dispose);
   }
 
+  const refresh = () => {
+    void initializeTranscriptions().catch((error) =>
+      console.error("Failed to refresh synced dictation", error)
+    );
+  };
+  const disposeSync = window.electronAPI?.onDictationSynced?.(refresh);
+  if (disposeSync) disposers.push(disposeSync);
   hasBoundIpcListeners = true;
 
   window.addEventListener("beforeunload", () => {

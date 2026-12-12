@@ -66,14 +66,10 @@ const ACCOUNT_OWNED_TABLES = [
   "folders",
   ...PERSONAL_ROW_TABLES,
   "analytics_events",
+  "actions",
   "space_accounts",
 ];
-// A word or trigger's case-insensitive key. SQLite's lower() folds only ASCII,
-// so SQL compares keys through fold_key (registered per connection by
-// _registerKeyFolding) and JS through this, and both agree on "École".
-function foldKey(value) {
-  return typeof value === "string" ? value.toLowerCase() : value;
-}
+const { foldKey } = require("./foldKey");
 
 // One row per folded key from rows that may hold several casings of it: the
 // account's own row over an unattributed one, a live row over a tombstone.
@@ -192,7 +188,14 @@ function toActionItem(row) {
   const builtin = BUILTIN_ACTIONS.find((action) => action.translationKey === row.translation_key);
   const output =
     row.kind === "template" ? null : builtin?.output === "summary" ? "summary" : "chat";
-  return { ...row, sections, output };
+  return {
+    ...row,
+    // An account's copy of a built-in stores a random UUID; report its stable key,
+    // which the device rows already store. Legacy duplicates keep their own ids.
+    client_id: row.is_builtin && row.account_id != null ? row.translation_key : row.client_id,
+    sections,
+    output,
+  };
 }
 
 function rowMatchesSnapshot(row, snapshot, fields) {
@@ -1488,6 +1491,7 @@ class DatabaseManager {
           if (!err.message.includes("duplicate column")) throw err;
         }
       }
+      require("./sync/actionSchema").ensureActionColumns(this.db);
       const builtinKeys = [
         ...BUILTIN_ACTIONS.map((action) => action.translationKey),
         LEGACY_DETAILED_NOTES.translationKey,
@@ -1502,7 +1506,7 @@ class DatabaseManager {
         const templatePrefix = "notes.actions.builtin.samma";
         this.db
           .prepare(
-            `UPDATE actions SET translation_key = replace(translation_key, ?, ?), client_id = replace(client_id, ?, ?) WHERE is_builtin = 1 AND translation_key LIKE ?`
+            `UPDATE actions SET translation_key = replace(translation_key, ?, ?), client_id = replace(client_id, ?, ?) WHERE is_builtin = 1 AND account_id IS NULL AND translation_key LIKE ?`
           )
           .run(
             legacyTemplatePrefix,
@@ -1521,7 +1525,7 @@ class DatabaseManager {
         // before the unknown-key fallback can turn it into a second AI Summary.
         this.db
           .prepare(
-            `UPDATE actions SET translation_key = client_id WHERE is_builtin = 1 AND client_id IN (${builtinKeys.map(() => "?").join(", ")}) AND translation_key IS NOT client_id`
+            `UPDATE actions SET translation_key = client_id WHERE is_builtin = 1 AND account_id IS NULL AND client_id IN (${builtinKeys.map(() => "?").join(", ")}) AND translation_key IS NOT client_id`
           )
           .run(...builtinKeys);
 
@@ -1538,7 +1542,7 @@ class DatabaseManager {
         // A customized AI Summary isn't the detailed template, so Detailed Notes stays.
         const summaryRow = this.db
           .prepare(
-            "SELECT prompt, sections FROM actions WHERE is_builtin = 1 AND translation_key = ?"
+            "SELECT prompt, sections FROM actions WHERE is_builtin = 1 AND account_id IS NULL AND translation_key = ?"
           )
           .get(GENERATE_NOTES_KEY);
         const summaryIsStock =
@@ -1549,7 +1553,9 @@ class DatabaseManager {
           );
 
         const legacyRows = this.db
-          .prepare("SELECT * FROM actions WHERE is_builtin = 1 AND translation_key = ?")
+          .prepare(
+            "SELECT * FROM actions WHERE is_builtin = 1 AND account_id IS NULL AND builtin_edited=0 AND translation_key = ?"
+          )
           .all(LEGACY_DETAILED_NOTES.translationKey);
         const deleteLegacy = this.db.prepare("DELETE FROM actions WHERE id = ?");
         const settleLegacy = this.db.prepare(
@@ -1581,7 +1587,7 @@ class DatabaseManager {
         // Pre-2026 installs carry the default under an older key.
         this.db
           .prepare(
-            `UPDATE actions SET translation_key = ? WHERE is_builtin = 1 AND (translation_key IS NULL OR translation_key NOT IN (${builtinKeys.map(() => "?").join(", ")}))`
+            `UPDATE actions SET translation_key = ? WHERE is_builtin = 1 AND account_id IS NULL AND builtin_edited=0 AND (translation_key IS NULL OR translation_key NOT IN (${builtinKeys.map(() => "?").join(", ")}))`
           )
           .run(GENERATE_NOTES_KEY, ...builtinKeys);
       })();
@@ -1590,7 +1596,7 @@ class DatabaseManager {
       // that are still a previous flat default (never a user edit). A built-in's
       // kind and destination are fixed, regardless of prompt edits.
       const selectBuiltin = this.db.prepare(
-        "SELECT id, name, description, prompt, sections FROM actions WHERE is_builtin = 1 AND translation_key = ?"
+        "SELECT id, name, description, prompt, sections,builtin_edited FROM actions WHERE is_builtin = 1 AND account_id IS NULL AND translation_key = ?"
       );
       const insertBuiltin = this.db.prepare(
         "INSERT INTO actions (name, description, prompt, icon, is_builtin, sort_order, translation_key, client_id, kind, sections, output) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)"
@@ -1604,6 +1610,24 @@ class DatabaseManager {
       for (const action of BUILTIN_ACTIONS) {
         const sections = action.sections ? JSON.stringify(action.sections) : null;
         const existing = selectBuiltin.get(action.translationKey);
+        if (existing?.builtin_edited) {
+          // Older databases can carry a user prompt from before actions had
+          // typed destinations. Restore the built-in identity without replacing it.
+          this.db
+            .prepare(
+              "UPDATE actions SET client_id=?,kind=?,output=? WHERE id=? AND (client_id IS NOT ? OR kind IS NOT ? OR output IS NOT ?)"
+            )
+            .run(
+              action.translationKey,
+              action.kind,
+              action.output,
+              existing.id,
+              action.translationKey,
+              action.kind,
+              action.output
+            );
+          continue;
+        }
         if (!existing) {
           insertBuiltin.run(
             action.name,
@@ -5176,6 +5200,7 @@ class DatabaseManager {
       for (const table of ["transcriptions", "custom_dictionary", "snippets"]) {
         this.db.prepare(`DELETE FROM ${table} WHERE ${owned(table)}`).run(accountId);
       }
+      this.db.prepare("DELETE FROM actions WHERE account_id = ?").run(accountId);
       this.db.prepare("DELETE FROM analytics_events WHERE account_id = ?").run(accountId);
       this.db.prepare("DELETE FROM analytics_clear_requests WHERE account_id = ?").run(accountId);
       this.db
@@ -7100,12 +7125,49 @@ class DatabaseManager {
     }
   }
 
+  // Built-ins keep their stable editor key in every account. The stored UUID
+  // of an account copy is local; sync uses the library-scoped built-in key.
+  _ensureAccountActions(accountId) {
+    if (!accountId) return;
+    require("./sync/journal").withOrigin(this.db, "maintenance", () => {
+      const existing = new Set(
+        this.db
+          .prepare("SELECT translation_key FROM actions WHERE is_builtin AND account_id=?")
+          .all(accountId)
+          .map((row) => row.translation_key)
+      );
+      const insert = this.db.prepare(
+        "INSERT INTO actions(name,description,prompt,sections,icon,sort_order,kind,output,is_builtin,translation_key,client_id,account_id) VALUES (?,?,?,?,?,?,?,?,1,?,?,?)"
+      );
+      for (const action of BUILTIN_ACTIONS) {
+        if (!existing.has(action.translationKey))
+          insert.run(
+            action.name,
+            action.description,
+            action.prompt,
+            action.sections ? JSON.stringify(action.sections) : null,
+            action.icon,
+            action.sortOrder,
+            action.kind,
+            action.output,
+            action.translationKey,
+            randomUUID(),
+            accountId
+          );
+      }
+    });
+  }
+
   getActions() {
     try {
       if (!this.db) throw new Error("Database not initialized");
+      const accountId = this._visibleAccountId();
+      this._ensureAccountActions(accountId);
       return this.db
-        .prepare("SELECT * FROM actions ORDER BY sort_order ASC, created_at ASC")
-        .all()
+        .prepare(
+          "SELECT * FROM actions WHERE account_id IS ? OR (account_id IS NULL AND is_builtin=0) ORDER BY sort_order ASC, created_at ASC"
+        )
+        .all(accountId)
         .map(toActionItem);
     } catch (error) {
       debugLogger.error("Error getting actions", { error: error.message }, "notes");
@@ -7116,7 +7178,13 @@ class DatabaseManager {
   getAction(id) {
     try {
       if (!this.db) throw new Error("Database not initialized");
-      return toActionItem(this.db.prepare("SELECT * FROM actions WHERE id = ?").get(id));
+      return toActionItem(
+        this.db
+          .prepare(
+            "SELECT * FROM actions WHERE id = ? AND (account_id IS ? OR (account_id IS NULL AND is_builtin=0))"
+          )
+          .get(id, this._visibleAccountId())
+      );
     } catch (error) {
       debugLogger.error("Error getting action", { error: error.message }, "notes");
       throw error;
@@ -7141,7 +7209,7 @@ class DatabaseManager {
       const sortOrder = (maxOrder?.max_order ?? 0) + 1;
       const result = this.db
         .prepare(
-          "INSERT INTO actions (name, description, prompt, icon, sort_order, client_id, kind, sections, output) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+          "INSERT INTO actions (name, description, prompt, icon, sort_order, client_id, kind, sections, output, account_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         )
         .run(
           fields.name,
@@ -7152,7 +7220,8 @@ class DatabaseManager {
           randomUUID(),
           kind,
           fields.sections,
-          fields.output
+          fields.output,
+          this.activeAccountId
         );
       const action = toActionItem(
         this.db.prepare("SELECT * FROM actions WHERE id = ?").get(result.lastInsertRowid)
@@ -7187,18 +7256,12 @@ class DatabaseManager {
       if (fields.error) return { success: false, error: fields.error };
       this.db
         .prepare(
-          "UPDATE actions SET name = ?, description = ?, prompt = ?, icon = ?, sort_order = ?, sections = ?, output = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?"
+          `UPDATE actions SET name=@name,description=@description,prompt=@prompt,icon=@icon,sort_order=@sortOrder,
+            sections=@sections,output=@output,builtin_edited=is_builtin,updated_at=CURRENT_TIMESTAMP WHERE id=@id AND
+            (name IS NOT @name OR description IS NOT @description OR prompt IS NOT @prompt OR icon IS NOT @icon
+            OR sort_order IS NOT @sortOrder OR sections IS NOT @sections OR output IS NOT @output)`
         )
-        .run(
-          fields.name,
-          fields.description,
-          fields.prompt,
-          merged.icon,
-          merged.sort_order,
-          fields.sections,
-          fields.output,
-          id
-        );
+        .run({ ...fields, icon: merged.icon, sortOrder: merged.sort_order, id });
       return { success: true, action: this.getAction(id) };
     } catch (error) {
       debugLogger.error("Error updating action", { error: error.message }, "notes");
@@ -7209,7 +7272,7 @@ class DatabaseManager {
   deleteAction(id) {
     try {
       if (!this.db) throw new Error("Database not initialized");
-      const action = this.db.prepare("SELECT * FROM actions WHERE id = ?").get(id);
+      const action = this.getAction(id);
       if (!action) return { success: false, error: "Action not found" };
       if (action.is_builtin) return { success: false, error: "Cannot delete built-in actions" };
       this.db.prepare("DELETE FROM actions WHERE id = ?").run(id);
@@ -10636,6 +10699,8 @@ const syncOrigins = {
     "_removeNeverSyncedTombstones",
     "mergeDuplicateCloudNotes",
     "deleteTranscriptionsExpiredBefore",
+    "seedDictionary",
+    "seedSnippets",
     "bindDefaultPrivateSpace",
     "relocatePrivateSpace",
     "_releaseOutOfScopeChildNotes",

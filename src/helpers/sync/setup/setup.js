@@ -59,6 +59,7 @@ function createSetup({
       step: s.step,
       status: s.status,
       question: s.question || null,
+      history: s.history !== false,
       organization: s.org,
       region: s.region,
       forgotToken: s.status === "complete" && (s.forgotPersonalToken ?? (!!s.intent && !s.care)),
@@ -215,8 +216,7 @@ function createSetup({
               break;
             }
             await checkPlan();
-            if (s.history === undefined) ask("dictation_history", [true, false]);
-            else if (!s.confirmed) ask("confirm_create", [true, false]);
+            if (!s.confirmed) ask("confirm_create", [true, false]);
             else next("create");
             break;
           case "create": {
@@ -281,7 +281,7 @@ function createSetup({
             await applyMigrations({ query: sql, migrations, appliedBy: "Samma setup" });
             if (!s.marker)
               await sql(
-                `insert into samma.libraries(library_id,policy) values ('${uuid(s.library)}','{"dictation_history":${s.history === true}}') on conflict(library_id) do nothing`
+                `insert into samma.libraries(library_id,policy) values ('${uuid(s.library)}','{"dictation_history":${s.history !== false}}') on conflict(library_id) do nothing`
               );
             next("lock");
             break;
@@ -421,6 +421,14 @@ function createSetup({
     async answer(question, value) {
       if (running) await running;
       const s = read();
+      // This choice stays on the confirmation screen and survives a quit.
+      // Older persisted setups may still have a standalone history question.
+      if (s?.question === "confirm_create" && question === "dictation_history") {
+        if (typeof value !== "boolean") fail("invalid_answer");
+        s.history = value;
+        save(s);
+        return progress();
+      }
       if (!s || s.question !== question) fail("unexpected_answer");
       if (question === "library") {
         const chosen = s.choices.find((x) => x.library === value);

@@ -55,6 +55,7 @@ test("a new controller resumes each persisted step and each failed call, includi
       return once(type, () => {
         if (type === "marker") return [{ marker, installed: !!library }];
         if (type === "library") {
+          assert.match(sql, /"dictation_history":false/);
           const id = sql.match(/values \('([\w-]+)'/)[1];
           if (!library) {
             installed++;
@@ -110,7 +111,6 @@ test("a new controller resumes each persisted step and each failed call, includi
   const answers = {
     organization: "personal",
     confirm_create: true,
-    dictation_history: false,
     import: "skip",
     backend_care: false,
   };
@@ -120,7 +120,11 @@ test("a new controller resumes each persisted step and each failed call, includi
     if (p?.status === "complete") break;
     try {
       if (!p) await setup.start();
-      else if (p.question) await setup.answer(p.question, answers[p.question]);
+      else if (p.question === "confirm_create" && p.history) {
+        const updated = await setup.answer("dictation_history", false);
+        assert.equal(updated.question, "confirm_create");
+        assert.equal(updated.history, false);
+      } else if (p.question) await setup.answer(p.question, answers[p.question]);
       else await setup.advance();
     } catch (e) {
       assert.equal(e.message, "simulated quit after checkpoint");

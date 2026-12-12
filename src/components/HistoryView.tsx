@@ -22,6 +22,7 @@ import { useToneStylePrompt } from "../hooks/useToneStylePrompt";
 import ToneStyleBanner from "./toneStyle/ToneStyleBanner";
 import ToneStyleSetupDialog from "./toneStyle/ToneStyleSetupDialog";
 import { turnOnDictationCleanup } from "./toneStyle/dictationCleanup";
+import HistorySyncControl from "./HistorySyncControl";
 
 interface HistoryViewProps {
   history: TranscriptionItemType[];
@@ -108,22 +109,25 @@ export default function HistoryView({
   return (
     <div className={cn(PAGE_CONTENT_WIDTH_CLASS, "px-6 pt-4 pb-6")}>
       {/* Hidden until the first load settles, so a returning user isn't greeted as new. */}
-      <h2 className={cn("mb-4 text-xl text-foreground", isLoading && !hasHistory && "invisible")}>
-        {firstName ? (
-          <BidiInterpolatedText
-            text={t(
-              hasHistory
-                ? "controlPanel.history.welcomeBackNamed"
-                : "controlPanel.history.welcomeNamed",
-              { name: BIDI_VALUE_TOKEN }
-            )}
-            value={firstName}
-            dir="auto"
-          />
-        ) : (
-          t(hasHistory ? "controlPanel.history.welcomeBack" : "controlPanel.history.welcome")
-        )}
-      </h2>
+      <div className="mb-4 flex items-center justify-between">
+        <h2 className={cn("text-xl text-foreground", isLoading && !hasHistory && "invisible")}>
+          {firstName ? (
+            <BidiInterpolatedText
+              text={t(
+                hasHistory
+                  ? "controlPanel.history.welcomeBackNamed"
+                  : "controlPanel.history.welcomeNamed",
+                { name: BIDI_VALUE_TOKEN }
+              )}
+              value={firstName}
+              dir="auto"
+            />
+          ) : (
+            t(hasHistory ? "controlPanel.history.welcomeBack" : "controlPanel.history.welcome")
+          )}
+        </h2>
+        <HistorySyncControl menu />
+      </div>
       {toneStylePrompt.showBanner && (
         <ToneStyleBanner
           cleanupEnabled={useCleanupModel}

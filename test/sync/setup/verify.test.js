@@ -36,7 +36,8 @@ test("outside probes precede SQL self-test and exercise every public RPC", async
   const { config, checked } = fixture();
   await verifyBackend(config);
   assert.equal(checked.at(-1), "self_test");
-  assert.equal(checked.filter((p) => p.includes("/rpc/")).length, 10);
+  assert.ok(checked.includes("/rest/v1/rpc/samma_set_policy"));
+  assert.equal(checked.filter((p) => p.includes("/rpc/")).length, 11);
 });
 for (const [label, path, reply] of [
   ["exposed samma schema", "/rest/v1/instance", () => Response.json([])],

@@ -19,7 +19,7 @@ test("dot maps the binding and engine status", async () => {
   assert.equal(syncIndicator({ ...bound, held: 1 }), "needs_action");
 });
 
-async function mount(t, status, actions = {}) {
+async function mount(t, status, actions = {}, menu = false) {
   const win = await installHappyDom(t);
   let emit;
   win.electronAPI = {
@@ -34,15 +34,27 @@ async function mount(t, status, actions = {}) {
     cachePrefix: "samma-sync-settings-",
     noExternal: ["react-i18next"],
     mockModules: {
+      "/ui/dialog": `
+        import { createElement } from "react";
+        export const Dialog = ({ children }) => children;
+        export const DialogContent = ({ role, children }) => createElement("div", { role }, children);
+        export const DialogTitle = Dialog, DialogDescription = Dialog, DialogFooter = Dialog;`,
+      "/ui/dropdown-menu": `
+        import { createElement } from "react";
+        export const DropdownMenu = ({ children }) => children;
+        export const DropdownMenuTrigger = DropdownMenu, DropdownMenuContent = DropdownMenu;
+        export const DropdownMenuItem = ({ children, onSelect }) => createElement("button", { onClick: onSelect }, children);`,
       "react-i18next":
-        "export const useTranslation = () => ({ t: (key, options) => key + (options?.name || options?.host || '') });",
+        "export const useTranslation = () => ({ t: (key, options) => key + (key === 'sync.counts' ? JSON.stringify(options) : options?.name || options?.host || '') });",
     },
   });
-  const { default: Settings } = await vite.ssrLoadModule("/components/SyncSettings.tsx");
+  const { default: Settings } = await vite.ssrLoadModule(
+    menu ? "/components/HistorySyncControl.tsx" : "/components/SyncSettings.tsx"
+  );
   const container = win.document.createElement("div");
   win.document.body.appendChild(container);
   const root = createRoot(container);
-  await React.act(async () => root.render(React.createElement(Settings)));
+  await React.act(async () => root.render(React.createElement(Settings, { menu })));
   return {
     container,
     update: (next) => React.act(async () => emit(next)),
@@ -212,4 +224,71 @@ test("unconfigured Cloud explains the disabled choice and paired Macs cannot del
     assert.ok(dialog.querySelector('input[type="checkbox"]'));
     assert.ok([...dialog.querySelectorAll("button")].at(-1).disabled);
   } finally {await ui.close();}
+});
+
+for (const menu of [false, true]) {
+  test((menu ? "History menu" : "What syncs switch") + " changes the library policy and asks once after pausing", async (t) => {
+    const calls = [];
+    let revision = 0;
+    const state = (enabled) => ({
+      ...bound, library: { ...bound.library, dictationHistory: enabled, policyRev: revision },
+    });
+    const ui = await mount(t, unbound, {
+      syncSetPolicy: async (change) => {
+        calls.push(change);
+        revision++;
+        return state(change.dictation_history);
+      },
+      syncPurgeHistory: async (confirmation) => calls.push(confirmation),
+    }, menu);
+    const toggle = () => ui.container.querySelector('[role="switch"]');
+    const change = async (enabled) => {
+      if (menu) await ui.click(enabled ? "sync.history.start" : "sync.history.stop");
+      else await React.act(async () => toggle().click());
+      await ui.update(state(enabled));
+    };
+    try {
+      assert.doesNotMatch(ui.container.textContent, /sync.history/);
+      await ui.update(state(true));
+      if (!menu) assert.equal(toggle().getAttribute("aria-checked"), "true");
+      await change(false);
+      assert.deepEqual(calls, [{ dictation_history: false }]);
+      assert.equal(ui.container.querySelectorAll('[role="alertdialog"]').length, 1);
+      assert.match(ui.container.textContent, /sync.history.question/);
+      assert.match(ui.container.textContent, /sync.history.local/);
+      await ui.click("sync.history.keep");
+      assert.equal(calls.length, 1);
+      await change(true);
+      assert.deepEqual(calls.at(-1), { dictation_history: true });
+      assert.equal(ui.container.querySelector('[role="alertdialog"]'), null);
+      await change(false);
+      await ui.click("sync.history.delete");
+      assert.deepEqual(calls.at(-1), { deviceId: "this", policyRev: 3 });
+      assert.equal(ui.container.querySelector('[role="alertdialog"]'), null);
+    } finally {
+      await ui.close();
+    }
+  });
+}
+
+test("import shows all six counts and setup forwards the history choice", async (t) => {
+  const answers = [];
+  const ui = await mount(t, unbound, { syncAnswerSetup: async (...args) => answers.push(args) });
+  try {
+    const confirm = { status: "waiting", question: "confirm_create", choices: [true, false] };
+    await ui.update({ ...unbound, setup: confirm });
+    assert.match(ui.container.textContent, /sync.history.willSync/);
+    await ui.click("sync.history.exclude");
+    assert.deepEqual(answers, [["dictation_history", false]]);
+    await ui.update({ ...unbound, setup: { ...confirm, history: false } });
+    assert.match(ui.container.textContent, /sync.history.wontSync/);
+    await ui.click("sync.history.include");
+    assert.deepEqual(answers.at(-1), ["dictation_history", true]);
+    const counts = { notes: 1, folders: 2, dictations: 3, dictionaryWords: 4, snippets: 5, templates: 6 };
+    await ui.update({ ...unbound, setup: { status: "waiting", question: "import", counts } });
+    for (const [key, count] of Object.entries(counts))
+      assert.ok(ui.container.textContent.includes('"' + key + '":' + count));
+  } finally {
+    await ui.close();
+  }
 });

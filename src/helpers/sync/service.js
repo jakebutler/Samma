@@ -2,7 +2,7 @@ const path = require("node:path");
 const { createHash, randomUUID } = require("node:crypto");
 const { createSyncEngine } = require("./engine");
 const { createSyncSchema } = require("./localSchema");
-const { createHttpTransport } = require("./transport/httpTransport");
+const { createSessionTransport, createRealtimeSession } = require("./realtimeSession");
 const { readInventory, contentHash } = require("./inventory");
 const { canonicalJson } = require("./canonicalJson");
 const { loadMigrations, applyMigrations } = require("./setup/migrationRunner");
@@ -12,18 +12,27 @@ const { createManagementApi } = require("./setup/managementApi");
 const { verifyBackend } = require("./setup/verify");
 const { parsePairing, encodePairing } = require("./setup/pairing");
 const { isUuid } = require("./ids");
-const adapters = { note: require("./adapters/note"), folder: require("./adapters/folder") };
+const adapters = require("./adapters");
+const accountEntities = require("./accountEntities");
+const { historyEnabled } = require("./policy");
+const { createPullSchedule } = require("./pullSchedule");
 
 function createSyncService({
   database,
   protocol,
   notify,
   online = () => true,
+  timers = globalThis,
+  now = () => Date.now(),
+  powerMonitor,
+  focusSource,
+  hasWindow = () => true,
+  makeRealtime,
   promptToken,
   onBrowserAuthorized = () => {},
   createOAuth = require("./setup/supabaseOAuth").createSupabaseOAuth,
   management = (accessToken) => createManagementApi({ accessToken }),
-  makeTransport = createHttpTransport,
+  makeTransport = createSessionTransport,
   cloud = require("./setup/cloudConfig").cloudConfig(),
   secretCrypto,
   writerIdStore = {
@@ -68,13 +77,14 @@ function createSyncService({
   const requiredSchema = 5;
   const current = () => db.prepare("SELECT * FROM sync_binding").get();
   let sessionGeneration = 0;
-  const client = (backend, sessionKey = "device-session") => {
+  const client = (backend, sessionKey = "device-session", onAccessToken) => {
     const generation = sessionGeneration;
     const session = secret(sessionKey);
     return makeTransport({
       ...backend,
       appVersion: require("../../../package.json").version,
       minSchemaVersion: requiredSchema,
+      onAccessToken,
       sessions: {
         get: () => (generation === sessionGeneration ? session.get() : null),
         set(value) {
@@ -86,6 +96,7 @@ function createSyncService({
   };
   let engine,
     device,
+    realtime,
     timer,
     worker,
     setupTimer,
@@ -110,6 +121,7 @@ function createSyncService({
     const summary = {};
     for (const reasons of [info?.heldReasons, info?.inboxReasons]) {
       for (const [code, count] of Object.entries(reasons || {})) {
+        if (code === "policy_paused") continue;
         let category = "review";
         if (["request_too_large", "batch_too_large", "item_too_large", "too_large"].includes(code))
           category = "size";
@@ -147,7 +159,7 @@ function createSyncService({
           SELECT json_extract(j.value,'$.id') FROM sync_ops o,json_each(o.items) j WHERE o.state <> 'done')) AS saved
       FROM sync_membership m LEFT JOIN sync_shadow s USING(entity,item_id)
       LEFT JOIN sync_dirty d USING(entity,item_id) LEFT JOIN sync_inbox i USING(entity,item_id)
-      WHERE m.library_id=?`
+      WHERE m.library_id=? AND d.held_reason IS NOT 'policy_paused'`
         )
         .get(binding.library_id);
     return {
@@ -160,6 +172,8 @@ function createSyncService({
             cloudOwner: !!backend.cloudOwner,
             projectRef: backend.mode === "cloud" ? undefined : projectRef,
             deviceId: binding.device_id,
+            dictationHistory: historyEnabled(binding),
+            policyRev: binding.policy_rev,
             region: backend.region || null,
           }
         : null,
@@ -179,13 +193,21 @@ function createSyncService({
             .get().n
         : 0,
       heldReasons: summarizeHolds(info),
-      held: (info?.held || 0) + (info?.inbox || 0),
+      held: (info?.held || 0) - (info?.policyPaused || 0) + (info?.inbox || 0),
+      policyPaused: info?.policyPaused || 0,
+      purgingHistory: !!info?.purgingHistory,
       setup: progress,
     };
   }
   const changed = () => notify("sync-status-changed", status());
   function attach(binding) {
-    device = client(binding.backend);
+    realtime = createRealtimeSession({
+      binding,
+      makeRealtime,
+      active: () => !stopped && !leaving && current()?.state === "active",
+      wake: () => schedule(0),
+    });
+    device = client(binding.backend, "device-session", realtime.onAccessToken);
     engine = makeEngine({
       db: database,
       transport: device,
@@ -198,6 +220,10 @@ function createSyncService({
     const b = current();
     if (b?.state === "active")
       for (const { id, entity } of db.prepare("SELECT * FROM temp.sync_remote_applied").all()) {
+        if (accountEntities.entities[entity]) {
+          notify(entity + "-synced", { itemId: id, origin: "remote" });
+          continue;
+        }
         const row = adapters[entity].readRow(db, id);
         if (row && row.account_id === b.account_id && row.space_id === b.space_id)
           notify(entity + "-synced", { ...row, origin: "remote" });
@@ -205,13 +231,15 @@ function createSyncService({
     db.exec("DELETE FROM temp.sync_remote_applied");
   }
   function schedule(delay = 350) {
-    if (stopped || !engine) return;
-    clearTimeout(timer);
-    timer = setTimeout(
+    if (stopped || !engine || leaving) return;
+    timers.clearTimeout(timer);
+    timer = timers.setTimeout(
       () => {
-        void syncNow();
+        if (worker) {
+          void worker.then(() => schedule(0));
+        } else void syncNow();
       },
-      Math.max(delay, retryAt - Date.now())
+      Math.max(delay, retryAt - now())
     );
     timer.unref?.();
   }
@@ -259,6 +287,10 @@ function createSyncService({
           );
       }
       const result = await engine.syncUntilQuiet();
+      if (result.status === "max_rounds") {
+        schedule(0);
+        return status();
+      }
       if (!["quiet", "ok"].includes(result.status))
         throw Object.assign(new Error(), { code: result.status });
       lastSynced = Date.now();
@@ -284,10 +316,12 @@ function createSyncService({
               ].includes(code)
             ? code
             : "sync_failed";
-      retryAt = Date.now() + Math.min(300000, 1000 * 2 ** Math.min(failures++, 9));
+      retryAt = now() + Math.min(300000, 1000 * 2 ** Math.min(failures++, 9));
       if (backend.mode === "cloud" && ["network", "paused"].includes(code))
         reason = "cloud_unavailable";
-      if (code === "rate_limited") retryAt = Math.max(retryAt, Date.now() + 60000);
+      if (code === "refused_device" || code === "refresh_failed") realtime.disable();
+      if (code === "suspended") realtime.stop();
+      if (code === "rate_limited") retryAt = Math.max(retryAt, now() + 60000);
       if (code === "upgrade_needed" && backend.care) {
         lastCheck = 0;
         schedule(1000);
@@ -295,7 +329,7 @@ function createSyncService({
       if (code === "paused" && backend.care) {
         try {
           await maintain(b, backend, true);
-          retryAt = Date.now() + 5000;
+          retryAt = now() + 5000;
         } catch (err) {
           if (err.status === 402) reason = "restore_payment_required";
         }
@@ -308,7 +342,7 @@ function createSyncService({
     return status();
   }
   function syncNow() {
-    if (reason === "rate_limited" && retryAt > Date.now()) return Promise.resolve(status());
+    if (reason === "rate_limited" && retryAt > now()) return Promise.resolve(status());
     if (!worker)
       worker = tick().finally(() => {
         worker = null;
@@ -323,11 +357,13 @@ function createSyncService({
     s.account = database.activeAccountId;
     const rows = {};
     for (const entity of Object.keys(adapters))
-      rows[entity] = db
-        .prepare(
-          `SELECT * FROM ${entity}s WHERE space_id=? AND deleted_at IS NULL AND (account_id IS NULL OR account_id IS ?) ORDER BY id`
-        )
-        .all(space, s.account);
+      rows[entity] = accountEntities.entities[entity]
+        ? accountEntities.importRows(db, entity, s.account)
+        : db
+            .prepare(
+              `SELECT * FROM ${entity}s WHERE space_id=? AND deleted_at IS NULL AND (account_id IS NULL OR account_id IS ?) ORDER BY id`
+            )
+            .all(space, s.account);
     return rows;
   }
   function snapshotVersion(rows) {
@@ -338,7 +374,7 @@ function createSyncService({
           canonicalJson([
             entity,
             row.id,
-            row["client_" + entity + "_id"],
+            row[adapters[entity].column],
             adapters[entity].toFields(db, row),
           ])
         );
@@ -351,18 +387,25 @@ function createSyncService({
     const inv = await readInventory({ transport: client(s.backend), epoch: s.binding.epoch });
     if (inv.status !== "ok") throw new Error("inventory_failed");
     const tally = {
-      notes: rows.note.length,
-      folders: rows.folder.length,
+      ...Object.fromEntries(
+        Object.entries(rows).map(([entity, items]) => [adapters[entity].plural, items.length])
+      ),
       identical: 0,
       different: 0,
       deleted: 0,
       localOnly: 0,
     };
-    s.imports = { notes: [], folders: [] };
+    s.imports = Object.fromEntries(Object.values(adapters).map((adapter) => [adapter.plural, []]));
     for (const [entity, records] of Object.entries(rows))
       for (const row of records) {
-        s.imports[entity + "s"].push({ id: row.id, clientId: row["client_" + entity + "_id"] });
-        const remote = inv.items.get(row["client_" + entity + "_id"]);
+        s.imports[adapters[entity].plural].push({
+          id: row.id,
+          clientId: row[adapters[entity].column],
+        });
+        const itemId = accountEntities.entities[entity]
+          ? accountEntities.itemIdentity(db, entity, row.id, s.binding.library_id)
+          : row[adapters[entity].column];
+        const remote = inv.items.get(itemId);
         if (!remote) {
           tally.localOnly++;
         } else if (remote.deleted) tally.deleted++;
@@ -406,8 +449,8 @@ function createSyncService({
       if (s.importChoice === "include") {
         const imports = {};
         for (const [entity, records] of Object.entries(rows)) {
-          const ids = new Map(records.map((r) => [r.id, r["client_" + entity + "_id"]]));
-          imports[entity + "s"] = s.imports[entity + "s"]
+          const ids = new Map(records.map((r) => [r.id, r[adapters[entity].column]]));
+          imports[adapters[entity].plural] = (s.imports[adapters[entity].plural] || [])
             .filter((r) => ids.has(r.id) && ids.get(r.id) === r.clientId)
             .map((r) => r.id);
         }
@@ -434,34 +477,27 @@ function createSyncService({
     counts,
     deviceName,
     dictationCount: () =>
-      db
-        .prepare(
-          "SELECT COUNT(*) AS n FROM transcriptions WHERE deleted_at IS NULL AND status != 'discarded' AND (account_id IS NULL OR account_id IS ?)"
-        )
-        .get(database.activeAccountId).n,
+      accountEntities.importRows(db, "dictation", database.activeAccountId).length,
     localCounts: () =>
       Object.fromEntries(
-        ["notes", "folders"].map((table) => [
-          table,
-          db
-            .prepare(
-              `SELECT COUNT(*) AS n FROM ${table} WHERE deleted_at IS NULL AND space_id=?
-        AND (account_id IS NULL OR account_id IS ?)`
-            )
-            .get(database.getPrivateSpaceId(), database.activeAccountId).n,
-        ])
+        Object.entries(snapshot({})).map(([entity, rows]) => [adapters[entity].plural, rows.length])
       ),
     bind,
     verify,
     changed,
   });
   function installWakeups() {
+    db.function("sync_binding_wakeup", (next) => {
+      if (next !== "active") queueMicrotask(() => realtime?.stop());
+      schedule(0);
+      return 0;
+    });
     db.function("sync_local_wakeup", () => {
       schedule();
       return 0;
     });
     db.exec(
-      "CREATE TEMP TRIGGER IF NOT EXISTS sync_wake_binding AFTER UPDATE OF state ON sync_binding WHEN OLD.state<>NEW.state BEGIN SELECT sync_local_wakeup(); END"
+      "CREATE TEMP TRIGGER IF NOT EXISTS sync_wake_binding AFTER UPDATE OF state ON sync_binding WHEN OLD.state<>NEW.state BEGIN SELECT sync_binding_wakeup(NEW.state); END"
     );
     for (const event of ["INSERT", "UPDATE"])
       db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS sync_wake_${event} AFTER ${event} ON sync_dirty
@@ -481,18 +517,18 @@ function createSyncService({
       reason = "binding_configuration";
     }
   }
-  let wasOnline = online();
-  const connectionTimer = setInterval(() => {
-    const nowOnline = online();
-    if (!wasOnline && nowOnline) {
+  const stopSchedule = createPullSchedule({
+    timers,
+    now,
+    powerMonitor,
+    focusSource,
+    hasWindow,
+    online,
+    wake() {
       if (reason !== "rate_limited") retryAt = 0;
       schedule(0);
-    }
-    wasOnline = nowOnline;
-  }, 5000);
-  const periodic = setInterval(() => schedule(0), 60000);
-  connectionTimer.unref?.();
-  periodic.unref?.();
+    },
+  });
   function runSetup(action) {
     return action.then((p) => {
       clearTimeout(setupTimer);
@@ -527,7 +563,8 @@ function createSyncService({
     if (!b || leaving || busy) throw new Error("binding_required");
     leaving = true;
     try {
-      clearTimeout(timer);
+      timers.clearTimeout(timer);
+      realtime?.stop();
       if (worker) await worker;
       if (erase) await device.deleteCloud(deleteAccount);
       else
@@ -559,7 +596,8 @@ function createSyncService({
           db.exec("DELETE FROM sync_" + table);
       })();
       sessionGeneration++;
-      engine = device = null;
+      realtime?.disable();
+      engine = device = realtime = null;
       state = "idle";
       reason = null;
       lastSynced = lastCheck = failures = retryAt = 0;
@@ -567,6 +605,7 @@ function createSyncService({
       return status();
     } finally {
       leaving = false;
+      if (engine) schedule(0);
     }
   }
   // A random token held in memory ties a preview to the join that follows it,
@@ -586,9 +625,26 @@ function createSyncService({
       throw new Error("invalid_pairing_link");
     return invite;
   }
+  async function policyAction(method, value) {
+    if (busy || leaving || !engine || current()?.state !== "active")
+      throw new Error("binding_required");
+    busy = true;
+    try {
+      const result = await engine[method](value);
+      if (result.status !== "ok") throw new Error(result.status);
+      schedule(0);
+      return status();
+    } finally {
+      busy = false;
+      flush();
+      changed();
+    }
+  }
   return {
     status,
     syncNow,
+    setPolicy: (change) => policyAction("setPolicy", change),
+    purgeHistory: (confirmation) => policyAction("purgeHistory", confirmation),
     requestCloudCode: (email) =>
       guarded(async () => {
         if (!cloud) throw new Error("cloud_unconfigured");
@@ -802,9 +858,9 @@ function createSyncService({
     close() {
       browserAttempt?.abort();
       stopped = true;
-      clearInterval(periodic);
-      clearInterval(connectionTimer);
-      clearTimeout(timer);
+      stopSchedule();
+      realtime?.stop();
+      timers.clearTimeout(timer);
       clearTimeout(setupTimer);
     },
   };

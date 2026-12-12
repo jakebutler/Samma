@@ -519,6 +519,7 @@ export interface DeviceNotesFailure {
 
 export interface SyncSetupProgress {
   cloud?: boolean;
+  history?: boolean;
   step: string;
   status: "running" | "waiting" | "error" | "complete" | "cancelled";
   question: string | null;
@@ -538,6 +539,8 @@ export interface SyncStatus {
     name: string;
     cloud?: boolean;
     cloudOwner?: boolean;
+    dictationHistory: boolean;
+    policyRev: number | null;
     projectRef?: string;
     deviceId: string;
     region: string | null;
@@ -549,6 +552,8 @@ export interface SyncStatus {
   reason: string | null;
   pending: number;
   held: number;
+  policyPaused: number;
+  purgingHistory: boolean;
   setup: SyncSetupProgress | null;
 }
 
@@ -2415,6 +2420,11 @@ declare global {
       onNoteUpdated?: (callback: (note: NoteItem) => void) => () => void;
       onNoteDeleted?: (callback: (payload: { id: number }) => void) => () => void;
       syncGetStatus?: () => Promise<SyncStatus>;
+      syncSetPolicy?: (change: { dictation_history: boolean }) => Promise<SyncStatus>;
+      syncPurgeHistory?: (confirmation: {
+        deviceId: string;
+        policyRev: number;
+      }) => Promise<SyncStatus>;
       syncStartBrowserSetup?: () => Promise<SyncSetupProgress>;
       syncStartSetup?: (region?: "americas" | "emea" | "apac") => Promise<SyncSetupProgress>;
       syncAnswerSetup?: (question: string, answer: string | boolean) => Promise<SyncSetupProgress>;
@@ -2446,6 +2456,18 @@ declare global {
       syncNow?: () => Promise<SyncStatus>;
       onSyncStatusChanged?: (callback: (value: SyncStatus) => void) => () => void;
       onSyncPairingAvailable?: (callback: (value: { available: boolean }) => void) => () => void;
+      onDictationSynced?: (
+        callback: (change: { itemId: string; origin: "remote" }) => void
+      ) => () => void;
+      onDictionaryWordSynced?: (
+        callback: (change: { itemId: string; origin: "remote" }) => void
+      ) => () => void;
+      onSnippetSynced?: (
+        callback: (change: { itemId: string; origin: "remote" }) => void
+      ) => () => void;
+      onTemplateSynced?: (
+        callback: (change: { itemId: string; origin: "remote" }) => void
+      ) => () => void;
       onNoteSynced?: (callback: (note: NoteItem) => void) => () => void;
       onFolderSynced?: (callback: (folder: FolderItem) => void) => () => void;
       // noteIds: the notes the delete took with the folder (main's own delete and pulled ones).

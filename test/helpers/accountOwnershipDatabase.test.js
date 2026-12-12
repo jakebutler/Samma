@@ -15,6 +15,7 @@ function createDatabaseManager() {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(`
     PRAGMA foreign_keys = ON;
+    CREATE TABLE actions (id INTEGER PRIMARY KEY, account_id TEXT);
     CREATE TABLE spaces (
       id INTEGER PRIMARY KEY,
       client_space_id TEXT,

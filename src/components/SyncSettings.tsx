@@ -5,6 +5,7 @@ import { Button } from "./ui/button";
 import { SettingsGroup } from "./ui/SettingsSection";
 import { Check } from "./icons";
 import { Input } from "./ui/input";
+import HistorySyncControl from "./HistorySyncControl";
 
 const steps = [
   "authorize",
@@ -181,14 +182,25 @@ export default function SyncSettings() {
           (question === "import" ||
             question === "confirm_create" ||
             question === "cloud_confirm") && (
-            <p>{msg("counts", { notes: setup.counts.notes, folders: setup.counts.folders })}</p>
+            <p>
+              {msg("counts", {
+                dictations: 0,
+                dictionaryWords: 0,
+                snippets: 0,
+                templates: 0,
+                ...setup.counts,
+              })}
+            </p>
           )}
-        {question === "cloud_confirm" && (
-          <>
-            <p>{msg("cloud.dictations", { count: setup.counts?.dictations || 0 })}</p>
-            <p>{msg("cloud.history")}</p>
-          </>
+        {question === "confirm_create" && (
+          <p>
+            {msg(setup.history === false ? "history.wontSync" : "history.willSync")}{" "}
+            {button(msg(setup.history === false ? "history.include" : "history.exclude"), () =>
+              api.syncAnswerSetup?.("dictation_history", setup.history === false)
+            )}
+          </p>
         )}
+        {question === "cloud_confirm" && <p>{msg("cloud.history")}</p>}
         {question &&
           setup.choices?.map((choice) => {
             const value = typeof choice === "object" ? choice.library : choice;
@@ -327,6 +339,14 @@ export default function SyncSettings() {
                 : button(msg("remove"), () => setConfirmation(device.device_id))}
             </div>
           ))}
+        </SettingsGroup>
+        <SettingsGroup>
+          <h3>{msg("whatSyncs")}</h3>
+          <HistorySyncControl />
+          {status.policyPaused > 0 && (
+            <p>{msg("history.paused", { count: status.policyPaused })}</p>
+          )}
+          {status.purgingHistory && <p>{msg("history.purging")}</p>}
         </SettingsGroup>
         <p>{msg("instructions")}</p>
         {button(msg("another"), async () => {

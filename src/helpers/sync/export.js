@@ -1,11 +1,12 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { canonicalJson, sha256 } = require("./canonicalJson");
-const { isUuid } = require("./ids");
+const { isUuid, uuidv5 } = require("./ids");
 const { withOrigin, markDirty, addMembership, eligibleSpace } = require("./journal");
 const { decodeFields } = require("./blobs");
 const { readInventory } = require("./inventory");
-const adapters = { note: require("./adapters/note"), folder: require("./adapters/folder") };
+const adapters = require("./adapters");
+const { entities } = require("./accountEntities");
 const FORMAT = "samma-sync-export";
 function exportLibrary({ db: database, directory }) {
   const db = database.db || database;
@@ -40,7 +41,26 @@ function exportLibrary({ db: database, directory }) {
       .all(binding.library_id)) {
       const adapter = adapters[member.entity];
       const local = adapter?.readRow(db, member.item_id);
-      if (!local || local.id !== member.local_id || !eligibleSpace(db, binding, local.space_id))
+      const dirtyDelete = db
+        .prepare("SELECT 1 FROM sync_dirty WHERE entity=? AND item_id=? AND deleted")
+        .get(member.entity, member.item_id);
+      if (entities[member.entity] && dirtyDelete) {
+        items.set(member.item_id, {
+          ...items.get(member.item_id),
+          id: member.item_id,
+          entity: member.entity,
+          deleted: true,
+          fields: {},
+        });
+        continue;
+      }
+      if (
+        !local ||
+        local.id !== member.local_id ||
+        !(entities[member.entity]
+          ? local.account_id === binding.account_id
+          : eligibleSpace(db, binding, local.space_id))
+      )
         continue;
       const item = items.get(member.item_id) || {
         id: member.item_id,
@@ -125,10 +145,53 @@ function previewRestore({ directory }) {
     items: items.length,
     notes: items.filter((x) => x.entity === "note" && !x.deleted).length,
     folders: items.filter((x) => x.entity === "folder" && !x.deleted).length,
+    ...Object.fromEntries(
+      Object.entries(entities).map(([entity, spec]) => [
+        spec.plural,
+        items.filter((i) => i.entity === entity && !i.deleted).length,
+      ])
+    ),
     tombstones: items.filter((x) => x.deleted).length,
     blobs: Object.keys(manifest.files).filter((name) => name.startsWith("blobs/")).length,
   };
   return { manifest, items, counts };
+}
+// Built-ins and folded lives are namespaced by the library. Translate the
+// known chain (including its tombstones) when restoring into a new library.
+function restoreItems(db, preview, binding) {
+  const from = preview.manifest.library_id,
+    to = binding.library_id;
+  const items = new Map(preview.items.map((item) => [item.id, item]));
+  const ids = new Map();
+  if (from !== to)
+    for (const item of items.values()) {
+      const spec = entities[item.entity];
+      if (item.entity === "template") {
+        const builtin = adapters.template.builtinForId(from, item.id);
+        if (builtin) ids.set(item.id, uuidv5(to, "builtin:" + builtin.translationKey));
+      }
+      if (!spec?.key || item.deleted) continue;
+      const value = decodeFields(db, item.fields)[spec.key];
+      const name = spec.prefix + db.prepare("SELECT fold_key(?) AS key").get(value).key;
+      let old = uuidv5(from, name),
+        next = uuidv5(to, name);
+      while (items.get(old)?.entity === item.entity) {
+        ids.set(old, next);
+        if (!items.get(old).deleted) break;
+        old = uuidv5(from, "reentry:" + old);
+        next = uuidv5(to, "reentry:" + next);
+      }
+    }
+  return [...items.values()]
+    .map((item) => ({ ...item, id: ids.get(item.id) ?? item.id }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
+function attachArchiveIdentity(db, binding, item) {
+  db.prepare(
+    `INSERT INTO sync_membership(entity,item_id,library_id,local_id)
+    SELECT ?,?,?,-(coalesce(max(rowid),0)+1) FROM sync_membership`
+  ).run(item.entity, item.id, binding.library_id);
+  markDirty(db, item.entity, item.id, item.deleted);
 }
 async function restoreExport({
   db: database,
@@ -173,7 +236,7 @@ async function restoreExport({
         "INSERT OR REPLACE INTO sync_blobs(hash,state,size,data) VALUES (?,'local',?,?)"
       ).run(hash, data.length, data);
     }
-    const queue = [...preview.items];
+    const queue = restoreItems(db, preview, binding);
     let passes = queue.length + 1;
     while (queue.length && passes-- > 0) {
       let progress = false;
@@ -182,6 +245,20 @@ async function restoreExport({
         const adapter = adapters[item.entity];
         if (!adapter) {
           adapters.folder.inbox(db, item, "unknown_entity");
+          queue.splice(i, 1);
+          progress = true;
+          continue;
+        }
+        if (entities[item.entity] && item.deleted) {
+          attachArchiveIdentity(db, binding, item);
+          db.prepare("INSERT INTO sync_shadow(entity,item_id,deleted) VALUES (?,?,1)").run(
+            item.entity,
+            item.id
+          );
+          db.prepare("UPDATE sync_dirty SET restore_tombstone=1 WHERE entity=? AND item_id=?").run(
+            item.entity,
+            item.id
+          );
           queue.splice(i, 1);
           progress = true;
           continue;
@@ -202,6 +279,19 @@ async function restoreExport({
           continue;
         }
         const row = adapter.readRow(db, item.id);
+        if (!row && adapter.key) {
+          // A lower UUID already occupies the fold. Preserve this archive
+          // item too, without manufacturing a duplicate editor row.
+          attachArchiveIdentity(db, binding, item);
+          db.prepare("UPDATE sync_dirty SET generated_fields=? WHERE entity=? AND item_id=?").run(
+            JSON.stringify(fields),
+            item.entity,
+            item.id
+          );
+          queue.splice(i, 1);
+          progress = true;
+          continue;
+        }
         addMembership(db, item.entity, row.id, item.id, binding.library_id);
         if (item.deleted) {
           // An explicit import restores the archived tombstone with a placeholder.

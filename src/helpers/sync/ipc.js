@@ -5,6 +5,8 @@ const actions = {
   "sync-cloud-verify": "verifyCloudCode",
   "sync-cloud-delete": "deleteCloud",
   "sync-get-status": "status",
+  "sync-set-policy": "setPolicy",
+  "sync-purge-history": "purgeHistory",
   "sync-start-browser-setup": "startBrowserSetup",
   "sync-start-setup": "startSetup",
   "sync-answer-setup": "answer",
@@ -56,6 +58,8 @@ function registerSyncIpc({ ipcMain, owners, service }) {
           "paused",
           "network",
           "refresh_failed",
+          "upgrade_needed",
+          "conflict",
           "oauth_denied",
           "oauth_timeout",
           "oauth_state_mismatch",
@@ -69,7 +73,7 @@ function registerSyncIpc({ ipcMain, owners, service }) {
   }
 }
 function mainSync(handlers, ipcMain, notify) {
-  const { net, clipboard, dialog, app } = require("electron");
+  const { net, clipboard, dialog, app, powerMonitor, BrowserWindow } = require("electron");
   let instance;
   const service = () =>
     (instance ||= createSyncService({
@@ -93,6 +97,9 @@ function mainSync(handlers, ipcMain, notify) {
       protocol: handlers.oauthProtocol,
       notify,
       online: () => net.isOnline(),
+      powerMonitor,
+      focusSource: app,
+      hasWindow: () => BrowserWindow.getAllWindows().some((win) => win.isVisible()),
       onBrowserAuthorized() {
         const window = handlers.windowManager?.controlPanelWindow;
         if (window && !window.isDestroyed()) {
