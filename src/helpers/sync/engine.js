@@ -449,23 +449,6 @@ function createSyncEngine({
           if (!base.lifecycle_rev) editions.cancelUnsent(db, current.row);
           continue;
         }
-        // If a failed upload or split separated a note from its edition,
-        // don't commit a dangling pointer in the replacement batch.
-        const pointer = current.fields.transcript_edition;
-        if (
-          pointer &&
-          !current.deleted &&
-          !dirty.deleted &&
-          !requests.some((op) => op.id === pointer) &&
-          shadow("transcript_edition", pointer).absent
-        ) {
-          db.prepare(
-            `UPDATE sync_dirty SET held_reason='missing_transcript_edition'
-            WHERE entity='note' AND item_id=? AND EXISTS (SELECT 1 FROM sync_dirty
-              WHERE entity='transcript_edition' AND item_id=? AND held_reason IS NOT NULL)`
-          ).run(dirty.item_id, pointer);
-          continue;
-        }
         if (
           !dirty.restore_tombstone &&
           base.lifecycle_rev === 0 &&
@@ -565,6 +548,23 @@ function createSyncEngine({
           recordInvalid(dirty, error);
           continue;
         }
+        // Push has per-item savepoints. Even a prior create in this batch can
+        // be rejected. Publish the pointer only after the edition's receipt,
+        // leaving the note dirty while its other fields sync normally.
+        const pointer = set.transcript_edition;
+        const target = pointer && shadow("transcript_edition", pointer);
+        const deferPointer = pointer && (!target.lifecycle_rev || target.deleted);
+        if (deferPointer) {
+          delete set.transcript_edition;
+          if (!Object.keys(set).length && !clear.length) {
+            db.prepare(
+              `UPDATE sync_dirty SET held_reason='missing_transcript_edition'
+              WHERE entity='note' AND item_id=? AND NOT EXISTS (SELECT 1 FROM sync_dirty
+                WHERE entity='transcript_edition' AND item_id=? AND held_reason IS NULL)`
+            ).run(dirty.item_id, pointer);
+            continue;
+          }
+        }
         const expected = {
           lifecycle_rev: base.lifecycle_rev,
           seq: base.seq,
@@ -598,6 +598,7 @@ function createSyncEngine({
           local: current.fields,
           intendedDeleted: !!dirty.deleted || current.deleted,
           ...(releaseParent && { releaseParent: true }),
+          ...(deferPointer && { deferPointer: true }),
         });
       }
       if (!requests.length) return null;
@@ -1065,6 +1066,7 @@ function createSyncEngine({
         if (
           dirty?.generation === meta.generation &&
           !meta.releaseParent &&
+          !meta.deferPointer &&
           !(meta.intendedDeleted && request.op !== "delete")
         ) {
           if (request.op === "delete") apply({ ...next, seq: result.seq }, meta.base.fields);

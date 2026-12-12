@@ -3760,11 +3760,11 @@ test("transcript edition survives an interrupted recording with an already ackno
 test("transcript editions branch without changing the committed pointer and notify both Macs and a new reader", async (t) => {
   const { a, b, server, item: n } = await shared(t);
   if (!a) return;
-  const parent = saveTranscript(a, n.id, [{ text: "base" }]);
+  const parent = saveTranscript(a, n.id, [{ id: "utterance", text: "base" }]);
   await a.engine.syncUntilQuiet();
   await b.engine.syncUntilQuiet();
-  const winner = saveTranscript(a, n.id, [{ text: "first" }]);
-  const sibling = saveTranscript(b, n.id, [{ text: "second" }]);
+  const winner = saveTranscript(a, n.id, [{ id: "utterance", text: "first" }]);
+  const sibling = saveTranscript(b, n.id, [{ id: "utterance", text: "second" }]);
   await a.engine.syncUntilQuiet();
   assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
   await a.engine.syncUntilQuiet();
@@ -3785,7 +3785,7 @@ test("transcript editions branch without changing the committed pointer and noti
   assert.equal((await c.engine.syncUntilQuiet()).status, "quiet");
   for (const other of [a, b, c]) {
     const noteRow = row(other, n.id);
-    assert.equal(noteRow.transcript, '[{"text":"first"}]');
+    assert.deepEqual(JSON.parse(noteRow.transcript), [{ id: "utterance", text: "first" }]);
     assert.equal(editions.variantDevice(other.db.db, noteRow.id), b.binding.device_id);
   }
   const { createSyncService } = require("../../../src/helpers/sync/service");
@@ -3994,7 +3994,7 @@ test("a remote edition cannot overwrite live segments and is merged after stop",
   const primary = saveTranscript(a, n.id, [{ text: "committed" }]);
   await a.engine.syncUntilQuiet();
   assert.equal((await b.engine.syncUntilQuiet()).status, "inbox_pending");
-  assert.deepEqual(JSON.parse(row(b, n.id).transcript), withTranscriptSegmentIds([{ text: "live" }]));
+  assert.equal(row(b, n.id).transcript, '[{"text":"live"}]');
   assert.equal(storedEditions(server).length, 1);
   editions.recordingEnded(b.db, "live");
   assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
@@ -4015,9 +4015,32 @@ test("a held transcript upload never publishes a dangling pointer", async (t) =>
   const n = note(a);
   const eid = saveTranscript(a, n.id, [{ text: "complete only" }]);
   assert.equal((await a.engine.syncUntilQuiet()).status, "outbound_held");
-  assert.equal(server.items.size, 0);
+  assert.equal(server.items.get(n.id).fields.transcript_edition, undefined);
+  assert.equal(storedEditions(server).length, 0);
   interrupted = false;
   assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
   assert.equal(server.items.get(n.id).fields.transcript_edition, eid);
   assert.ok(server.items.has(eid));
+});
+
+test("per-item blob rejection cannot commit a pointer even when other note fields succeed", async (t) => {
+  const server = new FakeServer();
+  const transport = server.transport();
+  const push = transport.push;
+  let reject = true;
+  transport.push = async (request) => {
+    if (reject) server.blobs.clear();
+    return push(request);
+  };
+  const a = mac(t, server, "reject", { transport });
+  if (!a) return;
+  const n = note(a);
+  const first = saveTranscript(a, n.id, [{ text: "pending" }]);
+  const result = await a.engine.pushOnce();
+  assert.ok(result.results.some((r) => r.id === first && r.code === "blob_missing"));
+  assert.equal(server.items.get(n.id).fields.transcript_edition, undefined);
+  reject = false;
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(server.items.get(n.id).fields.transcript_edition, first);
+  assert.equal(server.items.get(first).deleted, false);
 });

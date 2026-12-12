@@ -265,7 +265,7 @@ A note's optional scalar `transcript_edition` names its current immutable `trans
 | `parent_edition` | Previous current edition UUID, or JSON null on first capture |
 | `created_by_device` | Creator's enrolled device UUID |
 
-The first committed create determines provenance when different Macs submit identical content. Writers never patch an edition. Reverting to known bytes reuses the existing item. The §5 chunk RPCs, size limits, hash verification and resumable download budget apply unchanged. The edition and note travel through the ordinary item, receipt, inventory and reconcile paths. A missing edition or blob parks the incoming snapshot in the inbox. The previous transcript stays visible until the complete validated edition and pointer can be applied together on the owning note.
+The first committed create determines provenance when different Macs submit identical content. Writers never patch an edition. Reverting to known bytes reuses the existing item. The §5 chunk RPCs, size limits, hash verification and resumable download budget apply unchanged. The edition and note travel through the ordinary item, receipt, inventory and reconcile paths. Because §5 permits individual item rejection, a writer waits for a live edition receipt or snapshot before sending its pointer. Other note fields can commit earlier. A missing edition or blob parks the incoming snapshot in the inbox. The previous transcript stays visible until the complete validated edition and pointer can be applied together on the owning note.
 
 ### 7.2 Recording, edits and conflicts
 
