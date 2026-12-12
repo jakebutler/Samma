@@ -16,11 +16,12 @@ const variants = require("./merge/variants");
 const blobs = require("./blobs");
 const inventory = require("./inventory");
 const { rememberSnapshot } = require("./history");
-const adapters = require("./adapters");
+const { adapters, importable } = require("./adapters");
 const editions = adapters.transcript_edition;
 const account = require("./accountEntities");
 const { historyEnabled, storePolicy, reenrollHistory, queuePurge } = require("./policy");
 const chat = require("./chatEntities");
+const attachments = require("./attachments");
 const operationQueues = new WeakMap();
 const BATCH_LIMIT = 1048576;
 const parse = (text, fallback = {}) => (text == null ? fallback : JSON.parse(text));
@@ -52,9 +53,13 @@ function createSyncEngine({
   isConversationBusy = () => false,
   maxPullItems = 500,
   maxPullBytes = 4000000,
+  attachmentDirectory,
+  attachmentDir,
+  maxAttachmentBytes = 0,
   maxBlobBytes = 4 * blobs.CHUNK_SIZE,
 }) {
   const db = database.db || database;
+  attachments.setAttachmentDirectory(db, attachmentDirectory || attachmentDir);
   registerJournal(db);
   require("./localSchema").createSyncSchema(database);
   const existing = db.prepare("SELECT * FROM sync_binding").get();
@@ -108,28 +113,40 @@ function createSyncEngine({
   // Wrap the RPCs themselves so inventory pages and individual blob chunks
   // also release the queue on timeout. A late reply cannot enter the engine.
   const transport = Object.fromEntries(
-    ["hello", "push", "pull", "inventory", "putBlobChunks", "getBlob", "setPolicy"].map(
-      (method) => [
-        method,
-        async (...args) => {
-          checkBinding();
-          let timer;
-          try {
-            return await Promise.race([
-              new Promise((_, reject) => {
-                timer = setTimeout(
-                  () => reject(Object.assign(new Error("sync_timeout"), { code: "network" })),
-                  timeoutMs
-                );
-              }),
-              connection[method](...args),
-            ]);
-          } finally {
-            clearTimeout(timer);
-          }
-        },
-      ]
-    )
+    [
+      "hello",
+      "push",
+      "pull",
+      "inventory",
+      "putBlobChunks",
+      "getBlob",
+      "setPolicy",
+      "attachmentReserve",
+      "attachmentStored",
+      "createAttachmentUpload",
+      "headAttachmentUpload",
+      "patchAttachmentUpload",
+      "getAttachment",
+    ].map((method) => [
+      method,
+      async (...args) => {
+        checkBinding();
+        let timer;
+        try {
+          return await Promise.race([
+            new Promise((_, reject) => {
+              timer = setTimeout(
+                () => reject(Object.assign(new Error("sync_timeout"), { code: "network" })),
+                timeoutMs
+              );
+            }),
+            connection[method](...args),
+          ]);
+        } finally {
+          clearTimeout(timer);
+        }
+      },
+    ])
   );
   const bound = () => db.prepare("SELECT * FROM sync_binding").get();
   // An interrupted session has no live owner on this connection.
@@ -137,6 +154,7 @@ function createSyncEngine({
   let lastStatus = "idle";
   let canPushChats = false;
   let movedGeneration;
+  let canSyncAttachments = false;
   let initializedGeneration;
   let operationBinding;
   function inactiveStatus(binding) {
@@ -310,7 +328,7 @@ function createSyncEngine({
         item: { ...item, fields },
         now,
       });
-      if (result.applied) {
+      if (result.applied && item.entity !== "attachment") {
         if (result.noteId) onRemoteApply?.("note", result.noteId);
         else if (!adapters[item.entity].immutable) onRemoteApply?.(item.entity, item.id);
         // A tombstone for the displayed identity can expose another live item
@@ -461,6 +479,7 @@ function createSyncEngine({
         if (dirty.withdraw) return -3;
         if (dirty.entity === "message") return dirty.deleted && !dirty.restore_tombstone ? -2 : 3;
         if (dirty.entity === "transcript_edition") return 1;
+        if (dirty.entity === "attachment") return dirty.deleted ? -3 : 3;
         if (dirty.entity !== "folder") return 2;
         const row = adapters.folder.readRow(db, dirty.item_id);
         const parent = row?.parent_folder_id || shadow("folder", dirty.item_id).fields.parent_id;
@@ -810,6 +829,7 @@ function createSyncEngine({
       return;
     }
     const variant = (fields, recovered, serverSeq) => {
+      if (item.entity === "attachment") return;
       if (account.entities[item.entity]) {
         recordDecision({
           db,
@@ -996,6 +1016,10 @@ function createSyncEngine({
           });
       }
     }
+    // A file replacement is atomic. A scalar merge must never pair one
+    // writer's hash with another writer's size, MIME or provenance.
+    if (item.entity === "attachment" && result.hash)
+      Object.assign(result, result.hash === remoteFields.hash ? remoteFields : current.fields);
     if (bodyConflict) variant(current.fields, false);
     const applied = apply({ ...item, fields: blobs.encodeFields(db, result) });
     saveShadow(item);
@@ -1204,7 +1228,13 @@ function createSyncEngine({
           );
           // The retry marker travels with this generation across a restart. Every
           // freeze uploads its referenced blobs before pushing the replacement.
-          const retry = result.code === "blob_missing" && !meta.blobRetry;
+          const missing = request.entity === "attachment" && result.code === "attachment_missing";
+          if (missing)
+            db.prepare(
+              `UPDATE sync_attachments SET state='local',error=?,upload_url=NULL,
+            upload_offset=0,updated_at=CURRENT_TIMESTAMP WHERE hash=?`
+            ).run(result.code, meta.local.hash);
+          const retry = (result.code === "blob_missing" || missing) && !meta.blobRetry;
           db.prepare(
             "UPDATE sync_dirty SET held_reason=?,blob_retry_generation=? WHERE entity=? AND item_id=? AND generation=?"
           ).run(
@@ -1479,6 +1509,29 @@ function createSyncEngine({
     }
     let uploaded;
     try {
+      // Never alter an ambiguous request. Its exact replay retrieves the
+      // receipt, including a possible attachment_missing outcome.
+      if (
+        op.state !== "sent" &&
+        items.some((item) => item.entity === "attachment" && item.op !== "delete")
+      ) {
+        const hashes = parse(op.items)
+          .filter((m) => m.entity === "attachment" && !m.intendedDeleted)
+          .map((m) => m.local.hash);
+        if (!canSyncAttachments) return { status: "upgrade_needed" };
+        const transfer = await attachments.uploadPending({
+          db,
+          transport,
+          epoch: b.epoch,
+          hashes,
+          checkBinding: () => checkBinding(b),
+        });
+        checkBinding(b);
+        if (["moved_or_frozen", "stale_epoch"].includes(transfer.status))
+          return handleRefusal(op, transfer);
+        if (transfer.status !== "ok")
+          throw Object.assign(new Error(transfer.status), { attachmentHash: transfer.hash });
+      }
       uploaded =
         op.state === "sent"
           ? { status: "ok" }
@@ -1492,14 +1545,16 @@ function createSyncEngine({
       checkBinding(b);
     } catch (error) {
       checkBinding(b);
-      if (!error.blobHash) throw error;
+      if (!error.blobHash && !error.attachmentHash) throw error;
       withOrigin(db, "remote", () => {
         const metadata = parse(op.items);
         for (const [i, item] of items.entries()) {
           if (
-            !Object.values(item.set || {}).some(
-              (value) => blobs.isBlob(value) && value.$blob === error.blobHash
-            )
+            error.attachmentHash
+              ? item.entity !== "attachment" || metadata[i].local.hash !== error.attachmentHash
+              : !Object.values(item.set || {}).some(
+                  (value) => blobs.isBlob(value) && value.$blob === error.blobHash
+                )
           )
             continue;
           const generation = metadata[i].generation;
@@ -1962,6 +2017,7 @@ function createSyncEngine({
     if (response.state === "moved") return moved(b, response);
     movedGeneration = undefined;
     canPushChats = response.schema_version >= 11; // 0011_chats
+    canSyncAttachments = response.schema_version >= attachments.ATTACHMENTS_SCHEMA_VERSION;
     const provedThrough = checkpoint?.seq ?? b.cursor;
     const witnesses = db
       .prepare(
@@ -2004,6 +2060,12 @@ function createSyncEngine({
   function releaseIncompleteUploads() {
     db.prepare(
       "UPDATE sync_dirty SET held_reason=NULL WHERE held_reason='blob_upload_incomplete'"
+    ).run();
+    // Once per run: uploadPending re-holds a file whose hold hasn't expired
+    // without contacting the server, and retries one whose hold has.
+    db.prepare(
+      `UPDATE sync_dirty SET held_reason=NULL WHERE entity='attachment'
+      AND held_reason IN ('library_full','413','429')`
     ).run();
   }
   async function pushOnce() {
@@ -2107,6 +2169,19 @@ function createSyncEngine({
           };
         }
         if (!s.inbox && s.dirty === s.held) {
+          // The service schedules background transfers and GC. Standalone
+          // engines can opt into one bounded download pass per invocation.
+          if (canSyncAttachments && maxAttachmentBytes > 0) {
+            const b = bound();
+            await attachments.downloadPending({
+              db,
+              transport,
+              epoch: b.epoch,
+              checkBinding: () => checkBinding(b),
+              maxBytes: maxAttachmentBytes,
+            });
+            checkBinding(b);
+          }
           if (s.held > s.policyPaused) {
             lastStatus = s.heldReasons.library_full ? "library_full" : "outbound_held";
             return {
@@ -2185,7 +2260,7 @@ function createSyncEngine({
       const binding = bound();
       if (binding.state !== "active") throw new Error("active_binding_required");
       let count = 0;
-      for (const [entity, adapter] of Object.entries(adapters))
+      for (const [entity, adapter] of Object.entries(importable))
         for (const id of (adapter.table && imports[adapter.plural]) || []) {
           const { column } = adapter;
           const table = chat.entities[entity] ? `(${chat.chatRows(entity)})` : adapter.table;

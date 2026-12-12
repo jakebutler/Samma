@@ -546,8 +546,22 @@ export interface SyncMove {
   canCancel: boolean;
   canDeleteSource: boolean;
 }
+interface SyncImageRow {
+  noteId: string;
+  title: string;
+  count: number;
+  originDevice: string;
+  textSynced: boolean;
+}
+
 export interface SyncStatus {
   move: SyncMove | null;
+  attachmentStatus?: {
+    pendingUpload: SyncImageRow[];
+    pendingManifest: Pick<SyncImageRow, "noteId" | "title">[];
+    missing: SyncImageRow[];
+    quota: { code: "library_full" | "rate_limited" | "too_large" } | null;
+  } | null;
   heldReasons: Record<string, number>;
   cloudAvailable?: boolean;
   oauthAvailable: boolean;
@@ -3223,7 +3237,7 @@ declare global {
       tutorialReadImage: (request: {
         noteId: number;
         fileName: string;
-      }) => Promise<TutorialResult<{ bytes: Uint8Array }>>;
+      }) => Promise<TutorialResult<{ bytes: Uint8Array }> & { imageMissing?: boolean }>;
       tutorialCanRevealExport: (request: {
         noteId: number;
       }) => Promise<TutorialResult<{ canReveal: boolean }>>;

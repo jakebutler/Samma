@@ -4,6 +4,8 @@ const { createMoveController } = require("./move");
 const { createSyncEngine } = require("./engine");
 const { createSyncSchema } = require("./localSchema");
 const { createSessionTransport, createRealtimeSession } = require("./realtimeSession");
+const { createTutorialAttachments, observeTutorials } = require("./tutorialAttachments");
+const { createHttpTransport } = require("./transport/httpTransport");
 const { readInventory, contentHash } = require("./inventory");
 const { canonicalJson } = require("./canonicalJson");
 const { loadMigrations, applyMigrations } = require("./setup/migrationRunner");
@@ -13,13 +15,17 @@ const { createManagementApi } = require("./setup/managementApi");
 const { verifyBackend } = require("./setup/verify");
 const { parsePairing, encodePairing } = require("./setup/pairing");
 const { isUuid } = require("./ids");
-const adapters = require("./adapters");
+const { importable: adapters } = require("./adapters");
+const { ATTACHMENTS_SCHEMA_VERSION } = require("./attachments");
 const accountEntities = require("./accountEntities");
 const { historyEnabled } = require("./policy");
 const { createPullSchedule } = require("./pullSchedule");
 
 function createSyncService({
   database,
+  getTutorialAssets,
+  cacheDir,
+  attachments,
   protocol,
   notify,
   online = () => true,
@@ -80,6 +86,23 @@ function createSyncService({
   // Version 6 adds a device-list display field. Existing version 5 libraries can still sync.
   const requiredSchema = 5;
   const current = () => db.prepare("SELECT * FROM sync_binding").get();
+  let tutorials;
+  function tutorialSync(binding, backend = JSON.parse(binding?.backend || "{}")) {
+    if (
+      !getTutorialAssets ||
+      binding?.state !== "active" ||
+      binding.account_id !== database.activeAccountId ||
+      !(backend?.migrationVersion >= ATTACHMENTS_SCHEMA_VERSION)
+    )
+      return null;
+    return (tutorials ||= createTutorialAttachments({
+      database,
+      attachments: attachments || require("./attachments"),
+      getTutorialAssets,
+      cacheDir,
+      current: () => (leaving || stopped ? null : current()),
+    }));
+  }
   let sessionGeneration = 0;
   const client = (backend, sessionKey = "device-session", onAccessToken) => {
     const generation = sessionGeneration;
@@ -184,6 +207,7 @@ function createSyncService({
       lastSynced: lastSynced || null,
       pairingAvailable: !!db.prepare("SELECT 1 FROM sync_secrets WHERE name='pair-link'").get(),
       safety: safety || null,
+      attachmentStatus: tutorialSync(binding, backend)?.status(backend) ?? null,
       state: suspended || denied ? "needs_action" : state,
       reason: suspended ? "suspended" : denied ? "verification_failed" : reason,
       pending: info
@@ -219,7 +243,9 @@ function createSyncService({
       binding,
       writerIdStore,
       isConversationBusy,
-      onRemoteApply: (entity, id) => rememberApply.run(id, entity),
+      onRemoteApply: (entity, id) => {
+        if (adapters[entity]) rememberApply.run(id, entity);
+      },
     });
   }
   function flush() {
@@ -278,7 +304,11 @@ function createSyncService({
     reason = null;
     changed();
     try {
-      if (!online()) throw Object.assign(new Error(), { code: "network" });
+      if (!online()) {
+        const images = tutorialSync(b, backend);
+        if (images) await images.beforePush(images.context(b, device), false);
+        throw Object.assign(new Error(), { code: "network" });
+      }
       if (moving()) {
         if (
           move.cancelling() ||
@@ -307,13 +337,25 @@ function createSyncService({
             b.device_id
           );
       }
+      const images = tutorialSync(current());
+      const transfers = images?.context(b, device);
+      if (images) {
+        await images.beforePush(transfers);
+        await images.upload(transfers);
+      }
       let result = await engine.syncUntilQuiet();
       if (result.status === "moved") {
         await move.follow(result.moved_to);
         if (move.status()?.state !== "switched")
           throw Object.assign(new Error(), { code: move.status()?.error || "move_unreachable" });
+        // The transfer context belongs to the source binding; the next tick
+        // runs image transfers on the destination.
         result = await engine.syncUntilQuiet();
-      }
+      } else if (
+        images &&
+        ["quiet", "ok", "outbound_held", "inbox_pending", "library_full"].includes(result.status)
+      )
+        await images.afterPull(transfers);
       // An old invite status must never prevent ordinary sync on the destination.
       await move.refreshPending().catch(() => {});
       if (result.status === "max_rounds") {
@@ -652,6 +694,7 @@ function createSyncService({
       schedule(0);
       return 0;
     });
+    if (getTutorialAssets) observeTutorials(db);
     db.function("sync_local_wakeup", () => {
       schedule();
       return 0;
@@ -745,6 +788,7 @@ function createSyncService({
         }
       if (refreshStore.get()) await oauth.revoke();
       db.transaction(() => {
+        if (getTutorialAssets) db.exec("DELETE FROM temp.sync_tutorial_changes");
         for (const table of [
           "binding",
           "moves",
@@ -876,6 +920,12 @@ function createSyncService({
     },
     moveDeleteSource: (confirm) => moveAction(() => move.deleteSource(confirm)),
     moveDismiss: () => moveAction(() => move.dismiss()),
+    readTutorialAttachment(note, ref) {
+      const binding = current();
+      const images = tutorialSync(binding);
+      if (!images) throw new Error("not_found");
+      return images.read(binding, device, note, ref);
+    },
     requestCloudCode: (email) =>
       guarded(async () => {
         if (!cloud) throw new Error("cloud_unconfigured");

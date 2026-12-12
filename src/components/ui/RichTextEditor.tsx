@@ -99,7 +99,12 @@ export function RichTextEditor({
         placeholder || "",
         (): void => setShowKeyboardHint(true),
         tutorialNoteId
-          ? { noteId: tutorialNoteId, unavailable: t("notes.tutorialFiles.imageUnavailable") }
+          ? {
+              noteId: tutorialNoteId,
+              loading: t("notes.tutorialFiles.imageLoading"),
+              unavailable: t("notes.tutorialFiles.imageUnavailable"),
+              missing: t("notes.tutorialFiles.imageMissing"),
+            }
           : undefined
       ),
     ],

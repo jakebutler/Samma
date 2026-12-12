@@ -314,6 +314,7 @@ export default function SyncSettings() {
     body = null;
   } else if (library && !move) {
     const ref = library.projectRef;
+    const images = status.attachmentStatus;
     body = (
       <>
         <SettingsGroup variant="highlighted">
@@ -336,6 +337,33 @@ export default function SyncSettings() {
           )}
           {Object.entries<number>(status.heldReasons || {}).map(([reason, count]) => (
             <p key={reason}>{msg("heldReason", { reason: msg("hold." + reason), count })}</p>
+          ))}
+          {images?.pendingUpload.map(({ noteId, title, count, originDevice, textSynced }) => {
+            const device =
+              devices.find((row) => row.device_id === originDevice)?.name ||
+              msg(originDevice === library.deviceId ? "images.here" : "images.other");
+            return (
+              <p key={`upload-${noteId}-${originDevice}`}>
+                <strong>{title || msg("images.untitled")}</strong>
+                {" · "}
+                {msg(textSynced ? "images.synced" : "images.pending", { count, device })}
+              </p>
+            );
+          })}
+          {images?.pendingManifest?.map(({ noteId, title }) => (
+            <p key={`manifest-${noteId}`}>
+              <strong>{title || msg("images.untitled")}</strong>
+              {" · "}
+              {msg("images.manifest")}
+            </p>
+          ))}
+          {images?.quota && <p role="alert">{msg("images." + images.quota.code)}</p>}
+          {images?.missing.map(({ noteId, title, count, originDevice }) => (
+            <p key={`download-${noteId}-${originDevice}`}>
+              <strong>{title || msg("images.untitled")}</strong>
+              {" · "}
+              {msg("images.failed", { count })}
+            </p>
           ))}
           {status.reason && !["network", "held_items"].includes(status.reason) && (
             <p>

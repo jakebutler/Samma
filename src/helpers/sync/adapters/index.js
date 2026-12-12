@@ -1,4 +1,5 @@
-module.exports = {
+// Attachment manifests are journaled with their notes, never imported independently.
+const importable = {
   folder: {
     ...require("./folder"),
     table: "folders",
@@ -10,3 +11,5 @@ module.exports = {
   ...require("./account"),
   ...require("./chat"),
 };
+const adapters = { ...importable, attachment: require("./attachment") };
+module.exports = { adapters, importable };
