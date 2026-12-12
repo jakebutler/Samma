@@ -190,7 +190,9 @@ function toActionItem(row) {
     row.kind === "template" ? null : builtin?.output === "summary" ? "summary" : "chat";
   return {
     ...row,
-    client_id: row.is_builtin ? row.translation_key : row.client_id,
+    // An account's copy of a built-in stores a random UUID; report its stable key,
+    // which the device rows already store. Legacy duplicates keep their own ids.
+    client_id: row.is_builtin && row.account_id != null ? row.translation_key : row.client_id,
     sections,
     output,
   };
