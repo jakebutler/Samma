@@ -1,5 +1,5 @@
 const path = require("node:path");
-const { createHash, createHmac, randomBytes } = require("node:crypto");
+const { createHash, randomUUID } = require("node:crypto");
 const { createSyncEngine } = require("./engine");
 const { createSyncSchema } = require("./localSchema");
 const { createHttpTransport } = require("./transport/httpTransport");
@@ -569,10 +569,16 @@ function createSyncService({
       leaving = false;
     }
   }
-  // Keyed per process: the id only ties a preview to the join that follows it.
-  const previewKey = randomBytes(32);
-  const invitationId = (p) =>
-    createHmac("sha256", previewKey).update(encodePairing(protocol, p)).digest("hex");
+  // A random token held in memory ties a preview to the join that follows it,
+  // so a join confirms the invitation the user actually saw.
+  let previewed = null;
+  const invitationId = (p) => {
+    const link = encodePairing(protocol, p);
+    if (previewed?.link !== link) previewed = { id: randomUUID(), link };
+    return previewed.id;
+  };
+  const previewedAs = (p, id) =>
+    previewed?.id === id && previewed.link === encodePairing(protocol, p);
   function pairing(link) {
     const invite = parsePairing(protocol, link || secret("pair-link").get());
     if (invite.mode === "cloud" && !cloud) throw new Error("cloud_unconfigured");
@@ -728,7 +734,7 @@ function createSyncService({
           throw new Error("setup_in_progress");
         const p = pairing(link),
           old = secret("joining").get();
-        if (previewId !== undefined && invitationId(p) !== previewId)
+        if (previewId !== undefined && !previewedAs(p, previewId))
           throw new Error("invalid_pairing_link");
         if (old && old !== encodePairing(protocol, p)) throw new Error("join_in_progress");
         const backend = {
