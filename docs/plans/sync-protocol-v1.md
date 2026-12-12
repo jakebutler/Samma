@@ -270,3 +270,41 @@ Each new push batch with at least one applied item sends one private `changed` e
 When `realtime.messages` exists, its SELECT policy permits `authenticated` to read broadcasts only when both the row topic and `realtime.topic()` match the caller's library topic. The `samma_admin`-owned definer helper `samma.active_library()` returns NULL for a non-device, removed device or inactive library. The policy can call it without granting clients usage of schema `samma`. There is no client INSERT policy.
 
 The server stores `origin` verbatim. When a dictation tombstone carries `origin.reason: "library_purge"`, receiving clients detach membership and keep the local history row.
+
+### Chats and messages: the privacy contract (phase 4)
+
+Chats sync as two entities, `conversation` and `message` (design §6.2, §16). Both are account-scoped like the phase 2 entities: membership requires `row.account_id IS binding.account_id`. On top of that, a conversation must be **eligible**, and eligibility can only be lost, never regained.
+
+**Eligibility (Mac side).** A conversation is eligible while all of these hold:
+- `agent_conversations.device_only = 0`. The existing rules set this flag and never clear it (`docs/private-note-conversations.md`): Private note content or Private folder names read by any turn, a source note, container or folder in a Private space, every root conversation that predates privacy tracking, and every conversation first restored from Cloud Backup.
+- It is not a container chat (`space_id` and `folder_id` are NULL).
+- It is not deleted.
+- If it is a fork, its parent is eligible at the time the fork is created. A fork of a device-only conversation is device-only (the existing inheritance rule).
+
+A message is eligible only while its conversation is an eligible member. An existing conversation becomes a member through the explicit import (design §3.3, with counts); new eligible conversations enrol when created. Device-only conversations are never offered for import and never counted as importable.
+
+**What a message carries.** `message` fields: `conversation_id` (the conversation's item id, immutable after create), `role`, `content` (blob when over 64 KB), `metadata`, `turn_id`, `predecessor_id`, `created_at`. `metadata` is rebuilt by an allow-list in main, never copied: it keeps only the keys the chat view reads back, and re-applies the stripping the app does before saving (skill-card drafts as in `withoutSkillCardDrafts`, connector query results as in `isQueryResultData`). Image data never syncs: screenshots, `data:` URLs and base64 image parts are dropped, whatever key holds them. `conversation` fields: `title`, `archived_at`, `source_note_id` (the note's `client_note_id`, an opaque reference that may not resolve on another Mac), `fork_parent_id`, `fork_message_count`, `fork_context`, `created_at`.
+
+**Canonical order.** `turn_id` is the item id of the user message that opened the turn (a user message names itself). `predecessor_id` is the message it followed when it was written (absent for the first). A conversation's order walks the predecessor graph from its roots; messages with the same predecessor are ordered by `(created_at, id)`, compared as strings. Every Mac renders, forks and counts `fork_message_count` in this order, never in local row order.
+
+**Privacy revision and withdrawal.** When a member conversation turns device-only, the Mac in the same SQLite transaction stops journaling it, drops its unsent dirty generations and those of its messages, marks its member forks device-only, and journals one `withdraw` item for the conversation. Content frozen into a request before the revision may still commit; the withdrawal removes it. A new push op:
+
+```
+{"id": <conversation id>, "entity": "conversation", "op": "withdraw", "origin": {...}}
+```
+
+`withdraw` takes no `expected` revisions and never conflicts. Under the library lock the server tombstones the conversation, every message whose `conversation_id` is it, and, transitively, every conversation whose `fork_parent_id` is a withdrawn conversation together with their messages. Each tombstone is marked withdrawn and gets its own seq; the result is `applied` (or `equivalent` when everything was already withdrawn) and lists the withdrawn ids. A withdraw for an id the server has never seen still records a withdrawn tombstone, so a create frozen earlier can't bring it back. `withdraw` on any entity other than `conversation` is `rejected`, `code: "invalid_op"`.
+
+Pull and inventory report a withdrawn tombstone with `"withdrawn": true` (an additive key). A peer applying one removes its synced copy of the conversation or message. If it holds unacknowledged local changes to that conversation or its messages, it keeps the conversation as a local chat, sets `device_only = 1`, and detaches it from the library instead of deleting it, so nothing typed on that Mac is lost.
+
+**What the server refuses** (outcome `rejected`):
+- `conversation_withdrawn`: any create, patch or delete of a withdrawn id, and a message or fork that names a withdrawn conversation. Withdrawn ids are retired for good.
+- `conversation_missing`: a message create or patch whose `conversation_id` is not a live conversation in the library, and a conversation create whose `fork_parent_id` is not one. A conversation and its messages may arrive in one batch, conversation first.
+- `conversation_immutable`: a patch that changes a message's `conversation_id` or a conversation's `fork_parent_id`.
+- `invalid_op` as above.
+
+A user delete of a conversation is an ordinary revision-checked delete; the Mac also journals deletes for the messages it knows, as it does for a folder's children. Peers that receive messages before their conversation park them in `sync_inbox` waiting for it (design §8.6).
+
+**Between windows.** A conversation claimed by a window (`claim-agent-conversation`) for a running turn holds its dirty items unfrozen (`held_reason = "busy"`) until the claim is released, so partial answers never sync. Remote changes to a claimed conversation, including a withdrawal or delete, wait in `sync_inbox` with reason `busy` and apply after release; the owning window then reloads as it does on `agent-conversation-released`. Applying remote chats never starts a turn, a model call or a connector action (design §8.9).
+
+**Upgrades.** The Mac adds `agent_messages.client_message_id`, `turn_client_id` and `predecessor_client_id` in a `user_version` step guarded as `>= 6` (CLAUDE.md, `database.js`), backfilling ids and the chain from current row order. A backend whose `schema_version` predates this section refuses `withdraw` as an unknown op; the Mac then holds chat items with `update_required` and never pushes conversations or messages to it, so no chat content can reach a server that can't withdraw it.
