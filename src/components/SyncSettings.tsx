@@ -6,6 +6,7 @@ import { SettingsGroup } from "./ui/SettingsSection";
 import { Check } from "./icons";
 import { Input } from "./ui/input";
 import HistorySyncControl from "./HistorySyncControl";
+import { SyncMoveSection, SyncMoveError } from "./settings/SyncMoveSection";
 
 const steps = [
   "authorize",
@@ -58,12 +59,22 @@ export default function SyncSettings() {
   const [browserError, setBrowserError] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const [moveError, setMoveError] = useState("");
   const library = status?.library;
+  const move = status?.move;
+  const repair = move?.error === "move_repair_needed" || move?.state === "move_repair_needed";
+  const repairing = repair && view === "pair";
   const progress = status?.setup;
   const setup = progress && !["cancelled", "complete"].includes(progress.status) ? progress : null;
+  const moveSignIn =
+    move?.role === "mover" &&
+    move.state === "preparing" &&
+    move.target.mode === "cloud" &&
+    !move.error &&
+    !progress;
   useEffect(() => {
     let active = true;
-    if (library?.deviceId)
+    if (library?.deviceId && !move)
       void api
         .syncListDevices?.()
         .then((rows) => {
@@ -75,10 +86,10 @@ export default function SyncSettings() {
     return () => {
       active = false;
     };
-  }, [api, library?.deviceId, status?.lastSynced]);
+  }, [api, library?.deviceId, status?.lastSynced, move]);
   useEffect(() => {
     let active = true;
-    if (status?.pairingAvailable && !library?.deviceId) {
+    if (status?.pairingAvailable && (!library?.deviceId || repair)) {
       setView("pair");
       void api
         .syncPreviewPairingLink?.()
@@ -95,23 +106,36 @@ export default function SyncSettings() {
     return () => {
       active = false;
     };
-  }, [api, status?.pairingAvailable, library?.deviceId]);
+  }, [api, status?.pairingAvailable, library?.deviceId, repair]);
   useEffect(() => {
     if (!invite) return;
+    if (move) {
+      setInvite(null);
+      return;
+    }
     const timer = setTimeout(() => setInvite(null), Math.max(0, invite.expires - Date.now()));
     return () => clearTimeout(timer);
-  }, [invite]);
+  }, [invite, move]);
   async function run(action: () => unknown) {
+    setMoveError("");
     setCloudError("");
     setError(false);
     setBusy(true);
     try {
       await action();
     } catch (err) {
+      const moveKey = String(err).match(/\bmove_[a-z_]+\b/)?.[0];
+      if (moveKey) {
+        setMoveError(moveKey);
+        return;
+      }
       const code = String(err).match(
         /\b(cloud_unconfigured|invalid_email|invalid_code|cooldown|rate_limited|enrollment_closed|device_limit|account_delete_pending|network|paused)\b/
       )?.[1];
-      if (code && (view === "email" || view === "code" || view === "pair" || library?.cloud))
+      if (
+        code &&
+        (view === "email" || view === "code" || view === "pair" || moveSignIn || library?.cloud)
+      )
         setCloudError(
           code === "cloud_unconfigured"
             ? "unconfigured"
@@ -148,10 +172,12 @@ export default function SyncSettings() {
   };
   let body;
   if (!status) body = <p>{msg("loading")}</p>;
-  else if (setup) {
+  else if (setup && !repair && (!move || move.state === "preparing")) {
     const question = setup.question;
     const errorCode = setup.errorCode;
-    const checklist = setup.cloud ? ["cloud_enrol", "import", "release"] : steps;
+    const allSteps = setup.cloud ? ["cloud_enrol", "import", "release"] : steps;
+    const checklist = move ? allSteps.filter((step) => step !== "import") : allSteps;
+    const answer = move ? api.syncMoveAnswer : api.syncAnswerSetup;
     body = (
       <>
         <h2>
@@ -206,6 +232,8 @@ export default function SyncSettings() {
         {question &&
           setup.choices?.map((choice) => {
             const value = typeof choice === "object" ? choice.library : choice;
+            // During a move the separate Cancel action must respect canCancel.
+            if (move && question === "confirm_create" && value === false) return null;
             let label;
             if (typeof choice === "object")
               label = msg("connect", { name: choice.libraryName || "Samma" });
@@ -219,7 +247,7 @@ export default function SyncSettings() {
             else if (question === "backend_care") label = msg(value ? "careYes" : "careNo");
             else if (question === "confirm_create") label = msg(value ? "create" : "cancel");
             else label = msg("choice." + String(value));
-            return button(label, () => api.syncAnswerSetup?.(question, value), String(value));
+            return button(label, () => answer?.(question, value), String(value));
           })}
         {!question && (
           <ol>
@@ -271,16 +299,20 @@ export default function SyncSettings() {
                 : "https://supabase.com/dashboard/projects"
             )
           )}
-        {!question &&
+        {!move &&
+          !question &&
           setup.status !== "running" &&
           button(msg("resume"), () => api.syncStartSetup?.())}
-        {button(msg("cancel"), async () => {
-          await api.syncCancelSetup?.();
-          setView("home");
-        })}
+        {!move &&
+          button(msg("cancel"), async () => {
+            await api.syncCancelSetup?.();
+            setView("home");
+          })}
       </>
     );
-  } else if (library) {
+  } else if (move && !moveSignIn && !repairing) {
+    body = null;
+  } else if (library && !move) {
     const ref = library.projectRef;
     body = (
       <>
@@ -361,6 +393,14 @@ export default function SyncSettings() {
             {msg("expires", { time: new Date(invite.expires).toLocaleTimeString() })}{" "}
             {button(msg("copy"), () => navigator.clipboard.writeText(invite.url))}
           </p>
+        )}
+        {!confirmation && (
+          <SyncMoveSection
+            status={status}
+            busy={busy}
+            run={run}
+            onOpenTokens={() => open(tokens)}
+          />
         )}
         {button(msg("turnOff"), () => setConfirmation("off"))}
         {library.cloudOwner &&
@@ -521,11 +561,11 @@ export default function SyncSettings() {
         {button(msg("cancel"), () => setView("home"))}
       </>
     );
-  else if (view === "email" || view === "code")
+  else if (moveSignIn || view === "email" || view === "code")
     body = (
       <>
-        <h2>{msg(view === "email" ? "cloud.email" : "cloud.code")}</h2>
-        {view === "email" ? (
+        <h2>{msg(view === "code" ? "cloud.code" : "cloud.email")}</h2>
+        {view !== "code" ? (
           <>
             <Input
               dir="ltr"
@@ -560,18 +600,19 @@ export default function SyncSettings() {
             {button(msg("cloud.resend"), () => api.syncCloudCode!(email))}
           </>
         )}
-        {button(msg("cancel"), async () => {
-          await api.syncCancelSetup?.();
-          setEmail("");
-          setView("home");
-        })}
+        {!move &&
+          button(msg("cancel"), async () => {
+            await api.syncCancelSetup?.();
+            setEmail("");
+            setView("home");
+          })}
       </>
     );
   else if (view === "pair")
     body = (
       <>
         <h2>{msg("add")}</h2>
-        {status.cloudAvailable && button(msg("cloud.sameEmail"), () => setView("email"))}
+        {!repair && status.cloudAvailable && button(msg("cloud.sameEmail"), () => setView("email"))}
         {preview ? (
           <>
             <p>
@@ -609,7 +650,7 @@ export default function SyncSettings() {
           </>
         )}
         {button(msg("cancel"), async () => {
-          await api.syncCancelSetup?.();
+          if (!repair) await api.syncCancelSetup?.();
           setLink("");
           setPreview(null);
           setView("home");
@@ -647,7 +688,24 @@ export default function SyncSettings() {
     );
   return (
     <section className="space-y-4 px-1 text-sm [&_h2]:font-semibold [&_h3]:font-semibold [&_button]:mr-2">
-      {body}
+      {status && move && !repairing ? (
+        <SyncMoveSection
+          key={move.id}
+          status={status}
+          busy={busy}
+          run={run}
+          onRepair={() => setView("pair")}
+          onCancel={() => {
+            setEmail("");
+            setView("home");
+          }}
+        >
+          {body}
+        </SyncMoveSection>
+      ) : (
+        body
+      )}
+      {moveError && moveError !== move?.error && <SyncMoveError message={moveError} />}
       {cloudError && <p role="alert">{msg("cloud." + cloudError)}</p>}
       {error && <p role="alert">{msg("error")}</p>}
     </section>

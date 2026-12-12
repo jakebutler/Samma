@@ -48,6 +48,7 @@ function createHttpTransport({
       )
         throw syncError("enrollment_closed");
       if (data?.message === "samma:library_erased") throw syncError("library_erased");
+      if (data?.message === "samma:not_owner") throw syncError("not_owner");
       if (data?.message === "samma:device_limit") throw syncError("device_limit");
       if (response.status === 429) throw syncError("rate_limited");
       if (path === "/auth/v1/verify" && [400, 401, 403, 422].includes(response.status))
@@ -190,6 +191,59 @@ function createHttpTransport({
         p_from_chunk: fromChunk,
         p_max_chunks: maxChunks,
       }),
+    moveFreeze: ({ epoch, moveId, target }) =>
+      rpc("move_freeze", { p_epoch: epoch, p_move_id: moveId, p_target: target }),
+    moveExport: ({ epoch, moveId, afterSeq, limit = 500 }) =>
+      rpc("move_export", {
+        p_epoch: epoch,
+        p_move_id: moveId,
+        p_after_seq: afterSeq,
+        p_limit: limit,
+      }),
+    moveReceipts: ({ epoch, moveId }) =>
+      rpc("move_receipts", { p_epoch: epoch, p_move_id: moveId }),
+    moveBlobs: ({ epoch, moveId, afterHash = null, limit = 500 }) =>
+      rpc("move_blobs", {
+        p_epoch: epoch,
+        p_move_id: moveId,
+        p_after_hash: afterHash,
+        p_limit: limit,
+      }),
+    moveDigest: ({ epoch, moveId }) => rpc("move_digest", { p_epoch: epoch, p_move_id: moveId }),
+    moveFinish: ({ epoch, moveId, movedTo }) =>
+      rpc("move_finish", { p_epoch: epoch, p_move_id: moveId, p_moved_to: movedTo }),
+    moveAbort: ({ epoch, moveId }) => rpc("move_abort", { p_epoch: epoch, p_move_id: moveId }),
+    movePurge: ({ moveId, confirm }) =>
+      rpc("move_purge", { p_move_id: moveId, p_confirm: confirm }),
+    moveAdopt: ({ moveId, libraryId, source }) =>
+      rpc("move_adopt", { p_move_id: moveId, p_library_id: libraryId, p_source: source }),
+    moveImport: ({ moveId, items, changes }) =>
+      rpc("move_import", { p_move_id: moveId, p_items: items, p_changes: changes }),
+    moveImportReceipts: ({ moveId, receipts }) =>
+      rpc("move_import_receipts", { p_move_id: moveId, p_receipts: receipts }),
+    movePutBlobChunks: ({ moveId, hash, size, chunkCount, chunks }) =>
+      rpc("move_put_blob_chunks", {
+        p_move_id: moveId,
+        p_hash: hash,
+        p_size: size,
+        p_chunk_count: chunkCount,
+        p_chunks: chunks,
+      }),
+    moveDigestTarget: ({ moveId }) => rpc("move_digest_target", { p_move_id: moveId }),
+    moveCreateInvites: ({ moveId, deviceIds }) =>
+      rpc("move_create_invites", { p_move_id: moveId, p_device_ids: deviceIds }),
+    moveActivate: ({ moveId, sourceDigest, cutoffSeq, chainHead, epoch, policy, policyRev }) =>
+      rpc("move_activate", {
+        p_move_id: moveId,
+        p_source_digest: sourceDigest,
+        p_cutoff_seq: cutoffSeq,
+        p_chain_head: chainHead,
+        p_epoch: epoch,
+        p_policy: policy ?? null,
+        p_policy_rev: policyRev ?? null,
+      }),
+    moveCancel: ({ moveId }) => rpc("move_cancel", { p_move_id: moveId }),
+    moveStatus: ({ moveId }) => rpc("move_status", { p_move_id: moveId }),
   };
 }
 

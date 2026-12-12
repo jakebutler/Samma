@@ -1,5 +1,6 @@
 const path = require("node:path");
 const { createHash, randomUUID } = require("node:crypto");
+const { createMoveController } = require("./move");
 const { createSyncEngine } = require("./engine");
 const { createSyncSchema } = require("./localSchema");
 const { createSessionTransport, createRealtimeSession } = require("./realtimeSession");
@@ -52,6 +53,8 @@ function createSyncService({
   },
   makeEngine = createSyncEngine,
   isConversationBusy,
+  payloadKinds,
+  purgeAttachments,
   verify = verifyBackend,
 }) {
   const db = database.db;
@@ -64,7 +67,7 @@ function createSyncService({
   createSyncSchema(database);
   const pat = createPatGrant(secret("management"));
   const refreshStore = secret("management-oauth");
-  const oauth = createOAuth({ refreshStore });
+  let oauth = createOAuth({ refreshStore });
   const activeGrant = () => (refreshStore.get() ? oauth : pat);
   const grant = {
     getAccessToken: () => activeGrant().getAccessToken(),
@@ -198,6 +201,7 @@ function createSyncService({
       policyPaused: info?.policyPaused || 0,
       purgingHistory: !!info?.purgingHistory,
       setup: progress,
+      move: move.status(),
     };
   }
   const changed = () => notify("sync-status-changed", status());
@@ -265,7 +269,7 @@ function createSyncService({
   }
   async function tick() {
     const b = current();
-    if (leaving || !engine || b?.state !== "active") {
+    if (leaving || busy || !engine || b?.state !== "active") {
       changed();
       return status();
     }
@@ -275,20 +279,43 @@ function createSyncService({
     changed();
     try {
       if (!online()) throw Object.assign(new Error(), { code: "network" });
+      if (moving()) {
+        if (
+          move.cancelling() ||
+          !move.status().error ||
+          ["move_unreachable", "rate_limited"].includes(move.status().error)
+        )
+          await continueMove();
+        if (moving()) {
+          state = move.status().error ? "needs_action" : "idle";
+          reason = move.status().error;
+          if (reason === "rate_limited") retryAt = Date.now() + 60000;
+          return status();
+        }
+        return tick();
+      }
       const pendingUpgrade = (backend.migrationVersion || 0) < migrations.at(-1).version;
       if ((backend.migrationVersion || 0) < requiredSchema && !backend.care)
         throw Object.assign(new Error(), { code: "upgrade_needed" });
       if (backend.care && (pendingUpgrade || Date.now() - lastCheck > 86400000)) {
         // Check the device endpoint first so a sleeping project takes the restore path.
-        await device.hello(b.epoch, {});
-        await maintain(b, backend, false);
+        const hello = await device.hello(b.epoch, {});
+        if (hello.state !== "moved") await maintain(b, backend, false);
         if (pendingUpgrade)
           db.prepare("UPDATE sync_binding SET backend=? WHERE device_id=?").run(
             JSON.stringify({ ...backend, migrationVersion: migrations.at(-1).version }),
             b.device_id
           );
       }
-      const result = await engine.syncUntilQuiet();
+      let result = await engine.syncUntilQuiet();
+      if (result.status === "moved") {
+        await move.follow(result.moved_to);
+        if (move.status()?.state !== "switched")
+          throw Object.assign(new Error(), { code: move.status()?.error || "move_unreachable" });
+        result = await engine.syncUntilQuiet();
+      }
+      // An old invite status must never prevent ordinary sync on the destination.
+      await move.refreshPending().catch(() => {});
       if (result.status === "max_rounds") {
         schedule(0);
         return status();
@@ -306,6 +333,8 @@ function createSyncService({
         code === "outbound_held" || code === "inbox_pending"
           ? "held_items"
           : [
+                "move_unreachable",
+                "move_repair_needed",
                 "rate_limited",
                 "library_full",
                 "paused",
@@ -467,7 +496,7 @@ function createSyncService({
     installWakeups();
     schedule(0);
   }
-  const setup = createSetup({
+  const setupOptions = {
     db,
     grant,
     management,
@@ -491,7 +520,132 @@ function createSyncService({
     bind,
     verify,
     changed,
+  };
+  const setup = createSetup(setupOptions);
+  const move = createMoveController({
+    db,
+    secret,
+    client,
+    cloud,
+    deviceName,
+    changed,
+    payloadKinds,
+    purgeAttachments,
+    migrationVersion: migrations.at(-1).version,
+    stopped: () => stopped,
+    source: () => device,
+    sync: () => engine.syncUntilQuiet(),
+    switched(binding) {
+      sessionGeneration++;
+      oauth = createOAuth({ refreshStore });
+      attach(binding);
+      lastCheck = lastSynced = failures = retryAt = 0;
+      reason = null;
+      state = "idle";
+    },
   });
+  const moving = () => {
+    const m = move.status();
+    return m?.role === "mover" && !["aborted", "switched"].includes(m.state);
+  };
+  const cloudMove = () =>
+    move.staging() && move.status().target.mode === "cloud" && !setup.progress();
+  // Use the same setup checkpoints/questions with a separate session and management
+  // grant. Cancellation and refresh rotation must never mutate the source session.
+  const movePat = createPatGrant(secret("move-management"));
+  const moveRefresh = secret("move-management-oauth");
+  const moveOAuth = createOAuth({ refreshStore: moveRefresh });
+  const moveGrant = () => (moveRefresh.get() ? moveOAuth : movePat);
+  const moveSetup = createSetup({
+    ...setupOptions,
+    moving: true,
+    secret: (key) => secret(key === "device-session" ? "move-session" : "move-" + key),
+    grant: {
+      getAccessToken: () => moveGrant().getAccessToken(),
+      revoke: () => moveGrant().revoke(),
+    },
+    transport: (backend) => client(backend, "move-session"),
+    bind() {}, // Adoption waits for setup to finish, including grant release.
+  });
+  async function startOwnDestination() {
+    if (!secret("move-management").get() && !moveRefresh.get()) {
+      if (secret("management").get()) secret("move-management").set(secret("management").get());
+      else if (moveOAuth.available) {
+        browserAttempt = new AbortController();
+        try {
+          await moveOAuth.authorize(browserAttempt.signal);
+          onBrowserAuthorized();
+        } finally {
+          browserAttempt = null;
+        }
+      } else {
+        const token = await promptToken();
+        if (!/^sbp_[a-zA-Z0-9_-]+$/.test(token)) throw new Error("invalid_token");
+        secret("move-management").set(token);
+      }
+    }
+    const b = current();
+    return moveSetup.start(move.status().target.region, {
+      libraryId: b.library_id,
+      sourceUrl: JSON.parse(b.backend).url,
+    });
+  }
+  async function continueMove(answer, interactive = false) {
+    if (move.staging()) {
+      let p = moveSetup.progress();
+      if (move.cancelling()) {
+        if (p && p.status !== "complete") p = await moveSetup.cancel();
+        if (p && !["complete", "cancelled"].includes(p.status)) return;
+      } else {
+        if (!p) {
+          if (cloudMove()) return;
+          try {
+            p = await startOwnDestination();
+          } catch (error) {
+            // A rejected browser grant or token prompt has no setup step to resume.
+            if (!moveSetup.progress() && !stopped) {
+              if (!move.cancelling()) move.requestCancel();
+              await move.resume();
+            }
+            throw error;
+          }
+        } else p = answer ? await moveSetup.answer(...answer) : await moveSetup.advance();
+        if (p.status === "cancelled") {
+          if (!move.cancelling()) move.requestCancel();
+        } else if (p.status === "complete") {
+          move.prepared(moveSetup.destination());
+          // Release the setup IPC while the ordinary worker copies pages.
+          // Settings must remain able to cancel during a long transfer.
+          if (interactive) {
+            schedule(0);
+            return;
+          }
+        } else {
+          clearTimeout(setupTimer);
+          if (!stopped && ((p.status === "waiting" && !p.question) || p.errorCode === "network"))
+            setupTimer = setTimeout(() => schedule(0), 5000);
+          return;
+        }
+      }
+    }
+    await move.resume();
+    flush();
+  }
+  async function moveAction(action) {
+    if (busy || leaving) throw new Error("move_in_progress");
+    busy = true;
+    try {
+      if (worker) await worker;
+      if (current()?.state !== "active") throw new Error("binding_required");
+      await action();
+    } finally {
+      busy = false;
+      if (move.cancelling() && !move.status().error) schedule(0);
+      changed();
+    }
+    if (["aborted", "switched"].includes(move.status()?.state)) return syncNow();
+    return status();
+  }
   function installWakeups() {
     db.function("sync_binding_wakeup", (next) => {
       if (next !== "active") queueMicrotask(() => realtime?.stop());
@@ -547,6 +701,7 @@ function createSyncService({
   }
   const prior = setup.progress();
   if (
+    !moving() &&
     prior &&
     (["running", "waiting"].includes(prior.status) || prior.errorCode === "network") &&
     (!prior.question || prior.cancelPending)
@@ -555,8 +710,9 @@ function createSyncService({
   function assertAvailable() {
     if (current() || busy) throw new Error("binding_not_empty");
   }
-  async function guarded(fn) {
-    assertAvailable();
+  async function guarded(fn, destination = false) {
+    if (!destination) assertAvailable();
+    else if (busy || leaving || current()?.state !== "active") throw new Error("move_in_progress");
     busy = true;
     try {
       return await fn();
@@ -566,12 +722,20 @@ function createSyncService({
   }
   async function disconnect(erase, deleteAccount = false) {
     const b = current();
+    const unsettledMove = () => {
+      const progress = move.status();
+      // A follower that can't switch must still be able to leave the library.
+      return progress?.role === "mover" && !["aborted", "switched"].includes(progress.state);
+    };
+    if (unsettledMove()) throw new Error("move_in_progress");
     if (!b || leaving || busy) throw new Error("binding_required");
     leaving = true;
     try {
       timers.clearTimeout(timer);
       realtime?.stop();
       if (worker) await worker;
+      if (current()?.device_id !== b.device_id || unsettledMove())
+        throw new Error("move_in_progress");
       if (erase) await device.deleteCloud(deleteAccount);
       else
         try {
@@ -583,6 +747,7 @@ function createSyncService({
       db.transaction(() => {
         for (const table of [
           "binding",
+          "moves",
           "membership",
           "dirty",
           "ops",
@@ -657,6 +822,60 @@ function createSyncService({
       if (worker) worker.finally(() => schedule(0));
       else schedule(0);
     },
+    moveStart: (target) =>
+      moveAction(async () => {
+        if (moving()) throw new Error("move_in_progress");
+        const b = current();
+        const backend = JSON.parse(b.backend);
+        if (backend.mode === "cloud" && !backend.cloudOwner) throw new Error("move_not_owner");
+        if (backend.mode === "cloud" && target?.mode === "cloud") throw new Error("move_conflict");
+        const h = await device.hello(b.epoch, {});
+        if (
+          h.library_id !== b.library_id ||
+          h.instance_id !== b.instance_id ||
+          h.state !== "active"
+        )
+          throw new Error("move_conflict");
+        if (!(h.schema_version >= 12)) {
+          if (!backend.care || migrations.at(-1).version < 12) throw new Error("upgrade_needed");
+          await maintain(b, backend, false);
+        }
+        const moveId = randomUUID();
+        if (backend.mode === "cloud") {
+          // Confirm live ownership before creating an own project. A restored
+          // Mac may still have an obsolete local owner flag.
+          try {
+            if ((await device.moveStatus({ moveId })).status !== "not_found")
+              throw new Error("move_conflict");
+          } catch (error) {
+            if (error.code === "not_owner") throw new Error("move_not_owner");
+            throw error;
+          }
+        }
+        if (current()?.generation !== b.generation) throw new Error("binding_required");
+        move.begin(target, "mover", moveId);
+        await continueMove(null, true);
+      }),
+    moveAnswer: (question, answer) =>
+      moveAction(async () => {
+        if (!move.staging() || !moveSetup.progress()) throw new Error("unexpected_answer");
+        await continueMove([question, answer], true);
+      }),
+    moveResume: () =>
+      move.status()?.role === "follower" ? syncNow() : moveAction(() => continueMove(null, true)),
+    async moveCancel() {
+      move.requestCancel();
+      otpEmail = null;
+      browserAttempt?.abort();
+      if (busy || worker) {
+        if (move.staging() && moveSetup.progress()) await moveSetup.cancel();
+        schedule(0);
+        return status();
+      }
+      return moveAction(() => continueMove());
+    },
+    moveDeleteSource: (confirm) => moveAction(() => move.deleteSource(confirm)),
+    moveDismiss: () => moveAction(() => move.dismiss()),
     requestCloudCode: (email) =>
       guarded(async () => {
         if (!cloud) throw new Error("cloud_unconfigured");
@@ -673,9 +892,9 @@ function createSyncService({
           throw new Error("invalid_email");
         if (Date.now() < resendAt) throw new Error("cooldown");
         resendAt = Date.now() + 60000;
-        await client(cloud).requestCode(email);
+        await client(cloud, "cloud-signin").requestCode(email);
         otpEmail = email;
-      }),
+      }, cloudMove()),
     verifyCloudCode: (token) =>
       guarded(async () => {
         if (
@@ -691,15 +910,17 @@ function createSyncService({
         otpEmail = null;
         return db.transaction(() => {
           const signin = secret("cloud-signin");
-          secret("device-session").set(signin.get());
+          const destination = cloudMove();
+          secret(destination ? "move-session" : "device-session").set(signin.get());
           signin.forget();
-          return setup.startCloud({
+          return (destination ? moveSetup : setup).startCloud({
             ...scope,
+            ...(destination && { library: current().library_id }),
             backend: { ...cloud, cloudOwner: true },
             region: "us-east-1",
           });
         })();
-      }),
+      }, cloudMove()),
     startBrowserSetup: () =>
       guarded(async () => {
         if (!oauth.available || secret("joining").get()) throw new Error("auth_refused");
@@ -796,8 +1017,18 @@ function createSyncService({
       changed();
       notify("sync-pairing-available", { available: true });
     },
-    join: (link, previewId) =>
-      guarded(async () => {
+    join: (link, previewId) => {
+      if (move.status()?.state === "move_repair_needed")
+        return moveAction(async () => {
+          const invite = pairing(link);
+          if (previewId !== undefined && !previewedAs(invite, previewId))
+            throw new Error("invalid_pairing_link");
+          const result = await engine.syncUntilQuiet();
+          if (result.status !== "moved") throw new Error("move_repair_needed");
+          await move.follow(result.moved_to, invite);
+          if (move.status()?.error) throw new Error(move.status().error);
+        });
+      return guarded(async () => {
         if (setup.progress() && !["cancelled", "complete"].includes(setup.progress().status))
           throw new Error("setup_in_progress");
         const p = pairing(link),
@@ -845,7 +1076,8 @@ function createSyncService({
         secret("joining").forget();
         secret("pair-link").forget();
         return status();
-      }),
+      });
+    },
     async transcriptVariant(localId) {
       const binding = current();
       if (leaving || binding?.state !== "active" || !Number.isSafeInteger(localId)) return null;

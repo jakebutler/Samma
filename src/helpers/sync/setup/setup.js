@@ -38,6 +38,7 @@ function createSetup({
   bind,
   verify = verifyBackend,
   changed = () => {},
+  moving = false,
 }) {
   db.exec(
     "CREATE TABLE IF NOT EXISTS sync_setup (id INTEGER PRIMARY KEY CHECK(id=1), state TEXT NOT NULL)"
@@ -105,6 +106,7 @@ function createSetup({
         if (p.status === "INACTIVE" && !recover) paused.push(p.ref || p.id);
         if (p.status !== "ACTIVE_HEALTHY") continue;
         const ref = p.ref || p.id;
+        if (moving && !recover && s.sourceUrl === "https://" + ref + ".supabase.co") continue;
         const [marker] = await call(
           "runQuery",
           ref,
@@ -115,7 +117,10 @@ function createSetup({
           for (const row of await call(
             "runQuery",
             ref,
-            "select library_id from samma.instance,samma.libraries where mode='own' and state='active'"
+            "select library_id from samma.instance,samma.libraries where mode='own' and state='active'" +
+              (moving
+                ? " and last_seq=0 and not exists(select from samma.blobs) and not exists(select from samma.writer_receipts)"
+                : "")
           ))
             found.push({
               ref,
@@ -180,7 +185,7 @@ function createSetup({
               secret("joining").forget();
               secret("pair-link").forget();
             }
-            next("import");
+            next(moving ? "release" : "import");
             break;
           case "authorize": {
             const orgs = await call("listOrganizations");
@@ -322,7 +327,7 @@ function createSetup({
             if (!secret("device-session").get()) await client.signup(code);
             s.binding = await client.redeem(code, deviceName);
             if (s.binding.library_id !== s.library) fail("identity_mismatch");
-            next("import");
+            next(moving ? "release" : "import");
             break;
           }
           case "import":
@@ -390,6 +395,14 @@ function createSetup({
   return {
     progress,
     advance,
+    destination() {
+      const s = read();
+      if (!moving || s?.status !== "complete") fail("invalid_step");
+      return {
+        binding: s.binding,
+        backend: { ...s.backend, region: s.actualRegion || s.region, care: !!s.care },
+      };
+    },
     startCloud(s) {
       save({
         ...s,
@@ -406,14 +419,15 @@ function createSetup({
       save({ ...s, step: "import", status: "running", care: false });
       return advance();
     },
-    start(region = "americas") {
+    start(region = "americas", destination) {
       if (!["americas", "emea", "apac"].includes(region)) fail("invalid_region");
       if (!read() || read().status === "cancelled")
         save({
           step: "authorize",
           status: "running",
           intent: randomUUID(),
-          library: randomUUID(),
+          library: destination?.libraryId ?? randomUUID(),
+          sourceUrl: destination?.sourceUrl,
           region,
         });
       return advance();

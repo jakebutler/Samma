@@ -33,7 +33,7 @@ function binaryDir() {
   );
 }
 
-async function startPgCluster(t, { migrate = true } = {}) {
+async function startPgCluster(t, { migrate = true } = {}, parentConfig) {
   let config;
   let stop;
   let closeConnections;
@@ -47,7 +47,9 @@ async function startPgCluster(t, { migrate = true } = {}) {
       }
     }
   });
-  if (process.env.SAMMA_SYNC_PG_URL) {
+  if (parentConfig) {
+    config = parentConfig;
+  } else if (process.env.SAMMA_SYNC_PG_URL) {
     config = { connectionString: process.env.SAMMA_SYNC_PG_URL };
   } else {
     const bin = binaryDir();
@@ -133,7 +135,7 @@ async function startPgCluster(t, { migrate = true } = {}) {
   }
   // A shared server needs the cluster-wide fixture roles until the last test in
   // this file finishes. Disconnecting admin releases this lock after cleanup.
-  if (!stop) await admin.query("select pg_advisory_lock(1935764846)");
+  if (!stop && !parentConfig) await admin.query("select pg_advisory_lock(1935764846)");
 
   await admin.query(`create role ${owner} nologin createrole`);
   ownerCreated = true;
@@ -142,7 +144,14 @@ async function startPgCluster(t, { migrate = true } = {}) {
   databaseCreated = true;
   // Bootstrap cluster-wide roles on shared servers, including PG16+ ADMIN OPTION.
   if (!stop) {
-    for (const role of ["anon", "authenticated", "service_role", "supabase_auth_admin", "samma_api", "samma_admin"]) {
+    for (const role of [
+      "anon",
+      "authenticated",
+      "service_role",
+      "supabase_auth_admin",
+      "samma_api",
+      "samma_admin",
+    ]) {
       if (!(await admin.query("select from pg_roles where rolname=$1", [role])).rowCount) {
         await admin.query(`create role ${role} nologin`);
         createdRoles.push(role);
@@ -182,7 +191,11 @@ async function startPgCluster(t, { migrate = true } = {}) {
     const device = { libraryId, authUserId, sessionId, deviceId: rows[0].id };
     return { ...device, transport: transport(device) };
   }
-  return { pool, owner, asOwner, createLibrary, enrol, transport, migrationsDir };
+  // Start a separate local server when possible. On a shared CI server use
+  // another database under the parent's existing cluster-wide role lock.
+  const startPeer = (subtest, options) =>
+    startPgCluster(subtest, options, stop ? undefined : config);
+  return { pool, owner, asOwner, createLibrary, enrol, transport, migrationsDir, startPeer };
 }
 
 module.exports = { startPgCluster };

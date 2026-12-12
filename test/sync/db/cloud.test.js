@@ -102,7 +102,8 @@ test("Cloud enrollment, scoped writes, removal, report and erase", async (t) => 
           },
         ]),
       ]);
-    const pairedUser = randomUUID(), pairedSession = randomUUID();
+    const pairedUser = randomUUID(),
+      pairedSession = randomUUID();
     await h.asOwner("insert into auth.users(id) values($1)", [pairedUser]);
     await h.asOwner("insert into auth.sessions values($1,$2)", [pairedSession, pairedUser]);
     await c.query("select set_config('request.jwt.claims',$1,false)", [
@@ -133,20 +134,31 @@ test("Cloud enrollment, scoped writes, removal, report and erase", async (t) => 
     assert.deepEqual(await setPolicy(), { status: "ok", policy: {}, policy_rev: 1 });
     assert.equal((await push()).status, "rate_limited");
     assert.equal((await h.asOwner("select from realtime.messages")).rowCount, 1);
-    await h.asOwner("update samma.instance set library_byte_limit=2048,library_writes_per_minute=120");
+    await h.asOwner(
+      "update samma.instance set library_byte_limit=2048,library_writes_per_minute=120"
+    );
     let item = randomUUID();
-    const writeItem = async (op, expected, set) => call("public.samma_push(1,$1,1,1,$2,$3)", [
-      randomUUID(), hash, JSON.stringify([{ id: item, entity: "note", op, expected, set }]),
-    ]);
+    const writeItem = async (op, expected, set) =>
+      call("public.samma_push(1,$1,1,1,$2,$3)", [
+        randomUUID(),
+        hash,
+        JSON.stringify([{ id: item, entity: "note", op, expected, set }]),
+      ]);
     const created = await writeItem("create", { lifecycle_rev: 0 }, { body: "a" });
     let revision = created.results[0].seq;
     for (let i = 0; i < 20; i++) {
-      const edited = await writeItem("patch", { lifecycle_rev: 1, fields: { body: revision } },
-        { body: String(i) });
+      const edited = await writeItem(
+        "patch",
+        { lifecycle_rev: 1, fields: { body: revision } },
+        { body: String(i) }
+      );
       assert.equal(edited.results[0].outcome, "applied");
       revision = edited.results[0].seq;
     }
-    await h.asOwner("update samma.instance set library_byte_limit=(select used_bytes from samma.libraries where library_id=$1)", [a.library_id]);
+    await h.asOwner(
+      "update samma.instance set library_byte_limit=(select used_bytes from samma.libraries where library_id=$1)",
+      [a.library_id]
+    );
     assert.equal((await push()).status, "library_full");
     assert.equal((await writeItem("delete", { seq: revision }, {})).results[0].outcome, "applied");
     item = randomUUID();
@@ -191,11 +203,17 @@ test("fresh Cloud installation and retry share one migration ledger", async (t) 
   const h = await startPgCluster(t, { migrate: false });
   if (!h) return;
   const { applyCloudMigrations } = require("../../../scripts/sync-cloud-install");
+  const { loadMigrations } = require("../../../src/helpers/sync/setup/migrationRunner");
+  const migrations = loadMigrations(h.migrationsDir);
   await applyCloudMigrations(h.asOwner);
   await applyCloudMigrations(h.asOwner);
+  assert.equal((await h.asOwner("select samma.samma_self_test() as ok")).rows[0].ok, true);
   assert.deepEqual((await h.asOwner("select mode,schema_version from samma.instance")).rows, [
-    { mode: "cloud", schema_version: 11 },
+    { mode: "cloud", schema_version: migrations.at(-1).version },
   ]);
-  assert.equal((await h.asOwner("select version from samma.schema_migrations")).rowCount, 11);
+  assert.equal(
+    (await h.asOwner("select version from samma.schema_migrations")).rowCount,
+    migrations.length
+  );
   assert.equal((await h.asOwner("select samma.samma_self_test() as ok")).rows[0].ok, true);
 });

@@ -1,4 +1,4 @@
-const SYNC_SCHEMA_VERSION = 9;
+const SYNC_SCHEMA_VERSION = 10;
 function repairMemberAccounts(db) {
   for (const entity of ["folder", "note"]) {
     db.exec(`UPDATE ${entity}s AS r SET account_id=(SELECT account_id FROM sync_binding)
@@ -36,6 +36,11 @@ function createSyncSchema(database) {
     db.exec(`
       CREATE TABLE IF NOT EXISTS sync_meta (
         singleton INTEGER PRIMARY KEY CHECK(singleton=1), version INTEGER NOT NULL, schema_cookie INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS sync_moves (
+        move_id TEXT PRIMARY KEY, direction TEXT NOT NULL, state TEXT NOT NULL,
+        target TEXT NOT NULL, step TEXT NOT NULL, cutoff_seq INTEGER, digest TEXT, error TEXT,
+        started_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS sync_binding (
         singleton INTEGER PRIMARY KEY CHECK (singleton = 1), library_id TEXT NOT NULL,
         instance_id TEXT NOT NULL, epoch INTEGER NOT NULL, device_id TEXT NOT NULL,
