@@ -1,3 +1,4 @@
+const { linkNote } = require("./harness/legacyRows");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -283,14 +284,14 @@ test("tombstone, restore, permanent deletion and discard never resurrect the not
   };
   assert.equal((await h.run(a)).code, "export_failed");
   const noteId = h.added[1];
-  h.db.markNoteSynced(noteId, "cloud-a");
+  linkNote(h.db, noteId, "cloud-a");
   h.db.deleteNote(noteId);
   h.restart();
   assert.equal((await h.run(a)).code, "note_deleted");
   assert.equal(fs.existsSync(a.package), true);
-  h.db.db.prepare("UPDATE notes SET deleted_at=NULL WHERE id=?").run(noteId);
+  h.db.db.prepare("UPDATE notes SET deleted_at=NULL, cloud_id=NULL WHERE id=?").run(noteId);
   assert.equal(h.drafts.list().drafts[0].noteId, noteId);
-  h.db.hardDeleteNote(noteId);
+  h.db.deleteNote(noteId);
   await turns();
   assert.equal(fs.existsSync(a.package), false);
   h.restart();
@@ -300,7 +301,7 @@ test("tombstone, restore, permanent deletion and discard never resurrect the not
   assert.equal((await h.drafts.discard({ draftId: a.id })).success, true);
   assert.equal(h.db.tutorialBinding(a.id), undefined);
   assert.equal(fs.existsSync(b.package), true);
-  h.db.hardDeleteNote(h.added[0]);
+  h.db.deleteNote(h.added[0]);
   await turns();
   assert.equal(fs.existsSync(b.package), false);
   assert.equal(h.count(), 0);
@@ -538,7 +539,7 @@ test("insertion reconciles only a scoped live tutorial, preserves edits and roll
   const existing = seed(a, "tutorial", "A");
   const otherType = seed(b, "personal", "A");
   const tomb = seed(c, "tutorial", "A");
-  h.db.markNoteSynced(tomb, "deleted");
+  linkNote(h.db, tomb, "deleted");
   h.db.deleteNote(tomb);
   const foreign = seed(d, "tutorial", "B");
   h.scope("A");
@@ -667,7 +668,7 @@ test("conflicting original bytes block package adoption; deletion leaves user ad
     edited = path.join(a.package, a.refs[1]);
   fs.writeFileSync(extra, "user's addition");
   fs.writeFileSync(edited, black);
-  h.db.hardDeleteNote(noteId);
+  h.db.deleteNote(noteId);
   await turns();
   assert.equal(fs.existsSync(path.join(a.package, a.refs[0])), false);
   assert.equal(fs.existsSync(path.join(a.package, "Tutorial.md")), false);
@@ -746,7 +747,7 @@ test("deletion cleanup never treats an incomplete database or another transactio
   assert.equal(fs.existsSync(a.package), true);
   assert.equal(h.db.tutorialBinding(a.id).note_id, noteId);
   h.db.tutorialDatabaseReady = false;
-  h.db.hardDeleteNote(noteId);
+  h.db.deleteNote(noteId);
   await turns();
   h.service.reconcile();
   assert.ok(fs.existsSync(a.package));

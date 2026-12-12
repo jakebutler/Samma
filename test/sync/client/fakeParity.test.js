@@ -1,0 +1,188 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { FakeServer, pgJson, jsonbSize } = require("../fakeServer");
+const { startPgCluster } = require("../harness/pgCluster");
+const { uuidv5 } = require("../../../src/helpers/sync/ids");
+const { hashJson, sha256 } = require("../../../src/helpers/sync/canonicalJson");
+
+test("fake server matches the real PostgreSQL contract on receipts, revisions, folders, blobs, paging and hashes", async (t) => {
+  const pg = await startPgCluster(t);
+  if (!pg) return;
+  const libraryId = await pg.createLibrary();
+  const device = await pg.enrol(libraryId);
+  const hello = await device.transport.hello(1, {}, 0, "");
+  const fake = new FakeServer({ libraryId, instanceId: hello.instance_id });
+  const transport = fake.transport({ deviceId: device.deviceId });
+  const id = (key) => uuidv5(libraryId, key);
+  let batchNo = 0;
+  async function push(items) {
+    const args = {
+      epoch: 1,
+      writerId: id("writer"),
+      writerVersion: 1,
+      batchNo: ++batchNo,
+      requestHash: hashJson(items),
+      items,
+    };
+    const real = await device.transport.push(args);
+    assert.deepEqual(await transport.push(args), real);
+    assert.deepEqual(await transport.push(args), await device.transport.push(args));
+    return real;
+  }
+  const create = (key, entity, fields) => ({
+    id: id(key),
+    entity,
+    op: "create",
+    expected: { lifecycle_rev: 0, seq: 0, fields: {} },
+    set: fields,
+    clear: [],
+  });
+  const a = create("note", "note", {
+    title: "Title",
+    body: "Body",
+    extra: { ten: 1e30, two: "ok" },
+  });
+  const root = create("root", "folder", { name: "Root" });
+  const other = create("other", "folder", { name: "root" });
+  await push([a, root, other]);
+  const patch = {
+    ...a,
+    op: "patch",
+    expected: { lifecycle_rev: 1, seq: 1, fields: { title: 1 } },
+    set: { title: "Renamed" },
+  };
+  await push([patch]);
+  await push([patch]);
+  const equivalentName = {
+    ...other,
+    op: "patch",
+    expected: { lifecycle_rev: 3, seq: 3, fields: { name: 3 } },
+    set: { name: "root" },
+  };
+  await push([equivalentName]);
+  const child = create("child", "folder", { name: "Child", parent_id: root.id });
+  await push([child]);
+  const removeRoot = {
+    ...root,
+    op: "delete",
+    set: {},
+    expected: { seq: 2, lifecycle_rev: 2, fields: {} },
+  };
+  assert.equal((await push([removeRoot])).results[0].code, "folder_graph");
+  const removeChild = {
+    ...child,
+    op: "delete",
+    set: {},
+    expected: { seq: 5, lifecycle_rev: 5, fields: {} },
+  };
+  await push([removeChild, removeRoot]);
+  const blob = Buffer.from(JSON.stringify("Blob body"));
+  const hash = sha256(blob);
+  const blobArgs = {
+    epoch: 1,
+    hash,
+    size: blob.length,
+    chunkCount: 1,
+    chunks: [{ n: 0, data: blob.toString("base64") }],
+  };
+  assert.deepEqual(
+    await transport.putBlobChunks(blobArgs),
+    await device.transport.putBlobChunks(blobArgs)
+  );
+  assert.deepEqual(
+    await transport.getBlob({ epoch: 1, hash }),
+    await device.transport.getBlob({ epoch: 1, hash })
+  );
+  await push([
+    {
+      ...patch,
+      expected: { lifecycle_rev: 1, seq: 4, fields: { body: 1 } },
+      set: { body: { $blob: hash, size: blob.length } },
+    },
+  ]);
+  // A legacy/imported duplicate name forces a server-generated rename on a
+  // patch touching only sort_order. Check both the receipt and stored revision.
+  const first = create("legacy-a", "folder", { name: "Legacy" });
+  const second = create("legacy-b", "folder", { name: "Other" });
+  const created = (await push([first, second])).results[1];
+  await pg.pool.query(
+    "UPDATE samma.items SET fields=jsonb_set(fields,'{name}',to_jsonb('Legacy'::text)) WHERE library_id=$1 AND id=$2",
+    [libraryId, second.id]
+  );
+  fake.items.get(second.id).fields.name = "Legacy";
+  const renamed = (
+    await push([
+      {
+        ...second,
+        op: "patch",
+        expected: { lifecycle_rev: created.lifecycle_rev, fields: {} },
+        set: { sort_order: 2 },
+      },
+    ])
+  ).results[0];
+  assert.equal(renamed.fields.name, "Legacy (2)");
+  assert.equal(renamed.field_revs.name, renamed.seq);
+  const stale = (
+    await push([
+      {
+        ...second,
+        op: "patch",
+        expected: { lifecycle_rev: created.lifecycle_rev, fields: { name: created.seq } },
+        set: { name: "Old revision" },
+      },
+    ])
+  ).results[0];
+  assert.equal(stale.outcome, "conflict");
+  const builtin = create("folder:default:personal", "folder", {
+    name: "Personal",
+    default_key: "personal",
+  });
+  await push([builtin]);
+  assert.equal((await push([builtin])).results[0].outcome, "equivalent");
+  assert.equal(
+    (await push([{ ...builtin, set: { ...builtin.set, name: "Renamed" } }])).results[0].outcome,
+    "conflict"
+  );
+  assert.equal(
+    (await push([{ ...builtin, id: id("noncanonical-default") }])).results[0].code,
+    "default_key_mismatch"
+  );
+  let cursor = 0;
+  do {
+    const args = { epoch: 1, cursor, maxItems: 1, maxBytes: 1 };
+    const real = await device.transport.pull(args);
+    assert.deepEqual(await transport.pull(args), real);
+    cursor = real.next_cursor;
+    if (!real.more) break;
+  } while (true);
+  let afterId = null;
+  do {
+    const args = { epoch: 1, afterId, limit: 2 };
+    const real = await device.transport.inventory(args);
+    assert.deepEqual(await transport.inventory(args), real);
+    afterId = real.next_after_id;
+  } while (afterId);
+  for (const value of [
+    {},
+    [],
+    null,
+    true,
+    0,
+    1,
+    1.2,
+    -12345678.625,
+    1e30,
+    1e-30,
+    1e-100,
+    -1.25e100,
+    { b: "x", aa: [1, true, null] },
+    { a: { b: 1 } },
+  ]) {
+    const result = await pg.pool.query(
+      "select $1::jsonb::text as text, pg_column_size($1::jsonb) as size",
+      [JSON.stringify(value)]
+    );
+    assert.equal(pgJson(value), result.rows[0].text);
+    assert.equal(jsonbSize(value), result.rows[0].size, JSON.stringify(value));
+  }
+});

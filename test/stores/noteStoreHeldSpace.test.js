@@ -65,7 +65,6 @@ async function fixture(t) {
   const store = await vite.ssrLoadModule("/stores/noteStore.ts");
   const held = await vite.ssrLoadModule("/lib/heldSpaceDeletes.ts");
   const heldTeams = await vite.ssrLoadModule("/lib/heldTeamDeletes.ts");
-  const conflicts = await vite.ssrLoadModule("/lib/noteConflictRegistry.ts");
   await store.initializeNotesTree();
   const hide = () => {
     held.holdSpace(2, "cloud-2");
@@ -87,7 +86,6 @@ async function fixture(t) {
     store,
     held,
     heldTeams,
-    conflicts,
     purged,
     hide,
     release,
@@ -170,24 +168,6 @@ test("Undo stays put if the user went to another folder with no note open", asyn
 
   assert.equal(view().activeNoteId, null);
   assert.equal(view().activeFolderId, null);
-});
-
-test("an unresolved conflict in a held space survives the hold, and goes with the real purge", async (t) => {
-  const { store, hide, release, purge, conflicts } = await fixture(t);
-  store.setNoteConflict("c201", { space_id: "cloud-2", title: "Theirs" });
-  const bringBack = hide();
-  await settle();
-  assert.ok(conflicts.readNoteConflictIds().has("c201"), "the hold changes only the view");
-
-  release();
-  await bringBack(true);
-  assert.ok(conflicts.readNoteConflictIds().has("c201"));
-
-  hide();
-  await settle();
-  purge(2);
-  await settle();
-  assert.equal(conflicts.readNoteConflictIds().has("c201"), false);
 });
 
 test("the real purge finds a folder opened while the space was held", async (t) => {

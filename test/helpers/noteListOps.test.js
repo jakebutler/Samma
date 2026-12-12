@@ -159,7 +159,6 @@ test("account reset state contains no cached content, context, shares, or confli
   assert.equal(state.isTreeLoading, true);
   assert.equal(state.migration, null);
   assert.deepEqual([...state.shareByCloudId], []);
-  assert.deepEqual(state.noteConflicts, {});
 });
 
 test("account reset invalidates every in-flight keyed load generation", async () => {

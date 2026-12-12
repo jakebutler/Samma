@@ -236,7 +236,7 @@ const syncRow = (db, name) =>
         "WHERE name = ?"
     )
     .get(name);
-const pendingNames = (db) => db.getPendingSkills().map((row) => row.name);
+const pendingNames = (db) => db.db.prepare("SELECT name FROM skills WHERE sync_status = 'pending' AND deleted_at IS NULL").pluck().all();
 
 test("a local write marks the skill pending", (t) => {
   const db = createDb(t);
@@ -246,7 +246,7 @@ test("a local write marks the skill pending", (t) => {
   assert.equal(syncRow(db, "recap").sync_status, "pending");
   assert.match(syncRow(db, "recap").client_skill_id, /^[0-9a-f-]{36}$/);
 
-  db.markSkillSynced("recap", "cloud-1", "2026-10-21T09:00:00.000Z", "h1", true);
+  db.db.prepare("UPDATE skills SET sync_status = 'synced', cloud_id = ? WHERE name = ?").run("cloud-1", "recap");
   assert.deepEqual(pendingNames(db), []);
 
   db.upsertSkillState("recap", { contentHash: "h1" });
@@ -255,25 +255,10 @@ test("a local write marks the skill pending", (t) => {
 
   db.setSkillEnabled("recap", false);
   assert.deepEqual(pendingNames(db), ["recap"]);
-  db.markSkillSynced("recap", "cloud-1", null, "h1", false);
+  db.db.prepare("UPDATE skills SET sync_status = 'synced', cloud_id = ? WHERE name = ?").run("cloud-1", "recap");
 
   db.upsertSkillState("recap", { contentHash: "h2" });
   assert.deepEqual(pendingNames(db), ["recap"]);
-});
-
-test("an edit that lands during a push stays pending", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-
-  db.upsertSkillState("recap", { contentHash: "h1" });
-  db.upsertSkillState("recap", { contentHash: "h2" });
-
-  assert.equal(db.markSkillSynced("recap", "cloud-1", null, "h1", true).changes, 0);
-  assert.equal(db.markSkillSynced("recap", "cloud-1", null, "h2", false).changes, 0);
-  assert.deepEqual(pendingNames(db), ["recap"]);
-  assert.equal(syncRow(db, "recap").cloud_id, "cloud-1", "the edit is sent as an update next");
-  assert.equal(db.markSkillSynced("recap", "cloud-1", null, "h2", true).changes, 1);
-  assert.equal(syncRow(db, "recap").cloud_id, "cloud-1");
 });
 
 test("uninstalling a synced skill leaves a tombstone until its delete is pushed", (t) => {
@@ -281,7 +266,7 @@ test("uninstalling a synced skill leaves a tombstone until its delete is pushed"
   if (!db) return;
 
   db.upsertSkillState("synced", { contentHash: "h1" });
-  db.markSkillSynced("synced", "cloud-1", null, "h1", true);
+  db.db.prepare("UPDATE skills SET sync_status = 'synced', cloud_id = ? WHERE name = ?").run("cloud-1", "synced");
   db.upsertSkillState("local-only", { contentHash: "h2" });
 
   db.deleteSkillState("synced");
@@ -292,15 +277,8 @@ test("uninstalling a synced skill leaves a tombstone until its delete is pushed"
     []
   );
   assert.equal(syncRow(db, "local-only"), undefined);
-  assert.deepEqual(
-    db.getPendingSkillDeletes().map((row) => [row.name, row.cloud_id]),
-    [["synced", "cloud-1"]]
-  );
-  assert.deepEqual(pendingNames(db), []);
-
-  db.hardDeleteSkillState("synced");
-  assert.equal(syncRow(db, "synced"), undefined);
-  assert.deepEqual(db.getPendingSkillDeletes(), []);
+  assert.ok(syncRow(db, "synced").deleted_at);
+  assert.equal(syncRow(db, "synced").cloud_id, "cloud-1");
 });
 
 test("reinstalling a tombstoned name revives the row", (t) => {
@@ -308,85 +286,24 @@ test("reinstalling a tombstoned name revives the row", (t) => {
   if (!db) return;
 
   db.upsertSkillState("recap", { contentHash: "h1", enabled: false });
-  db.markSkillSynced("recap", "cloud-1", null, "h1", false);
+  db.db.prepare("UPDATE skills SET sync_status = 'synced', cloud_id = ? WHERE name = ?").run("cloud-1", "recap");
   db.deleteSkillState("recap");
 
   db.upsertSkillState("recap", { contentHash: "h2", enabled: true });
-  // A delete pushed after the revive must not remove the skill.
-  db.hardDeleteSkillState("recap");
 
   const row = syncRow(db, "recap");
   assert.deepEqual(
     [row.deleted_at, row.sync_status, row.cloud_id, row.enabled],
     [null, "pending", null, 1]
   );
-  assert.deepEqual(db.getPendingSkillDeletes(), []);
   assert.deepEqual(pendingNames(db), ["recap"]);
-});
-
-test("a late upload acknowledgement can queue a durable delete without replacing a reinstall", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  db.queueSkillCloudDelete("recap", "cloud-1");
-  assert.deepEqual(
-    db.getPendingSkillDeletes().map((row) => [row.name, row.cloud_id]),
-    [["recap", "cloud-1"]]
-  );
-  assert.deepEqual(db.getSkillStates(), []);
-  db.upsertSkillState("recap", { contentHash: "new-copy" });
-  assert.equal(db.queueSkillCloudDelete("recap", "cloud-1").success, false);
-  assert.deepEqual(db.getPendingSkillDeletes(), []);
-  assert.deepEqual(pendingNames(db), ["recap"]);
-});
-
-test("a skill from the cloud is stored as synced, and its tombstone as a synced tombstone", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  const cloud = {
-    id: "cloud-9",
-    client_skill_id: "other-device",
-    name: "recap",
-    enabled: false,
-    deleted_at: null,
-    created_at: "2026-10-01T09:00:00.000Z",
-    updated_at: "2026-10-21T09:00:00.000Z",
-  };
-
-  db.upsertSkillStateFromCloud(cloud, "h9");
-  assert.deepEqual(syncRow(db, "recap"), {
-    name: "recap",
-    enabled: 0,
-    cloud_id: "cloud-9",
-    client_skill_id: "other-device",
-    sync_status: "synced",
-    deleted_at: null,
-  });
-  assert.equal(db.getSkillStates()[0].contentHash, "h9");
-  assert.equal(db.getSkillForCloudMerge({ id: "cloud-9" }).name, "recap");
-  assert.equal(db.getSkillForCloudMerge({ client_skill_id: "other-device" }).name, "recap");
-  assert.equal(db.getSkillForCloudMerge({ name: "recap" }).cloud_id, "cloud-9");
-
-  db.upsertSkillStateFromCloud({ ...cloud, deleted_at: "2026-10-21T10:00:00.000Z" }, null);
-  assert.deepEqual(db.getSkillStates(), []);
-  assert.deepEqual(db.getPendingSkillDeletes(), []);
-  assert.equal(syncRow(db, "recap").sync_status, "synced");
 });
 
 test("skills from the cloud and from this computer list newest first together", (t) => {
   const db = createDb(t);
   if (!db) return;
-  db.upsertSkillStateFromCloud(
-    {
-      id: "c1",
-      client_skill_id: "other",
-      name: "pulled",
-      enabled: true,
-      deleted_at: null,
-      created_at: "2026-10-21T08:00:00.000Z",
-      updated_at: "2026-10-21T08:00:00.000Z",
-    },
-    "h1"
-  );
+  db.upsertSkillState("pulled", { contentHash: "h1" });
+  db.db.prepare("UPDATE skills SET created_at=?, cloud_id=?, sync_status='synced' WHERE name='pulled'").run("2026-10-21T08:00:00.000Z","c1");
   db.upsertSkillState("made-here", { contentHash: "h2" });
   db.db
     .prepare("UPDATE skills SET created_at = ? WHERE name = ?")

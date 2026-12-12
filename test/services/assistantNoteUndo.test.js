@@ -373,26 +373,6 @@ test("safe assistant edits and atomic Undo", async (t) => {
     }
   );
 
-  await t.test("first cloud create acknowledgement keeps recovery", async () => {
-    const note = fresh();
-    await edit(note, { title: "Synced edit" });
-    const token = tokenFor(note.id);
-    const snapshot = database.getNote(note.id);
-    const ack = database.acknowledgeNoteCreate(
-      note.id,
-      snapshot,
-      `cloud-${note.id}`,
-      "2026-10-09",
-      "owner-one"
-    );
-    // The create carried the edited text, so it settles in one request.
-    assert.equal(ack.outcome, "synced");
-    assert.equal(database.getNote(note.id).cloud_id, `cloud-${note.id}`);
-    assert.equal(tokenFor(note.id), token);
-    assert.equal(database.undoNoteUpdate(token).success, true);
-    assert.equal(database.getNote(note.id).title, note.title);
-  });
-
   await t.test("journal failure rolls back the edit; failed Undo retains recovery", async () => {
     const note = fresh();
     database.db.exec(

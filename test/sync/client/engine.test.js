@@ -1,0 +1,3213 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const Module = require("node:module");
+let userDataDir;
+const originalLoad = Module._load;
+Module._load = function (request, parent, isMain) {
+  if (request === "electron")
+    return {
+      app: { getPath: () => userDataDir, getAppPath: () => process.cwd(), isReady: () => false },
+    };
+  return originalLoad.call(this, request, parent, isMain);
+};
+process.env.NODE_ENV = "test";
+const DatabaseManager = require("../../../src/helpers/database");
+const { createSyncEngine } = require("../../../src/helpers/sync/engine");
+const journal = require("../../../src/helpers/sync/journal");
+const { uuidv5 } = require("../../../src/helpers/sync/ids");
+const { FakeServer } = require("../fakeServer");
+const {
+  exportLibrary,
+  previewRestore,
+  restoreExport,
+} = require("../../../src/helpers/sync/export");
+const { sha256 } = require("../../../src/helpers/sync/canonicalJson");
+const LIBRARY = "10000000-0000-4000-8000-000000000001";
+const NOW = "2026-12-10T00:00:00.000Z";
+function id(key) {
+  return uuidv5(LIBRARY, key);
+}
+function database(t) {
+  userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "samma-sync-test-"));
+  const directory = userDataDir;
+  try {
+    const probe = new (require("better-sqlite3"))(":memory:");
+    probe.close();
+  } catch (error) {
+    if (/NODE_MODULE_VERSION|Could not locate the bindings file/.test(error.message)) {
+      t.skip("better-sqlite3 native binding is not available for this Node runtime");
+      fs.rmSync(directory, { recursive: true, force: true });
+      return null;
+    }
+    throw error;
+  }
+  const db = new DatabaseManager();
+  t.after(() => {
+    if (db.db.open) db.db.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+  assert.equal(db.db.pragma("user_version", { simple: true }), 7);
+  return db;
+}
+function mac(t, server, name, options = {}) {
+  const db = database(t);
+  if (!db) return null;
+  let serial = 0;
+  const binding = {
+    library_id: server.libraryId,
+    instance_id: server.instanceId,
+    epoch: server.epoch,
+    device_id: id(`device:${name}`),
+    writer_id: id(`writer:${name}`),
+  };
+  const transport = options.transport || server.transport({ deviceId: binding.device_id });
+  const engine = createSyncEngine({
+    db,
+    transport,
+    binding,
+    now: () => NOW,
+    uuid: () => id(`random:${name}:${++serial}`),
+    ...options,
+  });
+  return { db, engine, binding, transport };
+}
+function note(mac, key = "note", fields = {}) {
+  const itemId = id(key);
+  const result = mac.db.db
+    .prepare(
+      "INSERT INTO notes(title,content,client_note_id,space_id,created_at,updated_at,folder_id) VALUES (?,?,?,?,?,?,?)"
+    )
+    .run(
+      fields.title ?? "Original",
+      fields.body ?? "Base body",
+      itemId,
+      mac.db.getPrivateSpaceId(),
+      NOW,
+      NOW,
+      fields.folderId ?? null
+    );
+  return { id: itemId, localId: Number(result.lastInsertRowid) };
+}
+function folder(mac, key = "folder", fields = {}) {
+  const itemId = id(key);
+  const result = mac.db.db
+    .prepare(
+      "INSERT INTO folders(name,sort_order,client_folder_id,space_id,parent_folder_id,created_at,updated_at) VALUES (?,?,?,?,?,?,?)"
+    )
+    .run(
+      fields.name ?? "Synced folder",
+      fields.sortOrder ?? 0,
+      itemId,
+      mac.db.getPrivateSpaceId(),
+      fields.parentId ?? null,
+      NOW,
+      NOW
+    );
+  return { id: itemId, localId: Number(result.lastInsertRowid) };
+}
+function row(mac, itemId) {
+  return mac.db.db.prepare("SELECT * FROM notes WHERE client_note_id=?").get(itemId);
+}
+function edit(mac, itemId, column, value) {
+  mac.db.db.prepare(`UPDATE notes SET ${column}=? WHERE client_note_id=?`).run(value, itemId);
+}
+async function shared(t, options = {}) {
+  const server = new FakeServer();
+  const a = mac(t, server, "a", options);
+  if (!a) return {};
+  const b = mac(t, server, "b", options);
+  const item = note(a);
+  await a.engine.syncUntilQuiet({});
+  await b.engine.syncUntilQuiet({});
+  return { server, a, b, item };
+}
+function barrierTransport(transport) {
+  let release;
+  let entered;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const started = new Promise((resolve) => {
+    entered = resolve;
+  });
+  return {
+    transport: {
+      ...transport,
+      push: async (args) => {
+        entered();
+        await gate;
+        return transport.push(args);
+      },
+    },
+    release,
+    started,
+  };
+}
+
+test("journal origins, membership gating, soft/hard deletes and explicit merge", (t) => {
+  const db = database(t);
+  if (!db) return;
+  const unbound = { db };
+  const old = note(unbound, "before-binding");
+  const server = new FakeServer();
+  const engine = createSyncEngine({
+    db,
+    transport: server.transport(),
+    binding: {
+      library_id: LIBRARY,
+      instance_id: server.instanceId,
+      device_id: id("device"),
+      writer_id: id("writer"),
+    },
+    now: () => NOW,
+    uuid: () => id("random"),
+  });
+  edit(unbound, old.id, "title", "Old remains private");
+  assert.equal(engine.status().dirty, 0);
+  journal.withOrigin(db, "remote", () => note(unbound, "remote"));
+  journal.withOrigin(db, "maintenance", () => note(unbound, "maintenance"));
+  assert.equal(engine.status().dirty, 0);
+  const current = note(unbound, "user");
+  assert.equal(engine.status().dirty, 1);
+  const first = db.db
+    .prepare("SELECT generation FROM sync_dirty WHERE item_id=?")
+    .get(current.id).generation;
+  edit(unbound, current.id, "content", "Typed");
+  assert.equal(
+    db.db.prepare("SELECT generation FROM sync_dirty WHERE item_id=?").get(current.id).generation,
+    first + 1
+  );
+  journal.withOrigin(db, "merge", () => {
+    edit(unbound, current.id, "title", "Merged");
+    journal.markDirty(db, "note", current.id);
+  });
+  assert.equal(
+    db.db.prepare("SELECT generation FROM sync_dirty WHERE item_id=?").get(current.id).generation,
+    first + 2
+  );
+  edit(unbound, current.id, "deleted_at", NOW);
+  assert.equal(
+    db.db.prepare("SELECT deleted FROM sync_dirty WHERE item_id=?").get(current.id).deleted,
+    1
+  );
+  db.db.prepare("DELETE FROM notes WHERE client_note_id=?").run(current.id);
+  assert.equal(
+    db.db.prepare("SELECT deleted FROM sync_dirty WHERE item_id=?").get(current.id).deleted,
+    1
+  );
+  assert.throws(
+    () => journal.withOrigin(db, "maintenance", () => Promise.resolve()),
+    /synchronous/
+  );
+  assert.equal(db.db.prepare("SELECT sync_origin() AS origin").get().origin, "user");
+  assert.deepEqual(engine.importLocal({ notes: [old.localId] }), { imported: 1 });
+});
+
+test("pre-existing rows never upload before explicit import", async (t) => {
+  const db = database(t);
+  if (!db) return;
+  const old = note({ db }, "old");
+  const server = new FakeServer();
+  const engine = createSyncEngine({
+    db,
+    transport: server.transport(),
+    binding: {
+      library_id: LIBRARY,
+      instance_id: server.instanceId,
+      device_id: id("device"),
+      writer_id: id("writer"),
+    },
+    now: () => NOW,
+  });
+  await engine.syncUntilQuiet({});
+  assert.equal(server.items.size, 0);
+  engine.importLocal({ notes: [old.localId] });
+  await engine.syncUntilQuiet({});
+  assert.equal(server.items.size, 1);
+});
+
+test("freeze, push and ack retain typing during flight and never move pull cursor", async (t) => {
+  const server = new FakeServer();
+  const blocked = barrierTransport(server.transport());
+  const a = mac(t, server, "a", { transport: blocked.transport });
+  if (!a) return;
+  const item = note(a);
+  const pushing = a.engine.pushOnce();
+  await blocked.started;
+  const before = a.db.db.prepare("SELECT request_bytes FROM sync_ops").get().request_bytes;
+  edit(a, item.id, "content", "Typed during flight");
+  blocked.release();
+  await pushing;
+  assert.equal(a.engine.status().dirty, 1);
+  assert.equal(a.engine.status().binding.cursor, 0);
+  assert.equal(a.db.db.prepare("SELECT request_bytes FROM sync_ops").get().request_bytes, before);
+  await a.engine.syncUntilQuiet({});
+  assert.equal(server.items.get(item.id).fields.body, "Typed during flight");
+});
+
+test("lost committed reply retries identical request and receipt", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "a");
+  if (!a) return;
+  const item = note(a);
+  server.injectFault("lose_reply");
+  assert.equal((await a.engine.pushOnce()).status, "network");
+  assert.equal(server.lastSeq, 1);
+  edit(a, item.id, "title", "Next typing");
+  await a.engine.pushOnce();
+  const calls = server.calls.filter((x) => x.method === "push");
+  assert.deepEqual(calls[0].args, calls[1].args);
+  assert.equal(server.lastSeq, 1);
+  assert.equal(a.engine.status().dirty, 1);
+  await a.engine.syncUntilQuiet({});
+  assert.equal(server.items.get(item.id).fields.title, "Next typing");
+});
+
+test("different fields on two Macs combine", async (t) => {
+  const { a, b, item, server } = await shared(t);
+  if (!a) return;
+  edit(a, item.id, "title", "A title");
+  edit(b, item.id, "content", "B body");
+  await a.engine.pushOnce();
+  await b.engine.pushOnce();
+  await b.engine.syncUntilQuiet({});
+  await a.engine.syncUntilQuiet({});
+  assert.equal(row(a, item.id).title, "A title");
+  assert.equal(row(a, item.id).content, "B body");
+  assert.equal(row(b, item.id).title, "A title");
+  assert.equal(server.items.get(item.id).fields.body, "B body");
+});
+
+test("same scalar committed value wins everywhere and records losing value", async (t) => {
+  const { a, b, item } = await shared(t);
+  if (!a) return;
+  edit(a, item.id, "title", "Committed");
+  edit(b, item.id, "title", "Losing");
+  await a.engine.pushOnce();
+  await b.engine.syncUntilQuiet({});
+  await a.engine.syncUntilQuiet({});
+  assert.equal(row(a, item.id).title, "Committed");
+  assert.equal(row(b, item.id).title, "Committed");
+  const decision = b.db.db
+    .prepare("SELECT detail FROM sync_decisions WHERE kind='scalar_conflict'")
+    .get();
+  assert.equal(JSON.parse(decision.detail).local, "Losing");
+});
+
+test("conflict uses frozen original body base and current typing", async (t) => {
+  const merges = [];
+  const { a, b, item, server } = await shared(t, {
+    mergeMarkdown: (input) => {
+      merges.push(input);
+      return { status: "merged", body: `${input.local} + ${input.remote}` };
+    },
+  });
+  if (!a) return;
+  edit(a, item.id, "content", "Remote body");
+  await a.engine.pushOnce();
+  edit(b, item.id, "content", "Frozen body");
+  const blocked = barrierTransport(b.transport);
+  const retry = createSyncEngine({
+    db: b.db,
+    transport: blocked.transport,
+    now: () => NOW,
+    mergeMarkdown: (input) => {
+      merges.push(input);
+      return { status: "merged", body: "Combined" };
+    },
+  });
+  const pending = retry.pushOnce();
+  await blocked.started;
+  edit(b, item.id, "content", "Current typing");
+  blocked.release();
+  await pending;
+  assert.deepEqual(merges[0], {
+    base: "Base body",
+    local: "Current typing",
+    remote: "Remote body",
+  });
+  await retry.syncUntilQuiet({});
+  assert.equal(server.items.get(item.id).fields.body, "Combined");
+});
+
+test("body conflict creates one stable complete variant across retry and both Macs", async (t) => {
+  const { a, b, item, server } = await shared(t, { mergeMarkdown: () => ({ status: "conflict" }) });
+  if (!a) return;
+  edit(a, item.id, "content", "Committed body");
+  edit(b, item.id, "content", "Losing body");
+  await a.engine.pushOnce();
+  server.injectFault("lose_reply");
+  await b.engine.pushOnce();
+  await b.engine.pushOnce();
+  const variantId = uuidv5(LIBRARY, `variant:${item.id}:${b.binding.writer_id}:1`);
+  await b.engine.syncUntilQuiet({});
+  await a.engine.syncUntilQuiet({});
+  assert.equal(server.items.size, 2);
+  assert.equal(row(a, variantId).content, "Losing body");
+  assert.equal(row(b, variantId).content, "Losing body");
+  assert.equal(row(a, item.id).content, "Committed body");
+  assert.equal(row(b, item.id).content, "Committed body");
+});
+
+for (const first of ["delete", "edit"])
+  test(`delete versus edit, ${first} commits first: one recovered variant`, async (t) => {
+    const { a, b, item, server } = await shared(t);
+    if (!a) return;
+    edit(a, item.id, "deleted_at", NOW);
+    edit(b, item.id, "content", "Recovered body");
+    if (first === "delete") {
+      await a.engine.pushOnce();
+      await b.engine.pushOnce();
+    } else {
+      await b.engine.pushOnce();
+      await a.engine.pushOnce();
+    }
+    await a.engine.syncUntilQuiet({});
+    await b.engine.syncUntilQuiet({});
+    await a.engine.syncUntilQuiet({});
+    assert.equal(server.items.get(item.id).deleted, true);
+    const recovered = [...server.items.values()].filter((x) =>
+      x.fields.title?.startsWith("Recovered: ")
+    );
+    assert.equal(recovered.length, 1);
+    assert.equal(recovered[0].fields.body, "Recovered body");
+    assert.ok(row(a, item.id).deleted_at);
+    assert.ok(row(b, item.id).deleted_at);
+    assert.ok(row(a, recovered[0].id));
+    assert.ok(row(b, recovered[0].id));
+  });
+
+test("folder tombstone explicitly journals notes moving to root on both Macs", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "a");
+  if (!a) return;
+  const b = mac(t, server, "b");
+  const f = folder(a);
+  const n = note(a, "in-folder", { folderId: f.localId });
+  await a.engine.syncUntilQuiet({});
+  await b.engine.syncUntilQuiet({});
+  a.db.db.prepare("UPDATE folders SET deleted_at=? WHERE client_folder_id=?").run(NOW, f.id);
+  await a.engine.pushOnce();
+  assert.equal(row(a, n.id).folder_id, null);
+  assert.equal(a.engine.status().dirty, 1);
+  await b.engine.pullOnce();
+  assert.equal(row(b, n.id).folder_id, null);
+  assert.equal(b.engine.status().dirty, 1);
+  await a.engine.syncUntilQuiet({});
+  await b.engine.syncUntilQuiet({});
+  assert.equal(Object.hasOwn(server.items.get(n.id).fields, "folder_id"), false);
+});
+
+test("missing folder parent goes to inbox and resolves when parent arrives", async (t) => {
+  const server = new FakeServer();
+  const parent = id("parent");
+  const child = id("child");
+  server.commit({
+    id: parent,
+    entity: "folder",
+    fields: { name: "Parent", sort_order: 0 },
+    field_revs: { name: 1 },
+    lifecycle_rev: 1,
+    deleted: false,
+  });
+  server.commit({
+    id: child,
+    entity: "folder",
+    fields: { name: "Child", parent_id: parent, sort_order: 1 },
+    field_revs: { name: 2, parent_id: 2 },
+    lifecycle_rev: 2,
+    deleted: false,
+  });
+  server.commit({
+    ...server.items.get(parent),
+    fields: { name: "Parent renamed", sort_order: 0 },
+    field_revs: { name: 3 },
+  });
+  const a = mac(t, server, "a", { maxPullItems: 1 });
+  if (!a) return;
+  await a.engine.pullOnce();
+  assert.equal(a.engine.status().inbox, 1);
+  assert.equal(
+    a.db.db.prepare("SELECT 1 FROM folders WHERE client_folder_id=?").get(child),
+    undefined
+  );
+  await a.engine.pullOnce();
+  assert.equal(a.engine.status().inbox, 0);
+  const p = a.db.db.prepare("SELECT * FROM folders WHERE client_folder_id=?").get(parent);
+  assert.equal(
+    a.db.db.prepare("SELECT parent_folder_id FROM folders WHERE client_folder_id=?").get(child)
+      .parent_folder_id,
+    p.id
+  );
+});
+
+test("nullable note folder defers and a local move cancels its link", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "a");
+  if (!a) return;
+  const adapter = require("../../../src/helpers/sync/adapters/note");
+  const f = id("future-folder");
+  const n = id("deferred-note");
+  adapter.applyItem({
+    db: a.db,
+    binding: a.engine.status().binding,
+    item: { id: n, entity: "note", fields: { title: "Deferred", body: "", folder_id: f } },
+    now: () => NOW,
+  });
+  assert.equal(row(a, n).folder_id, null);
+  assert.equal(a.db.db.prepare("SELECT COUNT(*) n FROM sync_deferred_links").get().n, 1);
+  edit(a, n, "folder_id", null);
+  assert.equal(a.db.db.prepare("SELECT COUNT(*) n FROM sync_deferred_links").get().n, 0);
+});
+
+test("large body blob round trip is byte bounded and verified", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "a");
+  if (!a) return;
+  const b = mac(t, server, "b", { maxBlobBytes: 1048576 });
+  const body = "large body \ud83d\ude00\n".repeat(90000);
+  const n = note(a, "large", { body });
+  await a.engine.syncUntilQuiet({});
+  const wire = server.items.get(n.id).fields.body;
+  assert.ok(wire.$blob);
+  assert.equal(server.blobs.size, 1);
+  await b.engine.pullOnce();
+  assert.equal(b.engine.status().inbox, 1);
+  const chunks = server.calls.filter((x) => x.method === "getBlob");
+  assert.equal(chunks.length, 1);
+  await b.engine.syncUntilQuiet({});
+  assert.equal(row(b, n.id).content, body);
+  const data = b.db.db.prepare("SELECT data FROM sync_blobs WHERE hash=?").get(wire.$blob).data;
+  assert.equal(sha256(data), wire.$blob);
+});
+
+test("pull paging applies all rows with no skips", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "a");
+  if (!a) return;
+  const b = mac(t, server, "b", { maxPullItems: 2, maxPullBytes: 1 });
+  for (let n = 0; n < 7; n++) note(a, `paged-${n}`);
+  await a.engine.syncUntilQuiet({});
+  await b.engine.syncUntilQuiet({});
+  assert.equal(
+    b.db.db.prepare("SELECT COUNT(*) n FROM sync_membership WHERE entity='note'").get().n,
+    7
+  );
+  assert.equal(b.engine.status().binding.cursor, server.lastSeq);
+});
+
+test("server restore republishes a missing live note and sends nothing for a soft-deleted note", async (t) => {
+  const server = new FakeServer();
+  const empty = server.snapshot();
+  const a = mac(t, server, "a");
+  if (!a) return;
+  const live = note(a, "surviving");
+  const dead = note(a, "deleted");
+  await a.engine.syncUntilQuiet({});
+  edit(a, dead.id, "deleted_at", NOW);
+  await a.engine.syncUntilQuiet({});
+  server.restore(empty);
+  server.calls.length = 0;
+  assert.equal((await a.engine.syncUntilQuiet({})).status, "quiet");
+  assert.equal(a.engine.status().dirty, 0);
+  assert.deepEqual(
+    server.calls
+      .filter((c) => c.method === "push")
+      .flatMap((c) => c.args[0].items.map((item) => item.id)),
+    [live.id]
+  );
+  assert.equal(server.items.get(live.id).fields.body, "Base body");
+  assert.equal(server.items.has(dead.id), false);
+  assert.ok(row(a, live.id));
+  assert.ok(row(a, dead.id).deleted_at);
+});
+
+test("regression to earlier content restores acknowledged edits", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "a");
+  if (!a) return;
+  const n = note(a);
+  await a.engine.syncUntilQuiet({});
+  const old = server.snapshot();
+  edit(a, n.id, "content", "Acknowledged newer body");
+  await a.engine.syncUntilQuiet({});
+  server.restore(old);
+  await a.engine.syncUntilQuiet({});
+  assert.equal(server.items.get(n.id).fields.body, "Acknowledged newer body");
+});
+
+test("clone detection rotates writer, settles old ambiguous request and reconciles", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "a");
+  if (!a) return;
+  const n = note(a);
+  server.injectFault("lose_reply");
+  await a.engine.pushOnce();
+  const values = new Map([["db-key", id("different-installation")]]);
+  const store = {
+    get: async (key) => values.get(key),
+    set: async (key, value) => values.set(key, value),
+  };
+  const engine = createSyncEngine({
+    db: a.db,
+    transport: a.transport,
+    now: () => NOW,
+    uuid: () => id("new-writer"),
+    writerIdStore: store,
+    writerIdKey: "db-key",
+  });
+  await engine.syncUntilQuiet({});
+  assert.equal(server.lastSeq, 1);
+  assert.equal(server.items.size, 1);
+  assert.equal(engine.status().binding.writer_id, id("new-writer"));
+  assert.equal(values.get("db-key"), id("new-writer"));
+  assert.equal(row(a, n.id).content, "Base body");
+});
+
+test("ack prior_seq never skips unseen fields and late receipts preserve newer pull", async (t) => {
+  const { a, b, item, server } = await shared(t);
+  if (!a) return;
+  edit(a, item.id, "title", "Unseen title");
+  await a.engine.pushOnce();
+  edit(b, item.id, "content", "Independent body");
+  await b.engine.pushOnce();
+  const shadow = b.db.db.prepare("SELECT seq FROM sync_shadow WHERE item_id=?").get(item.id);
+  assert.equal(shadow.seq, 1);
+  assert.equal(server.lastSeq, 3);
+  await b.engine.pullOnce();
+  assert.equal(row(b, item.id).title, "Unseen title");
+});
+
+for (const code of ["too_large", "invalid_request"]) {
+  test(code + " partitions the batch and holds only the refused generation", async (t) => {
+    const server = new FakeServer();
+    const a = mac(t, server, "partition");
+    if (!a) return;
+    const notes = Array.from({ length: 4 }, (_, i) => note(a, "partition-" + i));
+    const bad = notes[1].id;
+    const push = a.transport.push;
+    const groups = [];
+    a.transport.push = async (request) => {
+      groups.push(request.items.map((r) => r.id));
+      if (request.items.some((r) => r.id === bad && r.set.title !== "Fixed"))
+        return { status: code };
+      return push(request);
+    };
+    await a.engine.pushOnce();
+    // Split boundaries survive a restart and intervening local writes.
+    const later = note(a, "after-partition");
+    a.engine = createSyncEngine({ db: a.db, transport: a.transport });
+    await a.engine.syncUntilQuiet();
+    assert.equal(groups[0].length, 4);
+    assert.deepEqual(
+      groups[1],
+      notes.slice(0, code === "too_large" ? 2 : 1).map((n) => n.id)
+    );
+    assert.equal(server.items.size, 4);
+    assert.ok(server.items.has(later.id));
+    assert.deepEqual(a.engine.status().heldReasons, { [code]: 1 });
+    assert.equal(a.engine.status().dirty, 1);
+    assert.equal(a.engine.status().pending, 0);
+    assert.ok(
+      a.db.db.prepare("SELECT 1 FROM sync_decisions WHERE kind=? AND item_id=?").get(code, bad)
+    );
+    const count = groups.length;
+    const held = await a.engine.syncUntilQuiet();
+    assert.equal(held.status, "outbound_held");
+    assert.deepEqual(held.heldReasons, { [code]: 1 });
+    assert.equal(groups.length, count);
+    edit(a, bad, "title", "Fixed");
+    await a.engine.syncUntilQuiet();
+    assert.equal(server.items.get(bad).fields.title, "Fixed");
+    assert.equal(a.engine.status().held, 0);
+  });
+}
+
+for (const code of [
+  "batch_hash_mismatch",
+  "batch_too_old",
+  "batch_out_of_order",
+  "too_large",
+  "invalid_request",
+]) {
+  test(code + " releases a parked snapshot before rebuilding", async (t) => {
+    const { a, b, item, server } = await shared(t);
+    if (!a) return;
+    edit(a, item.id, "content", "Local body");
+    const second = note(a, "another");
+    server.injectFault("drop_request");
+    assert.equal((await a.engine.pushOnce()).status, "network");
+    edit(b, item.id, "title", "Remote title");
+    await b.engine.pushOnce();
+    await a.engine.pullOnce();
+    assert.equal(a.engine.status().inbox, 1);
+    const previous = a.engine.status().binding.writer_id;
+    const push = a.transport.push;
+    a.transport.push = async () => {
+      a.transport.push = push;
+      return { status: code };
+    };
+    await a.engine.pushOnce();
+    assert.equal(a.engine.status().inbox, 0);
+    assert.equal(row(a, item.id).title, "Remote title");
+    assert.notEqual(a.engine.status().binding.writer_id, previous);
+    await a.engine.syncUntilQuiet();
+    assert.equal(server.items.get(item.id).fields.body, "Local body");
+    assert.equal(server.items.get(item.id).fields.title, "Remote title");
+    assert.ok(server.items.get(second.id));
+  });
+}
+
+for (const [code, state] of [
+  ["writer_too_old", "update_required"],
+  ["moved_or_frozen", "library_frozen"],
+]) {
+  test(code + " reports queued items and permits pulls", async (t) => {
+    const { a, b, item, server } = await shared(t);
+    if (!a) return;
+    note(a, "blocked");
+    const push = a.transport.push;
+    let calls = 0;
+    a.transport.push = async () => {
+      calls++;
+      return { status: code };
+    };
+    assert.equal((await a.engine.pushOnce()).status, code);
+    edit(b, item.id, "title", "Readable");
+    await b.engine.pushOnce();
+    assert.equal((await a.engine.syncUntilQuiet()).status, code);
+    assert.equal(row(a, item.id).title, "Readable");
+    assert.equal(a.engine.status().state, state);
+    assert.equal(a.engine.status().blocked, 1);
+    assert.equal(a.engine.status().blockedReason, code);
+    if (code === "writer_too_old") assert.equal(calls, 1);
+    a.transport.push = push;
+    a.engine = createSyncEngine({ db: a.db, transport: a.transport, writerVersion: 2 });
+    assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+    assert.equal(server.items.size, 2);
+    assert.equal(a.engine.status().blocked, 0);
+  });
+}
+
+test("stale epoch during push reconciles before replaying edits", async (t) => {
+  const { a, item, server } = await shared(t);
+  if (!a) return;
+  edit(a, item.id, "title", "After epoch change");
+  const push = a.transport.push;
+  a.transport.push = async (args) => {
+    a.transport.push = push;
+    server.epoch++;
+    return push(args);
+  };
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(a.engine.status().binding.epoch, server.epoch);
+  assert.ok(server.calls.some((c) => c.method === "inventory"));
+  assert.equal(server.items.get(item.id).fields.title, "After epoch change");
+});
+
+test("export hashes and restore preview counts, then restore into an empty binding", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "a");
+  if (!a) return;
+  const f = folder(a);
+  const n = note(a, "export-note", { folderId: f.localId, body: "Export body" });
+  await a.engine.syncUntilQuiet({});
+  edit(a, n.id, "content", "Unsynced latest body");
+  a.db.db
+    .prepare("UPDATE notes SET transcript=? WHERE client_note_id=?")
+    .run('[{"text":"Saved transcript"}]', n.id);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "samma-sync-export-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  exportLibrary({ db: a.db, directory: dir });
+  const preview = previewRestore({ directory: dir });
+  assert.deepEqual(preview.counts, { items: 2, notes: 1, folders: 1, tombstones: 0, blobs: 0 });
+  const targetServer = new FakeServer({ libraryId: id("restored-library") });
+  const b = mac(t, targetServer, "b");
+  await restoreExport({ db: b.db, transport: b.transport, directory: dir, now: () => NOW });
+  await b.engine.syncUntilQuiet({});
+  assert.equal(row(b, n.id).content, "Unsynced latest body");
+  assert.equal(targetServer.items.size, 2);
+  assert.equal(row(b, n.id).transcript, '[{"text":"Saved transcript"}]');
+  await assert.rejects(
+    restoreExport({ db: b.db, transport: b.transport, directory: dir }),
+    /empty_binding/
+  );
+  fs.writeFileSync(path.join(dir, `bodies/${n.id}.md`), "corrupt");
+  assert.throws(() => previewRestore({ directory: dir }), /hash_mismatch/);
+});
+
+test("deterministic replay of the same seed and schedule has identical final state", async (t) => {
+  async function run() {
+    const server = new FakeServer();
+    const a = mac(t, server, "a");
+    if (!a) return null;
+    const b = mac(t, server, "b");
+    const n = note(a);
+    await a.engine.syncUntilQuiet({});
+    await b.engine.syncUntilQuiet({});
+    edit(a, n.id, "title", "First");
+    edit(b, n.id, "content", "Second");
+    server.injectFault("lose_reply");
+    await a.engine.pushOnce();
+    await b.engine.pushOnce();
+    await a.engine.syncUntilQuiet({});
+    await b.engine.syncUntilQuiet({});
+    await a.engine.syncUntilQuiet({});
+    return server.snapshot();
+  }
+  const first = await run();
+  if (!first) return;
+  assert.deepEqual(await run(), first);
+});
+
+test("cascading folder deletes freeze children before parents", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "cascade");
+  if (!a) return;
+  const p = folder(a, "cascade-parent", { name: "Cascade parent" });
+  const c = folder(a, "cascade-child", { name: "Cascade child", parentId: p.localId });
+  const n = note(a, "cascade-note", { folderId: c.localId });
+  await a.engine.syncUntilQuiet({});
+  // Journal parent first to prove batch ordering does not depend on edit order.
+  a.db.db.prepare("UPDATE folders SET deleted_at=? WHERE client_folder_id=?").run(NOW, p.id);
+  a.db.db.prepare("UPDATE folders SET deleted_at=? WHERE client_folder_id=?").run(NOW, c.id);
+  await a.engine.syncUntilQuiet({});
+  const deletes = server.calls
+    .filter((x) => x.method === "push")
+    .flatMap((x) => x.args[0].items)
+    .filter((x) => x.op === "delete");
+  assert.deepEqual(
+    deletes.map((x) => x.id),
+    [c.id, p.id]
+  );
+  assert.equal(server.items.get(p.id).deleted, true);
+  assert.equal(row(a, n.id).folder_id, null);
+});
+
+test("parent delete races a new remote subfolder: pull, cascade and retry", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "race-a");
+  if (!a) return;
+  const b = mac(t, server, "race-b");
+  const p = folder(a, "race-parent", { name: "Race parent" });
+  await a.engine.syncUntilQuiet({});
+  await b.engine.syncUntilQuiet({});
+  a.db.db.prepare("UPDATE folders SET deleted_at=? WHERE client_folder_id=?").run(NOW, p.id);
+  const parentB = b.db.db.prepare("SELECT id FROM folders WHERE client_folder_id=?").get(p.id);
+  const child = folder(b, "race-child", { name: "Race child", parentId: parentB.id });
+  const n = note(b, "race-note", { folderId: child.localId });
+  await b.engine.syncUntilQuiet({});
+  const rejection = await a.engine.pushOnce();
+  assert.equal(rejection.results[0].code, "folder_graph");
+  await a.engine.syncUntilQuiet({});
+  await b.engine.syncUntilQuiet({});
+  await a.engine.syncUntilQuiet({});
+  assert.equal(server.items.get(p.id).deleted, true);
+  assert.equal(server.items.get(child.id).deleted, true);
+  assert.equal(row(a, n.id).folder_id, null);
+  assert.equal(row(b, n.id).folder_id, null);
+  assert.equal(a.engine.status().dirty, 0);
+});
+
+test("canonical folder name applies while an unrelated edit is in flight", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "names-a");
+  if (!a) return;
+  folder(a, "name-first", { name: "Clash" });
+  await a.engine.syncUntilQuiet({});
+  const blocked = barrierTransport(server.transport());
+  const b = mac(t, server, "names-b", { transport: blocked.transport });
+  const f = folder(b, "name-second", { name: "Clash" });
+  const pushing = b.engine.pushOnce();
+  await blocked.started;
+  b.db.db.prepare("UPDATE folders SET sort_order=9 WHERE client_folder_id=?").run(f.id);
+  blocked.release();
+  await pushing;
+  assert.equal(
+    b.db.db.prepare("SELECT name FROM folders WHERE client_folder_id=?").get(f.id).name,
+    "Clash (2)"
+  );
+  await b.engine.pushOnce();
+  assert.equal(server.items.get(f.id).fields.sort_order, 9);
+  assert.equal(b.engine.status().dirty, 0);
+  // Renaming back to the colliding stem resolves to the existing name: equivalent.
+  b.db.db.prepare("UPDATE folders SET name='Clash' WHERE client_folder_id=?").run(f.id);
+  const result = await b.engine.pushOnce();
+  assert.equal(result.results[0].outcome, "equivalent");
+  assert.equal(
+    b.db.db.prepare("SELECT name FROM folders WHERE client_folder_id=?").get(f.id).name,
+    "Clash (2)"
+  );
+});
+
+test("default folders use library-scoped ids and adopt only a matching unbound built-in", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "defaults-a");
+  if (!a) return;
+  const b = mac(t, server, "defaults-b");
+  const personal = a.db.db
+    .prepare("SELECT id FROM folders WHERE is_default=1 AND name='Personal' AND space_id=?")
+    .get(a.db.getPrivateSpaceId());
+  a.engine.importLocal({ folders: [personal.id] });
+  await a.engine.syncUntilQuiet({});
+  const stableId = uuidv5(LIBRARY, "folder:default:personal");
+  assert.ok(server.items.has(stableId));
+  await b.engine.syncUntilQuiet({});
+  assert.equal(b.engine.status().inbox, 0);
+  assert.equal(
+    b.db.db
+      .prepare("SELECT COUNT(*) n FROM folders WHERE name='Personal' AND space_id=?")
+      .get(b.db.getPrivateSpaceId()).n,
+    1
+  );
+  assert.equal(
+    b.db.db
+      .prepare("SELECT client_folder_id FROM folders WHERE name='Personal' AND space_id=?")
+      .get(b.db.getPrivateSpaceId()).client_folder_id,
+    stableId
+  );
+});
+
+test("a stale conflict receipt cannot overwrite a newer pull", async (t) => {
+  const { a, b, item, server } = await shared(t);
+  if (!a) return;
+  edit(a, item.id, "title", "First committed");
+  await a.engine.syncUntilQuiet({});
+  edit(b, item.id, "title", "Losing edit");
+  server.injectFault("lose_reply");
+  await b.engine.pushOnce();
+  edit(a, item.id, "title", "Newer committed");
+  await a.engine.syncUntilQuiet({});
+  await b.engine.pullOnce();
+  assert.equal(row(b, item.id).title, "Losing edit");
+  await b.engine.pushOnce();
+  assert.equal(row(b, item.id).title, "Newer committed");
+  assert.equal(
+    b.db.db.prepare("SELECT seq FROM sync_shadow WHERE item_id=?").get(item.id).seq,
+    server.items.get(item.id).seq
+  );
+});
+
+test("a Mac that first sees a tombstone can restore it after server regression", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "tombstone-a");
+  if (!a) return;
+  const n = note(a);
+  await a.engine.syncUntilQuiet({});
+  const liveBackup = server.snapshot();
+  edit(a, n.id, "deleted_at", NOW);
+  await a.engine.syncUntilQuiet({});
+  const b = mac(t, server, "tombstone-b");
+  await b.engine.syncUntilQuiet({});
+  assert.ok(row(b, n.id).deleted_at);
+  server.restore(liveBackup);
+  await b.engine.syncUntilQuiet({});
+  assert.equal(server.items.get(n.id).deleted, true);
+});
+
+test("maintenance eviction stays local even through server regression", async (t) => {
+  const server = new FakeServer();
+  const empty = server.snapshot();
+  const a = mac(t, server, "eviction");
+  if (!a) return;
+  const n = note(a);
+  await a.engine.syncUntilQuiet({});
+  journal.withOrigin(a.db, "maintenance", () => {
+    a.db.db.prepare("INSERT INTO sync_evicted(entity,item_id) VALUES ('note',?)").run(n.id);
+    a.db.db.prepare("DELETE FROM notes WHERE client_note_id=?").run(n.id);
+  });
+  assert.equal(a.engine.status().dirty, 0);
+  server.restore(empty);
+  await a.engine.syncUntilQuiet({});
+  assert.equal(server.items.get(n.id).fields.body, "Base body");
+  assert.equal(server.items.get(n.id).deleted, false);
+  assert.equal(row(a, n.id), undefined);
+});
+
+test("sealed binding neither journals new rows nor contacts the server", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "sealed");
+  if (!a) return;
+  a.db.db.prepare("UPDATE sync_binding SET state='sealed'").run();
+  note(a, "sealed-local");
+  assert.equal(a.engine.status().dirty, 0);
+  assert.equal(a.db.db.prepare("SELECT sync_bound() AS active").get().active, 0);
+  assert.equal((await a.engine.pushOnce()).status, "sealed");
+  assert.equal((await a.engine.pullOnce()).status, "sealed");
+  assert.equal(server.calls.length, 0);
+});
+
+test("divergent restored branch preserves an acknowledged body in a variant", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "branch");
+  if (!a) return;
+  const n = note(a);
+  await a.engine.syncUntilQuiet({});
+  const old = server.snapshot();
+  edit(a, n.id, "content", "Acknowledged branch");
+  await a.engine.syncUntilQuiet({});
+  server.restore(old);
+  const commit = (body) =>
+    server.commit({
+      ...server.items.get(n.id),
+      fields: { ...server.items.get(n.id).fields, body },
+      field_revs: { ...server.items.get(n.id).field_revs, body: server.lastSeq + 1 },
+    });
+  commit("Different branch");
+  commit("New branch commit");
+  await a.engine.syncUntilQuiet({});
+  assert.equal(row(a, n.id).content, "New branch commit");
+  assert.equal(
+    [...server.items.values()].filter((x) => x.fields.body === "Acknowledged branch").length,
+    1
+  );
+  assert.equal(
+    a.db.db.prepare("SELECT COUNT(*) n FROM sync_decisions WHERE kind='server_regression'").get().n,
+    1
+  );
+});
+
+test("a newer tombstone cancels an older missing-parent inbox item", async (t) => {
+  const server = new FakeServer();
+  const p = id("inbox-parent");
+  const c = id("inbox-child");
+  server.commit({
+    id: p,
+    entity: "folder",
+    fields: { name: "Inbox parent" },
+    field_revs: { name: 1 },
+    lifecycle_rev: 1,
+    deleted: false,
+  });
+  server.commit({
+    id: c,
+    entity: "folder",
+    fields: { name: "Inbox child", parent_id: p },
+    field_revs: { name: 2, parent_id: 2 },
+    lifecycle_rev: 2,
+    deleted: false,
+  });
+  server.commit({
+    ...server.items.get(p),
+    fields: { name: "Renamed inbox parent" },
+    field_revs: { name: 3 },
+  });
+  const a = mac(t, server, "inbox-delete", { maxPullItems: 1 });
+  if (!a) return;
+  await a.engine.pullOnce();
+  assert.equal(a.engine.status().inbox, 1);
+  server.commit({
+    ...server.items.get(c),
+    deleted: true,
+    lifecycle_rev: 4,
+    fields: {},
+    field_revs: {},
+  });
+  server.commit({
+    ...server.items.get(p),
+    fields: { name: "Latest inbox parent" },
+    field_revs: { name: 5 },
+  });
+  await a.engine.pullOnce();
+  await a.engine.pullOnce();
+  assert.equal(a.engine.status().inbox, 0);
+  assert.ok(
+    a.db.db.prepare("SELECT deleted_at FROM folders WHERE client_folder_id=?").get(c).deleted_at
+  );
+});
+
+test("typing while a remote blob is downloading merges against the visible original base", async (t) => {
+  const { a, b, item, server } = await shared(t, {
+    maxBlobBytes: 1048576,
+    mergeMarkdown: () => ({ status: "conflict" }),
+  });
+  if (!a) return;
+  const body = "R".repeat(1100000);
+  edit(a, item.id, "content", body);
+  await a.engine.syncUntilQuiet({});
+  await b.engine.pullOnce();
+  assert.equal(b.engine.status().inbox, 1);
+  assert.equal(row(b, item.id).content, "Base body");
+  edit(b, item.id, "content", "Typed while downloading");
+  edit(a, item.id, "title", "Remote title during download");
+  await a.engine.syncUntilQuiet({});
+  const result = await b.engine.syncUntilQuiet({});
+  assert.equal(result.status, "quiet");
+  const variants = [...server.items.values()].filter((x) =>
+    x.fields.title?.startsWith("Variant: ")
+  );
+  assert.equal(variants.length, 1);
+  assert.equal(variants[0].fields.body, "Typed while downloading");
+  assert.equal(row(b, item.id).content, body);
+  assert.equal(b.engine.status().inbox, 0);
+});
+
+test("lost patch reply parks the pull and preserves subsequent title and body", async (t) => {
+  const { server, a, b, item } = await shared(t);
+  if (!a) return;
+  edit(a, item.id, "title", "Draft");
+  edit(a, item.id, "content", "Draft body");
+  server.injectFault("lose_reply", "push");
+  assert.equal((await a.engine.pushOnce()).status, "network");
+  edit(a, item.id, "title", "Final");
+  edit(a, item.id, "content", "Final body");
+  await a.engine.pullOnce();
+  const inbox = a.db.db.prepare("SELECT * FROM sync_inbox WHERE item_id=?").get(item.id);
+  assert.equal(inbox.reason, "awaiting_ack");
+  assert.equal(JSON.parse(inbox.raw).seq, a.engine.status().binding.cursor);
+  assert.equal(row(a, item.id).title, "Final");
+  assert.equal(row(a, item.id).content, "Final body");
+  await a.engine.pushOnce();
+  assert.equal(a.engine.status().inbox, 0);
+  await a.engine.syncUntilQuiet({});
+  await b.engine.syncUntilQuiet({});
+  assert.equal(row(b, item.id).content, "Final body");
+  assert.equal(server.items.get(item.id).fields.title, "Final");
+  assert.equal(server.items.size, 1);
+});
+
+test("two pull conflicts before a push retain both losing texts", async (t) => {
+  const { server, a, b, item } = await shared(t);
+  if (!a) return;
+  const { hashJson } = require("../../../src/helpers/sync/canonicalJson");
+  for (const n of [1, 2]) {
+    edit(a, item.id, "content", "Local " + n);
+    edit(b, item.id, "content", "Remote " + n);
+    await b.engine.syncUntilQuiet({});
+    const { seq, fields } = server.items.get(item.id);
+    const variant = id(
+      `variant:${item.id}:seq:${seq}:${hashJson({ ...fields, body: "Local " + n })}`
+    );
+    await a.engine.pullOnce();
+    assert.equal(row(a, variant).content, "Local " + n);
+  }
+  await a.engine.syncUntilQuiet({});
+  assert.deepEqual([...server.items.values()].map((i) => i.fields.body).sort(), [
+    "Local 1",
+    "Local 2",
+    "Remote 2",
+  ]);
+});
+
+function otherSpace(a, kind = "private", account = null) {
+  return Number(
+    a.db.db
+      .prepare(
+        "INSERT INTO spaces(kind,name,client_space_id,workspace_id,account_id) VALUES (?,?,?,?,?)"
+      )
+      .run(kind, "Other", id("space-" + kind), "other-workspace", account).lastInsertRowid
+  );
+}
+test("bound Private space gates inserts, explicit imports, moves and legacy cloud writes", async (t) => {
+  const server = new FakeServer(),
+    a = mac(t, server, "scope");
+  if (!a) return;
+  const scope = a.engine.status().binding.space_id;
+  const other = otherSpace(a),
+    team = otherSpace(a, "team");
+  for (const space of [other, team]) {
+    const local = a.db.db
+      .prepare(
+        "INSERT INTO notes(title,content,client_note_id,space_id) VALUES ('Imported','Private bytes',?,?)"
+      )
+      .run(id("import-" + space), space).lastInsertRowid;
+    assert.throws(() => a.engine.importLocal({ notes: [Number(local)] }), /outside_bound_space/);
+  }
+  a.db.upsertNoteFromCloud(
+    {
+      id: id("cloud"),
+      client_note_id: id("cloud note"),
+      title: "Legacy",
+      content: "Legacy",
+      created_at: NOW,
+      updated_at: NOW,
+    },
+    null,
+    scope
+  );
+  a.db.upsertFolderFromCloud(
+    {
+      id: id("cloud folder"),
+      client_folder_id: id("legacy folder"),
+      name: "Legacy",
+      sort_order: 1,
+      created_at: NOW,
+      updated_at: NOW,
+    },
+    scope
+  );
+  assert.ok(row(a, id("cloud note")));
+  assert.ok(
+    a.db.db.prepare("SELECT id FROM folders WHERE client_folder_id=?").get(id("legacy folder"))
+  );
+  assert.equal(a.engine.status().dirty, 0);
+  const item = id("import-" + other);
+  edit(a, item, "space_id", scope);
+  await a.engine.syncUntilQuiet({});
+  assert.deepEqual([...server.items.keys()], [item]);
+  edit(a, item, "space_id", other);
+  edit(a, item, "content", "Outside edit");
+  await a.engine.syncUntilQuiet({});
+  assert.ok(server.items.get(item).deleted);
+  assert.equal(row(a, item).space_id, other);
+  assert.equal(row(a, item).deleted_at, null);
+  assert.equal(row(a, item).content, "Outside edit");
+  edit(a, item, "space_id", scope);
+  await a.engine.syncUntilQuiet({});
+  assert.equal(server.items.size, 2);
+  assert.equal([...server.items.values()].find((i) => !i.deleted).fields.body, "Outside edit");
+});
+
+test("duplicate default keys stay pushable and other spaces keep their defaults private", async (t) => {
+  const server = new FakeServer(),
+    a = mac(t, server, "defaults");
+  if (!a) return;
+  const db = a.db.db,
+    space = a.engine.status().binding.space_id;
+  a.db.ensureDefaultFolders(otherSpace(a));
+  const original = db
+    .prepare("SELECT id FROM folders WHERE default_key='personal' AND space_id=?")
+    .get(space);
+  a.engine.importLocal({ folders: [original.id] });
+  db.prepare(
+    "INSERT INTO folders(name,is_default,default_key,client_folder_id,space_id) VALUES ('Extra',1,'personal',?,?)"
+  ).run(id("extra"), space);
+  assert.equal((await a.engine.syncUntilQuiet({})).status, "quiet");
+  assert.equal(server.items.size, 2);
+  assert.ok(server.items.has(id("folder:default:personal")));
+  assert.equal(server.items.get(id("extra")).fields.default_key, undefined);
+  assert.equal(
+    db.prepare("SELECT COUNT(*) n FROM sync_decisions WHERE kind='duplicate_default_key'").get().n,
+    1
+  );
+});
+
+test("renamed seed converges on the same default ID across two creates", async (t) => {
+  const server = new FakeServer();
+  const devices = [];
+  for (const name of ["My journal", "Personal"]) {
+    const db = database(t);
+    if (!db) return;
+    const space = db.getPrivateSpaceId();
+    const seed = db.db
+      .prepare("SELECT id FROM folders WHERE space_id=? AND default_key='personal'")
+      .get(space);
+    db.db.prepare("UPDATE folders SET name=? WHERE id=?").run(name, seed.id);
+    db.ensureDefaultFolders(space);
+    assert.equal(
+      db.db
+        .prepare("SELECT COUNT(*) n FROM folders WHERE space_id=? AND default_key='personal'")
+        .get(space).n,
+      1
+    );
+    const engine = createSyncEngine({
+      db,
+      transport: server.transport(),
+      binding: {
+        library_id: LIBRARY,
+        instance_id: server.instanceId,
+        device_id: id(name),
+        writer_id: id("writer " + name),
+      },
+    });
+    engine.importLocal({ folders: [seed.id] });
+    await engine.pushOnce();
+    devices.push({ db, engine });
+  }
+  for (const mac of devices) {
+    await mac.engine.syncUntilQuiet({});
+    assert.equal(
+      mac.db.db
+        .prepare("SELECT name FROM folders WHERE client_folder_id=?")
+        .get(id("folder:default:personal")).name,
+      "My journal"
+    );
+  }
+  assert.equal(server.items.size, 1);
+  assert.equal(server.items.get(id("folder:default:personal")).fields.name, "My journal");
+});
+
+test("partial Private moves preserve membership, peer edits and local placement", async (t) => {
+  const { a, b, item, server } = await shared(t);
+  if (!a) return;
+  const f = folder(a),
+    other = otherSpace(b);
+  note(a, "member staying behind");
+  await a.engine.syncUntilQuiet({});
+  await b.engine.syncUntilQuiet({});
+  journal.withOrigin(b.db, "maintenance", () => {
+    edit(b, item.id, "space_id", other);
+    b.db.db.prepare("UPDATE folders SET space_id=? WHERE client_folder_id=?").run(other, f.id);
+  });
+  b.db.getPrivateSpaceId = () => other;
+  const fresh = note(a, "new"),
+    freshFolder = folder(a, "new folder", { name: "Fresh" });
+  edit(a, item.id, "title", "Remote edit");
+  a.db.db.prepare("UPDATE folders SET name='Rename' WHERE id=?").run(f.localId);
+  await a.engine.syncUntilQuiet({});
+  await b.engine.syncUntilQuiet({});
+  const folderRow = (i) => b.db.db.prepare("SELECT * FROM folders WHERE client_folder_id=?").get(i);
+  assert.equal(folderRow(f.id).space_id, other);
+  assert.equal(folderRow(f.id).name, "Rename");
+  assert.equal(row(b, item.id).space_id, other);
+  assert.equal(row(b, item.id).title, "Remote edit");
+  for (const { id: moved } of [item, f]) {
+    assert.ok(b.db.db.prepare("SELECT 1 FROM sync_membership WHERE item_id=?").get(moved));
+    assert.equal(server.items.get(moved).deleted, false);
+  }
+  assert.equal(row(b, fresh.id).space_id, b.engine.status().binding.space_id);
+  assert.equal(folderRow(freshFolder.id).space_id, b.engine.status().binding.space_id);
+});
+
+for (const [operation, method] of [
+  ["pushOnce", "push"],
+  ["pullOnce", "pull"],
+  ["reconcile", "inventory"],
+]) {
+  test(
+    operation + " discards an old result after the binding changes and changes back",
+    async (t) => {
+      const server = new FakeServer(),
+        a = mac(t, server, "fence");
+      if (!a) return;
+      const n = note(a);
+      const original = a.transport[method];
+      a.transport[method] = async (...args) => {
+        const response = await original(...args);
+        a.db.db.exec(
+          "UPDATE sync_binding SET state='sealed'; UPDATE sync_binding SET state='active'"
+        );
+        return response;
+      };
+      assert.equal((await a.engine[operation]()).status, "binding_changed");
+      assert.equal(a.engine.status().dirty, 1);
+      assert.equal(a.engine.status().binding.cursor, 0);
+      assert.equal(
+        a.db.db.prepare("SELECT seq FROM sync_shadow WHERE item_id=?").get(n.id),
+        undefined
+      );
+      if (operation === "pushOnce") assert.equal(a.engine.status().pending, 1);
+    }
+  );
+}
+
+test("push, pull and reconcile share the connection mutex", async (t) => {
+  const server = new FakeServer(),
+    blocked = barrierTransport(server.transport());
+  const a = mac(t, server, "mutex", { transport: blocked.transport });
+  if (!a) return;
+  note(a);
+  const push = a.engine.pushOnce();
+  await blocked.started;
+  const pull = a.engine.pullOnce(),
+    reconcile = a.engine.reconcile();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(server.calls.filter((c) => ["pull", "inventory"].includes(c.method)).length, 0);
+  blocked.release();
+  assert.deepEqual(
+    (await Promise.all([push, pull, reconcile])).map((r) => r.status),
+    ["ok", "ok", "ok"]
+  );
+});
+
+test("never-uploaded deletes send nothing while an ambiguous create settles first", async (t) => {
+  const server = new FakeServer(),
+    a = mac(t, server, "new-deletes");
+  if (!a) return;
+  const hard = note(a, "hard"),
+    soft = note(a, "soft");
+  a.db.deleteNote(hard.localId);
+  edit(a, soft.id, "deleted_at", NOW);
+  assert.equal((await a.engine.pushOnce()).status, "quiet");
+  assert.equal(server.calls.filter((c) => c.method === "push").length, 0);
+  const sent = note(a, "already sent");
+  server.injectFault("lose_reply", "push");
+  await a.engine.pushOnce();
+  a.db.deleteNote(sent.localId);
+  await a.engine.pullOnce();
+  await a.engine.syncUntilQuiet({});
+  assert.ok(server.items.get(sent.id).deleted);
+  assert.equal(server.items.size, 1);
+});
+
+test("account erasure, retention and tombstone cleanup never publish deletes", async (t) => {
+  const db = database(t);
+  if (!db) return;
+  db.setActiveAccountId("acct");
+  const server = new FakeServer(),
+    engine = createSyncEngine({
+      db,
+      transport: server.transport(),
+      binding: {
+        library_id: LIBRARY,
+        instance_id: server.instanceId,
+        device_id: id("account"),
+        writer_id: id("account writer"),
+      },
+    });
+  const saved = db.saveNote(
+    "account note",
+    "body",
+    "personal",
+    null,
+    null,
+    null,
+    db.getPrivateSpaceId()
+  );
+  const kept = { id: saved.note.client_note_id, localId: saved.note.id };
+  assert.equal(row({ db }, kept.id).account_id, "acct");
+  await engine.syncUntilQuiet({});
+  const expired = note({ db }, "maintenance tombstone");
+  await engine.syncUntilQuiet({});
+  journal.withOrigin(db, "maintenance", () => edit({ db }, expired.id, "deleted_at", NOW));
+  db.deleteTranscriptionsExpiredBefore(1);
+  db._removeNeverSyncedTombstones();
+  assert.equal(row({ db }, expired.id), undefined);
+  assert.equal(server.items.get(expired.id).deleted, false);
+  edit({ db }, kept.id, "title", "pending local edit");
+  db.deleteAccountData("acct");
+  assert.equal(row({ db }, kept.id), undefined);
+  assert.equal(engine.status().dirty, 0);
+  assert.equal(db.db.prepare("SELECT count(*) AS n FROM sync_membership").get().n, 0);
+  const peer = mac(t, server, "survivor");
+  await peer.engine.syncUntilQuiet();
+  edit(peer, kept.id, "title", "peer edit");
+  const fresh = note(peer, "peer new");
+  await peer.engine.syncUntilQuiet();
+  for (let pass = 0; pass < 2; pass++)
+    assert.equal((await engine.syncUntilQuiet()).status, "suspended");
+  assert.equal(engine.status().inbox, 0);
+  assert.equal(server.items.get(kept.id).deleted, false);
+  db.setActiveAccountId(null);
+  engine.resume(db.getPrivateSpaceId());
+  assert.equal((await engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(row({ db }, fresh.id).title, "Original");
+});
+
+test("malformed local fields do not block other dirty items", async (t) => {
+  const server = new FakeServer(),
+    a = mac(t, server, "bad-local");
+  if (!a) return;
+  const bad = note(a, "bad"),
+    good = note(a, "good");
+  edit(a, bad.id, "participants", "invalid JSON");
+  const result = await a.engine.pushOnce();
+  assert.deepEqual(
+    result.results.map((r) => r.id),
+    [good.id]
+  );
+  assert.equal(
+    a.db.db.prepare("SELECT kind FROM sync_decisions WHERE item_id=?").get(bad.id).kind,
+    "invalid_local_fields"
+  );
+  edit(a, bad.id, "participants", "[]");
+  await a.engine.syncUntilQuiet({});
+  assert.ok(server.items.has(bad.id));
+});
+
+test("restoring seq 1 discards a parked seq 2 and re-sends Draft", async (t) => {
+  const { a, b, item, server } = await shared(t);
+  if (!a) return;
+  const original = server.snapshot();
+  edit(a, item.id, "title", "Draft");
+  server.injectFault("lose_reply");
+  assert.equal((await a.engine.pushOnce()).status, "network");
+  await a.engine.pullOnce();
+  const parked = a.db.db.prepare("SELECT reason,raw FROM sync_inbox WHERE item_id=?").get(item.id);
+  assert.equal(parked.reason, "awaiting_ack");
+  assert.equal(JSON.parse(parked.raw).seq, 2);
+  server.restore(original);
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  await b.engine.syncUntilQuiet();
+  assert.equal(server.items.get(item.id).fields.title, "Draft");
+  assert.equal(row(b, item.id).title, "Draft");
+  assert.equal(
+    a.db.db.prepare("SELECT seq FROM sync_shadow WHERE item_id=?").get(item.id).seq,
+    server.lastSeq
+  );
+  edit(b, item.id, "title", "Later edit");
+  await b.engine.syncUntilQuiet();
+  await a.engine.syncUntilQuiet();
+  assert.equal(row(a, item.id).title, "Later edit");
+});
+
+test("a deadline releases the mutex and retries the committed request bytes", async (t) => {
+  const server = new FakeServer(),
+    a = mac(t, server, "timeout", { timeoutMs: 50 });
+  if (!a) return;
+  note(a);
+  const push = a.transport.push;
+  a.transport.push = async (args) => {
+    await push(args);
+    a.transport.push = push;
+    return new Promise(() => {});
+  };
+  const timedOut = a.engine.pushOnce(),
+    queued = a.engine.pullOnce();
+  assert.equal((await timedOut).status, "network");
+  assert.equal((await queued).status, "ok");
+  assert.equal(a.db.db.prepare("SELECT state FROM sync_ops").get().state, "sent");
+  await a.engine.syncUntilQuiet();
+  const requests = server.calls.filter((call) => call.method === "push");
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests[0].args, requests[1].args);
+  assert.equal(server.lastSeq, 1);
+});
+
+test("a refused singleton replays the parked edit and remains held", async (t) => {
+  const { a, b, item, server } = await shared(t);
+  if (!a) return;
+  edit(a, item.id, "content", "Needs attention");
+  server.injectFault("drop_request");
+  await a.engine.pushOnce();
+  edit(b, item.id, "title", "New remote title");
+  await b.engine.pushOnce();
+  await a.engine.pullOnce();
+  a.transport.push = async () => ({ status: "invalid_request" });
+  assert.equal((await a.engine.syncUntilQuiet()).status, "outbound_held");
+  assert.equal(a.engine.status().held, 1);
+  assert.equal(a.engine.status().inbox, 0);
+  assert.equal(row(a, item.id).title, "New remote title");
+  assert.equal(row(a, item.id).content, "Needs attention");
+});
+
+test("queued operations read the binding after the preceding writer rotation", async (t) => {
+  const server = new FakeServer(),
+    a = mac(t, server, "queue");
+  if (!a) return;
+  note(a);
+  const push = a.transport.push;
+  a.transport.push = async () => {
+    a.transport.push = push;
+    return { status: "batch_hash_mismatch" };
+  };
+  const old = a.engine.status().binding.writer_id;
+  const results = await Promise.all([a.engine.pushOnce(), a.engine.pushOnce()]);
+  assert.deepEqual(
+    results.map((r) => r.status),
+    ["ok", "ok"]
+  );
+  assert.notEqual(a.engine.status().binding.writer_id, old);
+  assert.equal(server.lastSeq, 1);
+});
+
+test("parking preserves the first visible merge base through later snapshots", async (t) => {
+  const { a, b, item, server } = await shared(t);
+  if (!a) return;
+  edit(a, item.id, "content", "A".repeat(1100000));
+  await a.engine.pushOnce();
+  b.transport.getBlob = async () => ({ status: "not_found" });
+  await b.engine.pullOnce();
+  const inbox = () =>
+    JSON.parse(b.db.db.prepare("SELECT raw FROM sync_inbox WHERE item_id=?").get(item.id).raw);
+  const base = inbox()._mergeBase;
+  assert.equal(base.fields.body, "Base body");
+  edit(a, item.id, "title", "Remote title");
+  await a.engine.pushOnce();
+  await b.engine.pullOnce();
+  assert.deepEqual(inbox()._mergeBase, base);
+  assert.equal(inbox().seq, server.lastSeq);
+});
+
+test("binding requires a live Private space and never re-resolves persisted placement", async (t) => {
+  const db = database(t);
+  if (!db) return;
+  const server = new FakeServer();
+  const options = {
+    db,
+    transport: server.transport(),
+    binding: { library_id: LIBRARY, instance_id: server.instanceId, device_id: id("scope") },
+  };
+  const scope = db.getPrivateSpaceId();
+  for (const unknown of [null, -1, otherSpace({ db }, "team")]) {
+    db.getPrivateSpaceId = () => unknown;
+    assert.throws(() => createSyncEngine(options), /private_space_unavailable/);
+    assert.equal(db.db.prepare("SELECT COUNT(*) n FROM sync_binding").get().n, 0);
+  }
+  db.getPrivateSpaceId = () => scope;
+  const engine = createSyncEngine(options);
+  const n = note({ db });
+  await engine.syncUntilQuiet();
+  journal.withOrigin(db, "maintenance", () =>
+    db.db.prepare("DELETE FROM notes WHERE id=?").run(n.localId)
+  );
+  db.getPrivateSpaceId = () => {
+    throw new Error("unexpected lookup");
+  };
+  const reopened = createSyncEngine(options);
+  assert.equal(reopened.status().binding.space_id, scope);
+  assert.equal((await reopened.pullOnce()).status, "ok");
+});
+
+test("Private merge retargets membership and relocation enrolls incoming rows", async (t) => {
+  const db = database(t);
+  if (!db) return;
+  db.setActiveAccountId("owner");
+  const server = new FakeServer(),
+    engine = createSyncEngine({
+      db,
+      transport: server.transport(),
+      binding: {
+        library_id: LIBRARY,
+        instance_id: server.instanceId,
+        device_id: id("maintenance"),
+      },
+    });
+  const owned = note({ db }, "owned"),
+    ownedFolder = folder({ db }, "owned-folder"),
+    returned = note({ db }, "explicit departure");
+  await engine.syncUntilQuiet();
+  db.setActiveWorkspaceScope({ activeWorkspaceId: "home" });
+  const home = db.getPrivateSpaceId(),
+    incoming = note({ db }, "new-home");
+  assert.notEqual(engine.status().binding.space_id, home);
+  edit({ db }, returned.id, "space_id", home);
+  await engine.syncUntilQuiet();
+  assert.equal(server.items.get(returned.id).deleted, true);
+  db.bindDefaultPrivateSpace("home");
+  assert.equal(engine.status().binding.space_id, home);
+  assert.equal(row({ db }, owned.id).space_id, home);
+  db.setActiveWorkspaceScope({ activeWorkspaceId: "old", defaultWorkspaceId: "home" });
+  const moved = note({ db }, "relocated"),
+    movedFolder = folder({ db }, "relocated-folder", { name: "Moved" });
+  db.relocatePrivateSpace("old");
+  await engine.syncUntilQuiet();
+  const newId = db.db
+    .prepare("SELECT client_note_id FROM notes WHERE id=?")
+    .get(returned.localId).client_note_id;
+  assert.notEqual(newId, returned.id);
+  assert.equal(server.items.get(newId)?.deleted, false);
+  for (const item of [owned, ownedFolder, incoming, moved, movedFolder])
+    assert.equal(server.items.get(item.id)?.deleted, false, item.id);
+});
+
+test("legacy cloud adoption, duplicate repair and forks preserve member IDs", async (t) => {
+  const server = new FakeServer(),
+    a = mac(t, server, "ids");
+  if (!a) return;
+  const f = folder(a),
+    n = note(a);
+  const db = a.db,
+    scope = a.engine.status().binding.space_id;
+  const snapshot = db.db.prepare("SELECT * FROM folders WHERE id=?").get(f.localId);
+  const cloud = {
+    id: id("cloud folder"),
+    client_folder_id: id("replacement"),
+    name: snapshot.name,
+    created_at: NOW,
+    updated_at: NOW,
+  };
+  assert.equal(db.forkFolderIdentity(f.localId).success, false);
+  assert.equal(
+    db.acknowledgeFolderCreate(f.localId, snapshot, null, cloud.client_folder_id, cloud.id).changes,
+    0
+  );
+  assert.equal(db.upsertFolderFromCloud(cloud, scope), null);
+  assert.equal(
+    db.db.prepare("SELECT client_folder_id FROM folders WHERE id=?").get(f.localId)
+      .client_folder_id,
+    f.id
+  );
+  const copy = note(a, "duplicate", { body: "Keep both" });
+  journal.withOrigin(db, "maintenance", () =>
+    db.db
+      .prepare("UPDATE notes SET cloud_id=? WHERE id IN (?,?)")
+      .run(id("cloud note"), n.localId, copy.localId)
+  );
+  db.mergeDuplicateCloudNotes();
+  db.upsertNoteFromCloud(
+    {
+      id: id("cloud note"),
+      client_note_id: id("other note"),
+      title: "Legacy",
+      content: "changed",
+      created_at: NOW,
+      updated_at: NOW,
+    },
+    null,
+    scope
+  );
+  assert.equal(row(a, n.id).id, n.localId);
+  assert.equal(row(a, copy.id).id, copy.localId);
+  await a.engine.syncUntilQuiet();
+  assert.ok([n, copy, f].every((item) => server.items.has(item.id)));
+});
+
+test("manual repair removes future unknown inbox items and their shadows", async (t) => {
+  const { a, server } = await shared(t);
+  if (!a) return;
+  const first = server.snapshot();
+  const unknownId = id("future entity");
+  server.commit({
+    id: unknownId,
+    entity: "future",
+    deleted: false,
+    fields: { name: "Lost" },
+    field_revs: { name: 2 },
+    lifecycle_rev: 2,
+  });
+  await a.engine.pullOnce();
+  const shadow = a.db.db.prepare("SELECT seq FROM sync_shadow WHERE item_id=?");
+  assert.equal(a.engine.status().inbox, 1);
+  const pending = await a.engine.syncUntilQuiet();
+  assert.equal(pending.status, "inbox_pending");
+  assert.deepEqual(pending.inboxReasons, { unknown_entity: 1 });
+  assert.equal(a.engine.status().lastStatus, "inbox_pending");
+  assert.equal(shadow.get(unknownId).seq, 2);
+  server.restore(first);
+  assert.equal((await a.engine.reconcile()).status, "ok");
+  assert.equal(a.engine.status().inbox, 0);
+  assert.equal(shadow.get(unknownId), undefined);
+});
+
+for (const edits of [1, 3]) {
+  test(`restore merges branches when the new server sequence is ${edits === 1 ? "equal" : "lower"}`, async (t) => {
+    const { a, b, server, item } = await shared(t);
+    if (!a) return;
+    const backup = server.snapshot();
+    for (let i = 1; i <= edits; i++) {
+      edit(a, item.id, "content", "A body " + i);
+      await a.engine.syncUntilQuiet();
+    }
+    server.restore(backup);
+    edit(b, item.id, "title", "B title");
+    edit(b, item.id, "content", "B body");
+    await b.engine.syncUntilQuiet();
+    edit(a, item.id, "meeting_type", "A pending");
+    assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+    await b.engine.syncUntilQuiet();
+    for (const mac of [a, b]) {
+      const primary = row(mac, item.id);
+      assert.deepEqual(
+        [primary.title, primary.content, primary.meeting_type],
+        ["B title", "B body", "A pending"]
+      );
+    }
+    const variants = [...server.items.values()].filter((x) => x.id !== item.id);
+    assert.equal(variants.length, 1);
+    assert.equal(variants[0].fields.body, "A body " + edits);
+    assert.equal(server.items.get(item.id).fields.title, "B title");
+  });
+}
+
+test("item rejection holds one generation and reuses its decision after a new edit", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "reject");
+  if (!a) return;
+  const clash = note(a, "clash");
+  server.commit({
+    id: clash.id,
+    entity: "folder",
+    lifecycle_rev: 1,
+    deleted: false,
+    fields: { name: "F", sort_order: 0 },
+    field_revs: { name: 1, sort_order: 1 },
+    origin: {},
+  });
+  const count = () => server.calls.filter((c) => c.method === "push").length;
+  for (let generation = 1; generation <= 2; generation++) {
+    if (generation === 2) edit(a, clash.id, "title", "Another edit");
+    assert.equal((await a.engine.syncUntilQuiet({ maxRounds: 4 })).status, "outbound_held");
+    assert.equal(count(), generation);
+    assert.deepEqual(a.engine.status().heldReasons, { entity_mismatch: 1 });
+    assert.equal(
+      a.db.db.prepare("SELECT COUNT(*) AS n FROM sync_decisions WHERE kind='rejected'").get().n,
+      1
+    );
+  }
+});
+
+for (const stalePush of [false, true]) {
+  test(`verified epoch change ${stalePush ? "during push" : "at hello"} preserves pending edits without a variant`, async (t) => {
+    const { a, b, item, server } = await shared(t);
+    if (!a) return;
+    edit(b, item.id, "content", "B ordinary edit");
+    await b.engine.syncUntilQuiet();
+    edit(a, item.id, "title", "A pending");
+    if (stalePush) {
+      const push = a.transport.push;
+      a.transport.push = (args) => {
+        a.transport.push = push;
+        server.epoch++;
+        return push(args);
+      };
+    } else server.epoch++;
+    const before = a.engine.status().binding;
+    assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+    assert.equal(a.engine.status().binding.writer_id, before.writer_id);
+    assert.equal(a.engine.status().decisions, 0);
+    assert.equal(server.items.size, 1);
+    assert.equal(row(a, item.id).content, "B ordinary edit");
+    assert.equal(server.items.get(item.id).fields.title, "A pending");
+  });
+}
+
+test("blob_missing reuploads once across restart and then holds until edit", async (t) => {
+  const server = new FakeServer(),
+    a = mac(t, server, "blob-reject");
+  if (!a) return;
+  const n = note(a, "large", { body: "x".repeat(70000) });
+  const push = a.transport.push;
+  a.transport.push = (args) => {
+    server.blobs.clear();
+    return push(args);
+  };
+  assert.equal((await a.engine.pushOnce()).results[0].code, "blob_missing");
+  a.engine = createSyncEngine({ db: a.db, transport: a.transport });
+  assert.equal((await a.engine.syncUntilQuiet()).status, "outbound_held");
+  assert.deepEqual(a.engine.status().heldReasons, { blob_missing: 1 });
+  assert.equal(server.calls.filter((c) => c.method === "putBlobChunks").length, 2);
+  assert.equal(a.engine.status().decisions, 1);
+  a.transport.push = push;
+  edit(a, n.id, "title", "Retried");
+  await a.engine.syncUntilQuiet();
+  assert.equal(server.items.get(n.id).fields.title, "Retried");
+});
+
+for (const reason of ["blob_missing", "blob_upload_incomplete"]) {
+  test(`${reason} at upload holds only affected frozen items`, async (t) => {
+    const server = new FakeServer(),
+      a = mac(t, server, reason);
+    if (!a) return;
+    const bad = note(a, "bad", { body: "x".repeat(70000) });
+    const good = note(a, "good");
+    const upload = a.transport.putBlobChunks;
+    let attempts = 0;
+    if (reason === "blob_missing") {
+      server.injectFault("drop_request", "putBlobChunks");
+      assert.equal((await a.engine.pushOnce()).status, "network");
+      a.db.db.prepare("DELETE FROM sync_blobs").run();
+    } else
+      a.transport.putBlobChunks = async () => {
+        attempts++;
+        return { status: "ok", complete: false };
+      };
+    assert.equal((await a.engine.syncUntilQuiet()).status, "outbound_held");
+    assert.deepEqual(a.engine.status().heldReasons, { [reason]: 1 });
+    assert.equal(a.engine.status().pending, 0);
+    assert.ok(server.items.has(good.id));
+    assert.equal(server.items.has(bad.id), false);
+    if (reason === "blob_upload_incomplete") {
+      assert.equal(attempts, 1);
+      a.transport.putBlobChunks = upload;
+      assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+      assert.equal(a.engine.status().held, 0);
+      assert.ok(server.items.has(bad.id));
+    }
+  });
+}
+
+test("v7 receipts recover a common base for edits acknowledged before checkpoints", async (t) => {
+  const { a, b, item, server } = await shared(t);
+  if (!a) return;
+  const before = server.snapshot();
+  edit(a, item.id, "content", "Acknowledged on old client");
+  await a.engine.syncUntilQuiet();
+  a.db.db.exec("DROP TABLE sync_history; DROP TABLE sync_meta");
+  a.engine = createSyncEngine({ db: a.db, transport: a.transport });
+  server.restore(before);
+  edit(b, item.id, "title", "Restored title");
+  await b.engine.syncUntilQuiet();
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(server.items.size, 1);
+  assert.equal(server.items.get(item.id).fields.title, "Restored title");
+  assert.equal(server.items.get(item.id).fields.body, "Acknowledged on old client");
+});
+
+test("a rejection received after a local edit leaves the newer generation pushable", async (t) => {
+  const server = new FakeServer(),
+    a = mac(t, server, "generation");
+  if (!a) return;
+  const f = folder(a);
+  const push = a.transport.push;
+  a.transport.push = async (args) => {
+    a.transport.push = push;
+    // Make that first create invalid on the server, then fix it while in flight.
+    const next = server.folderFields;
+    server.folderFields = () => {
+      throw new Error("folder_graph");
+    };
+    const result = await push(args);
+    server.folderFields = next;
+    a.db.db.prepare("UPDATE folders SET name='Now valid' WHERE id=?").run(f.localId);
+    return result;
+  };
+  assert.equal((await a.engine.pushOnce()).results[0].code, "folder_graph");
+  assert.equal(a.engine.status().held, 0);
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(server.items.get(f.id).fields.name, "Now valid");
+});
+
+for (const overwrite of [false, true]) {
+  test(`restore before an acknowledged push, reused sequence ${overwrite}`, async (t) => {
+    const { a, b, item, server } = await shared(t);
+    if (!a) return;
+    const backup = server.snapshot();
+    edit(a, item.id, "title", "A acknowledged title");
+    assert.equal((await a.engine.pushOnce()).status, "ok");
+    server.restore(backup);
+    if (overwrite) {
+      edit(b, item.id, "content", "New timeline");
+      await b.engine.syncUntilQuiet();
+    }
+    await a.engine.syncUntilQuiet();
+    await b.engine.syncUntilQuiet();
+    for (const mac of [a, b]) {
+      assert.equal(row(mac, item.id).content, overwrite ? "New timeline" : "Base body");
+      assert.equal(row(mac, item.id).title, "A acknowledged title");
+    }
+    assert.equal(server.items.get(item.id).fields.title, "A acknowledged title");
+  });
+}
+
+test("a subfolder moved to another Private survives deletion of its former parent", async (t) => {
+  const server = new FakeServer(),
+    a = mac(t, server, "evict-parent");
+  if (!a) return;
+  const parent = folder(a);
+  const child = folder(a, "child", { name: "Child", parentId: parent.localId });
+  await a.engine.syncUntilQuiet();
+  const b = mac(t, server, "remote-folder");
+  await b.engine.syncUntilQuiet();
+  const team = otherSpace(a);
+  journal.withOrigin(a.db, "maintenance", () =>
+    a.db.db
+      .prepare("UPDATE folders SET space_id=?,parent_folder_id=NULL WHERE id=?")
+      .run(team, child.localId)
+  );
+  a.db.db.prepare("UPDATE folders SET deleted_at=? WHERE id=?").run(NOW, parent.localId);
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(server.items.get(child.id).deleted, false);
+  assert.equal(server.items.get(child.id).fields.parent_id, undefined);
+  await b.engine.syncUntilQuiet();
+  assert.equal(
+    b.db.db.prepare("SELECT parent_folder_id FROM folders WHERE client_folder_id=?").get(child.id)
+      .parent_folder_id,
+    null
+  );
+  assert.equal(server.items.get(parent.id).deleted, true);
+  assert.equal(a.engine.status().held, 0);
+});
+
+test("restore detects a reused acknowledgement after an unseen intervening write", async (t) => {
+  const { a, b, item, server } = await shared(t);
+  if (!a) return;
+  const backup = server.snapshot();
+  edit(a, item.id, "title", "Acknowledged after a gap");
+  // Another Mac commits between A's hello and push. A cannot derive a
+  // checkpoint for its acknowledgement from the previous change's hash.
+  const push = a.transport.push;
+  a.transport.push = async (args) => {
+    note(b, "intervening");
+    await b.engine.pushOnce();
+    return push(args);
+  };
+  await a.engine.pushOnce();
+  a.transport.push = push;
+  server.restore(backup);
+  const c = mac(t, server, "new-timeline");
+  await c.engine.pullOnce();
+  note(c, "replacement");
+  await c.engine.pushOnce();
+  edit(c, item.id, "content", "Different body at the acknowledged sequence");
+  await c.engine.pushOnce();
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(row(a, item.id).content, "Different body at the acknowledged sequence");
+  assert.equal(server.items.get(item.id).fields.title, "Acknowledged after a gap");
+});
+
+for (const restored of [false, true]) {
+  test(`a partial field acknowledgement survives a sequence gap, restored ${restored}`, async (t) => {
+    const { a, b, item, server } = await shared(t);
+    if (!a) return;
+    edit(b, item.id, "title", "Peer title");
+    await b.engine.pushOnce();
+    const backup = server.snapshot();
+    edit(a, item.id, "content", "Acknowledged body");
+    const receipt = await a.engine.pushOnce();
+    assert.equal(receipt.results[0].outcome, "applied");
+    const shadow = a.db.db
+      .prepare("SELECT seq,known_seq FROM sync_shadow WHERE item_id=?")
+      .get(item.id);
+    assert.ok(shadow.seq < shadow.known_seq);
+    if (restored) server.restore(backup);
+    const c = mac(t, server, "peer-after-gap");
+    await c.engine.pullOnce();
+    edit(c, item.id, "title", "Latest title");
+    await c.engine.pushOnce();
+    const oldWriter = a.engine.status().binding.writer_id;
+    assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+    assert.equal(a.engine.status().binding.writer_id === oldWriter, !restored);
+    assert.equal(row(a, item.id).title, "Latest title");
+    assert.equal(server.items.get(item.id).fields.body, "Acknowledged body");
+  });
+}
+
+async function sharedPullVariant(t) {
+  const { server, a, b, item } = await shared(t);
+  if (!a) return {};
+  const c = mac(t, server, "clone");
+  edit(a, item.id, "enhanced_content", "Summary");
+  await a.engine.syncUntilQuiet();
+  await b.engine.pullOnce();
+  await c.engine.pullOnce();
+  for (const peer of [a, c]) edit(peer, item.id, "content", "Same local body");
+  edit(b, item.id, "content", "Remote body");
+  await b.engine.pushOnce();
+  for (const peer of [a, c]) await peer.engine.pullOnce();
+  const variantId = (peer) =>
+    peer.db.db.prepare("SELECT client_note_id FROM notes WHERE title LIKE 'Variant:%'").get()
+      .client_note_id;
+  const variant = variantId(a);
+  assert.equal(variantId(c), variant);
+  await a.engine.syncUntilQuiet();
+  return { server, a, c, variant };
+}
+
+for (const change of ["delete", "clear", "clear with local edit"]) {
+  test(`shared variant create preserves the peer's ${change}`, async (t) => {
+    const { server, a, c, variant } = await sharedPullVariant(t);
+    if (!a) return;
+    if (change === "delete") edit(a, variant, "deleted_at", NOW);
+    else edit(a, variant, "enhanced_content", null);
+    await a.engine.syncUntilQuiet();
+    if (change === "clear with local edit") edit(c, variant, "content", "New local edit");
+    const seq = server.items.get(variant).seq;
+    assert.equal((await c.engine.syncUntilQuiet()).status, "quiet");
+    assert.equal(server.items.size, 2);
+    const result = server.items.get(variant);
+    assert.equal(result.deleted, change === "delete");
+    assert.equal(result.fields.summary, undefined);
+    if (change === "clear with local edit") assert.equal(result.fields.body, "New local edit");
+    else assert.equal(result.seq, seq);
+    assert.equal(!!row(c, variant).deleted_at, result.deleted);
+  });
+}
+
+test("a newer field revision preserves a server revert and records the losing scalar", async (t) => {
+  const { a, b, item, server } = await shared(t);
+  if (!a) return;
+  edit(b, item.id, "title", "Intermediate");
+  await b.engine.pushOnce();
+  edit(b, item.id, "title", "Original");
+  await b.engine.pushOnce();
+  edit(a, item.id, "title", "My edit");
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(server.items.get(item.id).fields.title, "Original");
+  const decision = a.db.db
+    .prepare("SELECT detail FROM sync_decisions WHERE kind='scalar_conflict' AND item_id=?")
+    .get(item.id);
+  assert.deepEqual(JSON.parse(decision.detail), {
+    field: "title",
+    base: "Original",
+    local: "My edit",
+    remote: "Original",
+  });
+});
+
+test("shared variant create merges local typing with a peer's blob-backed edit", async (t) => {
+  const { server, a, c, variant } = await sharedPullVariant(t);
+  if (!a) return;
+  const body = "Long remote edit ".repeat(5000);
+  edit(a, variant, "content", body);
+  await a.engine.syncUntilQuiet();
+  edit(c, variant, "title", "Local title");
+  assert.equal((await c.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(server.items.size, 2);
+  assert.equal(row(c, variant).content, body);
+  assert.equal(server.items.get(variant).fields.title, "Local title");
+});
+
+for (const field of ["title", "content"]) {
+  test(`restore and peer recreation preserve an offline ${field} edit`, async (t) => {
+    const server = new FakeServer();
+    const a = mac(t, server, "a");
+    if (!a) return;
+    const b = mac(t, server, "b");
+    const backup = server.snapshot();
+    const n = note(a);
+    await a.engine.syncUntilQuiet();
+    await b.engine.syncUntilQuiet();
+    server.restore(backup);
+    const c = mac(t, server, "c");
+    for (const key of ["x", "y", "z"]) note(c, key);
+    await c.engine.syncUntilQuiet();
+    edit(a, n.id, field, "Offline edit");
+    assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
+    assert.equal(server.items.get(n.id).seq, 4);
+    assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+    assert.equal(
+      server.items.get(n.id).fields[field === "content" ? "body" : field],
+      "Offline edit"
+    );
+    assert.equal(row(a, n.id)[field], "Offline edit");
+    assert.equal(server.items.size, 4);
+    assert.equal(
+      a.db.db.prepare("SELECT count(*) AS n FROM sync_decisions WHERE kind='scalar_conflict'").get()
+        .n,
+      0
+    );
+  });
+}
+
+test("deleting an unpushed shared variant keeps only its tombstone", async (t) => {
+  const { server, a, c, variant } = await sharedPullVariant(t);
+  if (!a) return;
+  edit(c, variant, "deleted_at", NOW);
+  assert.equal((await c.engine.syncUntilQuiet()).status, "quiet");
+  await a.engine.syncUntilQuiet();
+  assert.equal(server.items.get(variant).deleted, true);
+  assert.equal(server.items.size, 2);
+  assert.ok(row(a, variant).deleted_at);
+});
+
+test("a cancelled shared variant recovers a peer's later edit", async (t) => {
+  const { server, a, c, variant } = await sharedPullVariant(t);
+  if (!a) return;
+  edit(c, variant, "deleted_at", NOW);
+  assert.equal((await c.engine.pushOnce()).status, "quiet");
+  edit(a, variant, "content", "Peer edited the variant");
+  await a.engine.syncUntilQuiet();
+  assert.equal((await c.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(server.items.get(variant).deleted, true);
+  const recovered = [...server.items.values()].filter((item) =>
+    item.fields.title?.startsWith("Recovered:")
+  );
+  assert.equal(recovered.length, 1);
+  assert.equal(recovered[0].fields.body, "Peer edited the variant");
+});
+
+for (const field of ["title", "content"]) {
+  test(`offline ${field} edit survives restore and peer replay of the acknowledged value`, async (t) => {
+    const { a, b, item, server } = await shared(t);
+    if (!a) return;
+    const backup = server.snapshot();
+    edit(a, item.id, field, "Acknowledged then lost");
+    await a.engine.syncUntilQuiet();
+    await b.engine.syncUntilQuiet();
+    server.restore(backup);
+    const c = mac(t, server, "restored");
+    for (const k of ["x", "y"]) note(c, k);
+    await c.engine.syncUntilQuiet();
+    await b.engine.syncUntilQuiet();
+    const key = field === "content" ? "body" : field;
+    assert.equal(server.items.get(item.id).fields[key], "Acknowledged then lost");
+    edit(a, item.id, field, "Offline edit typed on top");
+    assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+    assert.equal(server.items.get(item.id).fields[key], "Offline edit typed on top");
+    assert.equal(server.items.size, 3);
+    assert.equal(
+      a.db.db.prepare("SELECT count(*) AS n FROM sync_decisions WHERE kind='scalar_conflict'").get()
+        .n,
+      0
+    );
+  });
+}
+test("opening an older sync schema replaces stale journal triggers", async (t) => {
+  const server = new FakeServer(),
+    a = mac(t, server, "schema");
+  if (!a) return;
+  const n = note(a);
+  await a.engine.syncUntilQuiet();
+  a.db.db.exec(
+    "UPDATE sync_meta SET version=0; DROP TRIGGER sync_notes_update; CREATE TRIGGER sync_notes_update AFTER UPDATE ON notes WHEN 0 BEGIN SELECT 1; END"
+  );
+  a.db.db.close();
+  const reopened = new DatabaseManager();
+  t.after(() => reopened.db.close());
+  edit({ db: reopened }, n.id, "title", "After schema upgrade");
+  assert.equal(
+    reopened.db.prepare("SELECT deleted FROM sync_dirty WHERE item_id=?").get(n.id).deleted,
+    0
+  );
+  assert.ok(reopened.db.prepare("SELECT version FROM sync_meta").get().version > 0);
+});
+
+for (const origin of ["user", "remote", "maintenance", "legacy cloud"]) {
+  test(`${origin} team departure deletes the library copy and isolates the destination`, async (t) => {
+    const { a, b, item, server } = await shared(t);
+    if (!a) return;
+    const team = otherSpace(a, "team");
+    if (origin === "legacy cloud") {
+      a.db.upsertNoteFromCloud(
+        {
+          id: id("cloud-x"),
+          client_note_id: item.id,
+          title: "Team",
+          content: "Team bytes",
+          created_at: NOW,
+          updated_at: NOW,
+          space_id: "team",
+        },
+        null,
+        team
+      );
+    } else journal.withOrigin(a.db, origin, () => edit(a, item.id, "space_id", team));
+    assert.equal(row(a, item.id).space_id, team);
+    edit(a, item.id, "content", "Team-only text");
+    edit(b, item.id, "content", "Peer edit before delete");
+    await b.engine.syncUntilQuiet();
+    await a.engine.pullOnce();
+    assert.equal(row(a, item.id).content, "Team-only text");
+    assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+    await b.engine.syncUntilQuiet();
+    assert.equal(server.items.get(item.id).deleted, true);
+    assert.ok(row(b, item.id).deleted_at);
+    assert.equal(row(a, item.id).deleted_at, null);
+    assert.equal(row(a, item.id).content, "Team-only text");
+    assert.ok([...server.items.values()].every((item) => item.fields.body !== "Team-only text"));
+  });
+}
+
+test("Private merge enrolls arrivals and leaves the destination diary unimported", async (t) => {
+  const server = new FakeServer(),
+    a = mac(t, server, "merge");
+  if (!a) return;
+  const bound = a.engine.status().binding.space_id,
+    pending = otherSpace(a);
+  const db = a.db.db;
+  journal.withOrigin(db, "maintenance", () => {
+    const target = folder(a, "bound-work", { name: "Work" });
+    note(a, "diary", { body: "Never imported", folderId: target.localId });
+    const source = db
+      .prepare(
+        "INSERT INTO folders(name,client_folder_id,space_id,cloud_id) VALUES ('Work',?,?,'cloud-work')"
+      )
+      .run(id("pending-work"), pending).lastInsertRowid;
+    db.prepare(
+      "INSERT INTO notes(title,content,client_note_id,space_id,folder_id) VALUES ('Arriving','arrival',?,?,?)"
+    ).run(id("arrival"), pending, source);
+  });
+  a.db._mergePrivateSpace(pending, bound, null, { foldNamesakes: true });
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(server.items.has(id("diary")), false);
+  const arrived = server.items.get(id("arrival"));
+  assert.equal(server.items.get(arrived.fields.folder_id).fields.name, "Work");
+});
+
+test("explicit import resolves a legacy identity collision inside the bound Private", async (t) => {
+  const server = new FakeServer(),
+    a = mac(t, server, "author");
+  if (!a) return;
+  const n = note(a, "legacy copy");
+  await a.engine.syncUntilQuiet();
+  const b = mac(t, server, "reader");
+  journal.withOrigin(b.db, "remote", () => note(b, "legacy copy"));
+  const blocked = await b.engine.syncUntilQuiet();
+  assert.equal(blocked.status, "inbox_pending");
+  assert.deepEqual(blocked.inboxReasons, { local_identity_collision: 1 });
+  b.engine.importLocal({ notes: [n.id] });
+  assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
+  edit(a, n.id, "title", "Later");
+  await a.engine.syncUntilQuiet();
+  await b.engine.syncUntilQuiet();
+  assert.equal(row(b, n.id).title, "Later");
+});
+
+test("explicit import after a legacy return creates a fresh library item", async (t) => {
+  const { a, item, server } = await shared(t);
+  if (!a) return;
+  const bound = a.engine.status().binding.space_id;
+  const team = otherSpace(a, "team");
+  const cloud = {
+    id: id("legacy-return"),
+    client_note_id: item.id,
+    title: "From cloud",
+    content: "Returned body",
+    created_at: NOW,
+    updated_at: NOW,
+  };
+  a.db.upsertNoteFromCloud({ ...cloud, space_id: "team" }, null, team);
+  a.db.upsertNoteFromCloud(cloud, null, bound);
+  assert.equal(row(a, item.id).space_id, bound);
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(server.items.get(item.id).deleted, true);
+  a.engine.importLocal({ notes: [item.id] });
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  const fresh = id("reentry:" + item.id);
+  assert.equal(server.items.get(fresh).fields.body, "Returned body");
+  assert.equal(row(a, fresh).id, item.localId);
+  assert.equal(server.items.get(item.id).deleted, true);
+});
+
+test("undo of an unpublished soft delete survives the next peer edit", async (t) => {
+  const server = new FakeServer(),
+    a = mac(t, server, "restore cancelled");
+  if (!a) return;
+  const n = note(a, "cloud-backed");
+  edit(a, n.id, "cloud_id", "legacy");
+  a.db.deleteNote(n.localId);
+  assert.ok(row(a, n.id).deleted_at);
+  await a.engine.syncUntilQuiet();
+  assert.equal(server.items.has(n.id), false);
+  edit(a, n.id, "deleted_at", null);
+  await a.engine.syncUntilQuiet();
+  const b = mac(t, server, "peer");
+  await b.engine.syncUntilQuiet();
+  edit(b, n.id, "content", "Peer edit after restore");
+  await b.engine.syncUntilQuiet();
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(server.items.get(n.id).deleted, false);
+  assert.equal(row(a, n.id).content, "Peer edit after restore");
+});
+
+test("a Private reclassified as a teamspace detaches its notes and folders", async (t) => {
+  const { a, item, server } = await shared(t);
+  if (!a) return;
+  const f = folder(a);
+  await a.engine.syncUntilQuiet();
+  journal.withOrigin(a.db, "remote", () =>
+    a.db.db
+      .prepare("UPDATE spaces SET kind='team' WHERE id=?")
+      .run(a.engine.status().binding.space_id)
+  );
+  edit(a, item.id, "content", "Team-only edit");
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(row(a, item.id).content, "Team-only edit");
+  assert.equal(server.items.get(item.id).deleted, true);
+  assert.equal(server.items.get(f.id).deleted, true);
+});
+
+async function assertSuspended(engine, server) {
+  const calls = server.calls.length;
+  const status = engine.status();
+  assert.equal(status.state, "suspended");
+  assert.equal(status.lastStatus, "suspended");
+  assert.equal(status.reason, "account_change");
+  for (const method of ["pushOnce", "pullOnce", "reconcile", "syncUntilQuiet"])
+    assert.deepEqual(await engine[method](), { status: "suspended", reason: "account_change" });
+  assert.throws(() => engine.importLocal({}), /active_binding_required/);
+  assert.equal(server.calls.length, calls);
+}
+
+for (const shape of ["empty", "tombstoned", "peer", "parent with subfolder"]) {
+  test(`sign-in with a ${shape} folder suspends and preserves both Macs`, async (t) => {
+    const { a, b, item, server } = await shared(t);
+    if (!a) return;
+    const source = shape === "peer" ? b : a;
+    const f = folder(source, "extra");
+    let nested;
+    if (shape === "parent with subfolder") {
+      const child = folder(a, "child", { name: "Child", parentId: f.localId });
+      nested = note(a, "filed in child", { folderId: child.localId });
+    }
+    await source.engine.syncUntilQuiet();
+    if (shape === "tombstoned") {
+      assert.ok(source.db.deleteFolder(f.localId).success);
+      await source.engine.syncUntilQuiet();
+    }
+    await a.engine.syncUntilQuiet();
+    await b.engine.syncUntilQuiet();
+    const head = structuredClone([...server.items]);
+    a.db.setActiveAccountId("owner");
+    assert.equal(a.db.claimSignedOutPrivateNotes().notes, nested ? 2 : 1);
+    if (nested) {
+      assert.equal(row(a, nested.id).content, "Base body");
+      assert.equal(row(b, nested.id).deleted_at, null);
+    }
+    edit(a, item.id, "title", "Local after sign-in");
+    await assertSuspended(a.engine, server);
+    assert.deepEqual([...server.items], head);
+    assert.equal(row(a, item.id).title, "Local after sign-in");
+    assert.equal(row(b, item.id).deleted_at, null);
+    assert.equal(server.items.get(f.id).deleted, shape === "tombstoned");
+  });
+}
+
+for (const path of [
+  "sole account",
+  "proven",
+  "placement",
+  "ownership",
+  "device",
+  "device into folder",
+]) {
+  test(`account maintenance suspends inside the transaction via ${path}`, async (t) => {
+    const { a, b, item, server } = await shared(t);
+    if (!a) return;
+    const db = a.db.db;
+    const from = a.engine.status().binding.space_id;
+    if (path !== "sole account")
+      db.prepare("INSERT INTO device_accounts(account_id) VALUES ('other')").run();
+    a.db.setActiveAccountId("owner");
+    const target = a.db.getDefaultPrivateSpaceId();
+    // Isolate each maintenance entry point from suspension at sign-in.
+    a.engine.resume(from);
+    const head = structuredClone([...server.items]);
+    if (path === "sole account") a.db._claimStandInNotes(from, target, "owner", new Map());
+    if (path === "proven") {
+      edit(a, item.id, "owner_user_id", "owner");
+      assert.equal(a.db._claimProvenStandInNotes(from, target, "owner"), 1);
+    }
+    if (path === "placement") a.db._placeStandInNote(item.localId, target, "owner");
+    if (path === "ownership") {
+      edit(a, item.id, "cloud_id", "old-cloud");
+      assert.ok(a.db.resolveStandInOwnership(item.localId, "old-cloud", true).claimed);
+    }
+    if (path.startsWith("device")) {
+      const targetFolderId = path === "device into folder" ? folder(a, "target").localId : null;
+      assert.equal(
+        a.db.moveDeviceNotesToPrivate({ noteIds: [item.localId], targetFolderId }).moved.length,
+        1
+      );
+    }
+    await assertSuspended(a.engine, server);
+    assert.deepEqual([...server.items], head);
+    assert.equal(row(a, item.id).space_id, target);
+    assert.equal(row(a, item.id).content, "Base body");
+    assert.equal(row(b, item.id).deleted_at, null);
+  });
+}
+
+for (const entity of ["note", "folder"]) {
+  for (const origin of ["user", "maintenance", "remote"]) {
+    test(`${origin} move of a member ${entity} to another account suspends atomically`, async (t) => {
+      const server = new FakeServer(),
+        a = mac(t, server, "a");
+      if (!a) return;
+      const item = entity === "note" ? note(a) : folder(a);
+      await a.engine.syncUntilQuiet();
+      const target = otherSpace(a, "private", "other");
+      const db = a.db.db;
+      const move = () =>
+        journal.withOrigin(db, origin, () =>
+          db.prepare(`UPDATE ${entity}s SET space_id=? WHERE id=?`).run(target, item.localId)
+        );
+      assert.throws(
+        db.transaction(() => {
+          move();
+          assert.equal(a.engine.status().state, "suspended");
+          throw new Error("rollback");
+        }),
+        /rollback/
+      );
+      assert.equal(a.engine.status().state, "active");
+      move();
+      await assertSuspended(a.engine, server);
+      assert.equal(server.items.get(item.id).deleted, false);
+      assert.equal(
+        db.prepare(`SELECT space_id FROM ${entity}s WHERE id=?`).get(item.localId).space_id,
+        target
+      );
+    });
+  }
+}
+
+test("rescoping the bound space suspends even without members", async (t) => {
+  const server = new FakeServer(),
+    a = mac(t, server, "empty");
+  if (!a) return;
+  a.db.db
+    .prepare("UPDATE spaces SET account_id='different' WHERE id=?")
+    .run(a.engine.status().binding.space_id);
+  await assertSuspended(a.engine, server);
+});
+
+for (const fault of ["drop_request", "lose_reply"]) {
+  test(`resume imports the chosen space by identity after ${fault}`, async (t) => {
+    const { a, b, item, server } = await shared(t);
+    if (!a) return;
+    const db = a.db.db;
+    const stays = note(a, "left-behind");
+    await a.engine.syncUntilQuiet();
+    edit(a, item.id, "title", "Pending title");
+    edit(a, stays.id, "title", "Left title");
+    server.injectFault(fault);
+    assert.equal((await a.engine.pushOnce()).status, "network");
+    const snapshot = () =>
+      ["sync_ops", "sync_dirty"].map((table) =>
+        db.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all()
+      );
+    const pending = snapshot();
+    a.db.setActiveAccountId("owner");
+    const target = a.db.getDefaultPrivateSpaceId();
+    a.db._placeStandInNote(item.localId, target, "owner");
+    const newNote = note(a, "chosen-space-note");
+    edit(a, item.id, "title", "Typed while suspended");
+    edit(a, stays.id, "title", "Private bytes");
+    edit(b, item.id, "content", "Peer body");
+    await b.engine.syncUntilQuiet();
+    const reopened = createSyncEngine({ db: a.db, transport: a.transport });
+    await assertSuspended(reopened, server);
+    const [ops, dirty] = snapshot();
+    assert.deepEqual(ops, pending[0]);
+    assert.ok(
+      dirty.find((r) => r.item_id === stays.id).generation >
+        pending[1].find((r) => r.item_id === stays.id).generation
+    );
+    assert.throws(() => reopened.resume(otherSpace(a, "team")), /private_space_unavailable/);
+    await assertSuspended(reopened, server);
+    reopened.resume(target);
+    assert.equal((await reopened.syncUntilQuiet()).status, "quiet");
+    assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
+    assert.equal(row(a, item.id).id, item.localId);
+    assert.equal(row(a, item.id).content, "Peer body");
+    if (fault === "lose_reply") {
+      // The old mixed batch committed. The peer's body and committed scalar win,
+      // and ordinary scalar conflict handling retains the later typed value.
+      assert.equal(row(b, item.id).title, "Pending title");
+      assert.equal(
+        db
+          .prepare(
+            `SELECT json_extract(detail,'$.local') AS local FROM sync_decisions
+        WHERE item_id=? AND kind='scalar_conflict'`
+          )
+          .get(item.id).local,
+        "Typed while suspended"
+      );
+    } else assert.equal(row(b, item.id).title, "Typed while suspended");
+    assert.equal(row(b, newNote.id).deleted_at, null);
+    assert.equal(row(a, stays.id).title, "Private bytes");
+    assert.equal(server.items.get(stays.id).deleted, false);
+    assert.notEqual(row(b, stays.id).title, "Private bytes");
+    assert.ok(!db.prepare("SELECT 1 FROM sync_membership WHERE item_id=?").get(stays.id));
+  });
+}
+
+test("v2 claim_split upgrades to durable suspension with the journal intact", async (t) => {
+  const server = new FakeServer(),
+    a = mac(t, server, "upgrade");
+  if (!a) return;
+  const item = note(a);
+  server.injectFault("drop_request");
+  await a.engine.pushOnce();
+  const db = a.db.db;
+  db.exec(
+    "ALTER TABLE sync_binding ADD COLUMN claim_split INTEGER NOT NULL DEFAULT 0; UPDATE sync_binding SET claim_split=1; ALTER TABLE sync_binding DROP COLUMN reason; UPDATE sync_meta SET version=2"
+  );
+  const engine = createSyncEngine({ db: a.db, transport: a.transport });
+  await assertSuspended(engine, server);
+  assert.equal(db.prepare("SELECT version FROM sync_meta").get().version, 5);
+  assert.equal(engine.status().dirty, 1);
+  assert.equal(engine.status().pending, 1);
+  assert.equal(row(a, item.id).content, "Base body");
+  db.close();
+  const reopened = new DatabaseManager();
+  t.after(() => reopened.db.close());
+  const restored = createSyncEngine({ db: reopened, transport: a.transport });
+  await assertSuspended(restored, server);
+  assert.equal(restored.status().pending, 1);
+  assert.equal(restored.status().dirty, 1);
+});
+
+test("suspension fences a pull already in flight across reopen and resume", async (t) => {
+  const { a, b, item, server } = await shared(t);
+  if (!a) return;
+  edit(b, item.id, "content", "Delivered after switch");
+  await b.engine.pushOnce();
+  const pull = a.transport.pull;
+  a.transport.pull = async (...args) => {
+    const page = await pull(...args);
+    a.db.setActiveAccountId("owner");
+    return page;
+  };
+  assert.deepEqual(await a.engine.pullOnce(), { status: "suspended", reason: "account_change" });
+  assert.equal(row(a, item.id).content, "Base body");
+  a.transport.pull = pull;
+  const engine = createSyncEngine({ db: a.db, transport: a.transport });
+  await assertSuspended(engine, server);
+  engine.resume(engine.status().binding.space_id);
+  assert.equal((await engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(row(a, item.id).content, "Delivered after switch");
+});
+
+test("resume sends a frozen hard delete and leaves a maintenance tombstone local", async (t) => {
+  const { a, b, item, server } = await shared(t);
+  if (!a) return;
+  const soft = note(a, "hidden");
+  await a.engine.syncUntilQuiet();
+  a.db.db.prepare("DELETE FROM notes WHERE id=?").run(item.localId);
+  server.injectFault("drop_request");
+  await a.engine.pushOnce();
+  a.db.setActiveAccountId("owner");
+  journal.withOrigin(a.db, "maintenance", () => edit(a, soft.id, "deleted_at", NOW));
+  await assertSuspended(a.engine, server);
+  a.engine.resume(a.engine.status().binding.space_id);
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  await b.engine.syncUntilQuiet();
+  assert.equal(server.items.get(item.id).deleted, true);
+  assert.ok(row(b, item.id).deleted_at);
+  assert.equal(server.items.get(soft.id).deleted, false);
+  assert.equal(row(b, soft.id).deleted_at, null);
+  assert.ok(!a.db.db.prepare("SELECT 1 FROM sync_membership WHERE item_id=?").get(soft.id));
+  assert.equal(row(a, soft.id).deleted_at, NOW);
+});
+
+test("peer children of a detached folder preserve their link until explicit re-import", async (t) => {
+  const server = new FakeServer(),
+    a = mac(t, server, "a");
+  if (!a) return;
+  const b = mac(t, server, "b"),
+    parent = folder(a, "parent", { name: "Parent" });
+  await a.engine.syncUntilQuiet();
+  await b.engine.syncUntilQuiet();
+  const original = a.engine.status().binding.space_id,
+    foreign = otherSpace(a, "private", "owner");
+  a.db.db.prepare("UPDATE folders SET space_id=? WHERE id=?").run(foreign, parent.localId);
+  a.engine.resume(original);
+  const peerParent = b.db.db
+    .prepare("SELECT id FROM folders WHERE client_folder_id=?")
+    .get(parent.id);
+  const child = folder(b, "child", { name: "Child", parentId: peerParent.id });
+  const peerNote = note(b, "child note", { folderId: peerParent.id });
+  await b.engine.syncUntilQuiet();
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(row(a, peerNote.id).folder_id, null);
+  assert.equal(
+    a.db.db.prepare("SELECT parent_folder_id FROM folders WHERE client_folder_id=?").get(child.id)
+      .parent_folder_id,
+    null
+  );
+  assert.equal(
+    a.db.db
+      .prepare("SELECT count(*) AS n FROM sync_deferred_links WHERE parent_id=?")
+      .get(parent.id).n,
+    2
+  );
+  // The editor returns the parent without implicitly enrolling it.
+  journal.withOrigin(a.db, "remote", () =>
+    a.db.db.prepare("UPDATE folders SET space_id=? WHERE id=?").run(original, parent.localId)
+  );
+  a.engine.importLocal({ folders: [parent.localId] });
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(row(a, peerNote.id).folder_id, parent.localId);
+  assert.equal(
+    a.db.db.prepare("SELECT parent_folder_id FROM folders WHERE client_folder_id=?").get(child.id)
+      .parent_folder_id,
+    parent.localId
+  );
+  assert.equal(server.items.get(parent.id).deleted, false);
+});
+
+test("empty launch claims and ownership checks preserve the active generation and next push", async (t) => {
+  const server = new FakeServer(),
+    a = mac(t, server, "a");
+  if (!a) return;
+  a.db.setActiveAccountId("owner");
+  a.engine.resume(a.db.getPrivateSpaceId());
+  const n = note(a);
+  await a.engine.syncUntilQuiet();
+  const generation = a.engine.status().binding.generation;
+  a.db.setActiveAccountId("owner");
+  a.db.claimSignedOutLocalRows();
+  a.db.claimLegacyRowsOfOnlyAccount();
+  assert.deepEqual(a.db.claimSignedOutPrivateNotes(), { notes: 0, folders: 0 });
+  assert.equal(a.db.resolveStandInOwnership(999999, "missing", false).claimed, false);
+  assert.equal(a.engine.status().binding.generation, generation);
+  edit(a, n.id, "title", "After token rotation");
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(server.items.get(n.id).fields.title, "After token rotation");
+});
+
+test("a negative ownership lookup for a real candidate leaves its binding active", async (t) => {
+  const { a, item } = await shared(t);
+  if (!a) return;
+  const space = a.engine.status().binding.space_id;
+  a.db.db.prepare("INSERT INTO device_accounts(account_id) VALUES ('other')").run();
+  a.db.setActiveAccountId("owner");
+  await a.engine.resume(space);
+  edit(a, item.id, "cloud_id", "legacy-cloud");
+  const generation = a.engine.status().binding.generation;
+  assert.equal(a.db.resolveStandInOwnership(item.localId, "legacy-cloud", false).claimed, false);
+  assert.ok(
+    a.db.db
+      .prepare("SELECT 1 FROM stand_in_ownership_checks WHERE note_id=? AND account_id='owner'")
+      .get(item.localId)
+  );
+  assert.equal(a.engine.status().binding.generation, generation);
+});
+
+test("resume imports live legacy rows without a client ID only from the selected Private", async (t) => {
+  const server = new FakeServer(),
+    a = mac(t, server, "legacy");
+  if (!a) return;
+  a.db.setActiveAccountId("owner");
+  const target = a.db.getPrivateSpaceId(),
+    other = otherSpace(a, "private", "owner");
+  const insert = a.db.db.prepare(
+    "INSERT INTO notes(title,content,space_id) VALUES ('Legacy','draft',?)"
+  );
+  const picked = insert.run(target).lastInsertRowid,
+    privateId = insert.run(other).lastInsertRowid;
+  a.engine.resume(target);
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  const read = a.db.db.prepare("SELECT client_note_id FROM notes WHERE id=?");
+  assert.equal(server.items.get(read.get(picked).client_note_id).fields.body, "draft");
+  assert.equal(read.get(privateId).client_note_id, null);
+});
+
+for (const when of ["before suspension", "during suspension"]) {
+  test(`hard delete ${when} reaches the peer after resume`, async (t) => {
+    const { a, b, item, server } = await shared(t);
+    if (!a) return;
+    if (when === "during suspension") {
+      a.db.setActiveAccountId("owner");
+      a.db.setActiveAccountId(null); // The editor can see its signed-out row again.
+      assert.equal(a.engine.status().state, "suspended");
+    }
+    assert.ok(a.db.deleteNote(item.localId).success);
+    assert.equal(row(a, item.id), undefined);
+    if (when === "before suspension") a.db.setActiveAccountId("owner");
+    await assertSuspended(a.engine, server);
+    const target = a.engine.status().binding.space_id;
+    await a.engine.resume(target);
+    assert.throws(() => a.engine.resume(target), /suspended_binding_required/);
+    await a.engine.syncUntilQuiet();
+    await b.engine.syncUntilQuiet();
+    assert.equal(server.items.get(item.id).deleted, true);
+    assert.ok(row(b, item.id).deleted_at);
+  });
+}
+
+for (const timing of ["before push", "after push"]) {
+  test(`suspended trash and restore ${timing} keeps the editor note syncing`, async (t) => {
+    const { a, b, item, server } = await shared(t);
+    if (!a) return;
+    a.db.setActiveAccountId("owner");
+    edit(a, item.id, "deleted_at", NOW);
+    const restore = () => edit(a, item.id, "deleted_at", null);
+    if (timing === "before push") restore();
+    await assertSuspended(a.engine, server);
+    await a.engine.resume(a.engine.status().binding.space_id);
+    await a.engine.syncUntilQuiet();
+    if (timing === "after push") {
+      assert.equal(server.items.get(item.id).deleted, true);
+      restore();
+    }
+    const id = a.db.db
+      .prepare("SELECT client_note_id FROM notes WHERE id=?")
+      .get(item.localId).client_note_id;
+    assert.equal(id === item.id, timing === "before push");
+    edit(a, id, "title", "Restored title");
+    await a.engine.syncUntilQuiet();
+    await b.engine.syncUntilQuiet();
+    assert.equal(row(b, id).title, "Restored title");
+    edit(b, id, "content", "Peer edit");
+    await b.engine.syncUntilQuiet();
+    await a.engine.syncUntilQuiet();
+    assert.equal(row(a, id).content, "Peer edit");
+  });
+}
+
+for (const fault of ["drop_request", "lose_reply"]) {
+  test(`restoring during suspension preserves the editor row across a frozen delete (${fault})`, async (t) => {
+    const { a, b, item, server } = await shared(t);
+    if (!a) return;
+    edit(a, item.id, "deleted_at", NOW);
+    server.injectFault(fault);
+    assert.equal((await a.engine.pushOnce()).status, "network");
+    a.db.setActiveAccountId("owner");
+    edit(a, item.id, "deleted_at", null);
+    await a.engine.resume(a.engine.status().binding.space_id);
+    await a.engine.syncUntilQuiet();
+    await b.engine.syncUntilQuiet();
+    const restored = a.db.db.prepare("SELECT * FROM notes WHERE id=?").get(item.localId);
+    assert.equal(restored.deleted_at, null);
+    assert.notEqual(restored.client_note_id, item.id);
+    assert.equal(row(b, restored.client_note_id).content, "Base body");
+    assert.equal(server.items.get(item.id).deleted, true);
+  });
+}
+
+test("suspended user teamspace departure deletes only the library copy", async (t) => {
+  const { a, b, item, server } = await shared(t);
+  if (!a) return;
+  const team = otherSpace(a, "team");
+  a.db.setActiveAccountId("owner");
+  edit(a, item.id, "space_id", team);
+  edit(a, item.id, "content", "Team-only content");
+  await assertSuspended(a.engine, server);
+  await a.engine.resume(a.engine.status().binding.space_id);
+  await a.engine.syncUntilQuiet();
+  await b.engine.syncUntilQuiet();
+  assert.equal(server.items.get(item.id).deleted, true);
+  assert.ok(row(b, item.id).deleted_at);
+  assert.equal(row(a, item.id).space_id, team);
+  assert.equal(row(a, item.id).content, "Team-only content");
+});
+
+test("suspended edits merge with peer edits across a different same-account Private", async (t) => {
+  const { a, b, item } = await shared(t);
+  if (!a) return;
+  const target = otherSpace(a);
+  a.db.setActiveAccountId("owner");
+  edit(a, item.id, "title", "Suspended title");
+  edit(b, item.id, "content", "Concurrent body");
+  await b.engine.syncUntilQuiet();
+  await a.engine.resume(target);
+  await a.engine.syncUntilQuiet();
+  await b.engine.syncUntilQuiet();
+  assert.equal(row(b, item.id).title, "Suspended title");
+  assert.equal(row(a, item.id).content, "Concurrent body");
+});
+
+for (const mode of ["retained", "mixed original space", "mixed new account"]) {
+  test(`suspension fences an in-flight push and resumes eligible members (${mode})`, async (t) => {
+    const { a, b, item, server } = await shared(t);
+    if (!a) return;
+    const keep = note(a, "second");
+    await a.engine.syncUntilQuiet();
+    const gate = barrierTransport(server.transport());
+    a.transport.push = gate.transport.push;
+    edit(a, item.id, "title", "Sent");
+    edit(a, keep.id, "title", "Sent too");
+    const fresh = note(a, "in-flight create", { title: "Fresh" });
+    const pushing = a.engine.pushOnce();
+    await gate.started;
+    const original = a.engine.status().binding.space_id;
+    a.db.setActiveAccountId("owner");
+    const target = a.db.getDefaultPrivateSpaceId();
+    if (mode !== "retained") a.db._placeStandInNote(item.localId, target, "owner");
+    edit(a, keep.id, "title", "Typed during suspension");
+    gate.release();
+    assert.deepEqual(await pushing, { status: "suspended", reason: "account_change" });
+    assert.equal(a.engine.status().pending, 1);
+    await a.engine.resume(mode === "mixed new account" ? target : original);
+    assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+    await b.engine.syncUntilQuiet();
+    if (mode === "mixed new account") {
+      assert.equal(row(b, keep.id).title, "Sent too");
+      assert.equal(row(a, keep.id).title, "Typed during suspension");
+      assert.equal(
+        a.db.db.prepare("SELECT 1 FROM sync_membership WHERE item_id=?").get(keep.id),
+        undefined
+      );
+    } else if (mode === "mixed original space") {
+      assert.equal(row(b, keep.id).title, "Sent too");
+      assert.equal(
+        a.db.db
+          .prepare(
+            "SELECT json_extract(detail,'$.local') AS local FROM sync_decisions WHERE item_id=? AND kind='scalar_conflict'"
+          )
+          .get(keep.id).local,
+        "Typed during suspension"
+      );
+    } else assert.equal(row(b, keep.id).title, "Typed during suspension");
+    assert.equal(row(b, item.id).title, "Sent");
+    assert.equal(row(b, fresh.id).title, "Fresh");
+    assert.equal([...server.items.values()].filter((r) => r.fields.title === "Fresh").length, 1);
+  });
+}
+
+test("library folder links survive a different local Private and resolve after the parent moves", async (t) => {
+  const { a, b, item, server } = await shared(t);
+  if (!a) return;
+  const parent = folder(a, "wire parent"),
+    child = folder(a, "wire child", { name: "Child" });
+  await a.engine.syncUntilQuiet();
+  await b.engine.syncUntilQuiet();
+  const space = otherSpace(a);
+  journal.withOrigin(a.db, "maintenance", () => {
+    edit(a, item.id, "space_id", space);
+    a.db.db.prepare("UPDATE folders SET space_id=? WHERE id=?").run(space, child.localId);
+  });
+  const peerParent = b.db.db
+    .prepare("SELECT id FROM folders WHERE client_folder_id=?")
+    .get(parent.id);
+  edit(b, item.id, "folder_id", peerParent.id);
+  b.db.db
+    .prepare("UPDATE folders SET parent_folder_id=? WHERE client_folder_id=?")
+    .run(peerParent.id, child.id);
+  await b.engine.syncUntilQuiet();
+  await a.engine.syncUntilQuiet();
+  const localChild = () =>
+    a.db.db.prepare("SELECT parent_folder_id FROM folders WHERE id=?").get(child.localId);
+  assert.equal(row(a, item.id).folder_id, null);
+  assert.equal(localChild().parent_folder_id, null);
+  assert.equal(
+    a.db.db
+      .prepare("SELECT count(*) AS n FROM sync_deferred_links WHERE parent_id=?")
+      .get(parent.id).n,
+    2
+  );
+  edit(a, item.id, "title", "Edited at local root");
+  await a.engine.syncUntilQuiet();
+  assert.equal(server.items.get(item.id).fields.folder_id, parent.id);
+  journal.withOrigin(a.db, "maintenance", () =>
+    a.db.db.prepare("UPDATE folders SET space_id=? WHERE id=?").run(space, parent.localId)
+  );
+  await a.engine.syncUntilQuiet();
+  assert.equal(row(a, item.id).folder_id, parent.localId);
+  assert.equal(localChild().parent_folder_id, parent.localId);
+});
+
+for (const kind of ["legacy trash", "hard delete"]) {
+  for (const batch of ["unfrozen", "retained", "rebased"]) {
+    test(`${kind} survives resume with batch state ${batch} in another account's Private`, async (t) => {
+      const { a, b, item, server } = await shared(t);
+      if (!a) return;
+      const db = a.db.db;
+      if (kind === "legacy trash") edit(a, item.id, "cloud_id", "legacy-cloud");
+      assert.ok(a.db.deleteNote(item.localId).success);
+      if (kind === "legacy trash") assert.ok(row(a, item.id).deleted_at);
+      else assert.equal(row(a, item.id), undefined);
+      if (batch === "rebased") note(a, "foreign unpublished draft");
+      const writer = a.engine.status().binding.writer_id;
+      if (batch !== "unfrozen") {
+        server.injectFault("drop_request");
+        assert.equal((await a.engine.pushOnce()).status, "network");
+      }
+      a.db.setActiveAccountId("owner");
+      await a.engine.resume(a.db.getDefaultPrivateSpaceId());
+      assert.equal(a.engine.status().binding.writer_id !== writer, batch === "rebased");
+      assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+      await b.engine.syncUntilQuiet();
+      assert.equal(server.items.get(item.id).deleted, true);
+      assert.ok(row(b, item.id).deleted_at);
+      assert.ok(!server.items.has(id("foreign unpublished draft")));
+      assert.equal(db.prepare("SELECT count(*) AS n FROM sync_dirty").get().n, 0);
+    });
+  }
+}
+
+test("rebasing a mixed batch rebuilds a delete held only in frozen bytes", async (t) => {
+  const { a, b, item, server } = await shared(t);
+  if (!a) return;
+  edit(a, item.id, "deleted_at", NOW);
+  note(a, "unclaimed draft");
+  server.injectFault("drop_request");
+  assert.equal((await a.engine.pushOnce()).status, "network");
+  a.db.db.prepare("DELETE FROM sync_dirty WHERE item_id=?").run(item.id);
+  a.db.setActiveAccountId("owner");
+  await a.engine.resume(a.db.getDefaultPrivateSpaceId());
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  await b.engine.syncUntilQuiet();
+  assert.equal(server.items.get(item.id).deleted, true);
+  assert.ok(row(b, item.id).deleted_at);
+  assert.ok(!server.items.has(id("unclaimed draft")));
+});
+
+for (const child of ["note", "subfolder"]) {
+  for (const fault of ["drop_request", "lose_reply"]) {
+    test(`restored folder keeps its ${child} and original name after ${fault}`, async (t) => {
+      const server = new FakeServer();
+      const a = mac(t, server, "a");
+      if (!a) return;
+      const b = mac(t, server, "b");
+      const f = folder(a);
+      const isNote = child === "note";
+      const member = isNote
+        ? note(a, "child", { folderId: f.localId })
+        : folder(a, "child", { name: "Child", parentId: f.localId });
+      await a.engine.syncUntilQuiet();
+      await b.engine.syncUntilQuiet();
+      // Exercise both the clean child and an edit in the parent's frozen request.
+      if (isNote && fault === "lose_reply") edit(a, member.id, "title", "Edited");
+      const trash = a.db.db.prepare("UPDATE folders SET deleted_at=? WHERE id=?");
+      trash.run(NOW, f.localId);
+      server.injectFault(fault);
+      assert.equal((await a.engine.pushOnce()).status, "network");
+      if (isNote && fault === "lose_reply") {
+        await b.engine.syncUntilQuiet();
+        assert.equal(row(b, member.id).folder_id, null);
+      }
+      trash.run(null, f.localId);
+      const fresh = a.db.db
+        .prepare("SELECT client_folder_id FROM folders WHERE id=?")
+        .get(f.localId).client_folder_id;
+      assert.notEqual(fresh, f.id);
+      assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+      assert.equal(a.engine.status().held, 0);
+      assert.equal(a.engine.status().dirty, 0);
+      assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
+      assert.equal(server.items.get(f.id).deleted, true);
+      assert.equal(server.items.get(fresh).fields.name, "Synced folder");
+      assert.equal(server.items.get(member.id).fields[isNote ? "folder_id" : "parent_id"], fresh);
+      for (const device of [a, b]) {
+        const parent = device.db.db
+          .prepare("SELECT id,name FROM folders WHERE client_folder_id=? AND deleted_at IS NULL")
+          .get(fresh);
+        assert.equal(parent.name, "Synced folder");
+        const placed = isNote
+          ? row(device, member.id).folder_id
+          : device.db.db
+              .prepare(
+                "SELECT parent_folder_id FROM folders WHERE client_folder_id=? AND deleted_at IS NULL"
+              )
+              .get(member.id).parent_folder_id;
+        assert.equal(placed, parent.id);
+      }
+    });
+  }
+}
+
+test("restoring an acknowledged folder delete leaves already released notes at root", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "a");
+  if (!a) return;
+  const b = mac(t, server, "b");
+  const parent = folder(a);
+  const child = note(a, "child", { folderId: parent.localId });
+  await a.engine.syncUntilQuiet();
+  await b.engine.syncUntilQuiet();
+  const trash = a.db.db.prepare("UPDATE folders SET deleted_at=? WHERE id=?");
+  trash.run(NOW, parent.localId);
+  await a.engine.syncUntilQuiet();
+  assert.equal(row(a, child.id).folder_id, null);
+  trash.run(null, parent.localId);
+  await a.engine.syncUntilQuiet();
+  await b.engine.syncUntilQuiet();
+  assert.equal(row(b, child.id).folder_id, null);
+  assert.deepEqual(
+    [...server.items.values()]
+      .filter((i) => i.entity === "folder" && !i.deleted)
+      .map((i) => i.fields.name),
+    ["Synced folder"]
+  );
+});
+
+for (const field of ["account_id", "folder_id"]) {
+  test(`account operation changing only ${field} suspends a member in place`, async (t) => {
+    const { a, item, server } = await shared(t);
+    if (!a) return;
+    const value = field === "folder_id" ? folder(a).localId : "owner";
+    const before = row(a, item.id);
+    journal.withAccountChange(a.db.db, () => {
+      edit(a, item.id, field, value);
+      assert.equal(a.engine.status().state, "suspended");
+    });
+    assert.deepEqual(row(a, item.id), { ...before, [field]: value });
+    await assertSuspended(a.engine, server);
+  });
+}
+
+test("claim of a note in a trashed cloud folder suspends on its account_id change alone", async (t) => {
+  const { a, item, server } = await shared(t);
+  if (!a) return;
+  const standIn = a.engine.status().binding.space_id;
+  const held = journal.withOrigin(a.db, "remote", () => {
+    const f = folder(a, "held", { name: "Pending cloud delete" });
+    a.db.db
+      .prepare("UPDATE folders SET cloud_id='legacy-cloud',deleted_at=? WHERE id=?")
+      .run(NOW, f.localId);
+    return f.localId;
+  });
+  edit(a, item.id, "folder_id", held);
+  a.db.setActiveAccountId("owner");
+  await a.engine.resume(standIn);
+  const before = row(a, item.id);
+  const result = a.db._claimStandInNotes(
+    standIn,
+    a.db.getDefaultPrivateSpaceId(),
+    "owner",
+    new Map()
+  );
+  assert.deepEqual(result, { notes: 1, folders: 0 });
+  assert.deepEqual(row(a, item.id), { ...before, account_id: "owner" });
+  await assertSuspended(a.engine, server);
+});
+
+for (const version of [1, 2, 3]) {
+  test(`opening a populated v${version} sync schema upgrades to v5 and replays its frozen batch`, async (t) => {
+    const server = new FakeServer();
+    const a = mac(t, server, "migration");
+    if (!a) return;
+    a.db.setActiveAccountId("owner");
+    await a.engine.resume(a.db.getPrivateSpaceId());
+    const item = note(a);
+    await a.engine.syncUntilQuiet();
+    edit(a, item.id, "title", "Frozen edit");
+    server.injectFault("drop_request");
+    assert.equal((await a.engine.pushOnce()).status, "network");
+    edit(a, item.id, "content", "Newer unsent body");
+    const db = a.db.db;
+    // A crash may leave the immutable request on either side of first send.
+    // v2 exercises an ambiguous delivery, v1 and v3 a still-frozen request.
+    if (version !== 2)
+      assert.equal(
+        db.prepare("UPDATE sync_ops SET state='frozen' WHERE state='sent'").run().changes,
+        1
+      );
+    const objects = (connection, type) =>
+      connection
+        .prepare(
+          "SELECT name,sql FROM sqlite_master WHERE type=? AND name GLOB 'sync_*' ORDER BY name"
+        )
+        .all(type);
+    const triggers = objects(db, "trigger");
+    const tables = objects(db, "table").map((r) => r.name);
+    const data = Object.fromEntries(
+      tables.map((name) => [name, db.prepare(`SELECT * FROM ${name}`).all()])
+    );
+    // Rebuild from historical DDL, preserving realistic editor IDs, checkpoints
+    // and wire bytes. None of the current journal tables or triggers survive.
+    for (const { name } of triggers) db.exec(`DROP TRIGGER ${name}`);
+    for (const name of tables) db.exec(`DROP TABLE ${name}`);
+    db.exec(fs.readFileSync(path.join(__dirname, "fixtures", "legacySync.sql"), "utf8"));
+    if (version < 3)
+      db.exec("CREATE TABLE sync_folder_aliases(old_id TEXT PRIMARY KEY,item_id TEXT NOT NULL)");
+    if (version >= 2)
+      db.exec(`ALTER TABLE sync_binding ADD COLUMN account_id TEXT;
+      ALTER TABLE sync_evicted ADD COLUMN action TEXT CHECK(action IN ('detach','delete'))`);
+    if (version === 2)
+      db.exec("ALTER TABLE sync_binding ADD COLUMN claim_split INTEGER NOT NULL DEFAULT 0");
+    if (version === 3) db.exec("ALTER TABLE sync_binding ADD COLUMN reason TEXT");
+    for (const [name, rows] of Object.entries(data)) {
+      if (name === "sync_meta" || !rows.length) continue;
+      const cols = db
+        .pragma(`table_info(${name})`)
+        .map((c) => c.name)
+        .filter((col) => Object.hasOwn(rows[0], col));
+      const insert = db.prepare(`INSERT INTO ${name} (${cols}) VALUES (${cols.map(() => "?")})`);
+      for (const r of rows) insert.run(...cols.map((col) => r[col]));
+    }
+    if (version === 2) db.exec("UPDATE sync_binding SET claim_split=1");
+    db.exec("CREATE TRIGGER sync_notes_update AFTER UPDATE ON notes WHEN 0 BEGIN SELECT 1; END");
+    db.prepare("INSERT INTO sync_meta VALUES(1,?,?)").run(
+      version,
+      db.pragma("schema_version", { simple: true })
+    );
+    db.close();
+
+    const reopened = new DatabaseManager();
+    t.after(() => reopened.db.close());
+    const upgraded = reopened.db;
+    assert.equal(upgraded.prepare("SELECT version FROM sync_meta").get().version, 5);
+    assert.deepEqual(objects(upgraded, "trigger"), triggers);
+    for (const name of ["sync_membership", "sync_dirty", "sync_shadow", "sync_history", "sync_ops"])
+      assert.deepEqual(upgraded.prepare(`SELECT * FROM ${name}`).all(), data[name], name);
+    const engine = createSyncEngine({ db: reopened, transport: a.transport });
+    const binding = engine.status().binding;
+    assert.deepEqual(binding, {
+      ...data.sync_binding[0],
+      state: version === 2 ? "suspended" : "active",
+      reason: version === 2 ? "account_change" : null,
+    });
+    assert.equal(row({ db: reopened }, item.id).content, "Newer unsent body");
+    if (version === 2) {
+      await assertSuspended(engine, server);
+      await engine.resume(binding.space_id);
+    }
+    assert.equal((await engine.syncUntilQuiet()).status, "quiet");
+    assert.equal(server.items.get(item.id).fields.title, "Frozen edit");
+    assert.equal(server.items.get(item.id).fields.body, "Newer unsent body");
+    assert.equal(engine.status().pending, 0);
+    assert.equal(engine.status().dirty, 0);
+  });
+}
+
+for (const entity of ["note", "folder"]) {
+  test(`account deletion erases a pulled ${entity} before another account claims Private`, async (t) => {
+    const server = new FakeServer();
+    const a = mac(t, server, "publisher");
+    if (!a) return;
+    const b = mac(t, server, "receiver");
+    for (const m of [a, b]) {
+      m.db.setActiveAccountId("account");
+      await m.engine.resume(m.db.getPrivateSpaceId());
+    }
+    const item = entity === "note" ? note(a) : folder(a);
+    const read = () =>
+      b.db.db.prepare(`SELECT * FROM ${entity}s WHERE client_${entity}_id=?`).get(item.id);
+    await a.engine.syncUntilQuiet();
+    await b.engine.syncUntilQuiet();
+    const pulled = read();
+    const expectedAccount = b.db._accountIdForSpace(pulled.space_id);
+    const chat =
+      entity === "note"
+        ? b.db.createAgentConversation("Private chat", pulled.id)
+        : b.db.createAgentConversation("Private chat", null, pulled.space_id, pulled.id);
+    b.db.deleteAccountData("account");
+    b.db.setActiveAccountId(null);
+    b.db.setActiveAccountId("next");
+    b.db.claimSignedOutPrivateNotes();
+    assert.equal(read(), undefined);
+    assert.equal(
+      b.db.db.prepare("SELECT id FROM agent_conversations WHERE id=?").get(chat.id),
+      undefined
+    );
+    assert.equal(pulled.account_id, expectedAccount);
+  });
+
+  test(`user-created ${entity} publishes its pre-binding default parent`, async (t) => {
+    const server = new FakeServer();
+    const a = mac(t, server, "a");
+    if (!a) return;
+    const b = mac(t, server, "b");
+    const parent = a.db.db
+      .prepare("SELECT * FROM folders WHERE space_id=? AND default_key='personal'")
+      .get(a.db.getPrivateSpaceId());
+    const child =
+      entity === "note"
+        ? note(a, "child", { folderId: parent.id })
+        : folder(a, "child", { parentId: parent.id });
+    assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+    assert.ok(server.items.has(uuidv5(server.libraryId, "folder:default:personal")));
+    assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
+    const column = entity === "note" ? "folder_id" : "parent_folder_id";
+    assert.equal(
+      b.db.db
+        .prepare(
+          `SELECT f.default_key FROM ${entity}s r JOIN folders f ON r.${column}=f.id WHERE r.client_${entity}_id=?`
+        )
+        .get(child.id)?.default_key,
+      "personal"
+    );
+  });
+}
+
+test("v4 upgrade and resume repair NULL owners of bound members only", async (t) => {
+  const a = mac(t, new FakeServer(), "repair");
+  if (!a) return;
+  a.db.setActiveAccountId("account");
+  await a.engine.resume(a.db.getPrivateSpaceId());
+  const child = note(a);
+  const parent = folder(a);
+  const db = a.db.db;
+  const unbound = journal.withOrigin(db, "maintenance", () => note(a, "unbound"));
+  db.exec("UPDATE sync_meta SET version=4");
+  require("../../../src/helpers/sync/localSchema").createSyncSchema(db);
+  assert.equal(row(a, unbound.id).account_id, null);
+  for (const [entity, key] of [
+    ["note", child.id],
+    ["folder", parent.id],
+  ]) {
+    assert.equal(
+      db.prepare(`SELECT account_id FROM ${entity}s WHERE client_${entity}_id=?`).get(key)
+        .account_id,
+      "account"
+    );
+    journal.withOrigin(db, "maintenance", () =>
+      db.prepare(`UPDATE ${entity}s SET account_id=NULL WHERE client_${entity}_id=?`).run(key)
+    );
+  }
+  db.exec("UPDATE sync_binding SET state='suspended'");
+  await a.engine.resume(a.db.getPrivateSpaceId());
+  assert.equal(row(a, child.id).account_id, "account");
+  assert.equal(
+    db.prepare("SELECT account_id FROM folders WHERE id=?").get(parent.localId).account_id,
+    "account"
+  );
+});
+
+test("a detached folder that a new note re-enrolls takes remote edits again", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "a");
+  if (!a) return;
+  const b = mac(t, server, "b");
+  const parent = folder(a, "detached-parent", { name: "Projects" });
+  note(a, "before-detach", { folderId: parent.localId });
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
+  const db = a.db.db;
+  // What resume() does for a member it cannot keep.
+  journal.withOrigin(db, "maintenance", () => journal.detachLocal(db, "folder", parent.id));
+  note(a, "after-detach", { folderId: parent.localId });
+  assert.equal(
+    db.prepare("SELECT 1 FROM sync_evicted WHERE entity='folder' AND item_id=?").get(parent.id),
+    undefined
+  );
+  db.prepare("UPDATE folders SET name='Local name' WHERE id=?").run(parent.localId);
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  await b.engine.syncUntilQuiet();
+  b.db.db.prepare("UPDATE folders SET name='Remote name' WHERE client_folder_id=?").run(parent.id);
+  assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(
+    db.prepare("SELECT name FROM folders WHERE id=?").get(parent.localId).name,
+    "Remote name"
+  );
+});

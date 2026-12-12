@@ -180,23 +180,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
   finishActivationCapture: (id, words) => ipcRenderer.invoke("activation-finish", id, words),
   cancelActivationCapture: (id) => ipcRenderer.invoke("activation-cancel", id),
   getAnalyticsSummary: () => ipcRenderer.invoke("analytics-get-summary"),
-  getPendingAnalyticsEvents: (limit, context) =>
-    ipcRenderer.invoke("analytics-get-pending", limit, context),
-  markAnalyticsEventsSynced: (eventIds, context) =>
-    ipcRenderer.invoke("analytics-mark-synced", eventIds, context),
-  getPendingAnalyticsDeletes: (limit, context) =>
-    ipcRenderer.invoke("analytics-get-pending-deletes", limit, context),
-  hardDeleteAnalyticsEvents: (eventIds, context) =>
-    ipcRenderer.invoke("analytics-hard-delete", eventIds, context),
-  getPendingAnalyticsClear: (context) => ipcRenderer.invoke("analytics-get-pending-clear", context),
-  completeAnalyticsClear: (clearedThrough, context) =>
-    ipcRenderer.invoke("analytics-complete-clear", clearedThrough, context),
-  countUnclaimedAnalyticsEvents: (context) =>
-    ipcRenderer.invoke("analytics-count-unclaimed", context),
-  countAnalyticsEventsAwaitingUpload: (context) =>
-    ipcRenderer.invoke("analytics-count-awaiting-upload", context),
-  claimAnonymousAnalyticsEvents: (accountId, expectedAuthGeneration) =>
-    ipcRenderer.invoke("analytics-claim-anonymous", accountId, expectedAuthGeneration),
   clearTranscriptions: () => ipcRenderer.invoke("db-clear-transcriptions"),
   deleteTranscription: (id) => ipcRenderer.invoke("db-delete-transcription", id),
 
@@ -254,27 +237,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
   skillsApplyUpdate: (update) => ipcRenderer.invoke("skills-apply-update", update),
   skillsMarkUsed: (name) => ipcRenderer.invoke("skills-mark-used", name),
   skillsUndo: (name, versionId) => ipcRenderer.invoke("skills-undo", name, versionId),
-  getPendingSkills: () => ipcRenderer.invoke("skills-get-pending"),
-  getPendingSkillDeletes: () => ipcRenderer.invoke("skills-get-pending-deletes"),
-  exportSkillForCloud: (name) => ipcRenderer.invoke("skills-export-for-cloud", name),
-  getSkillForCloudMerge: (cloudEntry) =>
-    ipcRenderer.invoke("skills-get-for-cloud-merge", cloudEntry),
-  applySkillFromCloud: (cloudEntry, expectedLocal) =>
-    ipcRenderer.invoke("skills-apply-from-cloud", cloudEntry, expectedLocal),
-  markSkillSynced: (name, cloudId, serverUpdatedAt, expectedHash, expectedEnabled) =>
-    ipcRenderer.invoke(
-      "skills-mark-synced",
-      name,
-      cloudId,
-      serverUpdatedAt,
-      expectedHash,
-      expectedEnabled
-    ),
-  hardDeleteSkill: (name) => ipcRenderer.invoke("skills-hard-delete", name),
-  queueSkillCloudDelete: (name, cloudId) =>
-    ipcRenderer.invoke("skills-queue-cloud-delete", name, cloudId),
-  clearSkillCloudId: (name) => ipcRenderer.invoke("skills-clear-cloud-id", name),
-  broadcastSkillsUpdated: () => ipcRenderer.invoke("skills-broadcast-updated"),
   onSkillsChanged: (callback) => {
     const listener = () => callback?.();
     ipcRenderer.on("skills-changed", listener);
@@ -374,7 +336,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
   exportDictionary: (words) => ipcRenderer.invoke("export-dictionary", words),
   searchNotes: (query, limit, spaceId, folderId, spaceIds) =>
     ipcRenderer.invoke("db-search-notes", query, limit, spaceId, folderId, spaceIds),
-  updateNoteCloudId: (id, cloudId) => ipcRenderer.invoke("db-update-note-cloud-id", id, cloudId),
   updateNoteShareState: (id, state) => ipcRenderer.invoke("db-update-note-share-state", id, state),
 
   // Folder functions
@@ -382,9 +343,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
   getDeviceNotes: () => ipcRenderer.invoke("db-get-device-notes"),
   getDeviceNote: (id) => ipcRenderer.invoke("db-get-device-note", id),
   moveDeviceNotes: (request) => ipcRenderer.invoke("db-move-device-notes", request),
-  getStandInOwnershipCandidates: () => ipcRenderer.invoke("db-get-stand-in-ownership-candidates"),
-  resolveStandInOwnership: (request) =>
-    ipcRenderer.invoke("db-resolve-stand-in-ownership", request),
   createFolder: (name, spaceId, writeGuard, parentFolderId) =>
     ipcRenderer.invoke("db-create-folder", name, spaceId, writeGuard, parentFolderId),
   deleteFolder: (id) => ipcRenderer.invoke("db-delete-folder", id),
@@ -396,14 +354,10 @@ contextBridge.exposeInMainWorld("electronAPI", {
 
   // Space functions
   getSpaces: () => ipcRenderer.invoke("db-get-spaces"),
-  hasOtherAccountRows: () => ipcRenderer.invoke("db-has-other-account-rows"),
   accountChangedSince: (occurredAt) => ipcRenderer.invoke("db-account-changed-since", occurredAt),
-  hasUnclaimedLegacyRows: () => ipcRenderer.invoke("db-has-unclaimed-legacy-rows"),
   setActiveWorkspaceScope: (scope) => ipcRenderer.invoke("set-active-workspace-scope", scope),
   getPrivateSpaceId: (workspaceId, authGeneration) =>
     ipcRenderer.invoke("get-private-space-id", workspaceId, authGeneration),
-  getDefaultPrivateSpaceId: (authGeneration) =>
-    ipcRenderer.invoke("get-default-private-space-id", authGeneration),
   bindDefaultPrivateSpace: (defaultWorkspaceId, accountId) =>
     ipcRenderer.invoke("bind-default-private-space", defaultWorkspaceId, accountId),
   copyNoteToSpace: (noteId, targetSpaceId, folderId) =>
@@ -434,8 +388,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
     ipcRenderer.invoke("delete-account-data", accountId, expectedAuthGeneration, options),
   updateSpace: (id, updates) => ipcRenderer.invoke("db-update-space", id, updates),
   purgeSpace: (id, options) => ipcRenderer.invoke("db-purge-space", id, options),
-  upsertSpaceFromCloud: (space) => ipcRenderer.invoke("db-upsert-space-from-cloud", space),
-  setSpaceSyncStatus: (id, status) => ipcRenderer.invoke("db-set-space-sync-status", id, status),
   onSpacePurged: (callback) => {
     const listener = (_event, payload) => callback?.(payload);
     ipcRenderer.on("space-purged", listener);
@@ -521,13 +473,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
     ipcRenderer.on("folder-deleted", listener);
     return () => ipcRenderer.removeListener("folder-deleted", listener);
   },
-  emitSyncEvent: (name, payload) => ipcRenderer.invoke("broadcast-sync-event", name, payload),
-  onSyncEvent: (callback) => {
-    const listener = (_event, data) => callback?.(data);
-    ipcRenderer.on("sync-event", listener);
-    return () => ipcRenderer.removeListener("sync-event", listener);
-  },
-
   onActionCreated: (callback) => {
     const listener = (_event, action) => callback?.(action);
     ipcRenderer.on("action-created", listener);
@@ -1394,299 +1339,15 @@ contextBridge.exposeInMainWorld("electronAPI", {
     ipcRenderer.invoke("db-get-conversations-for-container", spaceId, folderId, limit),
   archiveAgentConversation: (id) => ipcRenderer.invoke("db-archive-agent-conversation", id),
   unarchiveAgentConversation: (id) => ipcRenderer.invoke("db-unarchive-agent-conversation", id),
-  updateAgentConversationCloudId: (id, cloudId) =>
-    ipcRenderer.invoke("db-update-agent-conversation-cloud-id", id, cloudId),
-
-  // Sync operations
-  getPendingNotes: (spaceKind) => ipcRenderer.invoke("db-get-pending-notes", spaceKind),
-  getPendingNoteDeletes: () => ipcRenderer.invoke("db-get-pending-note-deletes"),
   getNoteByClientId: (clientNoteId) => ipcRenderer.invoke("db-get-note-by-client-id", clientNoteId),
   getNoteForCloudRow: (clientNoteId, cloudId) =>
     ipcRenderer.invoke("db-get-note-for-cloud-row", clientNoteId, cloudId),
-  upsertNoteFromCloud: (cloudNote, localFolderId, localSpaceId, expectedAuthGeneration, options) =>
-    ipcRenderer.invoke(
-      "db-upsert-note-from-cloud",
-      cloudNote,
-      localFolderId,
-      localSpaceId,
-      expectedAuthGeneration,
-      options
-    ),
-  markNoteCreatesAttempted: (clientNoteIds, authGeneration) =>
-    ipcRenderer.invoke("db-mark-note-creates-attempted", clientNoteIds, authGeneration),
-  renewNoteCloudIdentity: (id, clientNoteId, cloudId, spaceId, authGeneration) =>
-    ipcRenderer.invoke(
-      "db-renew-note-cloud-identity",
-      id,
-      clientNoteId,
-      cloudId,
-      spaceId,
-      authGeneration
-    ),
-  getPrivatePlacementBackupCandidates: (authGeneration) =>
-    ipcRenderer.invoke("db-get-private-placement-backup-candidates", authGeneration),
-  getPrivatePlacementBackupRows: (authGeneration, candidates) =>
-    ipcRenderer.invoke("db-get-private-placement-backup-rows", authGeneration, candidates),
-  queueUnlinkedPrivateFolders: (authGeneration) =>
-    ipcRenderer.invoke("db-queue-unlinked-private-folders", authGeneration),
-  acknowledgeNoteCreate: (id, snapshot, cloudId, cloudUpdatedAt, ownerUserId, options) =>
-    ipcRenderer.invoke(
-      "db-acknowledge-note-create",
-      id,
-      snapshot,
-      cloudId,
-      cloudUpdatedAt,
-      ownerUserId,
-      options
-    ),
-  markNoteSyncedIfUnchanged: (
-    id,
-    snapshot,
-    expectedCloudId,
-    cloudUpdatedAt,
-    ownerUserId,
-    cloudRevision,
-    cloudNote,
-    authGeneration
-  ) =>
-    ipcRenderer.invoke(
-      "db-mark-note-synced-if-unchanged",
-      id,
-      snapshot,
-      expectedCloudId,
-      cloudUpdatedAt,
-      ownerUserId,
-      cloudRevision,
-      cloudNote,
-      authGeneration
-    ),
-  setNoteCloudBase: (id, cloudUpdatedAt, cloudRevision, options) =>
-    ipcRenderer.invoke("db-set-note-cloud-base", id, cloudUpdatedAt, cloudRevision, options),
-  setNoteOwnerFromCloud: (id, ownerUserId) =>
-    ipcRenderer.invoke("db-set-note-owner-from-cloud", id, ownerUserId),
-  countTeamNotesMissingOwner: () => ipcRenderer.invoke("db-count-team-notes-missing-owner"),
-  countNotesMissingRevision: (spaceKind) =>
-    ipcRenderer.invoke("db-count-notes-missing-revision", spaceKind),
-  markNoteSyncError: (id) => ipcRenderer.invoke("db-mark-note-sync-error", id),
   keepDeletedNoteTranscript: (id, transcript, writeGuard) =>
     ipcRenderer.invoke("db-keep-deleted-note-transcript", id, transcript, writeGuard),
-  restoreNoteAfterDeniedDelete: (id) =>
-    ipcRenderer.invoke("db-restore-note-after-denied-delete", id),
-  hardDeleteNote: (id, authGeneration, options) =>
-    ipcRenderer.invoke("db-hard-delete-note", id, authGeneration, options),
-
-  getPendingFolders: (spaceKind) => ipcRenderer.invoke("db-get-pending-folders", spaceKind),
-  getFolderByClientId: (clientFolderId) =>
-    ipcRenderer.invoke("db-get-folder-by-client-id", clientFolderId),
-  getFolderByCloudId: (cloudId) => ipcRenderer.invoke("db-get-folder-by-cloud-id", cloudId),
-  upsertFolderFromCloud: (cloudFolder, localSpaceId, expectedAuthGeneration, options) =>
-    ipcRenderer.invoke(
-      "db-upsert-folder-from-cloud",
-      cloudFolder,
-      localSpaceId,
-      expectedAuthGeneration,
-      options
-    ),
-  acknowledgeFolderCreate: (
-    id,
-    snapshot,
-    expectedCloudId,
-    responseClientFolderId,
-    cloudId,
-    cloudUpdatedAt,
-    expectedAuthGeneration
-  ) =>
-    ipcRenderer.invoke(
-      "db-acknowledge-folder-create",
-      id,
-      snapshot,
-      expectedCloudId,
-      responseClientFolderId,
-      cloudId,
-      cloudUpdatedAt,
-      expectedAuthGeneration
-    ),
-  markFolderSyncedIfUnchanged: (id, snapshot, expectedCloudId, authGeneration) =>
-    ipcRenderer.invoke(
-      "db-mark-folder-synced-if-unchanged",
-      id,
-      snapshot,
-      expectedCloudId,
-      authGeneration
-    ),
-  ensureAccountDefaultFolders: (foreignCloudIds, expectedScope) =>
-    ipcRenderer.invoke("db-ensure-account-default-folders", foreignCloudIds, expectedScope),
-  getFolderIdMap: () => ipcRenderer.invoke("db-get-folder-id-map"),
-  applyCloudFolderParents: (links, authGeneration) =>
-    ipcRenderer.invoke("db-apply-cloud-folder-parents", links, authGeneration),
-  getPendingFolderDeletes: () => ipcRenderer.invoke("db-get-pending-folder-deletes"),
-  restoreFolderAfterDeniedDelete: (id) =>
-    ipcRenderer.invoke("db-restore-folder-after-denied-delete", id),
-  hardDeleteFolder: (id, authGeneration, options) =>
-    ipcRenderer.invoke("db-hard-delete-folder", id, authGeneration, options),
-  relocateRevokedFolder: (id, privateSpaceId, preserveFolder) =>
-    ipcRenderer.invoke("db-relocate-revoked-folder", id, privateSpaceId, preserveFolder),
-  forkFolderIdentity: (id) => ipcRenderer.invoke("db-fork-folder-identity", id),
-
-  getPendingConversations: () => ipcRenderer.invoke("db-get-pending-conversations"),
-  getPendingConversationDeletes: () => ipcRenderer.invoke("db-get-pending-conversation-deletes"),
-  getConversationByClientId: (clientId) =>
-    ipcRenderer.invoke("db-get-conversation-by-client-id", clientId),
-  claimConversationFromCloud: (cloudConv, expectedAuthGeneration) =>
-    ipcRenderer.invoke("db-claim-conversation-from-cloud", cloudConv, expectedAuthGeneration),
-  upsertConversationFromCloud: (cloudConv, messages, snapshot, expectedAuthGeneration) =>
-    ipcRenderer.invoke(
-      "db-upsert-conversation-from-cloud",
-      cloudConv,
-      messages,
-      snapshot,
-      expectedAuthGeneration
-    ),
-  markConversationCreateAttempted: (id, expectedAuthGeneration) =>
-    ipcRenderer.invoke("db-mark-conversation-create-attempted", id, expectedAuthGeneration),
-  markConversationPending: (id, expectedAuthGeneration) =>
-    ipcRenderer.invoke("db-mark-conversation-pending", id, expectedAuthGeneration),
-  getSyncedLinkedConversations: (expectedAuthGeneration) =>
-    ipcRenderer.invoke("db-get-synced-linked-conversations", expectedAuthGeneration),
-  clearConversationCreateAttempted: (id) =>
-    ipcRenderer.invoke("db-clear-conversation-create-attempted", id),
-  acknowledgeConversationCreate: (id, snapshot, cloudId, accountId, authGeneration) =>
-    ipcRenderer.invoke(
-      "db-acknowledge-conversation-create",
-      id,
-      snapshot,
-      cloudId,
-      accountId,
-      authGeneration
-    ),
-  markConversationSynced: (id, cloudId, snapshot, cloudUpdatedAt, accountId, authGeneration) =>
-    ipcRenderer.invoke(
-      "db-mark-conversation-synced",
-      id,
-      cloudId,
-      snapshot,
-      cloudUpdatedAt,
-      accountId,
-      authGeneration
-    ),
-  replaceConversationClientId: (id, expectedClientId, accountId, authGeneration) =>
-    ipcRenderer.invoke(
-      "db-replace-conversation-client-id",
-      id,
-      expectedClientId,
-      accountId,
-      authGeneration
-    ),
-  hardDeleteConversation: (id, expectedAuthGeneration) =>
-    ipcRenderer.invoke("db-hard-delete-conversation", id, expectedAuthGeneration),
-
-  getPendingTranscriptions: () => ipcRenderer.invoke("db-get-pending-transcriptions"),
-  getTranscriptionByClientId: (clientId) =>
-    ipcRenderer.invoke("db-get-transcription-by-client-id", clientId),
-  getTranscriptionByCloudId: (cloudId) =>
-    ipcRenderer.invoke("db-get-transcription-by-cloud-id", cloudId),
-  upsertTranscriptionFromCloud: (cloudTranscription, expectedAuthGeneration) =>
-    ipcRenderer.invoke(
-      "db-upsert-transcription-from-cloud",
-      cloudTranscription,
-      expectedAuthGeneration
-    ),
-  markTranscriptionSynced: (id, cloudId, expectedAuthGeneration) =>
-    ipcRenderer.invoke("db-mark-transcription-synced", id, cloudId, expectedAuthGeneration),
-  getPendingTranscriptionDeletes: () => ipcRenderer.invoke("db-get-pending-transcription-deletes"),
-  hardDeleteTranscription: (id, expectedAuthGeneration) =>
-    ipcRenderer.invoke("db-hard-delete-transcription", id, expectedAuthGeneration),
-
-  getPendingDictionary: () => ipcRenderer.invoke("db-get-pending-dictionary"),
-  getPendingDictionaryDeletes: () => ipcRenderer.invoke("db-get-pending-dictionary-deletes"),
-  getDictionaryByClientId: (clientDictId) =>
-    ipcRenderer.invoke("db-get-dictionary-by-client-id", clientDictId),
-  upsertDictionaryFromCloud: (cloudEntry, expectedAuthGeneration) =>
-    ipcRenderer.invoke("db-upsert-dictionary-from-cloud", cloudEntry, expectedAuthGeneration),
-  markDictionarySynced: (
-    id,
-    cloudId,
-    serverUpdatedAt,
-    expectedWord,
-    expectedSource,
-    serverSource,
-    pushed,
-    expectedAuthGeneration
-  ) =>
-    ipcRenderer.invoke(
-      "db-mark-dictionary-synced",
-      id,
-      cloudId,
-      serverUpdatedAt,
-      expectedWord,
-      expectedSource,
-      serverSource,
-      pushed,
-      expectedAuthGeneration
-    ),
-  hardDeleteDictionary: (id, expectedAuthGeneration) =>
-    ipcRenderer.invoke("db-hard-delete-dictionary", id, expectedAuthGeneration),
-  clearDictionaryCloudId: (id, expectedAuthGeneration) =>
-    ipcRenderer.invoke("db-clear-dictionary-cloud-id", id, expectedAuthGeneration),
-  keepNewerDictionaryEdit: (id, expectedAuthGeneration) =>
-    ipcRenderer.invoke("db-keep-newer-dictionary-edit", id, expectedAuthGeneration),
-  broadcastDictionaryUpdated: () => ipcRenderer.invoke("db-broadcast-dictionary-updated"),
-  getDictionaryEntriesByWords: (words) =>
-    ipcRenderer.invoke("db-get-dictionary-entries-by-words", words),
-  markDictionaryWordsShared: (words, sharedAt, options) =>
-    ipcRenderer.invoke("db-mark-dictionary-words-shared", words, sharedAt, options),
-  getMovedDictionaryWords: () => ipcRenderer.invoke("db-get-moved-dictionary-words"),
-  retireMovedDictionaryWords: (words, options) =>
-    ipcRenderer.invoke("db-retire-moved-dictionary-words", words, options),
-  reviveRetiredDictionaryWords: (words, options) =>
-    ipcRenderer.invoke("db-revive-retired-dictionary-words", words, options),
 
   getSharedDictionary: (workspaceId) => ipcRenderer.invoke("db-shared-dictionary-get", workspaceId),
-  applySharedDictionaryPull: (workspaceId, change) =>
-    ipcRenderer.invoke("db-shared-dictionary-apply-pull", workspaceId, change),
-  replaceSharedDictionary: (workspaceId, full) =>
-    ipcRenderer.invoke("db-shared-dictionary-replace", workspaceId, full),
-  applySharedDictionaryHides: (workspaceId, change) =>
-    ipcRenderer.invoke("db-shared-dictionary-apply-hides", workspaceId, change),
-  replaceSharedDictionaryHides: (workspaceId, hidden) =>
-    ipcRenderer.invoke("db-shared-dictionary-replace-hides", workspaceId, hidden),
-  clearSharedDictionary: (workspaceId) =>
-    ipcRenderer.invoke("db-shared-dictionary-clear", workspaceId),
-  pruneSharedDictionary: (keepWorkspaceIds) =>
-    ipcRenderer.invoke("db-shared-dictionary-prune", keepWorkspaceIds),
   setSharedDictionaryHints: (promptHints, hotwordHints) =>
     ipcRenderer.invoke("dictionary-set-shared-hints", promptHints, hotwordHints),
-
-  getPendingSnippets: () => ipcRenderer.invoke("db-get-pending-snippets"),
-  getPendingSnippetDeletes: () => ipcRenderer.invoke("db-get-pending-snippet-deletes"),
-  getSnippetForCloudMerge: (cloudEntry, expectedAuthGeneration) =>
-    ipcRenderer.invoke("db-get-snippet-for-cloud-merge", cloudEntry, expectedAuthGeneration),
-  upsertSnippetFromCloud: (cloudEntry, expectedAuthGeneration) =>
-    ipcRenderer.invoke("db-upsert-snippet-from-cloud", cloudEntry, expectedAuthGeneration),
-  markSnippetSynced: (
-    id,
-    cloudId,
-    serverUpdatedAt,
-    expectedTrigger,
-    expectedReplacement,
-    expectedAuthGeneration
-  ) =>
-    ipcRenderer.invoke(
-      "db-mark-snippet-synced",
-      id,
-      cloudId,
-      serverUpdatedAt,
-      expectedTrigger,
-      expectedReplacement,
-      expectedAuthGeneration
-    ),
-  hardDeleteSnippet: (id, expectedAuthGeneration) =>
-    ipcRenderer.invoke("db-hard-delete-snippet", id, expectedAuthGeneration),
-  clearSnippetCloudId: (id, expectedAuthGeneration) =>
-    ipcRenderer.invoke("db-clear-snippet-cloud-id", id, expectedAuthGeneration),
-  keepNewerSnippetEdit: (id, expectedAuthGeneration) =>
-    ipcRenderer.invoke("db-keep-newer-snippet-edit", id, expectedAuthGeneration),
-  broadcastSnippetsUpdated: () => ipcRenderer.invoke("db-broadcast-snippets-updated"),
 
   // Google Calendar
   gcalStartOAuth: (requestId) => ipcRenderer.invoke("gcal-start-oauth", requestId),

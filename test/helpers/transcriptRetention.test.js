@@ -126,13 +126,13 @@ test("retention purges analytics counters on the same schedule as transcripts", 
   insertAnalytics(db, "stale-pending", 10);
   insertAnalytics(db, "stale-synced", 10);
   insertAnalytics(db, "fresh", 0);
-  db.markAnalyticsEventsSynced(["stale-synced"]);
+  db.db.prepare("UPDATE analytics_events SET sync_status = 'synced' WHERE event_id = ?").run("stale-synced");
 
   const { analyticsPurged } = db.deleteTranscriptionsExpiredBefore(7);
 
   assert.equal(analyticsPurged, 2);
   assert.deepEqual(
-    (db.getPendingAnalyticsDeletes?.() ?? []).map((row) => row.event_id).sort(),
+    db.db.prepare("SELECT event_id FROM analytics_events WHERE deleted_at IS NOT NULL").all().map((row) => row.event_id).sort(),
     ["stale-synced"],
     "only the counter the cloud received needs erasing there; stale-pending never left"
   );

@@ -260,15 +260,10 @@ async function renderView(t, options = {}) {
   });
   const { calls, initialStorage } = setState(t, options);
   const exported = [];
-  const syncListeners = new Set();
   const electronAPI = {
     exportDictionary: async (words) => {
       exported.push(words);
       return {};
-    },
-    onSyncEvent: (listener) => {
-      syncListeners.add(listener);
-      return () => syncListeners.delete(listener);
     },
   };
   const { storage } = installBrowserGlobals(t, { initialStorage, window: { electronAPI } });
@@ -287,10 +282,7 @@ async function renderView(t, options = {}) {
       root.render(createElement(DictionaryView, { onUpgrade: () => calls.push(["upgrade"]) }))
     );
   await rerender();
-  const emitSyncEvent = (event) => {
-    for (const listener of syncListeners) listener(event);
-  };
-  return { container, calls, storage, exported, rerender, emitSyncEvent };
+  return { container, calls, storage, exported, rerender };
 }
 
 const click = (element) =>
@@ -1204,7 +1196,6 @@ test("a list whose words are all hidden says so, without the empty list's button
 
 const focusOut = (element) =>
   React.act(async () => element.dispatchEvent(domEvent("focusout", { relatedTarget: null })));
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 test("All words offers Clear all and Export while it lists only personal words", async (t) => {
   const { container, rerender } = await renderView(t);
@@ -1387,20 +1378,6 @@ test("View words opens the Dictionary tab and the asked-for list", async (t) => 
   await rerender();
   assert.ok(addInput(container), "the Dictionary tab is open again");
   assert.equal(pickerEntry(container, "allShared").getAttribute("aria-current"), "true");
-});
-
-test("a change from the other window rereads the shared lists once", async (t) => {
-  const { calls, emitSyncEvent } = await renderView(t);
-  const reloads = () => calls.filter(([name]) => name === "reload").length;
-  const before = reloads();
-  await React.act(async () => {
-    emitSyncEvent({ name: "shared-dictionary-changed", payload: { workspaceId: "ws" } });
-    emitSyncEvent({ name: "shared-dictionary-changed", payload: { workspaceId: "ws" } });
-    emitSyncEvent({ name: "shared-dictionary-changed", payload: { workspaceId: "other" } });
-    emitSyncEvent({ name: "notes-changed", payload: {} });
-    await wait(300);
-  });
-  assert.equal(reloads(), before + 1);
 });
 
 test("a comma list or import adds the words a shared list takes and names the rest", async (t) => {

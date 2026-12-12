@@ -1,3 +1,4 @@
+const { linkRow } = require("./harness/legacyRows");
 // Whose personal rows are in view signed out. On a device only one account has
 // ever signed in on, that account's history, dictionary, snippets and chats stay
 // visible and editable; once a second account has signed in, signed out shows
@@ -16,20 +17,20 @@ const B = "account-b";
 function seedAccountA(db) {
   db.setActiveAccountId(A);
   const synced = db.saveTranscription("A's synced dictation");
-  db.markTranscriptionSynced(synced.id, "cloud-t");
+  linkRow(db, "transcriptions", synced.id, "cloud-t");
   const local = db.saveTranscription("A's local dictation");
   db.applyDictionaryChanges({ add: ["Kubernetes", "Terraform"] });
-  const word = db.getPendingDictionary().find((row) => row.word === "Kubernetes");
-  db.markDictionaryEntrySynced(word.id, "cloud-w", null, "Kubernetes");
+  const word = db.db.prepare("SELECT id FROM custom_dictionary WHERE word = ?").get("Kubernetes");
+  linkRow(db, "custom_dictionary", word.id, "cloud-w");
   db.setSnippets([
     { trigger: "addr", replacement: "A's address" },
     { trigger: "sig", replacement: "Best, A" },
   ]);
-  const snippet = db.getPendingSnippets().find((row) => row.trigger === "addr");
-  db.markSnippetSynced(snippet.id, "cloud-s", null, "addr", "A's address");
+  const snippet = db.db.prepare("SELECT id FROM snippets WHERE trigger = ?").get("addr");
+  linkRow(db, "snippets", snippet.id, "cloud-s");
   const chat = db.createAgentConversation("A's chat");
   db.addAgentMessage(chat.id, "user", "A's question");
-  db.markConversationSynced(chat.id, "cloud-c");
+  linkRow(db, "agent_conversations", chat.id, "cloud-c");
   return { synced: synced.id, local: local.id, chat: chat.id, word: word.id, snippet: snippet.id };
 }
 
@@ -132,30 +133,9 @@ test("signed out, an edit or delete keeps the row the account's and pending for 
     snippets: ["sig"],
     chats: [],
   });
-
-  // Nothing syncs signed out; the account's own sign-in pushes the deletes.
-  assert.deepEqual(
-    [
-      db.getPendingDictionaryDeletes(),
-      db.getPendingSnippetDeletes(),
-      db.getPendingTranscriptionDeletes(),
-      db.getPendingConversationDeletes(),
-    ].map((queue) => queue.length),
-    [0, 0, 0, 0]
-  );
-  db.setActiveAccountId(A);
-  assert.deepEqual(
-    [
-      db.getPendingDictionaryDeletes(),
-      db.getPendingSnippetDeletes(),
-      db.getPendingTranscriptionDeletes(),
-      db.getPendingConversationDeletes(),
-    ].map((queue) => queue.length),
-    [1, 1, 1, 1]
-  );
 });
 
-test("rows added signed out are unattributed, and join the account when it syncs them", (t) => {
+test("rows added signed out are unattributed and visible locally", (t) => {
   const db = createDb(t);
   if (!db) return;
   seedAccountA(db);
@@ -184,11 +164,6 @@ test("rows added signed out are unattributed, and join the account when it syncs
     chats: ["A's chat", "signed-out chat"],
   });
   assert.equal(db.getAnalyticsSummary().totalWords, 3, "Insights shows unattributed counters only");
-
-  db.setActiveAccountId(A);
-  const pending = db.getPendingDictionary().find((entry) => entry.word === "Ansible");
-  db.markDictionaryEntrySynced(pending.id, "cloud-ansible", null, "Ansible");
-  assert.equal(row(db, "custom_dictionary", "word = 'Ansible'").account_id, A);
 });
 
 test("a fork made signed out stays with its source chat's account", (t) => {
@@ -341,13 +316,6 @@ test("a single delete of an unattributed row is the deleter's to push", (t) => {
     db.applyDictionaryChanges({ remove: [`word${suffix}`] });
     db.setSnippets(db.getSnippets().filter((snippet) => snippet.trigger !== `trg${suffix}`));
   };
-  const queues = () =>
-    [
-      db.getPendingTranscriptionDeletes(),
-      db.getPendingConversationDeletes(),
-      db.getPendingDictionaryDeletes(),
-      db.getPendingSnippetDeletes(),
-    ].map((queue) => queue.length);
   db.setActiveAccountId(B);
 
   const signedOut = seedLegacy(1);
@@ -359,46 +327,6 @@ test("a single delete of an unattributed row is the deleter's to push", (t) => {
   db.setActiveAccountId(A);
   deleteAll(signedIn, 2);
   assert.deepEqual(owners(signedIn), [A, A, A, A]);
-  assert.deepEqual(queues(), [2, 2, 2, 2]);
-
-  db.setActiveAccountId(B);
-  assert.deepEqual(queues(), [1, 1, 1, 1], "B's token never pushes the deletes A made");
-});
-
-test("a push ack reaches only an unattributed row or the active account's own", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  db.setActiveAccountId(A);
-  const dictation = db.saveTranscription("A's dictation");
-  db.applyDictionaryChanges({ add: ["Kubernetes"] });
-  db.setSnippets([{ trigger: "addr", replacement: "A's address" }]);
-  const word = row(db, "custom_dictionary", "word = 'Kubernetes'");
-  const snippet = row(db, "snippets", "trigger = 'addr'");
-  db.setActiveAccountId(B);
-
-  assert.equal(db.markTranscriptionSynced(dictation.id, "b-cloud").success, false);
-  assert.deepEqual(db.markDictionaryEntrySynced(word.id, "b-cloud"), {
-    success: false,
-    changes: 0,
-  });
-  assert.deepEqual(db.markSnippetSynced(snippet.id, "b-cloud"), { success: false, changes: 0 });
-  for (const [table, id] of [
-    ["transcriptions", dictation.id],
-    ["custom_dictionary", word.id],
-    ["snippets", snippet.id],
-  ]) {
-    const unchanged = row(db, table, `id = ${id}`);
-    assert.deepEqual(
-      [unchanged.account_id, unchanged.cloud_id, unchanged.sync_status],
-      [A, null, "pending"],
-      table
-    );
-  }
-
-  db.setActiveAccountId(A);
-  assert.equal(db.markTranscriptionSynced(dictation.id, "a-cloud").success, true);
-  assert.equal(db.markDictionaryEntrySynced(word.id, "a-cloud").success, true);
-  assert.equal(db.markSnippetSynced(snippet.id, "a-cloud").success, true);
 });
 
 test("a sole account's claim leaves an unsynced casing of a word its cloud may hold", (t) => {
@@ -424,16 +352,6 @@ test("a sole account's claim leaves an unsynced casing of a word its cloud may h
   assert.deepEqual(owners(), { Alpha: null, ALPHA: null, Bravo: A });
   assert.deepEqual(db.getDictionary(), ["Alpha", "ALPHA", "Bravo"], "both casings stay in view");
 
-  // The cloud proves the synced casing; the pair is settled on it.
-  const pulled = db.upsertDictionaryFromCloud({
-    id: "cloud-alpha",
-    client_dict_id: "c-alpha",
-    word: "Alpha",
-    updated_at: "2020-01-01T00:00:00.000Z",
-  });
-  assert.equal(pulled.account_id, A);
-  assert.deepEqual(owners(), { Alpha: A, ALPHA: null, Bravo: A });
-  assert.deepEqual(db.getDictionary(), ["Alpha", "Bravo"]);
 });
 
 test("only an account that left counts as a change since a recording started", async (t) => {

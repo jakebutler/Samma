@@ -78,8 +78,6 @@ function anything() {
 
 const RESTORED = { id: 7, title: "Before the assistant" };
 let undoResult;
-let createAckResult;
-let createAckArgs;
 const effects = { mirrored: [] };
 
 test.before(() => {
@@ -90,10 +88,6 @@ test.before(() => {
     _asyncMirrorWrite: (note) => effects.mirrored.push(note),
     databaseManager: {
       undoNoteUpdate: () => undoResult,
-      acknowledgeNoteCreate: (...args) => {
-        createAckArgs = args;
-        return createAckResult;
-      },
     },
   };
   Ctor.prototype.setupHandlers.call(
@@ -129,23 +123,4 @@ test("a refused Undo writes nothing anywhere", async () => {
   assert.equal((await undo()).success, false);
   assert.deepEqual(sent, []);
   assert.deepEqual(effects.mirrored, []);
-});
-
-test("a reconciled create broadcasts the authoritative note", async () => {
-  sent.length = 0;
-  const cloudNote = { id: 7, content: "", enhanced_content: null };
-  createAckResult = { success: true, outcome: "synced", note: cloudNote };
-  const args = [7, { client_note_id: "client-7" }, "cloud-7", "timestamp", "owner", { cloudNote }];
-  assert.equal(await handlers.get("db-acknowledge-note-create")(null, ...args), createAckResult);
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.deepEqual(createAckArgs, args);
-  assert.deepEqual(sent, [["note-synced", cloudNote]]);
-});
-
-test("an unresolved create publishes no note state", async () => {
-  sent.length = 0;
-  createAckResult = { success: true, outcome: "awaiting-cloud" };
-  await handlers.get("db-acknowledge-note-create")(null, 7, {}, "cloud-7");
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.deepEqual(sent, []);
 });

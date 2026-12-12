@@ -5,9 +5,7 @@ const {
   SUMMARY_CLEARED_METADATA,
   SUMMARY_METADATA,
   clearedNoteFields,
-  cloudTextUpdates,
   hasNoteRevision,
-  hasPendingNoteClear,
 } = require("./noteFieldSync");
 const path = require("path");
 const fs = require("fs");
@@ -19,7 +17,6 @@ const debugLogger = require("./debugLogger");
 const { buildNoteSearchQuery } = require("./noteSearch");
 const { normalizeStoredSpeakerCount } = require("./speakerCount");
 const { parseEventTime } = require("./calendarAvailability");
-const { isCloudEntryNewer } = require("./cloudSyncGuards");
 // An explicit zone marks an instant this app captured at dictation time. A
 // naive timestamp may instead be a sync artifact: upsertTranscriptionFromCloud
 // keeps the cloud created_at but lets timestamp default to the local pull, so
@@ -55,11 +52,6 @@ const SKILL_CHANGED =
   "(deleted_at IS NOT NULL OR (@enabled IS NOT NULL AND enabled IS NOT @enabled) OR " +
   "(@contentHash IS NOT NULL AND content_hash IS NOT @contentHash))";
 
-const SHARED_DICTIONARY_TABLES = [
-  "shared_dictionary_entries",
-  "shared_dictionary_hides",
-  "shared_dictionary_meta",
-];
 // Personal tables whose rows are unique per account by a case-insensitive key.
 const PERSONAL_ROW_KEYS = { custom_dictionary: "word", snippets: "trigger" };
 const PERSONAL_ROW_TABLES = [
@@ -100,7 +92,6 @@ function rowsByFoldedKey(rows, key) {
 // before it, so nobody knows whose they are. A row this device uploaded for
 // whichever account synced first has a cloud id that says nothing about that.
 const LEGACY_UNATTRIBUTED = 1;
-const LEGACY_UPLOADED_HERE = 2;
 
 // Text a local writer creates is the user's: recording it as a set lets
 // conflict Keep tell it from text this device merely pulled. A blank stays
@@ -114,47 +105,9 @@ const NOTE_FOLDER_DELETE_PENDING_SQL = `EXISTS (
   WHERE r.entity_type = 'note' AND r.entity_id = n.id
 ) AS folder_delete_pending`;
 
-// Every local field a note create (POST) carries; the acknowledgement compares
-// these atomically against the pushed snapshot. Must mirror NotePushSnapshot
-// in src/types/electron.ts.
-const NOTE_CREATE_ACK_FIELDS = [
-  "client_note_id",
-  "title",
-  "content",
-  "enhanced_content",
-  "content_sync_operation",
-  "enhanced_content_sync_operation",
-  "content_edit_generation",
-  "enhanced_content_edit_generation",
-  "enhancement_prompt",
-  "enhancement_template_id",
-  "enhanced_at_content_hash",
-  "note_type",
-  "source_file",
-  "audio_duration_seconds",
-  "folder_id",
-  "space_id",
-  "transcript",
-  "calendar_event_id",
-  "participants",
-  "diarization_enabled",
-  "expected_speaker_count",
-  "created_at",
-  "updated_at",
-  "sync_status",
-  "deleted_at",
-];
-// A PATCH additionally pins the server base and any pending scope retraction.
-const NOTE_PATCH_ACK_FIELDS = [
-  ...NOTE_CREATE_ACK_FIELDS,
-  "cloud_updated_at",
-  "cloud_revision",
-  "left_team",
-];
 // What a pulled delete decided from. Every local write moves sync_status or
 // updated_at (or deleted_at, or the identity), so a row that still matches
-// holds nothing written after the pull read it. Must mirror
-// NoteDeleteExpectation in src/types/electron.ts.
+// holds nothing written after the pull read it.
 const NOTE_PULLED_DELETE_FIELDS = [
   "client_note_id",
   "cloud_id",
@@ -162,7 +115,6 @@ const NOTE_PULLED_DELETE_FIELDS = [
   "deleted_at",
   "updated_at",
 ];
-// Must mirror FolderPushSnapshot in src/types/electron.ts.
 const FOLDER_ACK_FIELDS = [
   "client_folder_id",
   "name",
@@ -251,29 +203,6 @@ function rowMatchesSnapshot(row, snapshot, fields) {
   });
 }
 
-function noteTextMatchesSnapshot(row, snapshot, field) {
-  return rowMatchesSnapshot(row, snapshot, [
-    field,
-    `${field}_sync_operation`,
-    `${field}_edit_generation`,
-    ...(field === "enhanced_content" ? SUMMARY_METADATA : []),
-  ]);
-}
-
-// An applied create acknowledges the submitted sets, even if the server kept
-// a clear instead. Later edits and undelivered clears still belong to this device.
-function acknowledgedCreateTextUpdates(current, snapshot, cloudNote) {
-  const fields = NOTE_TEXT_FIELDS.filter(
-    (field) =>
-      snapshot[`${field}_sync_operation`] !== "clear" &&
-      noteTextMatchesSnapshot(current, snapshot, field)
-  );
-  return {
-    ...cloudTextUpdates(current, cloudNote, fields),
-    ...Object.fromEntries(fields.map((field) => [`${field}_sync_operation`, null])),
-  };
-}
-
 // An optimistically deleted folder still holds its server-side name until the
 // DELETE is confirmed, so it must keep blocking reuse of that name.
 const FOLDER_NAME_TAKEN_FILTER = `(deleted_at IS NULL OR EXISTS (
@@ -292,11 +221,6 @@ const SPACE_CONTAINER_CONVERSATION_FILTER = `((space_id = ? AND folder_id IS NUL
 // A folder's notes, including its subfolders' notes. Binds the folder twice.
 const FOLDER_SUBTREE_NOTE_FILTER = `(folder_id = ?
   OR folder_id IN (SELECT id FROM folders WHERE parent_folder_id = ?))`;
-
-// Shared personal notes sync independently of Backup consent. A cloud identity
-// distinguishes an existing share from a new private copy.
-const LEGACY_SHARED_PRIVATE_NOTE_SQL =
-  "(s.kind = 'private' AND n.is_shared = 1 AND n.cloud_id IS NOT NULL)";
 
 // D31: a team row the cloud already holds never becomes private by a move, which would keep its
 // cloud identity in a Private. Copy to Private makes a private copy instead. Forks drop the cloud
@@ -399,6 +323,16 @@ function noteSpaceListCondition(column, spaceIds) {
 }
 
 class DatabaseManager {
+  get db() {
+    return this._connection;
+  }
+
+  // Persistent SQLite triggers call connection-local functions on every handle.
+  set db(connection) {
+    if (connection instanceof Database) require("./sync/journal").registerJournal(connection);
+    this._connection = connection;
+  }
+
   constructor() {
     this.db = null;
     this.activeAccountId = null;
@@ -433,6 +367,18 @@ class DatabaseManager {
   setActiveAccountId(accountId, { atLaunch = false } = {}) {
     const next =
       typeof accountId === "string" && accountId.trim().length > 0 ? accountId.trim() : null;
+    const journal = require("./sync/journal");
+    if (next !== this.activeAccountId && journal.hasJournal(this.db)) {
+      const binding = journal.activeBinding(this.db);
+      if (binding && binding.account_id !== next)
+        return journal.withAccountChange(this.db, () => this._setActiveAccount(next, atLaunch), {
+          rescopingBinding: true,
+        });
+    }
+    return this._setActiveAccount(next, atLaunch);
+  }
+
+  _setActiveAccount(next, atLaunch) {
     if (next !== this.activeAccountId) {
       this._accountChanges.push({ at: Date.now(), previous: this.activeAccountId });
       if (next) {
@@ -701,12 +647,6 @@ class DatabaseManager {
     };
   }
 
-  // Sync queues and pull merges are the signed-in account's: signed out, the
-  // rows a sole account keeps in view wait for its next sign-in.
-  _syncRowScope(tableName, alias = tableName) {
-    return this._ownedRowScope(tableName, alias, this.activeAccountId);
-  }
-
   // Uncorrelated, so SQLite folds the account's keys once per statement rather
   // than once per row it checks.
   _ownedDuplicateSql(tableName) {
@@ -761,39 +701,6 @@ class DatabaseManager {
     } else {
       this.db.prepare(`DELETE FROM ${tableName} WHERE id = ?`).run(id);
     }
-  }
-
-  // A pull that matches a word or snippet by its key rather than by id may
-  // only merge into an unattributed row nobody has synced yet. One with a cloud
-  // id, or from before attribution, may be another account's, and the merge
-  // would move it into this one.
-  _mergeableByKeySql(tableName) {
-    // Signed out, a merge can only join two unattributed rows.
-    if (!this.activeAccountId) return "1";
-    return `(${tableName}.account_id IS NOT NULL OR (${tableName}.cloud_id IS NULL AND ${tableName}.legacy_unattributed = 0))`;
-  }
-
-  // SET clause that hands an unattributed row to the active account once it
-  // syncs. Uploading a row from before attribution proves nothing about whose
-  // it is on a shared device, so that one is claimed only when the account's
-  // own cloud already holds it (`proven`: matched by client or cloud id). A
-  // duplicate of the account's own word or snippet stays unattributed.
-  _claimUnattributedSql(tableName, { proven = false, accountId = this.activeAccountId } = {}) {
-    const legacy = proven
-      ? ` AND ${tableName}.legacy_unattributed != ${LEGACY_UPLOADED_HERE}`
-      : ` AND ${tableName}.legacy_unattributed = 0`;
-    const duplicate = PERSONAL_ROW_KEYS[tableName]
-      ? ` AND NOT ${this._ownedDuplicateSql(tableName)}`
-      : "";
-    // A push's ack is what makes a legacy row's first cloud id, so a later pull
-    // matching that id proves nothing. An older cloud id still does.
-    const uploaded = proven
-      ? ""
-      : `, legacy_unattributed = CASE WHEN ${tableName}.account_id IS NULL AND ${tableName}.legacy_unattributed = ${LEGACY_UNATTRIBUTED} AND ${tableName}.cloud_id IS NULL THEN ${LEGACY_UPLOADED_HERE} ELSE ${tableName}.legacy_unattributed END`;
-    return {
-      sql: `account_id = CASE WHEN ${tableName}.account_id IS NULL${legacy}${duplicate} THEN ? ELSE ${tableName}.account_id END${uploaded}`,
-      params: PERSONAL_ROW_KEYS[tableName] ? [accountId, accountId] : [accountId],
-    };
   }
 
   // Another local account has used this device if it signed in here or owns
@@ -904,26 +811,6 @@ class DatabaseManager {
           .run(this.activeAccountId, ...(key ? [this.activeAccountId] : []));
       }
     })();
-  }
-
-  // Rows from before attribution whose cloud copy could prove their owner.
-  hasUnclaimedLegacyRows() {
-    return Boolean(
-      this.db
-        .prepare(
-          `${PERSONAL_ROW_TABLES.map(
-            (table) =>
-              `SELECT 1 FROM ${table} WHERE account_id IS NULL AND legacy_unattributed = ${LEGACY_UNATTRIBUTED} AND cloud_id IS NOT NULL`
-          ).join(" UNION ALL ")} LIMIT 1`
-        )
-        .get()
-    );
-  }
-
-  // A cloud row may only land on a local row this account can see. Another
-  // account's row with the same client id stays as it is, and the pull skips it.
-  _ownedByOtherAccount(row, accountId = this.activeAccountId) {
-    return Boolean(row?.account_id && row.account_id !== accountId);
   }
 
   _initPersonalRowAccounts() {
@@ -1197,7 +1084,10 @@ class DatabaseManager {
       const dbPath = path.join(app.getPath("userData"), dbFileName);
 
       this.db = new Database(dbPath);
+      require("./sync/journal").setDefaultOrigin(this.db, "maintenance");
       this._registerKeyFolding();
+      if (this.db.pragma("user_version", { simple: true }) === 7)
+        require("./sync/localSchema").createSyncSchema(this);
       this.db.pragma("journal_mode = WAL");
 
       this.db.exec(`
@@ -2289,8 +2179,7 @@ class DatabaseManager {
       } catch (err) {
         if (!err.message.includes("duplicate column")) throw err;
       }
-      // 1 on a moved word's tombstone written because its shared copy went
-      // (retireMovedDictionaryWords), so a restore or un-hide can revive it.
+      // Marks a moved word retired with its shared copy so it can be restored.
       try {
         this.db.exec(
           "ALTER TABLE custom_dictionary ADD COLUMN fallback_retired INTEGER NOT NULL DEFAULT 0"
@@ -2927,6 +2816,18 @@ class DatabaseManager {
         debugLogger.error("Merging note copies failed", { error: error.message }, "database");
       }
 
+      // Sync follows every existing migration; never skip a failed v6 split.
+      const schemaVersion = this.db.pragma("user_version", { simple: true });
+      if (schemaVersion === 6) {
+        this.db.transaction(() => {
+          require("./sync/localSchema").createSyncSchema(this);
+          this.db.pragma("user_version = 7");
+        })();
+      }
+      this.hasDefaultFolderKeys = this.db
+        .pragma("table_info(folders)")
+        .some((c) => c.name === "default_key");
+      require("./sync/journal").setDefaultOrigin(this.db, "user");
       this.tutorialDatabaseReady = this.db.pragma("user_version", { simple: true }) >= 6;
       return true;
     } catch (error) {
@@ -3411,221 +3312,6 @@ class DatabaseManager {
       return summarizeAnalyticsDays(days);
     } catch (error) {
       debugLogger.error("Error reading analytics summary", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  analyticsAccountId(expectedAccountId) {
-    if (expectedAccountId == null) return this.activeAccountId;
-    if (expectedAccountId !== this.activeAccountId) {
-      throw Object.assign(new Error("Analytics account context changed"), {
-        code: "AUTH_CONTEXT_CHANGED",
-      });
-    }
-    return expectedAccountId;
-  }
-
-  getPendingAnalyticsEvents(limit = 200, expectedAccountId) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const accountId = this.analyticsAccountId(expectedAccountId);
-      if (!accountId) return [];
-      const safeLimit = Math.max(1, Math.min(Number(limit) || 200, 200));
-      // The projection is the wire shape: AnalyticsService posts these rows
-      // verbatim, so every column here has to satisfy the batch endpoint's
-      // event schema -- occurred_at included, which that schema requires
-      // alongside local_date. Exact events go first so rejected historical
-      // rows cannot block current activity during an API rollback.
-      return this.db
-        .prepare(
-          `SELECT event_id, occurred_at, local_date, word_count, spoken_duration_ms,
-                  mode, provider, model, counter_version
-           FROM analytics_events
-           WHERE account_id = ? AND sync_status = 'pending' AND deleted_at IS NULL
-           ORDER BY (counter_version = 0) ASC, occurred_at ASC LIMIT ?`
-        )
-        .all(accountId, safeLimit);
-    } catch (error) {
-      debugLogger.error("Error reading pending analytics", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  markAnalyticsEventsSynced(eventIds, expectedAccountId) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const accountId = this.analyticsAccountId(expectedAccountId);
-      if (!accountId || !Array.isArray(eventIds) || eventIds.length === 0) {
-        return { success: true, updated: 0 };
-      }
-      const placeholders = eventIds.map(() => "?").join(", ");
-      const result = this.db
-        .prepare(
-          `UPDATE analytics_events SET sync_status = 'synced'
-           WHERE account_id = ? AND deleted_at IS NULL
-             AND event_id IN (${placeholders})`
-        )
-        .run(accountId, ...eventIds);
-      return { success: true, updated: result.changes };
-    } catch (error) {
-      debugLogger.error("Error marking analytics synced", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  getPendingAnalyticsDeletes(limit = 200, expectedAccountId) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const accountId = this.analyticsAccountId(expectedAccountId);
-      if (!accountId) return [];
-      const safeLimit = Math.max(1, Math.min(Number(limit) || 200, 200));
-      return this.db
-        .prepare(
-          `SELECT event_id FROM analytics_events
-           WHERE account_id = ? AND deleted_at IS NOT NULL AND sync_status = 'pending'
-           ORDER BY occurred_at ASC LIMIT ?`
-        )
-        .all(accountId, safeLimit);
-    } catch (error) {
-      debugLogger.error(
-        "Error reading pending analytics deletes",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  hardDeleteAnalyticsEvents(eventIds, expectedAccountId) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const accountId = this.analyticsAccountId(expectedAccountId);
-      if (!accountId || !Array.isArray(eventIds) || eventIds.length === 0) {
-        return { success: true, deleted: 0 };
-      }
-      const placeholders = eventIds.map(() => "?").join(", ");
-      const result = this.db
-        .prepare(
-          `DELETE FROM analytics_events
-           WHERE account_id = ? AND deleted_at IS NOT NULL
-             AND event_id IN (${placeholders})`
-        )
-        .run(accountId, ...eventIds);
-      return { success: true, deleted: result.changes };
-    } catch (error) {
-      debugLogger.error(
-        "Error deleting synced analytics tombstones",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  getPendingAnalyticsClear(expectedAccountId) {
-    if (!this.db) throw new Error("Database not initialized");
-    const accountId = this.analyticsAccountId(expectedAccountId);
-    if (!accountId) return null;
-    return (
-      this.db
-        .prepare(
-          `SELECT cleared_through FROM analytics_clear_requests
-           WHERE account_id = ? AND synced = 0`
-        )
-        .get(accountId) ?? null
-    );
-  }
-
-  completeAnalyticsClear(clearedThrough, expectedAccountId) {
-    if (!this.db) throw new Error("Database not initialized");
-    const accountId = this.analyticsAccountId(expectedAccountId);
-    if (!accountId || typeof clearedThrough !== "string") {
-      return { success: false, deleted: 0 };
-    }
-
-    const complete = this.db.transaction(() => {
-      const request = this.db
-        .prepare(
-          `UPDATE analytics_clear_requests SET synced = 1
-           WHERE account_id = ? AND cleared_through = ? AND synced = 0`
-        )
-        .run(accountId, clearedThrough);
-      if (request.changes === 0) return 0;
-      return this.db
-        .prepare(
-          `DELETE FROM analytics_events
-           WHERE account_id = ? AND occurred_at <= ?`
-        )
-        .run(accountId, clearedThrough).changes;
-    });
-    return { success: true, deleted: complete() };
-  }
-
-  // An unattributed counter isn't on offer if its dictation is another
-  // account's, or on a shared device could be: a legacy dictation is claimed only
-  // when the account's own cloud proves it.
-  _claimableAnalyticsSql() {
-    const unproven = this.hasOtherAccountRows()
-      ? "OR (dictation.account_id IS NULL AND dictation.legacy_unattributed != 0)"
-      : "";
-    return `(analytics_events.account_id IS NULL AND NOT EXISTS (
-      SELECT 1 FROM transcriptions dictation
-      WHERE dictation.client_transcription_id = analytics_events.event_id
-        AND ((dictation.account_id IS NOT NULL AND dictation.account_id IS NOT ?) ${unproven})
-    ))`;
-  }
-
-  countUnclaimedAnalyticsEvents() {
-    if (!this.db) throw new Error("Database not initialized");
-    return this.db
-      .prepare(
-        `SELECT COUNT(*) AS count FROM analytics_events
-         WHERE deleted_at IS NULL AND ${this._claimableAnalyticsSql()}`
-      )
-      .get(this.activeAccountId).count;
-  }
-
-  // Everything turning Insights sync on would upload: this account's queued
-  // rows plus the pre-sign-in ones the prompt offers to claim.
-  //
-  // The claim count alone is not that number and badly understates it. Every
-  // dictation made while signed in is already attributed to the account, so a
-  // user who had been signed in for months had nothing "unclaimed" — the
-  // consent prompt never opened, and flipping the toggle uploaded their entire
-  // history in one pass.
-  countAnalyticsEventsAwaitingUpload(expectedAccountId) {
-    if (!this.db) throw new Error("Database not initialized");
-    const accountId = this.analyticsAccountId(expectedAccountId);
-    return this.db
-      .prepare(
-        `SELECT COUNT(*) AS count FROM analytics_events
-         WHERE deleted_at IS NULL AND sync_status <> 'synced'
-           AND (account_id = ? OR ${this._claimableAnalyticsSql()})`
-      )
-      .get(accountId, accountId).count;
-  }
-
-  // Device-local rows stay unattributed until the signed-in user explicitly
-  // asks for them, so signing in never silently adopts someone else's history.
-  claimAnonymousAnalyticsEvents(expectedAccountId) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const accountId =
-        typeof expectedAccountId === "string" && expectedAccountId.trim().length > 0
-          ? expectedAccountId.trim()
-          : null;
-      if (!accountId || accountId !== this.activeAccountId) {
-        return { success: false, claimed: 0 };
-      }
-      const result = this.db
-        .prepare(
-          `UPDATE analytics_events SET account_id = ?
-           WHERE deleted_at IS NULL AND ${this._claimableAnalyticsSql()}`
-        )
-        .run(accountId, accountId);
-      return { success: true, claimed: result.changes };
-    } catch (error) {
-      debugLogger.error("Error claiming analytics events", { error: error.message }, "database");
       throw error;
     }
   }
@@ -4148,556 +3834,6 @@ class DatabaseManager {
     return { ...this.setDictionary(words), seeded: true };
   }
 
-  getPendingDictionary() {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const scope = this._syncRowScope("custom_dictionary");
-      return this.db
-        .prepare(
-          `SELECT * FROM custom_dictionary WHERE sync_status = 'pending' AND deleted_at IS NULL AND ${scope.sql}`
-        )
-        .all(...scope.params);
-    } catch (error) {
-      debugLogger.error("Error getting pending dictionary", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  getPendingDictionaryDeletes() {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const scope = this._syncRowScope("custom_dictionary");
-      return this.db
-        .prepare(
-          `SELECT * FROM custom_dictionary WHERE deleted_at IS NOT NULL AND cloud_id IS NOT NULL AND sync_status = 'pending' AND ${scope.sql}`
-        )
-        .all(...scope.params);
-    } catch (error) {
-      debugLogger.error(
-        "Error getting pending dictionary deletes",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  hardDeleteDictionaryEntry(id) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const scope = this._ownedRowScope("custom_dictionary");
-      return this.db.transaction(() => {
-        const row = this.db
-          .prepare(
-            `SELECT word, account_id, deleted_at FROM custom_dictionary WHERE id = ? AND ${scope.sql}`
-          )
-          .get(id, ...scope.params);
-        if (!row) return { success: false, id };
-        this._hardDeleteKeyedRow("custom_dictionary", id, row);
-        return { success: true, id };
-      })();
-    } catch (error) {
-      debugLogger.error(
-        "Error hard deleting dictionary entry",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  getDictionaryEntryByClientId(clientDictId) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const scope = this._syncRowScope("custom_dictionary");
-      return (
-        this.db
-          .prepare(`SELECT * FROM custom_dictionary WHERE client_dict_id = ? AND ${scope.sql}`)
-          .get(clientDictId, ...scope.params) || null
-      );
-    } catch (error) {
-      debugLogger.error(
-        "Error getting dictionary entry by client id",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  upsertDictionaryFromCloud(cloudEntry) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      // Reject incomplete payloads rather than corrupt a row with defaults.
-      if (!cloudEntry || typeof cloudEntry !== "object") return null;
-      if (typeof cloudEntry.id !== "string" || !cloudEntry.id) return null;
-
-      const word = typeof cloudEntry.word === "string" ? cloudEntry.word.trim() : "";
-      if (!word) return null;
-
-      const clientDictId =
-        typeof cloudEntry.client_dict_id === "string" && cloudEntry.client_dict_id
-          ? cloudEntry.client_dict_id
-          : randomUUID();
-      const incomingSource = cloudEntry.source === "learned" ? "learned" : "manual";
-      const updatedAt =
-        typeof cloudEntry.updated_at === "string" && cloudEntry.updated_at
-          ? cloudEntry.updated_at
-          : typeof cloudEntry.created_at === "string" && cloudEntry.created_at
-            ? cloudEntry.created_at
-            : new Date().toISOString();
-      const createdAt =
-        typeof cloudEntry.created_at === "string" && cloudEntry.created_at
-          ? cloudEntry.created_at
-          : updatedAt;
-      // An API from before sharing sends no shared_at at all; keep the local
-      // value then, rather than read the missing field as "not shared".
-      const hasSharedAt = Object.hasOwn(cloudEntry, "shared_at");
-      const incomingSharedAt =
-        typeof cloudEntry.shared_at === "string" && cloudEntry.shared_at
-          ? cloudEntry.shared_at
-          : null;
-
-      // Resolve the local row deterministically: client_dict_id, then cloud_id,
-      // then word. Only this account's rows (and unattributed ones) can merge.
-      const scope = this._syncRowScope("custom_dictionary");
-      const byClient = this.db
-        .prepare(
-          `SELECT *, ${scope.sql} AS in_scope FROM custom_dictionary WHERE client_dict_id = ? LIMIT 1`
-        )
-        .get(...scope.params, clientDictId);
-      if (byClient && !byClient.in_scope) {
-        debugLogger.warn(
-          "Skipping cloud dictionary entry whose local row this account can't see",
-          {},
-          "database"
-        );
-        return null;
-      }
-      const byCloud =
-        byClient ||
-        this.db
-          .prepare(`SELECT * FROM custom_dictionary WHERE cloud_id = ? AND ${scope.sql} LIMIT 1`)
-          .get(cloudEntry.id, ...scope.params);
-      const existing =
-        byCloud ||
-        this.db
-          .prepare(
-            `SELECT * FROM custom_dictionary
-             WHERE fold_key(word) = fold_key(?) AND ${scope.sql}
-               AND ${this._mergeableByKeySql("custom_dictionary")}
-             ORDER BY account_id IS NULL LIMIT 1`
-          )
-          .get(word, ...scope.params);
-
-      if (existing) {
-        const claim = this._claimUnattributedSql("custom_dictionary", {
-          proven: Boolean(byCloud),
-        });
-        // A row at the same version can still owe the cloud its shared_at, and a
-        // fallback retired here is only this device's guess (see pullDictionary).
-        const takesCloudAnyway =
-          (existing.deleted_at && existing.fallback_retired) ||
-          (hasSharedAt &&
-            existing.sync_status !== "pending" &&
-            !isCloudEntryNewer(existing.updated_at, updatedAt) &&
-            Boolean(incomingSharedAt) !== Boolean(existing.shared_at));
-        if (
-          byCloud &&
-          !existing.account_id &&
-          this.activeAccountId &&
-          !takesCloudAnyway &&
-          !isCloudEntryNewer(updatedAt, existing.updated_at)
-        ) {
-          this.db
-            .prepare(`UPDATE custom_dictionary SET ${claim.sql} WHERE id = ?`)
-            .run(...claim.params, existing.id);
-          return this.db.prepare("SELECT * FROM custom_dictionary WHERE id = ?").get(existing.id);
-        }
-        // Manual is sticky — a pull never demotes a local manual row to learned.
-        const mergedSource =
-          existing.source === "manual" || incomingSource === "manual" ? "manual" : "learned";
-        // A local edit can follow the push ACK within the same SQLite second.
-        // Its timestamp cannot safely order it against the server's echo.
-        if (existing.sync_status === "pending") {
-          this.db
-            .prepare(
-              `UPDATE custom_dictionary SET cloud_id = COALESCE(cloud_id, ?), source = ?, ${claim.sql} WHERE id = ?`
-            )
-            .run(cloudEntry.id, mergedSource, ...claim.params, existing.id);
-          return this.db.prepare("SELECT * FROM custom_dictionary WHERE id = ?").get(existing.id);
-        }
-        if (foldKey(existing.word) !== foldKey(word)) {
-          this._dropHiddenDuplicates("custom_dictionary", existing.word);
-        }
-        // Renamed onto a word the same account already has: they merge, as the
-        // cloud does, rather than fail the pull on the unique index every pass.
-        const collision = this.db
-          .prepare(
-            `SELECT * FROM custom_dictionary
-             WHERE id != ? AND word = ? AND COALESCE(account_id, '') = COALESCE(?, '')`
-          )
-          .get(existing.id, word, existing.account_id ?? this.activeAccountId);
-        if (collision) {
-          this.db.prepare("DELETE FROM custom_dictionary WHERE id = ?").run(existing.id);
-          return collision;
-        }
-        const sharedAt = hasSharedAt ? incomingSharedAt : existing.shared_at;
-        this.db
-          .prepare(
-            `UPDATE custom_dictionary
-             SET cloud_id = ?, client_dict_id = ?, word = ?, source = ?, shared_at = ?,
-                 shared_at_dirty = 0, fallback_retired = 0,
-                 sync_status = 'synced', deleted_at = NULL, updated_at = ?,
-                 ${claim.sql}
-             WHERE id = ?`
-          )
-          .run(
-            cloudEntry.id,
-            clientDictId,
-            word,
-            mergedSource,
-            sharedAt,
-            updatedAt,
-            ...claim.params,
-            existing.id
-          );
-        return this.db.prepare("SELECT * FROM custom_dictionary WHERE id = ?").get(existing.id);
-      }
-
-      this.db
-        .prepare(
-          `INSERT INTO custom_dictionary
-             (word, source, client_dict_id, cloud_id, shared_at, sync_status, created_at, updated_at, account_id)
-           VALUES (?, ?, ?, ?, ?, 'synced', ?, ?, ?)`
-        )
-        .run(
-          word,
-          incomingSource,
-          clientDictId,
-          cloudEntry.id,
-          incomingSharedAt,
-          createdAt,
-          updatedAt,
-          this.activeAccountId
-        );
-      return this.db
-        .prepare("SELECT * FROM custom_dictionary WHERE client_dict_id = ?")
-        .get(clientDictId);
-    } catch (error) {
-      debugLogger.error(
-        "Error upserting dictionary entry from cloud",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  markDictionaryEntrySynced(
-    id,
-    cloudId,
-    serverUpdatedAt = null,
-    expectedWord = null,
-    expectedSource = null,
-    serverSource = null,
-    pushed = null
-  ) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      return this.db.transaction(() => {
-        const current = this.db.prepare("SELECT * FROM custom_dictionary WHERE id = ?").get(id);
-        if (!current || current.deleted_at) return { success: false, changes: 0 };
-
-        const unchanged =
-          (expectedWord === null || current.word === expectedWord) &&
-          (expectedSource === null || current.source === expectedSource) &&
-          (!pushed ||
-            (current.word === pushed.word &&
-              current.shared_at === (pushed.shared_at ?? null) &&
-              current.updated_at === pushed.updated_at));
-        const claim = this._claimUnattributedSql("custom_dictionary");
-        // Edited rows still adopt the cloud identity, so they can PATCH next
-        // pass. Only missing/deleted rows authorize orphan cleanup (changes=0).
-        const result = this.db
-          .prepare(
-            `UPDATE custom_dictionary
-             SET cloud_id = ?, sync_status = ?, updated_at = COALESCE(?, updated_at),
-                 shared_at_dirty = CASE WHEN ? THEN 0 ELSE shared_at_dirty END,
-                 source = CASE WHEN ? = 'manual' THEN 'manual' ELSE source END,
-                 ${claim.sql}
-             WHERE id = ? AND (account_id IS NULL OR account_id = ?)`
-          )
-          .run(
-            cloudId,
-            unchanged ? "synced" : "pending",
-            unchanged ? serverUpdatedAt : null,
-            unchanged ? 1 : 0,
-            serverSource,
-            ...claim.params,
-            id,
-            this.activeAccountId
-          );
-        return { success: result.changes > 0, changes: result.changes };
-      })();
-    } catch (error) {
-      debugLogger.error(
-        "Error marking dictionary entry synced",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  // Clears cloud_id after a 404 so the next push re-creates the row via
-  // batchCreate instead of retrying the dead PATCH. Only for a row this account
-  // owns, or could only own: on a device another account has used, an
-  // unattributed row's cloud id may be that account's, and re-creating it would
-  // copy its word into this one. It stays pending instead, so its owner's next
-  // pass can still deliver the edit.
-  _clearCloudIdOfOwnRow(tableName, id) {
-    const owned = this._ownOrOnlyAccountRowSql(tableName);
-    return this.db
-      .prepare(
-        `UPDATE ${tableName} SET cloud_id = NULL, sync_status = 'pending' WHERE id = ? AND ${owned}`
-      )
-      .run(id, this.activeAccountId).changes;
-  }
-
-  _ownOrOnlyAccountRowSql(tableName) {
-    return this.activeAccountId && !this.hasOtherAccountRows()
-      ? `(${tableName}.account_id = ? OR ${tableName}.account_id IS NULL)`
-      : `${tableName}.account_id = ?`;
-  }
-
-  // A tombstone from the signed-in account's cloud for a row whose local edit
-  // is newer: the edit wins. The tombstone matched the row by its client or
-  // cloud id, which proves the row is this account's, so it is claimed and
-  // loses the dead cloud id, and the next push re-creates it.
-  _keepNewerEditOverCloudDelete(tableName, id) {
-    if (!this.activeAccountId) return 0;
-    return this.db
-      .prepare(
-        `UPDATE ${tableName} SET account_id = ?, cloud_id = NULL
-         WHERE id = ? AND deleted_at IS NULL AND sync_status = 'pending'
-           AND (account_id IS NULL OR account_id = ?)`
-      )
-      .run(this.activeAccountId, id, this.activeAccountId).changes;
-  }
-
-  keepNewerDictionaryEdit(id) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      return { success: this._keepNewerEditOverCloudDelete("custom_dictionary", id) > 0 };
-    } catch (error) {
-      debugLogger.error(
-        "Error keeping a dictionary edit over its cloud deletion",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  clearDictionaryCloudId(id) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      return { success: this._clearCloudIdOfOwnRow("custom_dictionary", id) > 0 };
-    } catch (error) {
-      debugLogger.error("Error clearing dictionary cloud_id", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  // Live personal rows keyed by the folding the write paths dedupe with.
-  _livePersonalRowsByLower() {
-    const scope = this._ownedRowScope("custom_dictionary");
-    const rows = this.db
-      .prepare(
-        `SELECT id, word, cloud_id, account_id FROM custom_dictionary WHERE deleted_at IS NULL AND ${scope.sql}`
-      )
-      .all(...scope.params);
-    return rowsByFoldedKey(rows, "word");
-  }
-
-  getDictionaryEntriesByWords(words) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const byLower = this._livePersonalRowsByLower();
-      const entries = [];
-      for (const lower of this._normalizeDictionaryWords(words).keys()) {
-        const row = byLower.get(lower);
-        if (row) {
-          entries.push({
-            word: row.word,
-            cloudId: row.cloud_id ?? null,
-            accountId: row.account_id ?? null,
-          });
-        }
-      }
-      return entries;
-    } catch (error) {
-      debugLogger.error(
-        "Error getting dictionary entries by words",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  // The server already recorded the share, so this leaves sync_status and
-  // updated_at alone, and the marker clean: a pending push would only echo it
-  // back. `pendingWords` went as plain words (cloud backup off, the personal
-  // row changed elsewhere), so the server's personal row never got shared_at:
-  // those stay pending and dirty, and the push sends it once backup is on.
-  markDictionaryWordsShared(words, sharedAt, { pendingWords = [] } = {}) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      if (typeof sharedAt !== "string" || !sharedAt) {
-        throw new Error("sharedAt must be a non-empty string");
-      }
-      const byLower = this._livePersonalRowsByLower();
-      const pending = new Set(this._normalizeDictionaryWords(pendingWords).keys());
-      const mark = this.db.prepare(
-        "UPDATE custom_dictionary SET shared_at = ?, shared_at_dirty = 0 WHERE id = ?"
-      );
-      const markPending = this.db.prepare(
-        "UPDATE custom_dictionary SET shared_at = ?, shared_at_dirty = 1, updated_at = datetime('now'), sync_status = 'pending' WHERE id = ?"
-      );
-      const marked = [];
-      this.db.transaction(() => {
-        for (const lower of this._normalizeDictionaryWords(words).keys()) {
-          const row = byLower.get(lower);
-          if (!row) continue;
-          (pending.has(lower) ? markPending : mark).run(sharedAt, row.id);
-          marked.push(row.word);
-        }
-      })();
-      return { marked };
-    } catch (error) {
-      debugLogger.error(
-        "Error marking dictionary words shared",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  // Removes the sharer's fallback once its shared copy was hidden or deleted
-  // for everyone, as the API does. Only moved rows (shared_at set) qualify.
-  // Every row is tombstoned and flagged so a restore or un-hide can revive it;
-  // the tombstone is local only (see `retire`), and a never-synced one is
-  // never re-created either (pending creates skip deleted rows).
-  // `includeSynced: false` leaves synced rows to the personal pull: an
-  // untouched cloud row (the server kept it) never comes back in a delta, so a
-  // local tombstone of it would never be undone.
-  retireMovedDictionaryWords(words, { includeSynced = true } = {}) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const scope = this._ownedRowScope("custom_dictionary");
-      const rows = this.db
-        .prepare(
-          `SELECT id, word FROM custom_dictionary
-           WHERE deleted_at IS NULL AND shared_at IS NOT NULL ${includeSynced ? "" : "AND cloud_id IS NULL"} AND ${scope.sql}
-           ORDER BY id ASC`
-        )
-        .all(...scope.params);
-      const requested = new Set(
-        [...this._normalizeDictionaryWords(words).values()].map(dictionaryWordKey)
-      );
-      // A synced row is never pushed as a delete: the server retires it in the
-      // same request, or keeps it when the word still applies through a list
-      // this device never mirrored. The personal pull then settles it.
-      const retire = this.db.prepare(
-        "UPDATE custom_dictionary SET deleted_at = datetime('now'), updated_at = datetime('now'), sync_status = CASE WHEN cloud_id IS NULL THEN 'pending' ELSE 'synced' END, fallback_retired = 1 WHERE id = ? AND deleted_at IS NULL"
-      );
-      const retired = [];
-      this.db.transaction(() => {
-        for (const row of rows) {
-          if (!requested.has(dictionaryWordKey(row.word))) continue;
-          retire.run(row.id);
-          retired.push(row.word);
-        }
-      })();
-      return { retired };
-    } catch (error) {
-      debugLogger.error(
-        "Error retiring moved dictionary words",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  // Undoes retireMovedDictionaryWords for these words, as the API does when the
-  // shared copy is restored or un-hidden. A tombstone the push already sent is
-  // gone; the personal pull brings the server's revived row back instead. A
-  // synced row comes back as synced: the server owns the revive, and the pull
-  // reconciles whatever it decided.
-  reviveRetiredDictionaryWords(words) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const scope = this._ownedRowScope("custom_dictionary");
-      const rows = this.db
-        .prepare(
-          `SELECT id, word FROM custom_dictionary WHERE deleted_at IS NOT NULL AND fallback_retired = 1 AND ${scope.sql} ORDER BY id ASC`
-        )
-        .all(...scope.params);
-      const requested = new Set(
-        [...this._normalizeDictionaryWords(words).values()].map(dictionaryWordKey)
-      );
-      const live = new Set(
-        [...this._livePersonalRowsByLower().values()].map((row) => dictionaryWordKey(row.word))
-      );
-      const revive = this.db.prepare(
-        "UPDATE custom_dictionary SET deleted_at = NULL, fallback_retired = 0, sync_status = CASE WHEN cloud_id IS NULL THEN 'pending' ELSE 'synced' END WHERE id = ?"
-      );
-      const revived = [];
-      this.db.transaction(() => {
-        for (const row of rows) {
-          const key = dictionaryWordKey(row.word);
-          // A live row with the same word (re-added meanwhile) already covers it.
-          if (!requested.has(key) || live.has(key)) continue;
-          revive.run(row.id);
-          live.add(key);
-          revived.push(row.word);
-        }
-      })();
-      return { revived };
-    } catch (error) {
-      debugLogger.error(
-        "Error reviving retired dictionary words",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  getMovedDictionaryWords() {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const scope = this._ownedRowScope("custom_dictionary");
-      return this.db
-        .prepare(
-          `SELECT word FROM custom_dictionary WHERE deleted_at IS NULL AND shared_at IS NOT NULL AND ${scope.sql} ORDER BY id ASC`
-        )
-        .all(...scope.params)
-        .map((row) => row.word);
-    } catch (error) {
-      debugLogger.error(
-        "Error getting moved dictionary words",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
   getSharedDictionary(workspaceId) {
     try {
       if (!this.db) throw new Error("Database not initialized");
@@ -4741,265 +3877,6 @@ class DatabaseManager {
       return { scopes, contributors, paused: row.paused === 1, syncedAt: row.synced_at };
     } catch {
       return null;
-    }
-  }
-
-  // Shared-dictionary writes keep each rule in one place so the delta and
-  // snapshot paths can't drift apart.
-  _sharedDictionaryStatements() {
-    return {
-      // Guarded so a re-applied, unchanged row (the sync's read overlap)
-      // reports no change.
-      upsertEntry: this.db.prepare(
-        `INSERT INTO shared_dictionary_entries
-           (cloud_id, workspace_id, space_id, word, added_by_user_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(cloud_id) DO UPDATE SET
-           workspace_id = excluded.workspace_id, space_id = excluded.space_id,
-           word = excluded.word, added_by_user_id = excluded.added_by_user_id,
-           created_at = excluded.created_at, updated_at = excluded.updated_at
-         WHERE workspace_id IS NOT excluded.workspace_id OR space_id IS NOT excluded.space_id
-           OR word IS NOT excluded.word OR added_by_user_id IS NOT excluded.added_by_user_id
-           OR created_at IS NOT excluded.created_at OR updated_at IS NOT excluded.updated_at`
-      ),
-      deleteEntry: this.db.prepare(
-        "DELETE FROM shared_dictionary_entries WHERE cloud_id = ? AND workspace_id = ?"
-      ),
-      entryIds: this.db.prepare(
-        "SELECT cloud_id, space_id FROM shared_dictionary_entries WHERE workspace_id = ?"
-      ),
-      upsertHide: this.db.prepare(
-        `INSERT INTO shared_dictionary_hides (entry_id, workspace_id, updated_at)
-         VALUES (?, ?, ?)
-         ON CONFLICT(entry_id) DO UPDATE SET
-           workspace_id = excluded.workspace_id, updated_at = excluded.updated_at
-         WHERE workspace_id IS NOT excluded.workspace_id OR updated_at IS NOT excluded.updated_at`
-      ),
-      deleteHide: this.db.prepare(
-        "DELETE FROM shared_dictionary_hides WHERE entry_id = ? AND workspace_id = ?"
-      ),
-      hideIds: this.db.prepare(
-        "SELECT entry_id FROM shared_dictionary_hides WHERE workspace_id = ?"
-      ),
-      deleteOrphanHides: this.db.prepare(
-        `DELETE FROM shared_dictionary_hides WHERE workspace_id = ? AND entry_id NOT IN
-           (SELECT cloud_id FROM shared_dictionary_entries WHERE workspace_id = ?)`
-      ),
-      writeMeta: this.db.prepare(
-        `INSERT OR REPLACE INTO shared_dictionary_meta
-           (workspace_id, scopes_json, contributors_json, paused, synced_at)
-         VALUES (?, ?, ?, ?, ?)`
-      ),
-    };
-  }
-
-  // Returns the rows changed; a row that can't be stored as-is (missing
-  // fields, or another workspace's entry) is skipped so a malformed page never
-  // corrupts the mirror.
-  _upsertSharedEntry(stmts, workspaceId, entry) {
-    if (!entry || typeof entry !== "object") return 0;
-    if (typeof entry.id !== "string" || !entry.id) return 0;
-    if (entry.workspace_id != null && entry.workspace_id !== workspaceId) return 0;
-    const word = typeof entry.word === "string" ? entry.word.trim() : "";
-    if (!word) return 0;
-    if (typeof entry.created_at !== "string" || typeof entry.updated_at !== "string") return 0;
-    if (entry.deleted_at) return this._deleteSharedEntry(stmts, workspaceId, entry.id);
-    return stmts.upsertEntry.run(
-      entry.id,
-      workspaceId,
-      typeof entry.space_id === "string" ? entry.space_id : null,
-      word,
-      typeof entry.added_by_user_id === "string" ? entry.added_by_user_id : null,
-      entry.created_at,
-      entry.updated_at
-    ).changes;
-  }
-
-  // A hide never outlives its entry.
-  _deleteSharedEntry(stmts, workspaceId, entryId) {
-    const changes = stmts.deleteEntry.run(entryId, workspaceId).changes;
-    stmts.deleteHide.run(entryId, workspaceId);
-    return changes;
-  }
-
-  _writeSharedDictionaryMeta(stmts, workspaceId, meta) {
-    if (
-      !meta ||
-      !Array.isArray(meta.scopes) ||
-      !Array.isArray(meta.contributors) ||
-      typeof meta.paused !== "boolean"
-    ) {
-      throw new Error("meta must have scopes and contributors arrays and a boolean paused");
-    }
-    stmts.writeMeta.run(
-      workspaceId,
-      JSON.stringify(meta.scopes),
-      JSON.stringify(meta.contributors),
-      meta.paused ? 1 : 0,
-      new Date().toISOString()
-    );
-  }
-
-  // Applies one delta page. The last page of a pass carries `meta`; its
-  // scopes are the lists the member can still read, so words of a space they
-  // lost go now rather than linger until the next snapshot.
-  applySharedDictionaryPull(workspaceId, { upserts = [], deletedIds = [], meta } = {}) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const stmts = this._sharedDictionaryStatements();
-      let changed = 0;
-      this.db.transaction(() => {
-        for (const entry of upserts) changed += this._upsertSharedEntry(stmts, workspaceId, entry);
-        for (const id of deletedIds) {
-          if (typeof id === "string" && id)
-            changed += this._deleteSharedEntry(stmts, workspaceId, id);
-        }
-        if (meta === undefined) return;
-        this._writeSharedDictionaryMeta(stmts, workspaceId, meta);
-        const allowedSpaces = new Set(
-          meta.scopes.map((s) => s?.space_id).filter((id) => typeof id === "string")
-        );
-        for (const row of stmts.entryIds.all(workspaceId)) {
-          if (row.space_id !== null && !allowedSpaces.has(row.space_id)) {
-            changed += stmts.deleteEntry.run(row.cloud_id, workspaceId).changes;
-          }
-        }
-        stmts.deleteOrphanHides.run(workspaceId, workspaceId);
-      })();
-      return { changed };
-    } catch (error) {
-      debugLogger.error(
-        "Error applying shared dictionary pull",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  // Snapshot write: the workspace's entries become exactly `entries`.
-  replaceSharedDictionary(workspaceId, { entries = [], meta } = {}) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const stmts = this._sharedDictionaryStatements();
-      let changed = 0;
-      this.db.transaction(() => {
-        const incomingIds = new Set(
-          entries.filter((e) => e && !e.deleted_at && typeof e.id === "string").map((e) => e.id)
-        );
-        for (const row of stmts.entryIds.all(workspaceId)) {
-          if (!incomingIds.has(row.cloud_id)) {
-            changed += stmts.deleteEntry.run(row.cloud_id, workspaceId).changes;
-          }
-        }
-        for (const entry of entries) changed += this._upsertSharedEntry(stmts, workspaceId, entry);
-        this._writeSharedDictionaryMeta(stmts, workspaceId, meta);
-        stmts.deleteOrphanHides.run(workspaceId, workspaceId);
-      })();
-      return { changed };
-    } catch (error) {
-      debugLogger.error("Error replacing shared dictionary", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  // A hide for an entry not mirrored yet is kept: the entry can arrive on a
-  // later pass, and the hides cursor will have moved past the hide by then.
-  _upsertSharedHide(stmts, workspaceId, hide) {
-    if (!hide || typeof hide.entryId !== "string" || !hide.entryId) return 0;
-    if (typeof hide.updatedAt !== "string" || !hide.updatedAt) return 0;
-    return stmts.upsertHide.run(hide.entryId, workspaceId, hide.updatedAt).changes;
-  }
-
-  applySharedDictionaryHides(workspaceId, { hidden = [], unhidden = [] } = {}) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const stmts = this._sharedDictionaryStatements();
-      let changed = 0;
-      this.db.transaction(() => {
-        for (const hide of hidden) changed += this._upsertSharedHide(stmts, workspaceId, hide);
-        for (const id of unhidden) {
-          if (typeof id === "string" && id)
-            changed += stmts.deleteHide.run(id, workspaceId).changes;
-        }
-      })();
-      return { changed };
-    } catch (error) {
-      debugLogger.error(
-        "Error applying shared dictionary hides",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  replaceSharedDictionaryHides(workspaceId, hidden = []) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const stmts = this._sharedDictionaryStatements();
-      let changed = 0;
-      this.db.transaction(() => {
-        const incomingIds = new Set(hidden.map((hide) => hide?.entryId));
-        for (const row of stmts.hideIds.all(workspaceId)) {
-          if (!incomingIds.has(row.entry_id)) {
-            changed += stmts.deleteHide.run(row.entry_id, workspaceId).changes;
-          }
-        }
-        for (const hide of hidden) changed += this._upsertSharedHide(stmts, workspaceId, hide);
-      })();
-      return { changed };
-    } catch (error) {
-      debugLogger.error(
-        "Error replacing shared dictionary hides",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  // With no workspace, clears every workspace (account change, sign-out).
-  // `changed` counts the rows removed, meta rows included.
-  clearSharedDictionary(workspaceId) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      let changed = 0;
-      this.db.transaction(() => {
-        for (const table of SHARED_DICTIONARY_TABLES) {
-          changed +=
-            workspaceId == null
-              ? this.db.prepare(`DELETE FROM ${table}`).run().changes
-              : this.db.prepare(`DELETE FROM ${table} WHERE workspace_id = ?`).run(workspaceId)
-                  .changes;
-        }
-      })();
-      return { changed };
-    } catch (error) {
-      debugLogger.error("Error clearing shared dictionary", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  // Clears every workspace except the ones the member still belongs to.
-  pruneSharedDictionary(keepWorkspaceIds) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const keep = JSON.stringify(keepWorkspaceIds.filter((id) => typeof id === "string"));
-      let changed = 0;
-      this.db.transaction(() => {
-        for (const table of SHARED_DICTIONARY_TABLES) {
-          changed += this.db
-            .prepare(
-              `DELETE FROM ${table} WHERE workspace_id NOT IN (SELECT value FROM json_each(?))`
-            )
-            .run(keep).changes;
-        }
-      })();
-      return { changed };
-    } catch (error) {
-      debugLogger.error("Error pruning shared dictionary", { error: error.message }, "database");
-      throw error;
     }
   }
 
@@ -5105,302 +3982,6 @@ class DatabaseManager {
       return { success: true, seeded: false };
     }
     return { ...this.setSnippets(snippets), seeded: true };
-  }
-
-  getPendingSnippets() {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const scope = this._syncRowScope("snippets");
-      return this.db
-        .prepare(
-          `SELECT * FROM snippets WHERE sync_status = 'pending' AND deleted_at IS NULL AND ${scope.sql}`
-        )
-        .all(...scope.params);
-    } catch (error) {
-      debugLogger.error("Error getting pending snippets", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  getPendingSnippetDeletes() {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const scope = this._syncRowScope("snippets");
-      return this.db
-        .prepare(
-          `SELECT * FROM snippets WHERE deleted_at IS NOT NULL AND cloud_id IS NOT NULL AND sync_status = 'pending' AND ${scope.sql}`
-        )
-        .all(...scope.params);
-    } catch (error) {
-      debugLogger.error(
-        "Error getting pending snippet deletes",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  hardDeleteSnippet(id) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const scope = this._ownedRowScope("snippets");
-      return this.db.transaction(() => {
-        const row = this.db
-          .prepare(
-            `SELECT trigger, account_id, deleted_at FROM snippets WHERE id = ? AND ${scope.sql}`
-          )
-          .get(id, ...scope.params);
-        if (!row) return { success: false, id };
-        this._hardDeleteKeyedRow("snippets", id, row);
-        return { success: true, id };
-      })();
-    } catch (error) {
-      debugLogger.error("Error hard deleting snippet", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  getSnippetForCloudMerge(cloudEntry) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      if (!cloudEntry || typeof cloudEntry !== "object") return null;
-
-      const clientSnippetId =
-        typeof cloudEntry.client_snippet_id === "string" && cloudEntry.client_snippet_id
-          ? cloudEntry.client_snippet_id
-          : "";
-      // Only this account's rows (and unattributed ones) can merge.
-      const scope = this._syncRowScope("snippets");
-      if (clientSnippetId) {
-        const byClient = this.db
-          .prepare(`SELECT * FROM snippets WHERE client_snippet_id = ? AND ${scope.sql} LIMIT 1`)
-          .get(clientSnippetId, ...scope.params);
-        if (byClient) return byClient;
-      }
-
-      if (typeof cloudEntry.id === "string" && cloudEntry.id) {
-        const byCloud = this.db
-          .prepare(`SELECT * FROM snippets WHERE cloud_id = ? AND ${scope.sql} LIMIT 1`)
-          .get(cloudEntry.id, ...scope.params);
-        if (byCloud) return byCloud;
-      }
-
-      const trigger = typeof cloudEntry.trigger === "string" ? cloudEntry.trigger.trim() : "";
-      if (!trigger) return null;
-      const byTrigger = (deleted) =>
-        this.db
-          .prepare(
-            `SELECT * FROM snippets
-             WHERE fold_key(trigger) = fold_key(?) AND deleted_at IS ${deleted ? "NOT " : ""}NULL
-               AND ${scope.sql} AND ${this._mergeableByKeySql("snippets")}
-             ORDER BY account_id IS NULL LIMIT 1`
-          )
-          .get(trigger, ...scope.params) || null;
-      return byTrigger(false) || byTrigger(true);
-    } catch (error) {
-      debugLogger.error(
-        "Error getting snippet for cloud merge",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  upsertSnippetFromCloud(cloudEntry) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      if (!cloudEntry || typeof cloudEntry !== "object") return null;
-      if (typeof cloudEntry.id !== "string" || !cloudEntry.id) return null;
-
-      const trigger = typeof cloudEntry.trigger === "string" ? cloudEntry.trigger.trim() : "";
-      const replacement =
-        typeof cloudEntry.replacement === "string" ? cloudEntry.replacement.trim() : "";
-      if (!trigger || !replacement) return null;
-
-      const clientSnippetId =
-        typeof cloudEntry.client_snippet_id === "string" && cloudEntry.client_snippet_id
-          ? cloudEntry.client_snippet_id
-          : randomUUID();
-      const updatedAt =
-        typeof cloudEntry.updated_at === "string" && cloudEntry.updated_at
-          ? cloudEntry.updated_at
-          : typeof cloudEntry.created_at === "string" && cloudEntry.created_at
-            ? cloudEntry.created_at
-            : new Date().toISOString();
-      const createdAt =
-        typeof cloudEntry.created_at === "string" && cloudEntry.created_at
-          ? cloudEntry.created_at
-          : updatedAt;
-
-      const scope = this._syncRowScope("snippets");
-      const sameClientId = this.db
-        .prepare(
-          `SELECT ${scope.sql} AS in_scope FROM snippets WHERE client_snippet_id = ? LIMIT 1`
-        )
-        .get(...scope.params, clientSnippetId);
-      if (sameClientId && !sameClientId.in_scope) {
-        debugLogger.warn(
-          "Skipping cloud snippet whose local row this account can't see",
-          {},
-          "database"
-        );
-        return null;
-      }
-
-      const existing = this.getSnippetForCloudMerge({
-        ...cloudEntry,
-        client_snippet_id: clientSnippetId,
-        trigger,
-      });
-
-      if (existing) {
-        if (
-          !existing.account_id &&
-          this.activeAccountId &&
-          (existing.client_snippet_id === clientSnippetId || existing.cloud_id === cloudEntry.id) &&
-          !isCloudEntryNewer(updatedAt, existing.updated_at)
-        ) {
-          const claim = this._claimUnattributedSql("snippets", { proven: true });
-          this.db
-            .prepare(`UPDATE snippets SET ${claim.sql} WHERE id = ?`)
-            .run(...claim.params, existing.id);
-          return this.db.prepare("SELECT * FROM snippets WHERE id = ?").get(existing.id);
-        }
-        // A different active row may already hold this trigger (cross-device
-        // rename); it must yield first or the UPDATE trips the active-trigger
-        // unique index and aborts the pull.
-        const collidingActive = this.db
-          .prepare(
-            `SELECT * FROM snippets
-             WHERE fold_key(trigger) = fold_key(?) AND deleted_at IS NULL AND id != ?
-               AND ${scope.sql} AND ${this._mergeableByKeySql("snippets")}
-             LIMIT 1`
-          )
-          .get(trigger, existing.id, ...scope.params);
-        // Tombstone existing → keep the active collider; else keep existing and
-        // drop the stale collider.
-        const target = existing.deleted_at && collidingActive ? collidingActive : existing;
-        const orphanId = target.id === existing.id ? collidingActive?.id : existing.id;
-        if (orphanId) {
-          this.db.prepare("DELETE FROM snippets WHERE id = ?").run(orphanId);
-        }
-        if (foldKey(target.trigger) !== foldKey(trigger)) {
-          this._dropHiddenDuplicates("snippets", target.trigger);
-        }
-        const claim = this._claimUnattributedSql("snippets", {
-          proven: target.client_snippet_id === clientSnippetId || target.cloud_id === cloudEntry.id,
-        });
-        this.db
-          .prepare(
-            `UPDATE snippets
-             SET cloud_id = ?, client_snippet_id = ?, trigger = ?, replacement = ?,
-                 sync_status = 'synced', deleted_at = NULL, updated_at = ?,
-                 ${claim.sql}
-             WHERE id = ?`
-          )
-          .run(
-            cloudEntry.id,
-            clientSnippetId,
-            trigger,
-            replacement,
-            updatedAt,
-            ...claim.params,
-            target.id
-          );
-        return this.db.prepare("SELECT * FROM snippets WHERE id = ?").get(target.id);
-      }
-
-      this.db
-        .prepare(
-          `INSERT INTO snippets
-             (trigger, replacement, client_snippet_id, cloud_id, sync_status, created_at, updated_at, account_id)
-           VALUES (?, ?, ?, ?, 'synced', ?, ?, ?)`
-        )
-        .run(
-          trigger,
-          replacement,
-          clientSnippetId,
-          cloudEntry.id,
-          createdAt,
-          updatedAt,
-          this.activeAccountId
-        );
-      return this.db
-        .prepare("SELECT * FROM snippets WHERE client_snippet_id = ?")
-        .get(clientSnippetId);
-    } catch (error) {
-      debugLogger.error("Error upserting snippet from cloud", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  markSnippetSynced(
-    id,
-    cloudId,
-    serverUpdatedAt = null,
-    expectedTrigger = null,
-    expectedReplacement = null
-  ) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      // If a user edit landed between push and ack, the row no longer matches
-      // what was pushed — leave it 'pending' so the next sync re-pushes it.
-      const claim = this._claimUnattributedSql("snippets");
-      const result = this.db
-        .prepare(
-          `UPDATE snippets
-           SET sync_status = 'synced',
-               cloud_id = ?,
-               updated_at = COALESCE(?, updated_at),
-               ${claim.sql}
-           WHERE id = ? AND deleted_at IS NULL
-             AND (account_id IS NULL OR account_id = ?)
-             AND (? IS NULL OR trigger = ?)
-             AND (? IS NULL OR replacement = ?)`
-        )
-        .run(
-          cloudId,
-          serverUpdatedAt,
-          ...claim.params,
-          id,
-          this.activeAccountId,
-          expectedTrigger,
-          expectedTrigger,
-          expectedReplacement,
-          expectedReplacement
-        );
-      return { success: result.changes > 0, changes: result.changes };
-    } catch (error) {
-      debugLogger.error("Error marking snippet synced", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  clearSnippetCloudId(id) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      // As with dictionary words.
-      return { success: this._clearCloudIdOfOwnRow("snippets", id) > 0 };
-    } catch (error) {
-      debugLogger.error("Error clearing snippet cloud_id", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  keepNewerSnippetEdit(id) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      return { success: this._keepNewerEditOverCloudDelete("snippets", id) > 0 };
-    } catch (error) {
-      debugLogger.error(
-        "Error keeping a snippet edit over its cloud deletion",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
   }
 
   getSkillStates() {
@@ -5579,174 +4160,6 @@ class DatabaseManager {
       this.db.prepare("DELETE FROM skills WHERE name = ? AND cloud_id IS NULL").run(name);
     } catch (error) {
       debugLogger.error("Error deleting skill state", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  // A first upload may finish after uninstall removed its unsent row. Keep the returned
-  // cloud id as a tombstone before making another network request, so a failed delete retries.
-  queueSkillCloudDelete(name, cloudId) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const result = this.db
-        .prepare(
-          `INSERT INTO skills (name, client_skill_id, cloud_id, sync_status, deleted_at)
-           VALUES (@name, @clientId, @cloudId, 'pending', ${SKILL_NOW})
-           ON CONFLICT(name) DO UPDATE SET cloud_id = @cloudId, sync_status = 'pending'
-           WHERE deleted_at IS NOT NULL AND (cloud_id IS NULL OR cloud_id = @cloudId)`
-        )
-        .run({ name, cloudId, clientId: randomUUID() });
-      return { success: result.changes > 0 };
-    } catch (error) {
-      debugLogger.error("Error queuing a skill cloud delete", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  getPendingSkills() {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      return this.db
-        .prepare("SELECT * FROM skills WHERE sync_status = 'pending' AND deleted_at IS NULL")
-        .all();
-    } catch (error) {
-      debugLogger.error("Error getting pending skills", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  getPendingSkillDeletes() {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      return this.db
-        .prepare(
-          "SELECT * FROM skills WHERE deleted_at IS NOT NULL AND cloud_id IS NOT NULL AND sync_status = 'pending'"
-        )
-        .all();
-    } catch (error) {
-      debugLogger.error(
-        "Error getting pending skill deletes",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  // The local row a cloud skill is: by client id, then cloud id, then name.
-  getSkillForCloudMerge(cloudEntry) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const find = (column, value) =>
-        typeof value === "string" && value
-          ? this.db.prepare(`SELECT * FROM skills WHERE ${column} = ? LIMIT 1`).get(value)
-          : undefined;
-      return (
-        find("client_skill_id", cloudEntry?.client_skill_id) ??
-        find("cloud_id", cloudEntry?.id) ??
-        find("name", cloudEntry?.name) ??
-        null
-      );
-    } catch (error) {
-      debugLogger.error(
-        "Error getting skill for cloud merge",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  // The state of a skill the library has just written (or removed) from the cloud.
-  upsertSkillStateFromCloud(cloudEntry, contentHash) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      this.db
-        .prepare(
-          `INSERT INTO skills (name, enabled, content_hash, synced_hash, client_skill_id, cloud_id,
-             sync_status, deleted_at, created_at, updated_at)
-           VALUES (@name, @enabled, @contentHash, @contentHash, @clientId, @cloudId, 'synced',
-             @deletedAt, @createdAt, @updatedAt)
-           ON CONFLICT(name) DO UPDATE SET
-             enabled = excluded.enabled,
-             content_hash = COALESCE(excluded.content_hash, content_hash),
-             synced_hash = COALESCE(excluded.synced_hash, synced_hash),
-             client_skill_id = COALESCE(excluded.client_skill_id, client_skill_id),
-             cloud_id = excluded.cloud_id,
-             sync_status = 'synced',
-             deleted_at = excluded.deleted_at,
-             updated_at = excluded.updated_at`
-        )
-        .run({
-          name: cloudEntry.name,
-          enabled: Number(cloudEntry.enabled !== false),
-          contentHash: contentHash ?? null,
-          clientId: cloudEntry.client_skill_id || null,
-          cloudId: cloudEntry.id,
-          deletedAt: cloudEntry.deleted_at ?? null,
-          createdAt: cloudEntry.created_at,
-          updatedAt: cloudEntry.updated_at,
-        });
-    } catch (error) {
-      debugLogger.error("Error saving skill from cloud", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  // Synced only if the row still holds what was pushed: an edit that landed meanwhile stays
-  // pending, and keeps the cloud id and the hash the cloud now holds, so the next pass sends it
-  // as an update.
-  markSkillSynced(name, cloudId, serverUpdatedAt, expectedHash, expectedEnabled) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      this.db
-        .prepare(
-          "UPDATE skills SET cloud_id = ?, synced_hash = ? WHERE name = ? AND deleted_at IS NULL"
-        )
-        .run(cloudId, expectedHash, name);
-      const result = this.db
-        .prepare(
-          `UPDATE skills
-           SET sync_status = 'synced', updated_at = COALESCE(@serverUpdatedAt, updated_at)
-           WHERE name = @name AND deleted_at IS NULL
-             AND content_hash IS @expectedHash AND enabled = @expectedEnabled`
-        )
-        .run({
-          name,
-          serverUpdatedAt: serverUpdatedAt ?? null,
-          expectedHash,
-          expectedEnabled: Number(expectedEnabled),
-        });
-      return { success: result.changes > 0, changes: result.changes };
-    } catch (error) {
-      debugLogger.error("Error marking skill synced", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  clearSkillCloudId(name) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const result = this.db
-        .prepare("UPDATE skills SET cloud_id = NULL, sync_status = 'pending' WHERE name = ?")
-        .run(name);
-      return { success: result.changes > 0 };
-    } catch (error) {
-      debugLogger.error("Error clearing skill cloud_id", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  // Once its delete is pushed. A name installed again meanwhile is no longer a tombstone.
-  hardDeleteSkillState(name) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const result = this.db
-        .prepare("DELETE FROM skills WHERE name = ? AND deleted_at IS NOT NULL")
-        .run(name);
-      return { success: result.changes > 0 };
-    } catch (error) {
-      debugLogger.error("Error hard deleting skill state", { error: error.message }, "database");
       throw error;
     }
   }
@@ -6379,8 +4792,7 @@ class DatabaseManager {
         updates.account_id = this._accountIdForSpace(updates.space_id);
         // A team note the cloud holds never moves to a Private (D31). Identity
         // forks null the cloud_id in the same write, so they still land there;
-        // a note whose create is still in flight has no cloud_id yet and moves,
-        // its acknowledgement detaching it (_leftTeamDuringPush).
+        // an unlinked note can still move.
         const current = this.db
           .prepare(
             "SELECT n.space_id, n.cloud_id, n.is_shared, s.kind AS space_kind FROM notes n LEFT JOIN spaces s ON s.id = n.space_id WHERE n.id = ?"
@@ -7336,20 +5748,24 @@ class DatabaseManager {
     accountId,
     name,
     foreignCloudIds = [],
-    { topLevelOnly = false } = {}
+    { topLevelOnly = false, builtin = false } = {}
   ) {
+    const matches =
+      builtin && this.hasDefaultFolderKeys
+        ? "(name = @name OR (is_default=1 AND default_key=lower(@name) AND parent_folder_id IS NULL))"
+        : "name = @name";
     return (
       this.db
         .prepare(
           `SELECT id FROM folders
-           WHERE space_id = ? AND name = ? AND deleted_at IS NULL
-             AND (account_id IS NULL OR account_id IS ?)
+           WHERE space_id = @spaceId AND ${matches} AND deleted_at IS NULL
+             AND (account_id IS NULL OR account_id IS @accountId)
              AND NOT (account_id IS NULL AND cloud_id IS NOT NULL
-               AND cloud_id IN (SELECT value FROM json_each(?)))
+               AND cloud_id IN (SELECT value FROM json_each(@foreign)))
              ${topLevelOnly ? "AND parent_folder_id IS NULL" : ""}
-           ORDER BY account_id IS ? DESC, is_default DESC, id LIMIT 1`
+           ORDER BY account_id IS @accountId DESC, is_default DESC, id LIMIT 1`
         )
-        .get(spaceId, name, accountId, JSON.stringify(foreignCloudIds), accountId)?.id ?? null
+        .get({ spaceId, name, accountId, foreign: JSON.stringify(foreignCloudIds) })?.id ?? null
     );
   }
 
@@ -7357,7 +5773,10 @@ class DatabaseManager {
   // name, made first if it's missing. A subfolder never stands for a default.
   _privateDefaultFolderId(spaceId, accountId, name) {
     this.ensureDefaultFolders(spaceId);
-    return this._privateFolderNamed(spaceId, accountId, name, [], { topLevelOnly: true });
+    return this._privateFolderNamed(spaceId, accountId, name, [], {
+      topLevelOnly: true,
+      builtin: true,
+    });
   }
 
   // Gives a private space its own Personal and Meetings folders, the first
@@ -7365,8 +5784,6 @@ class DatabaseManager {
   // split moved or copied there, or one the user made) is kept as it is. A
   // subfolder holding it (one an older build made) leaves the default unmade:
   // the name can't be used twice in a space.
-  // Empty unlinked defaults need no upload; a contained note queues them
-  // (queueUnlinkedPrivateFolders).
   ensureDefaultFolders(spaceId, foreignCloudIds = []) {
     try {
       if (!this.db) throw new Error("Database not initialized");
@@ -7379,7 +5796,11 @@ class DatabaseManager {
          VALUES (?, 1, ?, ?, 'synced', ?, ?)`
       );
       for (const { name, sortOrder } of PRIVATE_DEFAULT_FOLDERS) {
-        if (this._privateFolderNamed(spaceId, space.account_id, name, foreignCloudIds) != null) {
+        if (
+          this._privateFolderNamed(spaceId, space.account_id, name, foreignCloudIds, {
+            builtin: true,
+          }) != null
+        ) {
           continue;
         }
         insert.run(name, sortOrder, randomUUID(), spaceId, space.account_id);
@@ -7519,7 +5940,10 @@ class DatabaseManager {
       )
       .all(fromId);
     const becameFolder = new Map();
-    const retirable = (row) => row.cloud_id == null && !heldDelete.get(row.id);
+    const retirable = (row) =>
+      row.cloud_id == null &&
+      !heldDelete.get(row.id) &&
+      !this._protectSyncIdentity("folder", row.id);
     // A retired folder's subfolders join the survivor first, or deleting it
     // would leave them top-level (ON DELETE SET NULL) with nothing to sync.
     const fold = (fromFolderId, intoFolderId) => {
@@ -7573,6 +5997,7 @@ class DatabaseManager {
       )
       .run(toId, fromId, toId);
     this.db.prepare("UPDATE spaces SET deleted_at = datetime('now') WHERE id = ?").run(fromId);
+    require("./sync/journal").syncSpaceMoved(this.db, fromId, toId);
     return moved;
   }
 
@@ -7914,31 +6339,6 @@ class DatabaseManager {
       return { folders, notes };
     } catch (error) {
       debugLogger.error("Error getting device notes", { error: error.message }, "notes");
-      throw error;
-    }
-  }
-
-  // Backed-up stand-in notes no owner is recorded for, which only the cloud
-  // can place; each account is asked once per note.
-  getStandInOwnershipCandidates() {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      if (!this._deviceNotesApply()) return [];
-      return this.db
-        .prepare(
-          `SELECT n.id, n.cloud_id FROM notes n
-           WHERE ${this._standInOwnershipCandidateSql("n")}
-             AND NOT EXISTS (SELECT 1 FROM stand_in_ownership_checks c
-                             WHERE c.note_id = n.id AND c.account_id = ?)
-           ORDER BY n.id`
-        )
-        .all(this.activeAccountId);
-    } catch (error) {
-      debugLogger.error(
-        "Error getting stand-in ownership candidates",
-        { error: error.message },
-        "notes"
-      );
       throw error;
     }
   }
@@ -8521,125 +6921,6 @@ class DatabaseManager {
     }
   }
 
-  setSpaceSyncStatus(id, status) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      if (!this.getSpace(id)) return { success: false, space: null };
-      const result = this.db
-        .prepare("UPDATE spaces SET sync_status = ? WHERE id = ? AND deleted_at IS NULL")
-        .run(status, id);
-      const success = result.changes > 0;
-      return { success, space: success ? this.getSpace(id) : null };
-    } catch (error) {
-      debugLogger.error("Error setting space sync status", { error: error.message }, "spaces");
-      throw error;
-    }
-  }
-
-  getSpaceByCloudSpaceId(cloudSpaceId) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const row = this.db
-        .prepare("SELECT * FROM spaces WHERE cloud_space_id = ?")
-        .get(cloudSpaceId);
-      return row ? this._spaceRow(row) : null;
-    } catch (error) {
-      debugLogger.error(
-        "Error getting space by cloud space id",
-        { error: error.message },
-        "spaces"
-      );
-      throw error;
-    }
-  }
-
-  upsertSpaceFromCloud(space) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      if (!this.activeAccountId) {
-        throw new Error("Cannot cache a cloud space without an active account scope");
-      }
-      const updatedAt = space.updated_at || space.created_at || new Date().toISOString();
-      const teams = Array.isArray(space.teams) ? space.teams : [];
-      const teamsJson = JSON.stringify(teams);
-      const capabilitiesJson = space.capabilities ? JSON.stringify(space.capabilities) : null;
-      let existing = this.db.prepare("SELECT * FROM spaces WHERE cloud_space_id = ?").get(space.id);
-      if (!existing && teams.length === 1) {
-        // Adopt a pre-spaces row: the server backfilled one space per legacy
-        // team, so a single-team space claims the local row that mirrored that
-        // team. Keeps local ids alive for chats, vector payloads and tree state.
-        existing = this.db
-          .prepare("SELECT * FROM spaces WHERE cloud_space_id IS NULL AND cloud_team_id = ?")
-          .get(teams[0].id);
-      }
-      if (existing) {
-        this.db
-          .prepare(
-            `UPDATE spaces SET cloud_space_id = ?, workspace_id = ?, name = ?, emoji = ?, my_role = ?,
-               my_direct_role = ?, member_count = ?, teams = ?, capabilities = ?, deleted_at = NULL,
-               updated_at = ?
-             WHERE id = ?`
-          )
-          .run(
-            space.id,
-            space.workspace_id ?? null,
-            space.name,
-            space.emoji ?? null,
-            space.my_role ?? null,
-            space.my_direct_role ?? null,
-            space.member_count ?? null,
-            teamsJson,
-            capabilitiesJson,
-            updatedAt,
-            existing.id
-          );
-        this.db
-          .prepare("INSERT OR IGNORE INTO space_accounts (space_id, account_id) VALUES (?, ?)")
-          .run(existing.id, this.activeAccountId);
-        return this._spaceRow(
-          this.db.prepare("SELECT * FROM spaces WHERE id = ?").get(existing.id)
-        );
-      }
-      const maxOrder = this.db.prepare("SELECT MAX(sort_order) as max_order FROM spaces").get();
-      // New spaces insert as 'pending' (skeletons until the content backfill
-      // completes); updates never touch sync_status, so an interrupted
-      // backfill's 'pending' survives the next mirror pass and re-runs.
-      const result = this.db
-        .prepare(
-          `INSERT INTO spaces (client_space_id, cloud_space_id, workspace_id, kind, name, emoji,
-             sort_order, my_role, my_direct_role, member_count, teams, capabilities, sync_status,
-             created_at, updated_at)
-           VALUES (?, ?, ?, 'team', ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`
-        )
-        .run(
-          randomUUID(),
-          space.id,
-          space.workspace_id ?? null,
-          space.name,
-          space.emoji ?? null,
-          (maxOrder?.max_order ?? 0) + 1,
-          space.my_role ?? null,
-          space.my_direct_role ?? null,
-          space.member_count ?? null,
-          teamsJson,
-          capabilitiesJson,
-          space.created_at || updatedAt,
-          updatedAt
-        );
-      this.db
-        .prepare("INSERT OR IGNORE INTO space_accounts (space_id, account_id) VALUES (?, ?)")
-        .run(result.lastInsertRowid, this.activeAccountId);
-      return this._spaceRow(
-        this.db.prepare("SELECT * FROM spaces WHERE id = ?").get(result.lastInsertRowid)
-      );
-    } catch (error) {
-      debugLogger.error("Error upserting space from cloud", { error: error.message }, "spaces");
-      throw error;
-    }
-  }
-
-  // Speaker rows cascade on note delete (ON DELETE CASCADE), but callers that
-  // only tombstone notes still need the explicit cleanup.
   _deleteSpeakerRowsForNotes(noteIdSubquery, param) {
     this.db.prepare(`DELETE FROM speaker_mappings WHERE note_id IN (${noteIdSubquery})`).run(param);
     this.db
@@ -8656,7 +6937,7 @@ class DatabaseManager {
   // request may have reached the server tombstones too, so its late receipt
   // links it to a cloud delete. Rows no create request has carried
   // hard-delete: there is no server row to retire, and a bare tombstone would
-  // linger forever (getPendingConversationDeletes requires a cloud_id).
+  // linger forever.
   _retireConversationsWhere(
     filter,
     params,
@@ -8735,7 +7016,7 @@ class DatabaseManager {
       }
       const { noteIds, relocatedNotes } = this.db.transaction(() => {
         // Dirty or never-synced notes are the only surviving content (plan
-        // §7.2, matching relocateRevokedFolder): they move to the root of the
+        // §7.2): they move to the root of the
         // account's Private for the teamspace's workspace with forked
         // identities — the server row (if any) stays the team's, and the forks
         // follow personal Backup consent.
@@ -8955,7 +7236,7 @@ class DatabaseManager {
       // it leaves the device now, with its chats and speaker rows. Any other
       // note stays a tombstone until its cloud delete lands or a late create
       // receipt links it.
-      if (note && !note.cloud_id && !note.cloud_create_attempted) return this.hardDeleteNote(id);
+      if (note && !note.cloud_id && !note.cloud_create_attempted) return this._hardDeleteNote(id);
       // A new delete holds nothing written after it yet (restore_pending).
       const stmt = this.db.prepare(
         `UPDATE notes
@@ -9252,8 +7533,7 @@ class DatabaseManager {
             "INSERT INTO agent_messages (conversation_id, role, content, metadata) VALUES (?, ?, ?, ?)"
           )
           .run(conversationId, role, content, metadataStr);
-        // Pending again, even after the chat synced: the next push sends the
-        // cloud what it is missing (SyncService's pushPendingConversations).
+        // A local message marks the conversation pending.
         this.db
           .prepare(
             "UPDATE agent_conversations SET updated_at = CURRENT_TIMESTAMP, sync_status = 'pending' WHERE id = ? AND deleted_at IS NULL"
@@ -10515,20 +8795,6 @@ class DatabaseManager {
     }
   }
 
-  updateNoteCloudId(id, cloudId) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      if (!this.getNote(id)) return null;
-      this.db.prepare("UPDATE notes SET cloud_id = ? WHERE id = ?").run(cloudId, id);
-      return this.db.prepare("SELECT * FROM notes WHERE id = ?").get(id);
-    } catch (error) {
-      debugLogger.error("Error updating note cloud_id", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  // Share bookkeeping, not a content edit — must not bump updated_at (which
-  // would reorder note lists and churn sync last-write-wins comparisons).
   updateNoteShareState(id, { is_shared, share_token }) {
     try {
       if (!this.db) throw new Error("Database not initialized");
@@ -10710,26 +8976,6 @@ class DatabaseManager {
     } catch (error) {
       debugLogger.error(
         "Error unarchiving agent conversation",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  updateAgentConversationCloudId(id, cloudId) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const scope = this._ownedRowScope("agent_conversations");
-      const result = this.db
-        .prepare(
-          `UPDATE agent_conversations SET cloud_id = ? WHERE id = ? AND deleted_at IS NULL AND ${scope.sql}`
-        )
-        .run(cloudId, id, ...scope.params);
-      return { success: result.changes > 0 };
-    } catch (error) {
-      debugLogger.error(
-        "Error updating agent conversation cloud_id",
         { error: error.message },
         "database"
       );
@@ -11051,63 +9297,6 @@ class DatabaseManager {
     }
   }
 
-  // The queue a sync pass reads. 'team': team rows, plus cloud-backed rows that
-  // just LEFT a team (D6), which SyncService now detaches rather than retracts,
-  // since they sit in Private. 'syncable' also includes shared personal notes
-  // when Backup is off; no argument includes ordinary personal Backup rows.
-  getPendingNotes(spaceKind = null) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const accountScope = this._accountScopeCondition("n");
-      if (spaceKind != null) {
-        const syncScope = spaceKind === "team" || spaceKind === "syncable";
-        const leftTeam = syncScope ? " OR (n.left_team = 1 AND n.cloud_id IS NOT NULL)" : "";
-        const shared = spaceKind === "syncable" ? ` OR ${LEGACY_SHARED_PRIVATE_NOTE_SQL}` : "";
-        return this.db
-          .prepare(
-            `SELECT n.* FROM notes n JOIN spaces s ON s.id = n.space_id
-             WHERE n.sync_status IN ('pending', 'error', '${FOLDER_LINK_PENDING}') AND n.deleted_at IS NULL
-               AND ${accountScope.sql} AND (s.kind = ?${leftTeam}${shared})`
-          )
-          .all(...accountScope.params, syncScope ? "team" : spaceKind);
-      }
-      // 'error' rows retry too: a transient failure (e.g. one offline pass)
-      // must not strand a note until its next local edit.
-      return this.db
-        .prepare(
-          `SELECT n.* FROM notes n
-           WHERE n.sync_status IN ('pending', 'error', '${FOLDER_LINK_PENDING}') AND n.deleted_at IS NULL
-             AND ${accountScope.sql}`
-        )
-        .all(...accountScope.params);
-    } catch (error) {
-      debugLogger.error("Error getting pending notes", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  getPendingNoteDeletes() {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const accountScope = this._accountScopeCondition("n");
-      return this.db
-        .prepare(
-          `SELECT * FROM notes n
-           WHERE deleted_at IS NOT NULL AND cloud_id IS NOT NULL
-             AND sync_status = 'pending'
-             AND ${accountScope.sql}
-             AND NOT EXISTS (
-               SELECT 1 FROM optimistic_folder_delete_rows r
-               WHERE r.entity_type = 'note' AND r.entity_id = n.id
-             )`
-        )
-        .all(...accountScope.params);
-    } catch (error) {
-      debugLogger.error("Error getting pending note deletes", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
   getNoteByClientId(clientNoteId) {
     try {
       if (!this.db) throw new Error("Database not initialized");
@@ -11155,6 +9344,12 @@ class DatabaseManager {
         )
         .get(cloudId, ...accountScope.params) || null
     );
+  }
+
+  _protectSyncIdentity(entity, localId) {
+    if (!require("./sync/journal").isProtectedMember(this.db, entity, localId)) return false;
+    debugLogger.debug("Preserving sync member identity", { entity, localId }, "database");
+    return true;
   }
 
   // Older releases stored a new row each time a pull carried a cloud note with
@@ -11272,7 +9467,7 @@ class DatabaseManager {
       // for the rest; a note per version would flood the list.
       let keptCleanText = false;
       for (const note of sorted) {
-        if (note.id === kept.id) continue;
+        if (note.id === kept.id || this._protectSyncIdentity("note", note.id)) continue;
         const preserveCopy =
           !note.deleted_at &&
           !ownNotes.some((other) => sameText(note, other) && sameMetadata(note, other)) &&
@@ -11541,6 +9736,7 @@ class DatabaseManager {
       `);
       // The cloud row's client id wins, so the next pull matches by key.
       if (existing && existing.client_note_id !== cloudNote.client_note_id) {
+        if (this._protectSyncIdentity("note", existing.id)) return existing;
         this.db
           .prepare("UPDATE notes SET client_note_id = ? WHERE id = ?")
           .run(cloudNote.client_note_id, existing.id);
@@ -11586,50 +9782,6 @@ class DatabaseManager {
     }
   }
 
-  // What a push acknowledgement settles a note as. A response naming another
-  // folder than the row's, though that folder has a cloud id, means the server
-  // holds the note elsewhere: it cleared a folder it had deleted or found out of
-  // scope, or the folder got its cloud id while the push was in flight (after its
-  // own acknowledgement queued the links of synced rows). The link goes up again.
-  _settledNoteSyncStatus(current, cloudNote) {
-    if (
-      current.folder_id == null ||
-      !cloudNote ||
-      !Object.prototype.hasOwnProperty.call(cloudNote, "folder_id")
-    ) {
-      return "synced";
-    }
-    const folderCloudId = this.db
-      .prepare("SELECT cloud_id FROM folders WHERE id = ?")
-      .get(current.folder_id)?.cloud_id;
-    return folderCloudId && (cloudNote.folder_id ?? null) !== folderCloudId
-      ? FOLDER_LINK_PENDING
-      : "synced";
-  }
-
-  markNoteSynced(id, cloudId, cloudUpdatedAt = null, ownerUserId = null) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      if (!this.getNote(id)) return { success: false, changes: 0 };
-      // cloud_updated_at and owner_user_id are overwritten even with null: a
-      // forked row that re-creates under a new cloud_id must not keep the old
-      // note's base or its previous owner (a null base settles last-write-wins
-      // once; a null owner fails closed until a pull records the real one).
-      this.db
-        .prepare(
-          "UPDATE notes SET sync_status = 'synced', cloud_id = ?, left_team = 0, cloud_updated_at = ?, owner_user_id = ? WHERE id = ?"
-        )
-        .run(cloudId, cloudUpdatedAt, ownerUserId, id);
-      this._claimLegacyPrivateRow("notes", id);
-      return { success: true };
-    } catch (error) {
-      debugLogger.error("Error marking note synced", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  // A row moved from a team space to Personal while its push was in flight
-  // still owes the server a scope retraction for the returned team-side copy.
   _leftTeamDuringPush(snapshotSpaceId, currentSpaceId) {
     const kindOf = this.db.prepare("SELECT kind FROM spaces WHERE id = ?");
     return kindOf.get(snapshotSpaceId)?.kind === "team" &&
@@ -11638,676 +9790,9 @@ class DatabaseManager {
       : 0;
   }
 
-  // Runs just before a create request is sent. Returns the client ids that still
-  // name a note, so a note deleted or given a new identity since the push read
-  // it is left out of the request.
-  markNoteCreatesAttempted(clientNoteIds) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const mark = this.db.prepare(
-        "UPDATE notes SET cloud_create_attempted = 1 WHERE client_note_id = ?"
-      );
-      return this.db.transaction(() =>
-        clientNoteIds.filter((clientNoteId) => mark.run(clientNoteId).changes > 0)
-      )();
-    } catch (error) {
-      debugLogger.error(
-        "Error marking note creates attempted",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  getPrivatePlacementBackupCandidates() {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      if (!this.activeAccountId) return { notes: [], folders: [] };
-      const candidates = (table, key) =>
-        this.db
-          .prepare(
-            `SELECT ${key} FROM ${table} WHERE account_id = ?
-          AND deleted_at IS NULL AND sync_status = 'synced' AND cloud_id IS NOT NULL
-          AND space_id IN (SELECT id FROM spaces WHERE kind = 'private'
-            AND account_id = ? AND deleted_at IS NULL)`
-          )
-          .pluck()
-          .all(this.activeAccountId, this.activeAccountId);
-      return {
-        notes: candidates("notes", "client_note_id"),
-        folders: candidates("folders", "client_folder_id"),
-      };
-    } catch (error) {
-      debugLogger.error(
-        "Error getting private placement backup candidates",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  // The clean cloud rows among the candidates filed in a Private other than
-  // the default's, with that Private's workspace: the server reads no
-  // placement as the default, so only these can need one written.
-  // Only pre-pull rows know their original placement. Newly restored legacy
-  // rows must not publish the default fallback over another device's filing.
-  getPrivatePlacementBackupRows(candidates) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      if (!this.activeAccountId || !this.defaultWorkspaceId) return { success: false };
-      if (
-        ![candidates?.notes, candidates?.folders].every(
-          (ids) => Array.isArray(ids) && ids.every((id) => typeof id === "string" && id.length > 0)
-        )
-      )
-        return { success: false };
-      // Workspace scope arrives before binding can finish. Answering now would
-      // skip clean rows still in the pending default and never retry them.
-      const boundDefault = this.db
-        .prepare(
-          `SELECT id FROM spaces WHERE kind = 'private' AND account_id = ?
-           AND workspace_id = ? AND is_default_private = 1 AND deleted_at IS NULL`
-        )
-        .get(this.activeAccountId, this.defaultWorkspaceId);
-      if (!boundDefault || this._findPrivateSpace(this.activeAccountId, null) != null)
-        return { success: false };
-      const rows = (table, key, ids) =>
-        this.db
-          .prepare(
-            `SELECT t.id, t.cloud_id, t.${key} AS client_id, s.workspace_id FROM ${table} t
-             JOIN spaces s ON s.id = t.space_id
-             WHERE t.account_id = ? AND t.deleted_at IS NULL AND t.sync_status = 'synced'
-               AND t.cloud_id IS NOT NULL AND t.${key} IN (SELECT value FROM json_each(?))
-               AND s.kind = 'private' AND s.account_id = ? AND s.workspace_id IS NOT NULL
-               AND s.workspace_id IS NOT ? AND s.deleted_at IS NULL`
-          )
-          .all(
-            this.activeAccountId,
-            JSON.stringify(ids),
-            this.activeAccountId,
-            this.defaultWorkspaceId
-          );
-      return {
-        success: true,
-        notes: rows("notes", "client_note_id", candidates.notes),
-        folders: rows("folders", "client_folder_id", candidates.folders),
-      };
-    } catch (error) {
-      debugLogger.error(
-        "Error reading private placement backup rows",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  // Private folders made on this device (a Private's default folders, an
-  // account's copy of a shared folder) wait for a pull to link them to a cloud
-  // namesake. One that holds a note and still has no cloud copy is uploaded.
-  queueUnlinkedPrivateFolders() {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      if (!this.activeAccountId) return 0;
-      return this.db
-        .prepare(
-          `UPDATE folders SET sync_status = 'pending'
-           WHERE account_id = ? AND cloud_id IS NULL AND sync_status = 'synced'
-             AND deleted_at IS NULL
-             AND space_id IN (SELECT id FROM spaces WHERE kind = 'private'
-               AND account_id = ? AND deleted_at IS NULL)
-             AND EXISTS (SELECT 1 FROM notes
-               WHERE notes.folder_id = folders.id AND notes.deleted_at IS NULL)`
-        )
-        .run(this.activeAccountId, this.activeAccountId).changes;
-    } catch (error) {
-      debugLogger.error(
-        "Error queueing unlinked private folders",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  // A positively identified personal tombstone cannot receive an explicit
-  // team publication. Renew only the identity the response describes, keeping
-  // edits made while it was in flight and refusing newer moves or deletions.
-  renewNoteCloudIdentity(id, expectedClientNoteId, expectedCloudId, expectedSpaceId) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      if (
-        !this.activeAccountId ||
-        !expectedClientNoteId ||
-        !(expectedCloudId === null || typeof expectedCloudId === "string") ||
-        !this.getNote(id)
-      ) {
-        return { success: false };
-      }
-      return this.db.transaction(() => {
-        const note = this.db
-          .prepare(`SELECT n.*, ${NOTE_FOLDER_DELETE_PENDING_SQL} FROM notes n WHERE n.id = ?`)
-          .get(id);
-        if (
-          !note ||
-          note.deleted_at ||
-          note.folder_delete_pending ||
-          note.client_note_id !== expectedClientNoteId ||
-          note.cloud_id !== expectedCloudId ||
-          note.space_id !== expectedSpaceId ||
-          this.getSpace(note.space_id)?.kind !== "team"
-        ) {
-          return { success: false };
-        }
-        this.db
-          .prepare(
-            `UPDATE notes SET client_note_id = ?, cloud_id = NULL,
-               cloud_updated_at = NULL, cloud_revision = NULL,
-               cloud_create_rejected = 0, cloud_create_pending = NULL, cloud_create_attempted = 0,
-               owner_user_id = NULL, updated_by_user_id = NULL,
-               is_shared = 0, share_token = NULL, left_team = 0,
-               sync_status = 'pending', updated_at = CURRENT_TIMESTAMP WHERE id = ?`
-          )
-          .run(randomUUID(), id);
-        return { success: true, note: this.getNote(id) };
-      })();
-    } catch (error) {
-      debugLogger.error("Error renewing note cloud identity", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  // A create response arrives after an arbitrary network delay. Adopt it only
-  // for the exact local identity that issued the request, and settle only when
-  // every pushed field still matches that request's snapshot. A newer edit
-  // adopts the cloud identity/base but remains pending. Response metadata is
-  // assigned even when null because a fork may still carry the old identity's
-  // base/owner. A purge forks the client_note_id, so the relocated Personal
-  // row is never mutated. Partial migration creates explicitly opt out of
-  // settling so a later full PATCH still delivers fields the POST omitted.
-  // writeRejected links a create the server refused without writing it, so
-  // the row stays parked until a pull resolves it (cloud_create_rejected).
-  acknowledgeNoteCreate(
-    id,
-    snapshot,
-    cloudId,
-    cloudUpdatedAt = null,
-    ownerUserId = null,
-    options = {}
-  ) {
-    let { settleIfUnchanged = true } = options;
-    const {
-      cloudRevision = null,
-      writeRejected = false,
-      cloudNote = null,
-      requiresReconciliation = false,
-      reconcilePending = false,
-    } = options;
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      if (!this.getNote(id)) {
-        return { success: true, outcome: "identity-changed", changes: 0 };
-      }
-      const expectedClientNoteId = snapshot?.client_note_id;
-      if (!expectedClientNoteId || !cloudId) {
-        return { success: false, outcome: "unresolved" };
-      }
-
-      const result = this.db.transaction(() => {
-        const current = this.db.prepare("SELECT * FROM notes WHERE id = ?").get(id);
-        if (!current || current.client_note_id !== expectedClientNoteId) {
-          // If the same identity exists under an unexpected numeric row, do
-          // not mutate it and do not authorize deletion of its cloud result.
-          const identityStillExists = this.db
-            .prepare("SELECT 1 FROM notes WHERE client_note_id = ?")
-            .get(expectedClientNoteId);
-          return {
-            success: true,
-            outcome: identityStillExists ? "unresolved" : "orphaned",
-          };
-        }
-
-        if (
-          current.cloud_id &&
-          !(reconcilePending && current.cloud_create_pending && current.cloud_id === cloudId)
-        ) {
-          // Concurrent creates should be idempotent and return the same id.
-          // A different id is ambiguous, though, so never replace the adopted
-          // identity or authorize destructive cleanup in that case.
-          return {
-            success: true,
-            outcome: current.cloud_id === cloudId ? "already-linked" : "unresolved",
-          };
-        }
-
-        if (reconcilePending && current.cloud_create_pending) {
-          const pending = JSON.parse(current.cloud_create_pending);
-          snapshot = pending.snapshot;
-          settleIfUnchanged = pending.settleIfUnchanged;
-          if (!cloudNote) return { success: true, outcome: "awaiting-cloud" };
-          if (
-            hasNoteRevision(pending.revision) &&
-            hasNoteRevision(cloudRevision) &&
-            cloudRevision < pending.revision
-          )
-            return { success: true, outcome: "awaiting-cloud" };
-          if (
-            !hasNoteRevision(pending.revision) &&
-            pending.updatedAt &&
-            Date.parse(cloudUpdatedAt) < Date.parse(pending.updatedAt)
-          )
-            return { success: true, outcome: "awaiting-cloud" };
-          const sameReceipt = hasNoteRevision(pending.revision)
-            ? cloudRevision === pending.revision
-            : Boolean(
-                pending.updatedAt && Date.parse(pending.updatedAt) === Date.parse(cloudUpdatedAt)
-              );
-          if (!sameReceipt) {
-            // A pull can already contain another device's newer write. Only
-            // an unchanged full create can take it without a conflict choice.
-            if (
-              !settleIfUnchanged ||
-              hasPendingNoteClear(snapshot) ||
-              !rowMatchesSnapshot(current, snapshot, NOTE_CREATE_ACK_FIELDS) ||
-              options.localSpaceId === undefined
-            )
-              return { success: true, outcome: "conflict" };
-            const note = this.upsertNoteFromCloud(
-              {
-                ...cloudNote,
-                id: cloudId,
-                client_note_id: expectedClientNoteId,
-                updated_at: cloudUpdatedAt,
-                revision: cloudRevision,
-              },
-              options.localFolderId ?? null,
-              options.localSpaceId
-            );
-            return { success: true, outcome: "synced", note };
-          }
-        }
-        const unchanged = rowMatchesSnapshot(current, snapshot, NOTE_CREATE_ACK_FIELDS);
-        const leftTeam = this._leftTeamDuringPush(snapshot.space_id, current.space_id);
-
-        // A metadata-only receipt proves identity, not which text survived
-        // the upsert. Save its request and keep every push gated until a pull
-        // reconciles that exact receipt (including after restart).
-        if (requiresReconciliation) {
-          this.db
-            .prepare(
-              `UPDATE notes SET cloud_id = ?, owner_user_id = ?,
-              sync_status = CASE WHEN sync_status = 'synced' THEN 'pending' ELSE sync_status END,
-              cloud_create_pending = ?,
-              left_team = CASE WHEN ? = 1 THEN 1 ELSE left_team END
-            WHERE id = ? AND client_note_id = ?`
-            )
-            .run(
-              cloudId,
-              ownerUserId,
-              JSON.stringify({
-                snapshot: {
-                  ...snapshot,
-                  sync_status: snapshot.sync_status === "synced" ? "pending" : snapshot.sync_status,
-                },
-                settleIfUnchanged,
-                revision: cloudRevision,
-                updatedAt: cloudUpdatedAt,
-              }),
-              leftTeam,
-              id,
-              expectedClientNoteId
-            );
-          return { success: true, outcome: "awaiting-cloud" };
-        }
-
-        // A create's submitted set may have been ignored by the server. Take
-        // the returned copy only for bundles still equal to that submission,
-        // and retire those sets even when another field was edited in flight.
-        // POST never delivers a deliberate clear; it still owes a PATCH.
-        if (cloudNote && !writeRejected) {
-          const adopted = acknowledgedCreateTextUpdates(current, snapshot, cloudNote);
-          const hasExplicitCreator = Object.prototype.hasOwnProperty.call(
-            cloudNote,
-            "created_by_user_id"
-          );
-          if (hasExplicitCreator || Object.prototype.hasOwnProperty.call(cloudNote, "user_id")) {
-            adopted.created_by_user_id =
-              (hasExplicitCreator ? cloudNote.created_by_user_id : cloudNote.user_id) ?? null;
-          }
-          noteUndo.preserveUnchangedUndo(this, id, Object.keys(adopted), () => {
-            this._setNoteColumns(id, adopted);
-          });
-        }
-
-        // A clear still follows as a revisioned PATCH. A team-to-Personal
-        // move stays pending for its scope retraction, even with backup off.
-        if (unchanged && settleIfUnchanged && !hasPendingNoteClear(snapshot) && !writeRejected) {
-          this.db
-            .prepare(
-              `UPDATE notes
-               SET sync_status = ?, cloud_id = ?, left_team = 0,
-                   cloud_updated_at = ?, cloud_revision = ?,
-                   owner_user_id = ?,
-                   content_sync_operation = NULL, enhanced_content_sync_operation = NULL,
-                   cloud_create_pending = NULL
-               WHERE id = ? AND client_note_id = ?`
-            )
-            .run(
-              this._settledNoteSyncStatus(current, cloudNote),
-              cloudId,
-              cloudUpdatedAt,
-              hasNoteRevision(cloudRevision) ? cloudRevision : null,
-              ownerUserId,
-              id,
-              expectedClientNoteId
-            );
-          return { success: true, outcome: "synced", ...(cloudNote && { note: this.getNote(id) }) };
-        }
-
-        this.db
-          .prepare(
-            `UPDATE notes
-             SET cloud_id = ?,
-                 cloud_updated_at = ?, cloud_revision = ?,
-                 owner_user_id = ?,
-                 sync_status = 'pending', cloud_create_rejected = ?, cloud_create_pending = NULL,
-                 left_team = CASE WHEN ? = 1 THEN 1 ELSE left_team END
-             WHERE id = ? AND client_note_id = ?`
-          )
-          .run(
-            cloudId,
-            cloudUpdatedAt,
-            hasNoteRevision(cloudRevision) ? cloudRevision : null,
-            ownerUserId,
-            writeRejected ? 1 : 0,
-            leftTeam,
-            id,
-            expectedClientNoteId
-          );
-        return { success: true, outcome: "pending", ...(cloudNote && { note: this.getNote(id) }) };
-      })();
-      if (CLOUD_BOUND_ACK_OUTCOMES.has(result.outcome)) {
-        this._claimLegacyPrivateRow("notes", id);
-        if (result.note) result.note = this.getNote(id);
-      }
-      return result;
-    } catch (error) {
-      debugLogger.error("Error acknowledging note create", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  // A PATCH response belongs to both the local client identity and the cloud
-  // identity that issued it. Purge/revocation forks in place, so numeric id
-  // alone is never sufficient. An exact pushed snapshot settles; newer work
-  // on the same identity remains pending while advancing its server base.
-  // cloudNote is the response row: a text field this device pushed without
-  // an edit and has not touched since takes the server's copy (see
-  // cloudTextUpdates), so the ack never pins a revision over text the server
-  // no longer holds (a clear this device missed, or a blank it left out).
-  markNoteSyncedIfUnchanged(
-    id,
-    snapshot,
-    expectedCloudId,
-    cloudUpdatedAt = null,
-    ownerUserId = null,
-    cloudRevision = null,
-    cloudNote = null
-  ) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      if (!this.getNote(id)) {
-        return { success: true, outcome: "identity-changed", changes: 0 };
-      }
-      if (!snapshot?.client_note_id || !expectedCloudId) {
-        return { success: false, outcome: "identity-changed", changes: 0 };
-      }
-
-      return this.db.transaction(() => {
-        const current = this.db.prepare("SELECT * FROM notes WHERE id = ?").get(id);
-        if (
-          !current ||
-          current.client_note_id !== snapshot.client_note_id ||
-          current.cloud_id !== expectedCloudId
-        ) {
-          return { success: true, outcome: "identity-changed", changes: 0 };
-        }
-
-        if (current.cloud_create_rejected || current.cloud_create_pending)
-          return { success: true, outcome: "pending", changes: 0 };
-        // An older response arriving out of order must not regress the
-        // revision. A response without one (an API that predates revisions)
-        // drops it, so pushes fall back to the timestamp base.
-        const incomingRevision = hasNoteRevision(cloudRevision) ? cloudRevision : null;
-        if (
-          incomingRevision !== null &&
-          hasNoteRevision(current.cloud_revision) &&
-          incomingRevision < current.cloud_revision
-        ) {
-          return { success: true, outcome: "pending", changes: 0 };
-        }
-        const unchanged = rowMatchesSnapshot(current, snapshot, NOTE_PATCH_ACK_FIELDS);
-        const adopted = cloudNote
-          ? cloudTextUpdates(
-              current,
-              cloudNote,
-              NOTE_TEXT_FIELDS.filter(
-                (field) =>
-                  !current[`${field}_sync_operation`] &&
-                  noteTextMatchesSnapshot(current, snapshot, field)
-              )
-            )
-          : {};
-        this._setNoteColumns(id, adopted);
-        const note = Object.keys(adopted).length > 0 ? this.getNote(id) : undefined;
-        const nextCloudUpdatedAt = (() => {
-          if (!cloudUpdatedAt) return current.cloud_updated_at;
-          if (!current.cloud_updated_at) return cloudUpdatedAt;
-          const incomingMs = Date.parse(cloudUpdatedAt);
-          const currentMs = Date.parse(current.cloud_updated_at);
-          if (Number.isFinite(incomingMs) && Number.isFinite(currentMs)) {
-            return incomingMs > currentMs ? cloudUpdatedAt : current.cloud_updated_at;
-          }
-          return cloudUpdatedAt > current.cloud_updated_at
-            ? cloudUpdatedAt
-            : current.cloud_updated_at;
-        })();
-
-        if (unchanged) {
-          const result = this.db
-            .prepare(
-              `UPDATE notes
-               SET sync_status = ?, left_team = 0, content_sync_operation = NULL, enhanced_content_sync_operation = NULL,
-                   cloud_updated_at = ?, cloud_revision = ?,
-                   owner_user_id = COALESCE(?, owner_user_id)
-               WHERE id = ? AND client_note_id = ? AND cloud_id = ?`
-            )
-            .run(
-              this._settledNoteSyncStatus(current, cloudNote),
-              nextCloudUpdatedAt,
-              incomingRevision,
-              ownerUserId,
-              id,
-              snapshot.client_note_id,
-              expectedCloudId
-            );
-          this._claimLegacyPrivateRow("notes", id);
-          return { success: true, outcome: "synced", changes: result.changes, note };
-        }
-
-        // The delivered PATCH still advances this identity's base; otherwise
-        // the next push would 409 against this device's own write. An older
-        // response arriving out of order must not regress a newer base. Never
-        // run this update for an identity/cloud mismatch.
-        this.db
-          .prepare(
-            `UPDATE notes
-             SET cloud_updated_at = ?, cloud_revision = ?,
-                 owner_user_id = COALESCE(?, owner_user_id)
-             WHERE id = ? AND client_note_id = ? AND cloud_id = ?`
-          )
-          .run(
-            nextCloudUpdatedAt,
-            incomingRevision,
-            ownerUserId,
-            id,
-            snapshot.client_note_id,
-            expectedCloudId
-          );
-        this._claimLegacyPrivateRow("notes", id);
-        return { success: true, outcome: "pending", changes: 0, note };
-      })();
-    } catch (error) {
-      debugLogger.error(
-        "Error marking note synced if unchanged",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  // Copies the cloud owner onto a local row without touching updated_at or
-  // sync_status: an unchanged note skips the last-write-wins upsert but must
-  // still gain its owner (the owner_user_id backfill relies on this).
-  setNoteOwnerFromCloud(id, ownerUserId) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      if (!this.getNote(id)) return { success: false };
-      this.db.prepare("UPDATE notes SET owner_user_id = ? WHERE id = ?").run(ownerUserId, id);
-      return { success: true };
-    } catch (error) {
-      debugLogger.error(
-        "Error setting note owner from cloud",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  // Live cloud-backed team notes whose owner is still unknown — the UI fails
-  // closed on them, so a snapshot backfill runs while any remain.
-  countTeamNotesMissingOwner() {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const accountScope = this._accountScopeCondition("n");
-      const row = this.db
-        .prepare(
-          `SELECT COUNT(*) AS count FROM notes n
-             JOIN spaces s ON s.id = n.space_id
-            WHERE s.kind = 'team' AND n.deleted_at IS NULL
-              AND n.cloud_id IS NOT NULL AND n.owner_user_id IS NULL
-              AND ${accountScope.sql}`
-        )
-        .get(...accountScope.params);
-      return row?.count ?? 0;
-    } catch (error) {
-      debugLogger.error(
-        "Error counting team notes missing owner",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  // Clean cloud-backed notes synced before the server kept revisions. Their
-  // server rows may never re-enter a delta pull, so a snapshot pull applies
-  // them while any remain. spaceKind narrows the consented scope like getPendingNotes.
-  countNotesMissingRevision(spaceKind = null) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const accountScope = this._accountScopeCondition("n");
-      const row = this.db
-        .prepare(
-          `SELECT COUNT(*) AS count FROM notes n
-             JOIN spaces s ON s.id = n.space_id
-            WHERE n.sync_status = 'synced' AND n.deleted_at IS NULL
-              AND n.cloud_id IS NOT NULL AND n.cloud_revision IS NULL
-              AND (? IS NULL OR s.kind = ?)
-              AND ${accountScope.sql}`
-        )
-        .get(spaceKind, spaceKind, ...accountScope.params);
-      return row?.count ?? 0;
-    } catch (error) {
-      debugLogger.error(
-        "Error counting notes missing a revision",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  // Records the server revision the user knowingly overwrites ("Keep editing"
-  // on the conflict banner, keepLocal) or that a pull found equal to this
-  // device's base. Deliberately leaves updated_at and sync_status alone — a
-  // local edit stays pending and pushes with the advanced base. Keep merges
-  // per field against the conflicting cloud copy: a field this device edited
-  // (it has a sync operation) keeps the local value, and one it never edited
-  // takes the cloud's, set or clear, so Keep never pushes a stale copy over
-  // another device's edit.
-  setNoteCloudBase(id, cloudUpdatedAt, cloudRevision = null, options = {}) {
-    const { keepLocal = false, cloudNote = null } = options;
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      return this.db.transaction(() => {
-        const current = this.getNote(id);
-        if (!current) return { success: false };
-        const revision = hasNoteRevision(cloudRevision) ? cloudRevision : null;
-        if (
-          hasNoteRevision(current.cloud_revision) &&
-          revision !== null &&
-          revision < current.cloud_revision
-        )
-          return { success: false };
-        if (keepLocal && cloudNote) {
-          // A deferred create may already have delivered (or had the server
-          // discard) these sets. Keep preserves edits made after that POST,
-          // not the unchanged submitted text a newer cloud copy cleared.
-          const acknowledged = current.cloud_create_pending
-            ? acknowledgedCreateTextUpdates(
-                current,
-                JSON.parse(current.cloud_create_pending).snapshot,
-                cloudNote
-              )
-            : {};
-          const merged = { ...current, ...acknowledged };
-          const adopted = {
-            ...acknowledged,
-            ...cloudTextUpdates(
-              merged,
-              cloudNote,
-              NOTE_TEXT_FIELDS.filter((field) => !merged[`${field}_sync_operation`])
-            ),
-          };
-          noteUndo.preserveUnchangedUndo(this, id, Object.keys(adopted), () => {
-            this._setNoteColumns(id, adopted);
-          });
-        }
-        this.db
-          .prepare(
-            `UPDATE notes SET cloud_updated_at = ?, cloud_revision = ?,
-               cloud_create_rejected = CASE WHEN ? THEN 0 ELSE cloud_create_rejected END,
-               cloud_create_pending = CASE WHEN ? THEN NULL ELSE cloud_create_pending END
-             WHERE id = ?`
-          )
-          .run(cloudUpdatedAt, revision, keepLocal ? 1 : 0, keepLocal ? 1 : 0, id);
-        return { success: true, note: this.getNote(id) };
-      })();
-    } catch (error) {
-      debugLogger.error("Error setting note cloud base", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
   // Runs once, when the sync operation columns are added. Unsynced text from
-  // a build without them is the user's own edit, so it is marked as a set:
-  // Keep then keeps it rather than taking the cloud's copy, and a
-  // revision-aware push sends it. A blank stays unmarked, since a released
+  // a build without them is the user's own edit, so it is marked as a set.
+  // A blank stays unmarked, since a released
   // build's blank is no deliberate clear. A database that predates sync
   // status has never synced any of its notes.
   _markUnsyncedNoteTextAsSet() {
@@ -12350,36 +9835,6 @@ class DatabaseManager {
     })();
   }
 
-  // Writes sync-owned columns (from cloudTextUpdates) without touching
-  // updated_at or sync_status. Keys come from that fixed set, never input.
-  _setNoteColumns(id, columns) {
-    const keys = Object.keys(columns);
-    if (keys.length === 0) return;
-    this.db
-      .prepare(`UPDATE notes SET ${keys.map((key) => `${key} = ?`).join(", ")} WHERE id = ?`)
-      .run(...Object.values(columns), id);
-  }
-
-  markNoteSyncError(id) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      if (!this.getNote(id)) return { success: false };
-      // A failed link push still has nothing to conflict; it retries as it is.
-      this.db
-        .prepare("UPDATE notes SET sync_status = 'error' WHERE id = ? AND sync_status != ?")
-        .run(id, FOLDER_LINK_PENDING);
-      return { success: true };
-    } catch (error) {
-      debugLogger.error("Error marking note sync error", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  // The final transcript of a recording whose note the user deleted here, kept on
-  // the tombstone while its cloud delete waits. A confirmed delete removes it with
-  // the note; a denied one brings the note back with it (restore_pending, see
-  // restoreNoteAfterDeniedDelete). Nothing else of the tombstone changes, so its
-  // delete still goes out.
   keepTranscriptOnDeletedNote(id, transcript) {
     try {
       if (!this.db) throw new Error("Database not initialized");
@@ -12414,61 +9869,7 @@ class DatabaseManager {
     }
   }
 
-  // A denied optimistic delete leaves the server row untouched. Revive the
-  // local tombstone in place so its numeric id, chats and speaker rows survive;
-  // the deliberately old timestamp lets the mandatory snapshot pull replace
-  // it with the authoritative cloud row. A tombstone holding text its cloud copy
-  // lacks (restore_pending, see keepTranscriptOnDeletedNote) comes back pending
-  // with that text instead, so the pull leaves it and the next push sends it.
-  // Nothing else marks a tombstone, so a write that only touched it (a folder
-  // delete unfiling it, a pull racing the delete) still takes the server's copy.
-  restoreNoteAfterDeniedDelete(id) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const accountScope = this._accountScopeCondition("notes");
-      return this.db.transaction(() => {
-        const tombstone = this.db
-          .prepare(
-            `SELECT restore_pending FROM notes
-             WHERE id = ? AND deleted_at IS NOT NULL AND ${accountScope.sql}`
-          )
-          .get(id, ...accountScope.params);
-        if (!tombstone) return { success: false, id };
-        if (tombstone.restore_pending) {
-          this.db
-            .prepare(
-              `UPDATE notes SET deleted_at = NULL, sync_status = 'pending', restore_pending = 0
-               WHERE id = ?`
-            )
-            .run(id);
-          return { success: true, id, pending: true };
-        }
-        this.db
-          .prepare(
-            `UPDATE notes
-             SET deleted_at = NULL, sync_status = 'synced',
-                 updated_at = '1970-01-01 00:00:00'
-             WHERE id = ?`
-          )
-          .run(id);
-        return { success: true, id };
-      })();
-    } catch (error) {
-      debugLogger.error(
-        "Error restoring note after denied delete",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  // Confirmed cloud deletes and access revocation retire note chats; denied
-  // deletes use the restore method above instead. `expected` is the copy a
-  // pulled delete decided from: a row written since (a save that landed while
-  // the pull was deciding) stays, as `note_changed`, for the pull to decide
-  // again from what it holds now.
-  hardDeleteNote(id, { expected } = {}) {
+  _hardDeleteNote(id, { expected } = {}) {
     try {
       if (!this.db) throw new Error("Database not initialized");
       if (!this.getNote(id)) return { success: false, id, error: "Note not found" };
@@ -12489,64 +9890,6 @@ class DatabaseManager {
       return { success: result.changes > 0, id };
     } catch (error) {
       debugLogger.error("Error hard deleting note", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  getPendingFolders(spaceKind = null) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const accountScope = this._accountScopeCondition("f");
-      if (spaceKind != null) {
-        // Team-only passes exclude ordinary personal folders when Backup is off.
-        // Legacy rows leaving a team still need their scope change settled.
-        const leftTeam =
-          spaceKind === "team" ? " OR (f.left_team = 1 AND f.cloud_id IS NOT NULL)" : "";
-        return this.db
-          .prepare(
-            `SELECT f.* FROM folders f JOIN spaces s ON s.id = f.space_id
-             WHERE f.sync_status = 'pending' AND f.deleted_at IS NULL
-               AND ${accountScope.sql} AND (s.kind = ?${leftTeam})
-             ORDER BY f.space_id, f.name`
-          )
-          .all(...accountScope.params, spaceKind);
-      }
-      return this.db
-        .prepare(
-          `SELECT f.* FROM folders f
-           WHERE f.sync_status = 'pending' AND f.deleted_at IS NULL
-             AND ${accountScope.sql}
-           ORDER BY f.space_id, f.name`
-        )
-        .all(...accountScope.params);
-    } catch (error) {
-      debugLogger.error("Error getting pending folders", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  getPendingFolderDeletes() {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const accountScope = this._folderScopeCondition("f", { pendingDelete: true });
-      return this.db
-        .prepare(
-          `SELECT * FROM folders f
-           WHERE deleted_at IS NOT NULL AND cloud_id IS NOT NULL
-             AND ${accountScope.sql}
-             AND (sync_status = 'pending' OR EXISTS (
-               SELECT 1 FROM optimistic_folder_delete_rows r
-               WHERE r.folder_id = f.id AND r.entity_type = 'folder'
-             ))
-           ORDER BY f.parent_folder_id IS NULL`
-        )
-        .all(...accountScope.params);
-    } catch (error) {
-      debugLogger.error(
-        "Error getting pending folder deletes",
-        { error: error.message },
-        "database"
-      );
       throw error;
     }
   }
@@ -12766,7 +10109,10 @@ class DatabaseManager {
     );
     const getNote = this.db.prepare("SELECT * FROM notes WHERE id = ?");
     return noteIds.map((noteId) => {
-      fork.run(privateSpaceId, folderId, accountId, randomUUID(), noteId);
+      const clientId = this._protectSyncIdentity("note", noteId)
+        ? getNote.get(noteId).client_note_id
+        : randomUUID();
+      fork.run(privateSpaceId, folderId, accountId, clientId, noteId);
       detachConversation.run(noteId);
       return getNote.get(noteId);
     });
@@ -12807,307 +10153,6 @@ class DatabaseManager {
       .run(folderId, ...noteIds);
   }
 
-  // The server holds these notes with no folder, so its delete of the folder never
-  // reaches them and they stay live on other devices. Deleting them here would
-  // lose them on this device for good, with no pull to bring them back.
-  _unfileNotesWithoutFolderLink(folder) {
-    const unlinked = folder.cloud_id
-      ? `sync_status = '${FOLDER_LINK_PENDING}'`
-      : `sync_status IN ('synced', '${FOLDER_LINK_PENDING}')`;
-    const noteIds = this.db
-      .prepare(
-        `SELECT id FROM notes
-         WHERE folder_id = ? AND deleted_at IS NULL AND cloud_id IS NOT NULL AND ${unlinked}`
-      )
-      .all(folder.id)
-      .map((row) => row.id);
-    const unfile = this.db.prepare(
-      "UPDATE notes SET folder_id = NULL, sync_status = 'synced' WHERE id = ?"
-    );
-    const getNote = this.db.prepare("SELECT * FROM notes WHERE id = ?");
-    return noteIds.map((noteId) => {
-      unfile.run(noteId);
-      return getNote.get(noteId);
-    });
-  }
-
-  // preserveDirtyNotes is for a tombstone from another device or teammate.
-  // Nobody here chose that delete, and a folder's tombstone never decides a
-  // note's fate: the server tombstones exactly the notes it held in the folder,
-  // and those tombstones arrive in the same pass's note pull, where a clean copy
-  // goes and an unsent edit survives as a new note. Every note of the folder is
-  // unfiled in place, so one the server holds elsewhere (uploaded unfiled, or
-  // with its folder cleared) stays. A delete this device made takes its held
-  // rows with it.
-  hardDeleteFolder(id, { preserveDirtyNotes = false } = {}) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const folder = this._getFolderInAccountScope(id, { pendingDelete: true });
-      if (!folder) return { success: false, id, error: "Folder not found" };
-      const pulledDelete =
-        preserveDirtyNotes && !folder.deleted_at && !this._isFolderDeleteHeld(id);
-      const result = this.db.transaction(() => {
-        const removed = [...this._heldUnsyncedSubfolders(id), folder].map((target) =>
-          this._removeFolderRows(target, pulledDelete)
-        );
-        return {
-          changes: removed[removed.length - 1].changes,
-          noteIds: removed.flatMap((rows) => rows.noteIds),
-          relocatedNotes: removed.flatMap((rows) => rows.relocatedNotes),
-          preservedNotes: [],
-          unfiledNotes: removed.flatMap((rows) => rows.unfiledNotes),
-        };
-      })();
-      const { changes, ...rows } = result;
-      return { success: changes > 0, id, ...rows };
-    } catch (error) {
-      debugLogger.error("Error hard deleting folder", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  // A pulled folder delete's notes, unfiled in place with their identity and
-  // sync state: live notes, and tombstones whose own delete still has to go up.
-  // A link still owed to the folder is moot once it's gone. Rows held by this
-  // device's own delete stay with it. Returns the live notes.
-  _unfileNotesOfPulledFolderDelete(folderId) {
-    const accountScope = this._accountScopeCondition("notes");
-    const noteIds = this.db
-      .prepare(
-        `SELECT id FROM notes
-         WHERE folder_id = ? AND sync_status IS NOT 'folder_delete_pending' AND ${accountScope.sql}`
-      )
-      .all(folderId, ...accountScope.params)
-      .map((row) => row.id);
-    const unfile = this.db.prepare(
-      `UPDATE notes SET folder_id = NULL,
-         sync_status = CASE WHEN sync_status = '${FOLDER_LINK_PENDING}' THEN 'synced' ELSE sync_status END
-       WHERE id = ?`
-    );
-    const getNote = this.db.prepare("SELECT * FROM notes WHERE id = ?");
-    return noteIds
-      .map((noteId) => {
-        unfile.run(noteId);
-        return getNote.get(noteId);
-      })
-      .filter((note) => !note.deleted_at);
-  }
-
-  // Runs inside hardDeleteFolder's transaction.
-  _removeFolderRows(folder, pulledDelete) {
-    const { id } = folder;
-    const childNotes = "SELECT id FROM notes WHERE folder_id = ?";
-    const heldNotes =
-      "SELECT entity_id FROM optimistic_folder_delete_rows WHERE folder_id = ? AND entity_type = 'note'";
-    const heldConversations =
-      "SELECT entity_id FROM optimistic_folder_delete_rows WHERE folder_id = ? AND entity_type = 'conversation'";
-    const released = this._releaseOutOfScopeChildNotes(id);
-    const unfiledNotes = pulledDelete ? this._unfileNotesOfPulledFolderDelete(id) : [];
-    const accountScope = this._accountScopeCondition("notes");
-    const noteIds = this.db
-      .prepare(`${childNotes} AND ${accountScope.sql}`)
-      .all(id, ...accountScope.params)
-      .map((row) => row.id);
-    // After a pulled delete's unfiling, only rows held by this device's own
-    // delete are left here.
-    if (!folder.cloud_id) this._tombstoneSentNotesOfUnsyncedFolder(id);
-    // Note chats normally have note_id only. Retire them while the child
-    // rows still identify which chats belong to this folder cleanup, then
-    // handle independently folder-scoped conversations.
-    this._retireConversationsWhere(`note_id IN (${childNotes})`, [id], {
-      scrubSyncedMessages: true,
-    });
-    // The journal is the authoritative ownership record for the
-    // optimistic operation. Use it as well as current parent columns so a
-    // late stale write cannot strand a held row by changing its scope.
-    this.db
-      .prepare(
-        `DELETE FROM agent_messages
-         WHERE conversation_id IN (${heldConversations})`
-      )
-      .run(id);
-    this.db
-      .prepare(
-        `DELETE FROM agent_conversations
-         WHERE cloud_id IS NULL AND id IN (${heldConversations})`
-      )
-      .run(id);
-    this.db
-      .prepare(
-        `UPDATE agent_conversations
-         SET deleted_at = COALESCE(deleted_at, datetime('now')),
-             sync_status = 'pending', updated_at = datetime('now')
-         WHERE cloud_id IS NOT NULL AND id IN (${heldConversations})`
-      )
-      .run(id);
-    this._deleteSpeakerRowsForNotes(childNotes, id);
-    this._deleteSpeakerRowsForNotes(heldNotes, id);
-    this.db.prepare(`DELETE FROM notes WHERE id IN (${heldNotes})`).run(id);
-    this.db.prepare(`DELETE FROM notes WHERE id IN (${childNotes})`).run(id);
-    this._retireConversationsWhere("folder_id = ?", [id], {
-      scrubSyncedMessages: true,
-    });
-    // Held cloud chats now become ordinary pending cloud deletes. Rows
-    // tombstoned before the folder action were never journaled and keep
-    // their existing pending state.
-    const { changes } = this.db.prepare("DELETE FROM folders WHERE id = ?").run(id);
-    this.db.prepare("DELETE FROM optimistic_folder_delete_rows WHERE folder_id = ?").run(id);
-    return {
-      changes,
-      noteIds,
-      relocatedNotes: [...released, ...unfiledNotes],
-      unfiledNotes,
-    };
-  }
-
-  // The folder's server row moved into a team this user can't access
-  // (access_removed stub or a team_access_revoked push rejection). Clean
-  // server-owned child notes are no longer ours to keep — the server retains
-  // them; dirty or never-synced children are the only surviving content
-  // (plan §7.2): they relocate to the private space with forked identities,
-  // where they follow personal Backup consent. The folder
-  // row itself survives in the private space only when it carries unpushed
-  // changes (preserveFolder), renamed "name (2)" on a collision; otherwise it
-  // is deleted. What survives belongs to the private space's account, and only
-  // one of the active account's own private spaces takes it.
-  relocateRevokedFolder(id, privateSpaceId, preserveFolder = false) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      if (!this._getFolderInAccountScope(id)) {
-        return { success: false, error: "Folder not found" };
-      }
-      if (this.getSpace(privateSpaceId)?.kind !== "private") {
-        return { success: false, error: "Space not found" };
-      }
-      const accountId = this._accountIdForSpace(privateSpaceId);
-      // If access revocation overtakes an optimistic delete, first recover the
-      // held rows so the normal dirty-note preservation rules can classify
-      // them from their real pre-delete state.
-      if (this._isFolderDeleteHeld(id)) {
-        const rollback = this.restoreFolderAfterDeniedDelete(id);
-        if (!rollback.success) return rollback;
-      }
-
-      const folder = this.db.prepare("SELECT * FROM folders WHERE id = ?").get(id);
-      if (!folder) return { success: false, error: "Folder not found" };
-      const serverOwnedChildren =
-        "SELECT id FROM notes WHERE folder_id = ? AND (deleted_at IS NOT NULL OR (sync_status = 'synced' AND cloud_id IS NOT NULL))";
-      const result = this.db.transaction(() => {
-        const unfiledNotes = this._unfileNotesWithoutFolderLink(folder);
-        const preservedIds = this.db
-          .prepare(`SELECT id FROM notes WHERE folder_id = ? AND ${NOTE_HAS_UNSENT_WORK}`)
-          .all(id)
-          .map((row) => row.id);
-        const deletedNoteIds = this.db
-          .prepare(serverOwnedChildren)
-          .all(id)
-          .map((row) => row.id);
-        // Note chats have no folder_id, so retire them before deleting the
-        // server-owned notes that prove they belonged to this revoked folder.
-        this._retireConversationsWhere(`note_id IN (${serverOwnedChildren})`, [id], {
-          scrubSyncedMessages: true,
-        });
-        this._deleteSpeakerRowsForNotes(serverOwnedChildren, id);
-        this.db.prepare(`DELETE FROM notes WHERE id IN (${serverOwnedChildren})`).run(id);
-        // Note-scoped chats follow a preserved dirty note, not the revoked
-        // team container. Folder-only chats are handled separately below.
-        const relocatedNotes = this._forkNotesToPrivateSpace(
-          preservedIds,
-          privateSpaceId,
-          preserveFolder ? id : null
-        );
-        let preservedFolder = null;
-        if (preserveFolder) {
-          const name = this._uniqueFolderName(privateSpaceId, accountId, folder.name, id);
-          // Its subfolders go top-level where they are (as ON DELETE SET NULL
-          // leaves them when the folder is deleted): in the team after a
-          // revocation, as the server leaves them, or in the private space
-          // after a denied move carried them there, where their own denied
-          // push forks them too.
-          this.db
-            .prepare(
-              "UPDATE folders SET parent_folder_id = NULL WHERE parent_folder_id = ? AND deleted_at IS NULL"
-            )
-            .run(id);
-          this.db
-            .prepare(
-              `UPDATE folders SET space_id = ?, name = ?, account_id = ?, client_folder_id = ?, cloud_id = NULL, sync_status = 'pending', left_team = 0, updated_at = datetime('now'),
-                 parent_folder_id = NULL
-               WHERE id = ?`
-            )
-            .run(privateSpaceId, name, accountId, randomUUID(), id);
-          preservedFolder = this.db.prepare("SELECT * FROM folders WHERE id = ?").get(id);
-          // Folder-scoped chats follow the preserved folder into the private
-          // space so their space ref doesn't dangle on the revoked space.
-          this.db
-            .prepare("UPDATE agent_conversations SET space_id = ? WHERE folder_id = ?")
-            .run(privateSpaceId, id);
-        } else {
-          this._retireConversationsWhere("folder_id = ?", [id], {
-            scrubSyncedMessages: true,
-          });
-          this.db.prepare("DELETE FROM folders WHERE id = ?").run(id);
-        }
-        return {
-          folder: preservedFolder,
-          relocatedNotes,
-          unfiledNotes,
-          deletedNoteIds,
-        };
-      })();
-      return { success: true, ...result };
-    } catch (error) {
-      debugLogger.error("Error relocating revoked folder", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  getFolderByClientId(clientFolderId) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const accountScope = this._accountScopeCondition("folders");
-      return (
-        this.db
-          .prepare(`SELECT * FROM folders WHERE client_folder_id = ? AND ${accountScope.sql}`)
-          .get(clientFolderId, ...accountScope.params) || null
-      );
-    } catch (error) {
-      debugLogger.error("Error getting folder by client id", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  // A cloud folder stored under a local key of its own is found by its
-  // cloud id, which the key lookup misses.
-  getFolderByCloudId(cloudId) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const accountScope = this._accountScopeCondition("folders");
-      return (
-        this.db
-          .prepare(
-            `SELECT * FROM folders WHERE cloud_id = ? AND ${accountScope.sql}
-             ORDER BY deleted_at IS NOT NULL, id LIMIT 1`
-          )
-          .get(cloudId, ...accountScope.params) || null
-      );
-    } catch (error) {
-      debugLogger.error("Error getting folder by cloud id", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  // newKeyIfTaken: a cloud folder
-  // whose client key another account's folder holds here is stored under a
-  // key of its own, where the upsert would otherwise take that folder over.
-  // A private folder with no account that the signed-in account can't see
-  // holding the key (the signed-out stand-in's copy of a folder backed up
-  // before the split) is left that way too while the account already has its
-  // own copy, linked by cloud id under its own key (taking the holder over
-  // would collide with it on the key), or while the holder still has notes or
-  // chats (they would be left in the stand-in under a folder that moved out).
-  // An empty one is taken over, as is a team folder of a teamspace the
-  // account isn't in (a folder another member moved between teamspaces).
   upsertFolderFromCloud(cloudFolder, localSpaceId = null, { newKeyIfTaken = false } = {}) {
     try {
       if (!this.db) throw new Error("Database not initialized");
@@ -13251,10 +10296,12 @@ class DatabaseManager {
           );
           if (previous && !previous.cloud_id) this._queueFolderLinkPushes(previous.id);
         } else {
+          if (this._protectSyncIdentity("folder", existing.id)) return null;
+          const holder = this.db
+            .prepare("SELECT id FROM folders WHERE client_folder_id = ? AND id != ?")
+            .get(cloudFolder.client_folder_id, existing.id);
+          if (holder && this._protectSyncIdentity("folder", holder.id)) return null;
           this.db.transaction(() => {
-            const holder = this.db
-              .prepare("SELECT id FROM folders WHERE client_folder_id = ? AND id != ?")
-              .get(cloudFolder.client_folder_id, existing.id);
             // A different local row already tracked this cloud folder (rename
             // collision via the DO UPDATE branch) — fork it so the winner can
             // take the cloud identity without violating the client id index.
@@ -13334,106 +10381,6 @@ class DatabaseManager {
     return hasSubfolders ? null : parent.id;
   }
 
-  // Pulled folders arrive in updated_at order, so a subfolder can come before
-  // its parent; links are applied once the page is stored. A parent unknown
-  // here or in another space leaves the folder top-level, as does a default's
-  // name in Private (the cloud row keeps its parent until an edit here sends
-  // the folder again), and a final pass undoes any chain deeper than one level
-  // whatever order the links came in.
-  // Pending rows keep their unpushed local parent, unless the link adopts it into
-  // an empty one (the upgrade backfill); the final pass un-nests a chain's pending
-  // folder (the server refuses its nesting anyway), else the subfolder.
-  applyCloudFolderParents(links) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const accountScope = this._accountScopeCondition("folders");
-      const findByCloudId = this.db.prepare(
-        `SELECT * FROM folders WHERE cloud_id = ? AND deleted_at IS NULL AND ${accountScope.sql}`
-      );
-      const setParent = this.db.prepare("UPDATE folders SET parent_folder_id = ? WHERE id = ?");
-      const parentStillThere = this.db.prepare(
-        "SELECT 1 FROM folders WHERE id = ? AND space_id = ? AND deleted_at IS NULL"
-      );
-      const changed = new Map();
-      this.db.transaction(() => {
-        for (const { cloudId, parentCloudId, snapshot, adoptIfPending } of links) {
-          const folder = findByCloudId.get(cloudId, ...accountScope.params);
-          if (!folder || (folder.sync_status === "pending" && !adoptIfPending)) continue;
-          // A tombstone or relocation earlier in the page nulled this row's
-          // parent, so its stored parent no longer speaks for the cloud's.
-          const parentRemovedByPage =
-            folder.parent_folder_id === null &&
-            snapshot.parent_folder_id != null &&
-            !parentStillThere.get(snapshot.parent_folder_id, folder.space_id);
-          // A debounced push can settle a newer reparent while this pull is
-          // in flight, even in the same SQLite timestamp second.
-          const expected = parentRemovedByPage ? { ...snapshot, parent_folder_id: null } : snapshot;
-          if (!rowMatchesSnapshot(folder, expected, FOLDER_ACK_FIELDS)) continue;
-          const parent =
-            parentCloudId != null ? findByCloudId.get(parentCloudId, ...accountScope.params) : null;
-          const nestable =
-            parent &&
-            parent.id !== folder.id &&
-            parent.space_id === folder.space_id &&
-            !folder.is_default &&
-            !this._isReservedSubfolderName(folder.space_id, folder.name);
-          const parentId = nestable ? parent.id : null;
-          if (parentId === folder.parent_folder_id) continue;
-          setParent.run(parentId, folder.id);
-          changed.set(folder.id, { ...folder, parent_folder_id: parentId });
-        }
-        const tooDeep = this.db
-          .prepare(
-            `SELECT * FROM folders
-             WHERE ${accountScope.sql} AND parent_folder_id IS NOT NULL
-               AND ((sync_status = 'pending'
-                     AND id IN (SELECT parent_folder_id FROM folders WHERE deleted_at IS NULL))
-                 OR parent_folder_id IN (SELECT id FROM folders
-                                         WHERE parent_folder_id IS NOT NULL AND sync_status != 'pending'))`
-          )
-          .all(...accountScope.params);
-        for (const folder of tooDeep) {
-          setParent.run(null, folder.id);
-          changed.set(folder.id, { ...folder, parent_folder_id: null });
-        }
-      })();
-      // Mirror directories move in this order: a subfolder must leave a folder
-      // before that folder nests, or its files pass through a third level.
-      const unnestsFirst = (folder) => (folder.parent_folder_id === null ? 0 : 1);
-      return [...changed.values()].sort((a, b) => unnestsFirst(a) - unnestsFirst(b));
-    } catch (error) {
-      debugLogger.error(
-        "Error applying cloud folder parents",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  markFolderSynced(id, cloudId) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      if (!this._getFolderInAccountScope(id)) return { success: false };
-      this.db
-        .prepare(
-          "UPDATE folders SET sync_status = 'synced', cloud_id = ?, left_team = 0 WHERE id = ?"
-        )
-        .run(cloudId, id);
-      this._claimLegacyPrivateRow("folders", id);
-      return { success: true };
-    } catch (error) {
-      debugLogger.error("Error marking folder synced", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  // A folder create or pull-side name adoption may return a canonical client
-  // identity different from the local one. Adopt it only while both identities
-  // captured before the request still occupy this numeric row. A newer rename
-  // or move adopts the cloud identity but remains pending for its follow-up
-  // PATCH; an in-place revocation fork is never touched. A folder's first cloud id
-  // also queues the link for notes uploaded while it had none.
   acknowledgeFolderCreate(
     id,
     snapshot,
@@ -13471,7 +10418,11 @@ class DatabaseManager {
         const responseIdentityHolder = this.db
           .prepare("SELECT id FROM folders WHERE client_folder_id = ? AND id != ?")
           .get(responseClientFolderId, id);
-        if (responseIdentityHolder) {
+        if (
+          responseIdentityHolder ||
+          (current.client_folder_id !== responseClientFolderId &&
+            this._protectSyncIdentity("folder", id))
+        ) {
           return { success: true, outcome: "unresolved", changes: 0 };
         }
 
@@ -13540,62 +10491,11 @@ class DatabaseManager {
       .run(FOLDER_LINK_PENDING, folderId, ...accountScope.params);
   }
 
-  // Folder PATCH twin of the guarded note acknowledgement. Bind the response
-  // to both client and cloud identity and compare every pushed field so a
-  // same-second rename or an in-place revocation fork cannot be settled.
-  markFolderSyncedIfUnchanged(id, snapshot, expectedCloudId) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      if (!this._getFolderInAccountScope(id)) {
-        return { success: true, outcome: "identity-changed", changes: 0 };
-      }
-      if (!snapshot?.client_folder_id || !expectedCloudId) {
-        return { success: false, outcome: "identity-changed", changes: 0 };
-      }
-      return this.db.transaction(() => {
-        const current = this.db.prepare("SELECT * FROM folders WHERE id = ?").get(id);
-        if (
-          !current ||
-          current.client_folder_id !== snapshot.client_folder_id ||
-          current.cloud_id !== expectedCloudId
-        ) {
-          return { success: true, outcome: "identity-changed", changes: 0 };
-        }
-        const unchanged = rowMatchesSnapshot(current, snapshot, FOLDER_ACK_FIELDS);
-        if (!unchanged) {
-          // The PATCH still delivered the snapshot's scope retraction.
-          if (snapshot.left_team) {
-            this.db.prepare("UPDATE folders SET left_team = 0 WHERE id = ?").run(id);
-          }
-          return { success: true, outcome: "pending", changes: 0 };
-        }
-        const result = this.db
-          .prepare(
-            `UPDATE folders
-             SET sync_status = 'synced', left_team = 0
-             WHERE id = ? AND client_folder_id = ? AND cloud_id = ?`
-          )
-          .run(id, snapshot.client_folder_id, expectedCloudId);
-        this._claimLegacyPrivateRow("folders", id);
-        return { success: true, outcome: "synced", changes: result.changes };
-      })();
-    } catch (error) {
-      debugLogger.error(
-        "Error marking folder synced if unchanged",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  // A folder cut loose from a cloud row it may no longer write (a private
-  // folder that left a team) gets a fresh identity and no cloud link, so
-  // nothing ever PATCHes that row again. Its new personal copy follows Backup consent.
   forkFolderIdentity(id) {
     try {
       if (!this.db) throw new Error("Database not initialized");
-      if (!this._getFolderInAccountScope(id)) return { success: false };
+      if (!this._getFolderInAccountScope(id) || this._protectSyncIdentity("folder", id))
+        return { success: false };
       const result = this.db
         .prepare(
           "UPDATE folders SET client_folder_id = ?, cloud_id = NULL, sync_status = 'pending', left_team = 0 WHERE id = ?"
@@ -13604,19 +10504,6 @@ class DatabaseManager {
       return { success: result.changes > 0 };
     } catch (error) {
       debugLogger.error("Error forking folder identity", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  getFolderIdMap() {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const accountScope = this._accountScopeCondition("folders");
-      return this.db
-        .prepare(`SELECT * FROM folders WHERE deleted_at IS NULL AND ${accountScope.sql}`)
-        .all(...accountScope.params);
-    } catch (error) {
-      debugLogger.error("Error getting folder id map", { error: error.message }, "database");
       throw error;
     }
   }
@@ -13666,543 +10553,6 @@ class DatabaseManager {
     }
   }
 
-  getPendingConversations() {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      // The cloud conversation contract has no space/folder scope yet.
-      // Keep container chats local so another device cannot pull them as
-      // global chats. Cloud-backed tombstones still use the delete queue.
-      // Another account's pending chats wait for that account: pushing them
-      // now would upload them with this account's token.
-      // A note's chat goes only where its note does: a chat on a private note
-      // stays on the device (D11), even when that note is a legacy shared one,
-      // since guests never see the owner's chats. Root chats sync only until
-      // they consume Private content. The
-      // note's teamspace must be one the account is in, as getSpaces lists
-      // them (SyncService's isTeamRow); any other note's chat stays too.
-      // A linked chat takes the cloud's time when pushed, so the chat used last
-      // goes last and stays on top of the chat list.
-      const scope = this._syncRowScope("agent_conversations");
-      return this.db
-        .prepare(
-          `SELECT * FROM agent_conversations
-           WHERE sync_status = 'pending' AND deleted_at IS NULL AND device_only = 0
-             AND space_id IS NULL AND folder_id IS NULL
-             AND (note_id IS NULL OR EXISTS (
-               SELECT 1 FROM notes chat_note
-               JOIN spaces chat_note_space ON chat_note_space.id = chat_note.space_id
-               JOIN space_accounts chat_note_member
-                 ON chat_note_member.space_id = chat_note_space.id
-               WHERE chat_note.id = agent_conversations.note_id
-                 AND chat_note_space.kind = 'team'
-                 AND chat_note_space.deleted_at IS NULL
-                 AND chat_note_member.account_id = ?
-             ))
-             AND ${scope.sql}
-           ORDER BY datetime(updated_at), id`
-        )
-        .all(this.activeAccountId, ...scope.params);
-    } catch (error) {
-      debugLogger.error(
-        "Error getting pending conversations",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  getPendingConversationDeletes() {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const scope = this._syncRowScope("agent_conversations", "c");
-      return this.db
-        .prepare(
-          `SELECT * FROM agent_conversations c
-           WHERE deleted_at IS NOT NULL AND cloud_id IS NOT NULL
-             AND sync_status = 'pending'
-             AND ${scope.sql}
-             AND NOT EXISTS (
-               SELECT 1 FROM optimistic_folder_delete_rows r
-               WHERE r.entity_type = 'conversation' AND r.entity_id = c.id
-             )`
-        )
-        .all(...scope.params);
-    } catch (error) {
-      debugLogger.error(
-        "Error getting pending conversation deletes",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  getConversationByClientId(clientId) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const scope = this._syncRowScope("agent_conversations", "c");
-      return (
-        this.db
-          .prepare(
-            `SELECT c.*,
-               EXISTS (
-                 SELECT 1 FROM optimistic_folder_delete_rows r
-                 WHERE r.entity_type = 'conversation' AND r.entity_id = c.id
-               ) AS folder_delete_pending,
-               (SELECT COUNT(*) FROM agent_messages m WHERE m.conversation_id = c.id) AS message_count
-             FROM agent_conversations c
-             WHERE c.client_conversation_id = ? AND ${scope.sql}`
-          )
-          .get(clientId, ...scope.params) || null
-      );
-    } catch (error) {
-      debugLogger.error(
-        "Error getting conversation by client id",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  // The local row a cloud chat lands on, whoever owns it. Matched by cloud id as
-  // a fallback for legacy rows without a client_conversation_id.
-  _conversationForCloudRow(cloudConv) {
-    let existing = null;
-    if (cloudConv.client_conversation_id != null) {
-      existing = this.db
-        .prepare("SELECT * FROM agent_conversations WHERE client_conversation_id = ?")
-        .get(cloudConv.client_conversation_id);
-    }
-    if (!existing && cloudConv.id != null) {
-      existing = this.db
-        .prepare("SELECT * FROM agent_conversations WHERE cloud_id = ?")
-        .get(cloudConv.id);
-    }
-    return existing ?? null;
-  }
-
-  // The account's own cloud returning a chat proves whose it is.
-  _claimConversationFromCloud(existing) {
-    if (!existing || existing.account_id || !this.activeAccountId) return existing;
-    const claim = this._claimUnattributedSql("agent_conversations", { proven: true });
-    this.db
-      .prepare(`UPDATE agent_conversations SET ${claim.sql} WHERE id = ?`)
-      .run(...claim.params, existing.id);
-    return this.db.prepare("SELECT * FROM agent_conversations WHERE id = ?").get(existing.id);
-  }
-
-  // Claims an unattributed chat the pull matched and leaves everything else as
-  // it is: its messages may be newer than the cloud's, or its delete unsent.
-  claimConversationFromCloud(cloudConv) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      return this.db.transaction(() => {
-        const existing = this._conversationForCloudRow(cloudConv);
-        // IPC returns the row to the renderer, so a skipped one stays private.
-        if (this._ownedByOtherAccount(existing)) return null;
-        return this._claimConversationFromCloud(existing);
-      })();
-    } catch (error) {
-      debugLogger.error(
-        "Error claiming conversation from cloud",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  upsertConversationFromCloud(cloudConv, messages, snapshot) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const transaction = this.db.transaction(() => {
-        let existing = this._conversationForCloudRow(cloudConv);
-        // IPC returns the row to the renderer, so a skipped one stays private.
-        if (this._ownedByOtherAccount(existing)) {
-          debugLogger.warn(
-            "Skipping cloud conversation that belongs to another local account",
-            {},
-            "database"
-          );
-          return null;
-        }
-        existing = this._claimConversationFromCloud(existing);
-        // A local tombstone represents an unacknowledged delete. A newer live
-        // cloud revision must not cancel that intent or restore message bodies
-        // while the delete retries.
-        if (existing?.deleted_at || existing?.device_only) return existing;
-
-        // The renderer's lookup can go stale while this IPC waits behind a local
-        // save. Check the same snapshot inside the transaction that replaces messages.
-        const current = existing ? this._conversationWithMessageCount(existing.id) : null;
-        if (
-          snapshot === null
-            ? current !== null
-            : !current ||
-              !rowMatchesSnapshot(current, snapshot, [
-                "id",
-                "client_conversation_id",
-                "cloud_id",
-                "sync_status",
-              ]) ||
-              !this._conversationMatchesSnapshot(current, snapshot)
-        ) {
-          return existing;
-        }
-
-        // A newly restored chat has no trustworthy Private-content provenance.
-        // Its device-only flag is insert-only: known local chats keep their own classification.
-        // A fork's origin never changes, so a cloud copy without it (from an
-        // API or app that predates it) keeps the one this device has. The copied
-        // count follows the messages written here, when the copy carries one.
-        const convStmt = this.db.prepare(`
-          INSERT INTO agent_conversations (client_conversation_id, cloud_id, title, note_id, sync_status, created_at, updated_at,
-            account_id, parent_client_conversation_id, fork_message_count, fork_context, device_only)
-          VALUES (?, ?, ?, ?, 'synced', ?, ?, ?, ?, ?, ?, 1)
-          ON CONFLICT(client_conversation_id) DO UPDATE SET
-            account_id = COALESCE(excluded.account_id, account_id),
-            cloud_id = excluded.cloud_id,
-            title = excluded.title,
-            -- The cloud has no note column, so its copy never says which note a chat came from.
-            note_id = COALESCE(excluded.note_id, agent_conversations.note_id),
-            sync_status = 'synced',
-            updated_at = excluded.updated_at,
-            parent_client_conversation_id = COALESCE(parent_client_conversation_id, excluded.parent_client_conversation_id),
-            fork_message_count = COALESCE(excluded.fork_message_count, fork_message_count),
-            fork_context = COALESCE(fork_context, excluded.fork_context)
-        `);
-        // The origin as the cloud has it, made sane: a chat isn't its own
-        // parent, and a fork copied at least one of its messages and no more
-        // than it has (a larger count would hide every message it shows).
-        const parentClientId =
-          cloudConv.parent_client_conversation_id &&
-          cloudConv.parent_client_conversation_id !== cloudConv.client_conversation_id
-            ? cloudConv.parent_client_conversation_id
-            : null;
-        // A database driver may send an integer column as a string.
-        const copied = Number(cloudConv.fork_message_count);
-        const forkMessageCount =
-          parentClientId && Number.isInteger(copied) && copied > 0
-            ? Math.min(copied, messages?.length || copied)
-            : null;
-        convStmt.run(
-          cloudConv.client_conversation_id ?? null,
-          cloudConv.id ?? null,
-          cloudConv.title ?? "Untitled",
-          cloudConv.note_id ?? null,
-          cloudConv.created_at ?? new Date().toISOString(),
-          cloudConv.updated_at ?? new Date().toISOString(),
-          this.activeAccountId,
-          parentClientId,
-          forkMessageCount,
-          parentClientId ? (cloudConv.fork_context ?? null) : null
-        );
-        const conv = this.db
-          .prepare("SELECT * FROM agent_conversations WHERE client_conversation_id = ?")
-          .get(cloudConv.client_conversation_id);
-        // Link this fork to its parent, or the forks waiting on this chat to it,
-        // whichever arrived first. A parent deleted or never synced here leaves
-        // the fork a plain chat, and so does a parent that is itself its fork.
-        // Only among chats this account can see: a client id another account's
-        // row holds is not this fork's parent.
-        const parentScope = this._syncRowScope("agent_conversations", "parent");
-        const forkScope = this._syncRowScope("agent_conversations");
-        this.db
-          .prepare(
-            `UPDATE agent_conversations
-             SET parent_conversation_id = (
-               SELECT parent.id FROM agent_conversations parent
-               WHERE parent.client_conversation_id = agent_conversations.parent_client_conversation_id
-                 AND parent.deleted_at IS NULL
-                 AND parent.parent_conversation_id IS NOT agent_conversations.id
-                 AND ${parentScope.sql})
-             WHERE parent_conversation_id IS NULL
-               AND (id = ? OR parent_client_conversation_id = ?)
-               AND ${forkScope.sql}`
-          )
-          .run(...parentScope.params, conv.id, conv.client_conversation_id, ...forkScope.params);
-        this.db.prepare("DELETE FROM agent_messages WHERE conversation_id = ?").run(conv.id);
-        if (messages && messages.length > 0) {
-          const msgStmt = this.db.prepare(
-            "INSERT INTO agent_messages (conversation_id, role, content, metadata, created_at) VALUES (?, ?, ?, ?, ?)"
-          );
-          for (const msg of messages) {
-            msgStmt.run(
-              conv.id,
-              msg.role ?? "user",
-              msg.content ?? "",
-              msg.metadata ? JSON.stringify(msg.metadata) : null,
-              msg.created_at ?? new Date().toISOString()
-            );
-          }
-        }
-        return conv;
-      });
-      return transaction();
-    } catch (error) {
-      debugLogger.error(
-        "Error upserting conversation from cloud",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  _conversationWithMessageCount(id) {
-    return this.db
-      .prepare(
-        `SELECT c.*, COUNT(m.id) AS message_count
-         FROM agent_conversations c
-         LEFT JOIN agent_messages m ON m.conversation_id = c.id
-         WHERE c.id = ?
-         GROUP BY c.id`
-      )
-      .get(id);
-  }
-
-  _conversationMatchesSnapshot(current, snapshot) {
-    return (
-      current.title === snapshot.title &&
-      current.updated_at === snapshot.updated_at &&
-      Number(current.message_count) === snapshot.message_count
-    );
-  }
-
-  // With a snapshot, only a chat still matching what was sent to the cloud
-  // settles; a later edit leaves it pending for the next pass.
-  // Takes the copy's own time, so the pull doesn't take the copy this pass wrote
-  // for a newer one: its text can be older than this device's (a regenerated reply).
-  // A chat push is acknowledged for the account that sent it (`accountId`),
-  // even when another account became active while the request was in flight:
-  // the cloud copy is that account's, so the row is linked and claimed for it.
-  markConversationSynced(
-    id,
-    cloudId,
-    snapshot = null,
-    cloudUpdatedAt = null,
-    accountId = this.activeAccountId
-  ) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      return this.db.transaction(() => {
-        if (this._conversationWithMessageCount(id)?.device_only) return { success: false };
-        if (snapshot) {
-          const current = this._conversationWithMessageCount(id);
-          if (
-            !current ||
-            current.cloud_id !== cloudId ||
-            !this._conversationMatchesSnapshot(current, snapshot)
-          ) {
-            return { success: false };
-          }
-        }
-        const claim = this._claimUnattributedSql("agent_conversations", { accountId });
-        const result = this.db
-          .prepare(
-            `UPDATE agent_conversations
-             SET cloud_id = COALESCE(cloud_id, ?),
-                 updated_at = COALESCE(?, updated_at),
-                 ${claim.sql},
-                 sync_status = CASE WHEN deleted_at IS NULL THEN 'synced' ELSE 'pending' END
-             WHERE id = ? AND (account_id IS NULL OR account_id = ?)`
-          )
-          .run(cloudId, cloudUpdatedAt, ...claim.params, id, accountId);
-        return { success: result.changes > 0 };
-      })();
-    } catch (error) {
-      debugLogger.error("Error marking conversation synced", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  // Runs just before a create request is sent; a chat deleted since the push
-  // read it reports no success and is not sent.
-  markConversationCreateAttempted(id) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const scope = this._syncRowScope("agent_conversations");
-      const result = this.db
-        .prepare(
-          `UPDATE agent_conversations SET cloud_create_attempted = 1 WHERE id = ? AND device_only = 0 AND ${scope.sql}`
-        )
-        .run(id, ...scope.params);
-      return { success: result.changes > 0 };
-    } catch (error) {
-      debugLogger.error(
-        "Error marking conversation create attempted",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  // A linked chat whose cloud copy the pull or repair found missing some of its
-  // messages goes up on the next push. Builds before this were the cause: they
-  // settled a chat as synced after its first upload, and nothing queued it
-  // again. Its place in the chat list stays until that push lands.
-  markConversationPending(id) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const scope = this._syncRowScope("agent_conversations");
-      const result = this.db
-        .prepare(
-          `UPDATE agent_conversations SET sync_status = 'pending'
-           WHERE id = ? AND cloud_id IS NOT NULL AND deleted_at IS NULL AND device_only = 0
-             AND ${scope.sql}`
-        )
-        .run(id, ...scope.params);
-      return { success: result.changes > 0 };
-    } catch (error) {
-      debugLogger.error("Error marking conversation pending", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  // Chats that can hold unsent messages without the push knowing. Enumerate
-  // local IDs so the repair cannot miss ties in cloud timestamp pagination.
-  getSyncedLinkedConversations() {
-    const scope = this._syncRowScope("agent_conversations");
-    return this.db
-      .prepare(
-        `SELECT id, cloud_id FROM agent_conversations
-         WHERE cloud_id IS NOT NULL AND sync_status = 'synced' AND deleted_at IS NULL
-           AND device_only = 0 AND ${scope.sql}`
-      )
-      .all(...scope.params);
-  }
-
-  // Main refused the create before it left, so no cloud copy can exist. The row
-  // may be another account's by now, which is why this isn't scoped.
-  clearConversationCreateAttempted(id) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      this.db
-        .prepare(
-          "UPDATE agent_conversations SET cloud_create_attempted = 0 WHERE id = ? AND cloud_id IS NULL"
-        )
-        .run(id);
-    } catch (error) {
-      debugLogger.error(
-        "Error clearing conversation create attempted",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  // The cloud's only copy under this identity is a tombstone that takes no more
-  // writes, so a live chat gets a new identity and goes up as a new copy. The
-  // tombstone is in the cloud of the account that sent the create (`accountId`),
-  // so a chat another account owns by now keeps its identity.
-  replaceConversationClientId(id, expectedClientId, accountId = this.activeAccountId) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const result = this.db
-        .prepare(
-          `UPDATE agent_conversations
-           SET client_conversation_id = ?, cloud_create_attempted = 0, sync_status = 'pending'
-           WHERE id = ? AND client_conversation_id = ? AND cloud_id IS NULL AND deleted_at IS NULL
-             AND (account_id IS NULL OR account_id = ?)`
-        )
-        .run(randomUUID(), id, expectedClientId, accountId);
-      return { success: result.changes > 0 };
-    } catch (error) {
-      debugLogger.error(
-        "Error replacing conversation client id",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  // As markConversationSynced: acknowledged for the account that sent the create.
-  acknowledgeConversationCreate(id, snapshot, cloudId, accountId = this.activeAccountId) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      if (!snapshot || !cloudId) {
-        return { success: false, outcome: "unresolved", cloud_id: null };
-      }
-
-      return this.db.transaction(() => {
-        const current = this._conversationWithMessageCount(id);
-        const expectedClientId = snapshot.client_conversation_id ?? null;
-
-        // Another account owns the row now, so the copy just created in the
-        // sender's cloud must go.
-        if (this._ownedByOtherAccount(current, accountId)) {
-          return { success: true, outcome: "orphaned", cloud_id: null };
-        }
-
-        if (!current || (current.client_conversation_id ?? null) !== expectedClientId) {
-          const identityStillExists = expectedClientId
-            ? this.db
-                .prepare("SELECT 1 FROM agent_conversations WHERE client_conversation_id = ?")
-                .get(expectedClientId)
-            : null;
-          return {
-            success: true,
-            outcome: identityStillExists ? "unresolved" : "orphaned",
-            cloud_id: null,
-          };
-        }
-
-        const claim = this._claimUnattributedSql("agent_conversations", { accountId });
-        if (current.device_only && !current.deleted_at) {
-          this.db
-            .prepare(
-              `UPDATE agent_conversations SET cloud_id = COALESCE(cloud_id, ?), sync_status = 'pending', ${claim.sql} WHERE id = ?`
-            )
-            .run(cloudId, ...claim.params, id);
-          return { success: true, outcome: "changed", cloud_id: current.cloud_id ?? cloudId };
-        }
-
-        if (current.cloud_id) {
-          return { success: true, outcome: "already-linked", cloud_id: current.cloud_id };
-        }
-
-        // Linked at once, so a failure from here on can't lead to a second create,
-        // which would insert this request's messages again. Still pending until
-        // the cloud has the rest, or the delete goes through.
-        if (current.deleted_at || !this._conversationMatchesSnapshot(current, snapshot)) {
-          this.db
-            .prepare(
-              `UPDATE agent_conversations
-               SET cloud_id = ?, sync_status = 'pending', ${claim.sql}
-               WHERE id = ? AND cloud_id IS NULL`
-            )
-            .run(cloudId, ...claim.params, id);
-          return {
-            success: true,
-            outcome: current.deleted_at ? "delete-pending" : "changed",
-            cloud_id: cloudId,
-          };
-        }
-
-        this.db
-          .prepare(
-            `UPDATE agent_conversations
-             SET cloud_id = ?, sync_status = 'synced', ${claim.sql}
-             WHERE id = ? AND cloud_id IS NULL`
-          )
-          .run(cloudId, ...claim.params, id);
-        return { success: true, outcome: "synced", cloud_id: cloudId };
-      })();
-    } catch (error) {
-      debugLogger.error(
-        "Error acknowledging conversation create",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
   hardDeleteConversation(id, fromCloud = false) {
     try {
       if (!this.db) throw new Error("Database not initialized");
@@ -14217,216 +10567,6 @@ class DatabaseManager {
       return { success: result.changes > 0 };
     } catch (error) {
       debugLogger.error("Error hard deleting conversation", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  getPendingTranscriptions() {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const scope = this._syncRowScope("transcriptions");
-      return this.db
-        .prepare(
-          `SELECT * FROM transcriptions WHERE sync_status = 'pending' AND deleted_at IS NULL AND ${scope.sql}`
-        )
-        .all(...scope.params);
-    } catch (error) {
-      debugLogger.error(
-        "Error getting pending transcriptions",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  getPendingTranscriptionDeletes() {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const scope = this._syncRowScope("transcriptions");
-      return this.db
-        .prepare(
-          `SELECT * FROM transcriptions WHERE deleted_at IS NOT NULL AND cloud_id IS NOT NULL AND sync_status = 'pending' AND ${scope.sql}`
-        )
-        .all(...scope.params);
-    } catch (error) {
-      debugLogger.error(
-        "Error getting pending transcription deletes",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  hardDeleteTranscription(id) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const scope = this._ownedRowScope("transcriptions");
-      const result = this.db
-        .prepare(`DELETE FROM transcriptions WHERE id = ? AND ${scope.sql}`)
-        .run(id, ...scope.params);
-      return { success: result.changes > 0, id };
-    } catch (error) {
-      debugLogger.error("Error hard deleting transcription", { error: error.message }, "database");
-      throw error;
-    }
-  }
-
-  getTranscriptionByClientId(clientId) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const scope = this._syncRowScope("transcriptions");
-      return (
-        this.db
-          .prepare(
-            `SELECT * FROM transcriptions WHERE client_transcription_id = ? AND ${scope.sql}`
-          )
-          .get(clientId, ...scope.params) || null
-      );
-    } catch (error) {
-      debugLogger.error(
-        "Error getting transcription by client id",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  // A cloud row with no client id (an upload, or a dictation from an older
-  // client) is known on this device only by its cloud id.
-  getTranscriptionByCloudId(cloudId) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const scope = this._syncRowScope("transcriptions");
-      return (
-        this.db
-          .prepare(
-            `SELECT * FROM transcriptions WHERE cloud_id = ? AND ${scope.sql} ORDER BY id LIMIT 1`
-          )
-          .get(cloudId, ...scope.params) || null
-      );
-    } catch (error) {
-      debugLogger.error(
-        "Error getting transcription by cloud id",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  upsertTranscriptionFromCloud(cloudTranscription) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const text = cloudTranscription.text ?? "";
-      const rawText = cloudTranscription.raw_text || null;
-      const status = cloudTranscription.status || "completed";
-      // timestamp is what the history list sorts and groups on, so it takes the
-      // cloud row's own instant rather than defaulting to the moment of the
-      // pull -- which would land a whole archive at "now", above everything
-      // spoken since. Deliberately not in the conflict update: a row this
-      // device recorded already carries the recording's start time, which is
-      // more precise than the cloud's creation time for the same dictation.
-      //
-      // The separator is normalized because that sort is a TEXT comparison and
-      // the API sends ISO 8601: "T" (0x54) outranks the space (0x20) every
-      // locally written row uses, so a raw cloud value would sort above every
-      // local dictation from the same UTC day whatever the hour.
-      const cloudOccurredAt = toDbTimestamp(cloudTranscription.created_at);
-      const stmt = this.db.prepare(`
-        INSERT INTO transcriptions (client_transcription_id, cloud_id, text, raw_text, status, sync_status, created_at, timestamp, account_id)
-        VALUES (?, ?, ?, ?, ?, 'synced', ?, COALESCE(?, CURRENT_TIMESTAMP), ?)
-        ON CONFLICT(client_transcription_id) DO UPDATE SET
-          account_id = COALESCE(excluded.account_id, account_id),
-          cloud_id = excluded.cloud_id,
-          text = excluded.text,
-          raw_text = excluded.raw_text,
-          status = excluded.status,
-          sync_status = 'synced'
-      `);
-      return this.db.transaction(() => {
-        const cloudClientId = cloudTranscription.client_transcription_id || null;
-        const existing = this.db
-          .prepare(
-            cloudClientId
-              ? `SELECT id, client_transcription_id, text, raw_text, status, account_id
-                 FROM transcriptions WHERE client_transcription_id = ?`
-              : `SELECT id, client_transcription_id, text, raw_text, status, account_id
-                 FROM transcriptions
-                 WHERE cloud_id = ? AND (account_id IS NULL OR account_id IS ?)
-                 ORDER BY id LIMIT 1`
-          )
-          .get(
-            ...(cloudClientId ? [cloudClientId] : [cloudTranscription.id, this.activeAccountId])
-          );
-        // A cloud row with no client id is matched by its cloud id, and its first
-        // copy here takes that id as its own, so every later pull lands on it.
-        // Another account's row with that cloud id is a legacy copy it cleared,
-        // never this account's own, so it doesn't count as a match.
-        const clientId =
-          existing?.client_transcription_id ?? cloudClientId ?? cloudTranscription.id;
-        if (this._ownedByOtherAccount(existing)) {
-          debugLogger.warn(
-            "Skipping cloud transcription that belongs to another local account",
-            {},
-            "database"
-          );
-          return null;
-        }
-        if (existing && !existing.account_id && this.activeAccountId) {
-          // Matching cloud identity proves ownership, without replaying old
-          // cloud text over local edits or reviving a local deletion.
-          const claim = this._claimUnattributedSql("transcriptions", { proven: true });
-          this.db
-            .prepare(`UPDATE transcriptions SET ${claim.sql} WHERE id = ?`)
-            .run(...claim.params, existing.id);
-          return this.getTranscriptionByClientId(clientId);
-        }
-        if (
-          existing &&
-          (existing.text !== text || existing.raw_text !== rawText || existing.status !== status)
-        ) {
-          this._invalidateAnalyticsHistoryFromTranscription(existing.id);
-        }
-        stmt.run(
-          clientId,
-          cloudTranscription.id,
-          text,
-          rawText,
-          status,
-          cloudTranscription.created_at,
-          cloudOccurredAt,
-          this.activeAccountId
-        );
-        return this.db
-          .prepare("SELECT * FROM transcriptions WHERE client_transcription_id = ?")
-          .get(clientId);
-      })();
-    } catch (error) {
-      debugLogger.error(
-        "Error upserting transcription from cloud",
-        { error: error.message },
-        "database"
-      );
-      throw error;
-    }
-  }
-
-  markTranscriptionSynced(id, cloudId) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const claim = this._claimUnattributedSql("transcriptions");
-      const result = this.db
-        .prepare(
-          `UPDATE transcriptions SET sync_status = 'synced', cloud_id = ?, ${claim.sql}
-           WHERE id = ? AND (account_id IS NULL OR account_id = ?)`
-        )
-        .run(cloudId, ...claim.params, id, this.activeAccountId);
-      return { success: result.changes > 0 };
-    } catch (error) {
-      debugLogger.error("Error marking transcription synced", { error: error.message }, "database");
       throw error;
     }
   }
@@ -14467,6 +10607,63 @@ class DatabaseManager {
       debugLogger.error("Error removing speaker mapping", { error: error.message }, "database");
       throw error;
     }
+  }
+}
+
+// Legacy database entry points run on the same connection as the sync journal.
+// Classify at the boundary so nested repairs, cascades and cloud acknowledgements
+// inherit the origin, including when called after startup.
+const syncOrigins = {
+  private_rehome: ["_mergePrivateSpace", "_rehomeStrandedPrivateNotes"],
+  account_change: [
+    "_claimProvenStandInNotes",
+    "_claimStandInNotes",
+    "_placeStandInNote",
+    "_moveAccountsOutOfStandIn",
+    "resolveStandInOwnership",
+    "moveDeviceNotesToPrivate",
+    "deleteAccountData",
+  ],
+  sign_in: [
+    "claimSignedOutLocalRows",
+    "claimLegacyRowsOfOnlyAccount",
+    "claimSignedOutPrivateNotes",
+  ],
+  maintenance: [
+    "ensureDefaultFolders",
+    "ensureAccountDefaultFolders",
+    "purgeSpace",
+    "_removeNeverSyncedTombstones",
+    "mergeDuplicateCloudNotes",
+    "deleteTranscriptionsExpiredBefore",
+    "bindDefaultPrivateSpace",
+    "relocatePrivateSpace",
+    "_releaseOutOfScopeChildNotes",
+  ],
+  remote: [
+    "upsertNoteFromCloud",
+    "upsertFolderFromCloud",
+    "restoreFolderAfterDeniedDelete",
+    "keepTranscriptOnDeletedNote",
+    "acknowledgeFolderCreate",
+    "forkFolderIdentity",
+    "updateNoteShareState",
+  ],
+};
+for (const [origin, methods] of Object.entries(syncOrigins)) {
+  for (const method of methods) {
+    const original = DatabaseManager.prototype[method];
+    DatabaseManager.prototype[method] = function (...args) {
+      const journal = require("./sync/journal");
+      const run = () => original.apply(this, args);
+      if (!journal.hasJournal(this.db)) return run();
+      if (origin === "sign_in" && !this.activeAccountId) return run();
+      if (origin === "account_change" || origin === "sign_in")
+        return journal.withAccountChange(this.db, run, {
+          deleting: method === "deleteAccountData",
+        });
+      return journal.withOrigin(this.db, origin, run);
+    };
   }
 }
 

@@ -1,3 +1,4 @@
+const { seedTeamSpace } = require("./harness/legacyRows");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createDb } = require("./harness/db");
@@ -75,9 +76,9 @@ test("meeting destinations show only the active workspace's Private and the team
   db.setActiveWorkspaceScope({ activeWorkspaceId: "b", defaultWorkspaceId: "a" });
   const privateA = db.getPrivateSpaceId("a");
   const privateB = db.getPrivateSpaceId("b");
-  const teamA = db.upsertSpaceFromCloud({ id: "team-a", name: "Alpha", workspace_id: "a" });
-  const teamB = db.upsertSpaceFromCloud({ id: "team-b", name: "Beta", workspace_id: "b" });
-  const legacy = db.upsertSpaceFromCloud({ id: "team-legacy", name: "Legacy" });
+  const teamA = seedTeamSpace(db, { id: "team-a", name: "Alpha", workspace_id: "a" });
+  const teamB = seedTeamSpace(db, { id: "team-b", name: "Beta", workspace_id: "b" });
+  const legacy = seedTeamSpace(db, { id: "team-legacy", name: "Legacy" });
   const inA = db.createFolder("A plans", privateA).folder;
   const inB = db.createFolder("B plans", privateB).folder;
   const inTeamA = db.createFolder("Alpha docs", teamA.id).folder;

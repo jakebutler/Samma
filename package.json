@@ -106,6 +106,7 @@
     "globals": "17.5.0",
     "happy-dom": "^21.0.4",
     "patch-package": "8.0.1",
+    "pg": "^8.23.1",
     "postcss": "^8.5.10",
     "prettier": "^3.8.3",
     "tailwindcss": "^4.1.10",

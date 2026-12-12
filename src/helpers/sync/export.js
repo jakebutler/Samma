@@ -1,0 +1,235 @@
+const fs = require("node:fs");
+const path = require("node:path");
+const { canonicalJson, sha256 } = require("./canonicalJson");
+const { isUuid } = require("./ids");
+const { withOrigin, markDirty, addMembership, eligibleSpace } = require("./journal");
+const { decodeFields } = require("./blobs");
+const { readInventory } = require("./inventory");
+const adapters = { note: require("./adapters/note"), folder: require("./adapters/folder") };
+const FORMAT = "samma-sync-export";
+function exportLibrary({ db: database, directory }) {
+  const db = database.db || database;
+  const binding = db.prepare("SELECT * FROM sync_binding").get();
+  if (!binding) throw new Error("binding_required");
+  if (fs.existsSync(directory) && fs.readdirSync(directory).length)
+    throw new Error("export_directory_not_empty");
+  const files = {};
+  const transcripts = {};
+  const items = new Map();
+  const write = (name, bytes) => {
+    const filename = path.join(directory, name);
+    fs.mkdirSync(path.dirname(filename), { recursive: true });
+    fs.writeFileSync(filename, bytes);
+    files[name] = { sha256: sha256(bytes), size: Buffer.byteLength(bytes) };
+  };
+  // Take one synchronous SQLite snapshot, including current unacknowledged edits.
+  db.transaction(() => {
+    for (const row of db.prepare("SELECT * FROM sync_shadow ORDER BY item_id").all())
+      items.set(row.item_id, {
+        id: row.item_id,
+        entity: row.entity,
+        seq: row.seq,
+        lifecycle_rev: row.lifecycle_rev,
+        deleted: !!row.deleted,
+        fields: JSON.parse(row.fields),
+        field_revs: JSON.parse(row.field_revs),
+        origin: JSON.parse(row.origin || "{}"),
+      });
+    for (const member of db
+      .prepare("SELECT * FROM sync_membership WHERE library_id=? ORDER BY item_id")
+      .all(binding.library_id)) {
+      const adapter = adapters[member.entity];
+      const local = adapter?.readRow(db, member.item_id);
+      if (!local || local.id !== member.local_id || !eligibleSpace(db, binding, local.space_id))
+        continue;
+      const item = items.get(member.item_id) || {
+        id: member.item_id,
+        entity: member.entity,
+        seq: 0,
+        lifecycle_rev: 0,
+        field_revs: {},
+      };
+      item.deleted = !!local.deleted_at;
+      const unknown = Object.fromEntries(
+        Object.entries(item.fields || {}).filter(([key]) => !adapter.FIELDS.includes(key))
+      );
+      item.fields = item.deleted ? {} : { ...unknown, ...adapter.toFields(db, local) };
+      items.set(item.id, item);
+      if (member.entity === "note" && local.transcript != null) {
+        const name = `transcripts/${item.id}.json`;
+        write(name, local.transcript);
+        transcripts[item.id] = name;
+      }
+    }
+    for (const row of db.prepare("SELECT * FROM sync_inbox ORDER BY item_id").all())
+      if (!items.has(row.item_id)) items.set(row.item_id, JSON.parse(row.raw));
+    for (const item of [...items.values()].sort((a, b) => a.id.localeCompare(b.id))) {
+      if (!isUuid(item.id)) throw new Error("invalid_export_item_id");
+      write(`items/${item.id}.json`, canonicalJson(item));
+      if (item.entity === "note" && !item.deleted) {
+        try {
+          const fields = decodeFields(db, item.fields);
+          write(`bodies/${item.id}.md`, fields.body || "");
+        } catch (error) {
+          if (error.message !== "blob_missing") throw error;
+        }
+      }
+    }
+    for (const blob of db
+      .prepare("SELECT * FROM sync_blobs WHERE data IS NOT NULL ORDER BY hash")
+      .all())
+      write(`blobs/${blob.hash}`, blob.data);
+    write("attachments.json", "[]");
+  })();
+  const manifest = {
+    format: FORMAT,
+    version: 1,
+    library_id: binding.library_id,
+    epoch: binding.epoch,
+    items: [...items.keys()].sort().map((id) => `items/${id}.json`),
+    transcripts,
+    files,
+  };
+  fs.mkdirSync(directory, { recursive: true });
+  fs.writeFileSync(path.join(directory, "manifest.json"), canonicalJson(manifest));
+  return { directory, ...previewRestore({ directory }).counts };
+}
+function previewRestore({ directory }) {
+  const manifest = JSON.parse(fs.readFileSync(path.join(directory, "manifest.json"), "utf8"));
+  if (manifest.format !== FORMAT || manifest.version !== 1 || !Array.isArray(manifest.items))
+    throw new Error("unsupported_export");
+  const root = fs.realpathSync(directory);
+  for (const [name, info] of Object.entries(manifest.files)) {
+    const filename = path.resolve(root, name);
+    if (!filename.startsWith(root + path.sep) || fs.realpathSync(filename) !== filename)
+      throw new Error("invalid_export_path");
+    const data = fs.readFileSync(filename);
+    if (data.length !== info.size || sha256(data) !== info.sha256)
+      throw new Error("export_hash_mismatch");
+  }
+  const items = manifest.items.map((name) => {
+    if (!Object.hasOwn(manifest.files, name) || !/^items\/[0-9a-f-]+\.json$/.test(name))
+      throw new Error("invalid_export_manifest");
+    const item = JSON.parse(fs.readFileSync(path.join(root, name), "utf8"));
+    if (!isUuid(item.id) || name !== `items/${item.id}.json`)
+      throw new Error("invalid_export_item");
+    return item;
+  });
+  if (new Set(items.map((item) => item.id)).size !== items.length)
+    throw new Error("duplicate_export_item");
+  for (const [id, name] of Object.entries(manifest.transcripts || {})) {
+    if (!isUuid(id) || name !== `transcripts/${id}.json` || !Object.hasOwn(manifest.files, name))
+      throw new Error("invalid_export_transcript");
+  }
+  const counts = {
+    items: items.length,
+    notes: items.filter((x) => x.entity === "note" && !x.deleted).length,
+    folders: items.filter((x) => x.entity === "folder" && !x.deleted).length,
+    tombstones: items.filter((x) => x.deleted).length,
+    blobs: Object.keys(manifest.files).filter((name) => name.startsWith("blobs/")).length,
+  };
+  return { manifest, items, counts };
+}
+async function restoreExport({
+  db: database,
+  transport,
+  directory,
+  now = () => new Date().toISOString(),
+}) {
+  const db = database.db || database;
+  const preview = previewRestore({ directory });
+  const binding = db.prepare("SELECT * FROM sync_binding").get();
+  if (!binding || binding.state !== "active") throw new Error("active_binding_required");
+  if (
+    db.prepare("SELECT 1 FROM sync_membership LIMIT 1").get() ||
+    db.prepare("SELECT 1 FROM sync_shadow LIMIT 1").get() ||
+    db.prepare("SELECT 1 FROM sync_ops LIMIT 1").get()
+  )
+    throw new Error("restore_requires_empty_binding");
+  if (!transport) throw new Error("restore_requires_inventory_check");
+  const listed = await readInventory({ transport, epoch: binding.epoch });
+  if (listed.status !== "ok" || listed.items.size)
+    throw new Error("restore_requires_empty_library");
+  withOrigin(db, "maintenance", () => {
+    const current = db.prepare("SELECT * FROM sync_binding").get();
+    if (
+      current.library_id !== binding.library_id ||
+      current.epoch !== binding.epoch ||
+      current.generation !== binding.generation ||
+      current.writer_id !== binding.writer_id ||
+      current.state !== "active" ||
+      db.prepare("SELECT 1 FROM sync_membership LIMIT 1").get() ||
+      db.prepare("SELECT 1 FROM sync_shadow LIMIT 1").get()
+    ) {
+      throw new Error("restore_requires_empty_binding");
+    }
+    for (const name of Object.keys(preview.manifest.files).filter((name) =>
+      name.startsWith("blobs/")
+    )) {
+      const data = fs.readFileSync(path.join(directory, name));
+      const hash = name.slice(6);
+      if (sha256(data) !== hash) throw new Error("blob_hash_mismatch");
+      db.prepare(
+        "INSERT OR REPLACE INTO sync_blobs(hash,state,size,data) VALUES (?,'local',?,?)"
+      ).run(hash, data.length, data);
+    }
+    const queue = [...preview.items];
+    let passes = queue.length + 1;
+    while (queue.length && passes-- > 0) {
+      let progress = false;
+      for (let i = 0; i < queue.length;) {
+        const item = queue[i];
+        const adapter = adapters[item.entity];
+        if (!adapter) {
+          adapters.folder.inbox(db, item, "unknown_entity");
+          queue.splice(i, 1);
+          progress = true;
+          continue;
+        }
+        const fields = item.deleted
+          ? item.entity === "note"
+            ? { title: "Deleted note", body: "" }
+            : { name: `Deleted folder ${item.id}`, sort_order: 0 }
+          : decodeFields(db, item.fields);
+        const applied = adapter.applyItem({
+          db: database,
+          binding,
+          item: { ...item, fields, deleted: false },
+          now,
+        });
+        if (!applied.applied) {
+          i++;
+          continue;
+        }
+        const row = adapter.readRow(db, item.id);
+        addMembership(db, item.entity, row.id, item.id, binding.library_id);
+        if (item.deleted) {
+          // An explicit import restores the archived tombstone with a placeholder.
+          db.prepare("INSERT INTO sync_shadow(entity,item_id,deleted) VALUES (?,?,1)").run(
+            item.entity,
+            item.id
+          );
+          adapter.applyItem({ db: database, binding, item, now });
+        }
+        const transcript = preview.manifest.transcripts?.[item.id];
+        if (item.entity === "note" && transcript)
+          db.prepare("UPDATE notes SET transcript=? WHERE id=?").run(
+            fs.readFileSync(path.join(directory, transcript), "utf8"),
+            row.id
+          );
+        markDirty(db, item.entity, item.id, item.deleted);
+        if (item.deleted)
+          db.prepare("UPDATE sync_dirty SET restore_tombstone=1 WHERE entity=? AND item_id=?").run(
+            item.entity,
+            item.id
+          );
+        queue.splice(i, 1);
+        progress = true;
+      }
+      if (!progress) throw new Error("restore_parent_missing");
+    }
+    adapters.folder.resolveDeferred(database, binding);
+  });
+  return { status: "ok", ...preview.counts };
+}
+module.exports = { exportLibrary, previewRestore, restoreExport, FORMAT };

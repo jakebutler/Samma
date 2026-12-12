@@ -1,0 +1,497 @@
+const {
+  canonicalJson,
+  sha256,
+  postgresJsonText: pgJson,
+} = require("../../src/helpers/sync/canonicalJson");
+const { isUuid } = require("../../src/helpers/sync/ids");
+const { CHUNK_SIZE, MAX_BLOB_SIZE, isBlob } = require("../../src/helpers/sync/blobs");
+const copy = (value) => JSON.parse(JSON.stringify(value));
+function contentHash(item) {
+  return sha256(pgJson({ entity: item.entity, deleted: item.deleted, fields: item.fields }));
+}
+// Size of an uncompressed JSONB datum (including the varlena header). The
+// push limit measures this representation. Stored pull fields may be compressed
+// by PostgreSQL; the fake uses a conservative uncompressed byte budget there.
+function jsonbSize(value) {
+  const align = (n) => (n + 3) & ~3;
+  function numericSize(number) {
+    const decimal = pgJson(number).replace(/^-/, "");
+    const [integer, fraction = ""] = decimal.split(".");
+    const left = integer.padStart(Math.ceil(integer.length / 4) * 4, "0");
+    const right = fraction.padEnd(Math.ceil(fraction.length / 4) * 4, "0");
+    const groups = (left + right).match(/.{4}/g) || [];
+    let weight = left.length / 4 - 1;
+    while (groups.length && Number(groups[0]) === 0) {
+      groups.shift();
+      weight--;
+    }
+    while (groups.length && Number(groups.at(-1)) === 0) groups.pop();
+    if (!groups.length) weight = 0;
+    return 4 + (fraction.length <= 63 && weight >= -64 && weight <= 63 ? 2 : 4) + groups.length * 2;
+  }
+  function add(size, input) {
+    if (input === null || typeof input === "boolean") return size;
+    if (typeof input === "string") return size + Buffer.byteLength(input);
+    if (typeof input === "number") return align(size) + numericSize(input);
+    return align(size) + container(input);
+  }
+  function container(input) {
+    if (Array.isArray(input)) return input.reduce(add, 4 + 4 * input.length);
+    const keys = Object.keys(input).sort(
+      (a, b) =>
+        Buffer.byteLength(a) - Buffer.byteLength(b) ||
+        Buffer.compare(Buffer.from(a), Buffer.from(b))
+    );
+    let size = 4 + 8 * keys.length + keys.reduce((n, key) => n + Buffer.byteLength(key), 0);
+    for (const key of keys) size = add(size, input[key]);
+    return size;
+  }
+  return value && typeof value === "object" ? 4 + container(value) : 4 + add(8, value);
+}
+class FakeServer {
+  constructor({
+    libraryId = "10000000-0000-4000-8000-000000000001",
+    instanceId = "20000000-0000-4000-8000-000000000001",
+    epoch = 1,
+    now = () => "2026-12-10T00:00:00.000Z",
+  } = {}) {
+    this.libraryId = libraryId;
+    this.instanceId = instanceId;
+    this.epoch = epoch;
+    this.state = "active";
+    this.minWriterVersion = 1;
+    this.now = now;
+    this.items = new Map();
+    this.receipts = new Map();
+    this.changes = new Map();
+    this.blobs = new Map();
+    this.lastSeq = 0;
+    this.chainHead = "";
+    this.faults = [];
+    this.calls = [];
+  }
+  injectFault(kind, method = "push", gate) {
+    this.faults.push({ kind, method, gate });
+  }
+  transport({ deviceId = "30000000-0000-4000-8000-000000000001" } = {}) {
+    return Object.fromEntries(
+      ["hello", "push", "pull", "putBlobChunks", "getBlob", "inventory"].map((method) => [
+        method,
+        async (...args) => {
+          const at = this.faults.findIndex((fault) => fault.method === method);
+          const fault = at < 0 ? null : this.faults.splice(at, 1)[0];
+          this.calls.push({ method, args: copy(args) });
+          const network = () =>
+            Object.assign(new Error("Injected network failure"), { code: "network" });
+          if (fault?.kind === "drop_request") throw network();
+          if (fault?.kind === "delay") await fault.gate;
+          const result = this[method](...args, deviceId);
+          if (fault?.kind === "lose_reply") throw network();
+          return copy(result);
+        },
+      ])
+    );
+  }
+  guard(epoch, write = false) {
+    if (this.state === "erased")
+      throw Object.assign(new Error("samma:not_a_device"), { code: "42501" });
+    if (epoch !== this.epoch) return { status: "stale_epoch", epoch: this.epoch };
+    if (write && this.state !== "active")
+      return { status: "moved_or_frozen", state: this.state, moved_to: this.movedTo ?? null };
+    return null;
+  }
+  hello(epoch, device, cursor = null, chain = null, deviceId) {
+    this.guard(this.epoch); // hello skips epoch checks, but still authenticates the library.
+    if (!device || typeof device !== "object" || Array.isArray(device))
+      return { status: "invalid_request" };
+    return {
+      status: "ok",
+      library_id: this.libraryId,
+      instance_id: this.instanceId,
+      epoch: this.epoch,
+      state: this.state,
+      moved_to: this.movedTo ?? null,
+      schema_version: 1,
+      min_writer_version: this.minWriterVersion,
+      last_seq: this.lastSeq,
+      chain_head: this.chainHead,
+      device_id: deviceId,
+      storage_bytes:
+        [...this.blobs.values()].reduce(
+          (n, b) => n + [...b.chunks.values()].reduce((total, bytes) => total + bytes.length, 0),
+          0
+        ) + [...this.items.values()].reduce((n, item) => n + jsonbSize(item.fields), 0),
+      cursor_ok:
+        cursor == null
+          ? null
+          : (cursor === 0 && chain === "") ||
+            (this.changes.has(cursor) && this.changes.get(cursor).chain === chain),
+    };
+  }
+  commit(item) {
+    const prior = this.items.get(item.id)?.seq || 0;
+    item.seq = ++this.lastSeq;
+    this.items.set(item.id, item);
+    this.chainHead = sha256(`${this.chainHead}:${item.seq}:${item.id}:${contentHash(item)}`);
+    this.changes.set(item.seq, { id: item.id, chain: this.chainHead });
+    return prior;
+  }
+  folderFields(id, fields) {
+    if (
+      typeof fields.name !== "string" ||
+      !fields.name ||
+      (fields.parent_id != null && !isUuid(fields.parent_id)) ||
+      (fields.sort_order != null && typeof fields.sort_order !== "number") ||
+      (Object.hasOwn(fields, "default_key") && typeof fields.default_key !== "string")
+    )
+      throw new Error("folder_graph");
+    if (fields.parent_id) {
+      const parent = this.items.get(fields.parent_id);
+      if (
+        parent?.entity !== "folder" ||
+        parent.deleted ||
+        parent.fields.parent_id ||
+        fields.parent_id === id ||
+        [...this.items.values()].some(
+          (x) => !x.deleted && x.entity === "folder" && x.fields.parent_id === id
+        )
+      )
+        throw new Error("folder_graph");
+    }
+    if (
+      Object.hasOwn(fields, "default_key") &&
+      [...this.items.values()].some(
+        (item) =>
+          item.entity === "folder" &&
+          !item.deleted &&
+          item.id !== id &&
+          item.fields.default_key === fields.default_key
+      )
+    )
+      throw new Error("default_key_mismatch");
+    const names = new Set(
+      [...this.items.values()]
+        .filter((x) => x.id !== id && x.entity === "folder" && !x.deleted)
+        .map((x) => x.fields.name.toLowerCase())
+    );
+    const original = fields.name;
+    let n = 2;
+    while (names.has(fields.name.toLowerCase())) fields.name = `${original} (${n++})`;
+  }
+  push({ epoch, writerId, writerVersion = 1, batchNo, requestHash, items }) {
+    const guarded = this.guard(epoch, true);
+    if (guarded) return guarded;
+    if (writerVersion < this.minWriterVersion) return { status: "writer_too_old" };
+    if (
+      !Array.isArray(items) ||
+      !isUuid(writerId) ||
+      !Number.isSafeInteger(batchNo) ||
+      batchNo < 1 ||
+      typeof requestHash !== "string"
+    )
+      return { status: "invalid_request" };
+    if (
+      items.length > 200 ||
+      jsonbSize(items) > 2 * 1048576 ||
+      items.some((x) =>
+        Object.values(x.set || {}).some((v) => Buffer.byteLength(pgJson(v)) > 65536)
+      )
+    )
+      return { status: "too_large" };
+    const receipt = this.receipts.get(writerId);
+    if (receipt && batchNo === receipt.batchNo)
+      return requestHash === receipt.requestHash
+        ? copy(receipt.outcome)
+        : { status: "batch_hash_mismatch" };
+    if (receipt && batchNo < receipt.batchNo)
+      return { status: "batch_too_old", last_batch_no: receipt.batchNo };
+    if (batchNo !== (receipt?.batchNo || 0) + 1)
+      return { status: "batch_out_of_order", expected_batch_no: (receipt?.batchNo || 0) + 1 };
+    const results = items.map((op) => this.apply(op));
+    const outcome = { status: "ok", batch_no: batchNo, results, last_seq: this.lastSeq };
+    this.receipts.set(writerId, { batchNo, requestHash, outcome: copy(outcome) });
+    return outcome;
+  }
+  apply(op) {
+    const rejected = (code) => ({ id: op?.id, outcome: "rejected", code });
+    if (
+      !op ||
+      !isUuid(op.id) ||
+      typeof op.entity !== "string" ||
+      !["create", "patch", "delete"].includes(op.op) ||
+      !op.expected ||
+      (op.set != null && (typeof op.set !== "object" || Array.isArray(op.set))) ||
+      (op.clear != null && !Array.isArray(op.clear))
+    )
+      return rejected("invalid_request");
+    const current = this.items.get(op.id);
+    const set = op.set || {};
+    const clear = op.clear || [];
+    const keys =
+      op.op === "delete"
+        ? []
+        : op.op === "create"
+          ? Object.keys(set)
+          : [...new Set([...Object.keys(set), ...clear])];
+    if (clear.some((key) => Object.hasOwn(set, key))) return rejected("invalid_request");
+    for (const ref of Object.values(set))
+      if (
+        ref &&
+        typeof ref === "object" &&
+        Object.hasOwn(ref, "$blob") &&
+        (!isBlob(ref) ||
+          !this.blobs.get(ref.$blob)?.complete ||
+          this.blobs.get(ref.$blob).size !== ref.size)
+      )
+        return rejected("blob_missing");
+    if (current && current.entity !== op.entity) return rejected("entity_mismatch");
+    const conflict = () => {
+      const snapshot = copy(current);
+      delete snapshot.id;
+      return { id: op.id, outcome: "conflict", server: snapshot };
+    };
+    const equivalent = () => ({
+      id: op.id,
+      outcome: "equivalent",
+      seq: current.seq,
+      lifecycle_rev: current.lifecycle_rev,
+      field_revs: Object.fromEntries(keys.map((k) => [k, current.field_revs[k] || 0])),
+    });
+    let fields;
+    if (op.op === "create") {
+      if (op.expected.lifecycle_rev !== 0) return rejected("invalid_request");
+      if (current)
+        return !current.deleted && canonicalJson(current.fields) === canonicalJson(set)
+          ? equivalent()
+          : conflict();
+      fields = copy(set);
+    } else {
+      if (!current) return rejected("not_found");
+      if (op.op === "delete") {
+        if (current.deleted) return equivalent();
+        if (current.seq !== op.expected.seq) return conflict();
+        if (
+          op.entity === "folder" &&
+          [...this.items.values()].some(
+            (x) => x.entity === "folder" && !x.deleted && x.fields.parent_id === op.id
+          )
+        )
+          return rejected("folder_graph");
+        const next = {
+          ...copy(current),
+          fields: {},
+          field_revs: {},
+          deleted: true,
+          lifecycle_rev: this.lastSeq + 1,
+          origin: op.origin ?? null,
+        };
+        const prior_seq = this.commit(next);
+        return {
+          id: op.id,
+          outcome: "applied",
+          seq: next.seq,
+          prior_seq,
+          lifecycle_rev: next.lifecycle_rev,
+          field_revs: {},
+        };
+      }
+      if (
+        current.deleted ||
+        current.lifecycle_rev !== op.expected.lifecycle_rev ||
+        keys.some((k) => (current.field_revs[k] || 0) !== (op.expected.fields?.[k] || 0))
+      )
+        return conflict();
+      fields = { ...copy(current.fields), ...copy(set) };
+      for (const key of clear) delete fields[key];
+    }
+    const proposedName = fields.name;
+    try {
+      if (
+        op.entity === "folder" &&
+        (!current || canonicalJson(fields) !== canonicalJson(current.fields))
+      )
+        this.folderFields(op.id, fields);
+    } catch (error) {
+      return rejected(error.message);
+    }
+    const renamed = op.entity === "folder" && fields.name !== proposedName;
+    const adjustment = renamed ? { fields: { name: fields.name } } : {};
+    if (renamed && !keys.includes("name")) keys.push("name");
+    if (current && canonicalJson(fields) === canonicalJson(current.fields))
+      return { ...equivalent(), ...adjustment };
+    const changed = keys;
+    const next = {
+      id: op.id,
+      entity: op.entity,
+      seq: 0,
+      lifecycle_rev: current?.lifecycle_rev || this.lastSeq + 1,
+      deleted: false,
+      fields,
+      field_revs: { ...(current?.field_revs || {}) },
+      origin: op.origin ?? null,
+    };
+    for (const key of changed) next.field_revs[key] = this.lastSeq + 1;
+    const prior_seq = this.commit(next);
+    return {
+      id: op.id,
+      outcome: "applied",
+      seq: next.seq,
+      prior_seq,
+      lifecycle_rev: next.lifecycle_rev,
+      field_revs: Object.fromEntries(changed.map((k) => [k, next.field_revs[k]])),
+      ...adjustment,
+    };
+  }
+  pull({ epoch, cursor, maxItems = 500, maxBytes = 4000000 }) {
+    const guarded = this.guard(epoch);
+    if (guarded) return guarded;
+    if (!Number.isSafeInteger(cursor) || cursor < 0 || maxItems < 1 || maxBytes < 1)
+      return { status: "invalid_request" };
+    const all = [...this.items.values()]
+      .filter((x) => x.seq > cursor)
+      .sort((a, b) => a.seq - b.seq);
+    const items = [];
+    let bytes = 0;
+    for (const item of all) {
+      const size = jsonbSize(item.fields);
+      if (items.length && (items.length >= maxItems || bytes + size > maxBytes)) break;
+      items.push(copy(item));
+      bytes += size;
+    }
+    const nextCursor = items.at(-1)?.seq ?? cursor;
+    return {
+      status: "ok",
+      epoch: this.epoch,
+      last_seq: this.lastSeq,
+      items,
+      next_cursor: nextCursor,
+      next_chain: nextCursor === 0 ? "" : this.changes.get(nextCursor)?.chain,
+      more: all.some((x) => x.seq > nextCursor),
+    };
+  }
+  putBlobChunks({ epoch, hash, size, chunkCount, chunks }) {
+    const guarded = this.guard(epoch, true);
+    if (guarded) return guarded;
+    if (size > MAX_BLOB_SIZE) return { status: "too_large" };
+    if (
+      !/^[0-9a-f]{64}$/.test(hash) ||
+      size < 0 ||
+      (chunkCount !== Math.ceil(size / CHUNK_SIZE) && !(size === 0 && chunkCount === 1)) ||
+      !Array.isArray(chunks) ||
+      chunks.some(
+        (c) =>
+          !Number.isInteger(c.n) ||
+          c.n < 0 ||
+          c.n >= chunkCount ||
+          Buffer.from(c.data, "base64").length !== Math.min(CHUNK_SIZE, size - c.n * CHUNK_SIZE)
+      )
+    )
+      return { status: "invalid_request" };
+    let blob = this.blobs.get(hash);
+    if (blob && (blob.size !== size || blob.chunkCount !== chunkCount))
+      return { status: "invalid_request" };
+    if (!blob) {
+      blob = { size, chunkCount, chunks: new Map(), complete: false };
+      this.blobs.set(hash, blob);
+    }
+    for (const chunk of chunks)
+      if (!blob.chunks.has(chunk.n)) blob.chunks.set(chunk.n, Buffer.from(chunk.data, "base64"));
+    if (blob.chunks.size === chunkCount) {
+      if (
+        sha256(
+          Buffer.concat([...blob.chunks].sort(([a], [b]) => a - b).map(([, data]) => data))
+        ) !== hash
+      ) {
+        this.blobs.delete(hash);
+        return { status: "invalid_request", code: "hash_mismatch" };
+      }
+      blob.complete = true;
+    }
+    return {
+      status: "ok",
+      complete: blob.complete,
+      missing: Array.from({ length: chunkCount }, (_, n) => n).filter((n) => !blob.chunks.has(n)),
+    };
+  }
+  getBlob({ epoch, hash, fromChunk = 0, maxChunks = 4 }) {
+    const guarded = this.guard(epoch);
+    if (guarded) return guarded;
+    if (
+      !Number.isInteger(fromChunk) ||
+      fromChunk < 0 ||
+      !Number.isInteger(maxChunks) ||
+      maxChunks < 0
+    )
+      return { status: "invalid_request" };
+    const blob = this.blobs.get(hash);
+    if (!blob?.complete) return { status: "not_found" };
+    return {
+      status: "ok",
+      size: blob.size,
+      chunk_count: blob.chunkCount,
+      chunks: [...blob.chunks]
+        .sort(([a], [b]) => a - b)
+        .filter(([n]) => n >= fromChunk)
+        .slice(0, maxChunks)
+        .map(([n, bytes]) => ({ n, data: bytes.toString("base64") })),
+    };
+  }
+  inventory({ epoch, afterId = null, limit = 1000 }) {
+    const guarded = this.guard(epoch);
+    if (guarded) return guarded;
+    if (!Number.isInteger(limit) || limit < 1) return { status: "invalid_request" };
+    const all = [...this.items.values()]
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .filter((x) => !afterId || x.id > afterId);
+    const items = all.slice(0, limit).map((x) => ({
+      id: x.id,
+      entity: x.entity,
+      seq: x.seq,
+      lifecycle_rev: x.lifecycle_rev,
+      deleted: x.deleted,
+      content_hash: contentHash(x),
+    }));
+    return {
+      status: "ok",
+      last_seq: this.lastSeq,
+      items,
+      next_after_id: all.length > limit ? items.at(-1).id : null,
+    };
+  }
+  snapshot() {
+    return {
+      items: copy([...this.items]),
+      receipts: copy([...this.receipts]),
+      changes: copy([...this.changes]),
+      lastSeq: this.lastSeq,
+      chainHead: this.chainHead,
+      blobs: [...this.blobs].map(([hash, blob]) => [
+        hash,
+        { ...blob, chunks: [...blob.chunks].map(([n, data]) => [n, data.toString("base64")]) },
+      ]),
+    };
+  }
+  restore(snapshot) {
+    this.items = new Map(copy(snapshot.items));
+    this.receipts = new Map(copy(snapshot.receipts));
+    this.changes = new Map(copy(snapshot.changes));
+    this.lastSeq = snapshot.lastSeq;
+    this.chainHead = snapshot.chainHead;
+    this.blobs = new Map(
+      snapshot.blobs.map(([hash, blob]) => [
+        hash,
+        {
+          ...blob,
+          chunks: new Map(blob.chunks.map(([n, data]) => [n, Buffer.from(data, "base64")])),
+        },
+      ])
+    );
+  }
+}
+module.exports = {
+  FakeServer,
+  createFakeServer: (options) => new FakeServer(options),
+  contentHash,
+  pgJson,
+  jsonbSize,
+};

@@ -89,9 +89,9 @@ test("POST /v1/dictionary/update bulk-adds words that survive a reload", (t) => 
 
   // The point of the endpoint: rows arrive with the sync columns set, so they
   // are uploadable rather than invisible to the cloud push (#1295).
-  const pending = ctx.db.getPendingDictionary().map((r) => r.word);
+  const pending = ctx.db.db.prepare("SELECT * FROM custom_dictionary WHERE sync_status = 'pending'").all().map((r) => r.word);
   for (const name of contacts) assert.ok(pending.includes(name), `${name} should be pending`);
-  for (const row of ctx.db.getPendingDictionary()) assert.ok(row.client_dict_id);
+  for (const row of ctx.db.db.prepare("SELECT * FROM custom_dictionary WHERE sync_status = 'pending'").all()) assert.ok(row.client_dict_id);
 });
 
 test("POST /v1/dictionary/update removes only the named words", (t) => {

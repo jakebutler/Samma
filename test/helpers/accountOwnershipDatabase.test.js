@@ -463,10 +463,6 @@ test("stale space mutations cannot target another account's workspace", (t) => {
     success: false,
     error: "Space not found",
   });
-  assert.deepEqual(manager.setSpaceSyncStatus(3, "pending"), {
-    success: false,
-    space: null,
-  });
   assert.deepEqual(manager.purgeSpace(3, { mode: "destructive" }), {
     success: false,
     error: "Space not found",
@@ -580,38 +576,6 @@ test("an optimistic cloud folder delete never journals or hides other accounts' 
       .map((row) => ({ ...row })),
     [{ entity_id: 1 }]
   );
-});
-
-test("hard folder deletion preserves other accounts' notes, tombstones included", (t) => {
-  const { manager, sqlite } = createDatabaseManager();
-  t.after(() => sqlite.close());
-  installTransactionShim(sqlite);
-  sqlite.exec(`
-    INSERT INTO folders (id, name, space_id, account_id, cloud_id) VALUES
-      (10, 'Projects', 4, NULL, 'cf-1');
-    INSERT INTO notes (id, title, content, folder_id, space_id, account_id, cloud_id, sync_status, deleted_at) VALUES
-      (1, 'A note', '', 10, 4, 'account-a', 'cn-a', 'synced', NULL),
-      (3, 'B note', '', 10, 4, 'account-b', 'cn-b', 'synced', NULL),
-      (4, 'B tombstone', '', 10, 4, 'account-b', 'cn-b2', 'pending', '2026-08-01 00:00:00');
-  `);
-  manager.setActiveAccountId("account-a");
-
-  const result = manager.hardDeleteFolder(10);
-
-  assert.equal(result.success, true);
-  assert.deepEqual(result.noteIds, [1]);
-  assert.deepEqual(result.relocatedNotes.map((note) => note.id).sort(), [3, 4]);
-  assert.deepEqual(
-    sqlite
-      .prepare("SELECT id, folder_id, deleted_at FROM notes ORDER BY id")
-      .all()
-      .map((row) => ({ ...row })),
-    [
-      { id: 3, folder_id: null, deleted_at: null },
-      { id: 4, folder_id: null, deleted_at: "2026-08-01 00:00:00" },
-    ]
-  );
-  assert.equal(sqlite.prepare("SELECT COUNT(*) AS count FROM folders").get().count, 0);
 });
 
 function importRow(clientNoteId, title) {

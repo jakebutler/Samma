@@ -128,7 +128,6 @@ import BackgroundActionToastListener from "./notes/BackgroundActionToastListener
 import AssistantNoteUndoListener from "./notes/AssistantNoteUndoListener";
 import { assertValidCleanupOutput } from "../utils/cleanupOutput";
 import { providerErrorActions, providerErrorToastProps } from "../utils/describeProviderError";
-import SpaceSyncToastListener from "./notes/SpaceSyncToastListener";
 import logger from "../utils/logger";
 import { useModalGate } from "../stores/modalGateStore";
 import type { SkillChatRequest, SkillChatStart, SkillOpenRequest } from "../types/skills";
@@ -1474,7 +1473,6 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
       </div>
       <BackgroundActionToastListener />
       <AssistantNoteUndoListener />
-      <SpaceSyncToastListener />
     </div>
   );
 }

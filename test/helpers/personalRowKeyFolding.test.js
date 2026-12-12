@@ -25,34 +25,6 @@ const ALPHABETS = [
 ];
 
 for (const [label, words] of ALPHABETS) {
-  test(`${label}: a word and trigger added signed out merge with the account's pulled casing`, (t) => {
-    const db = createDb(t);
-    if (!db) return;
-    db.setActiveAccountId(null);
-    db.applyDictionaryChanges({ add: [words.guest] });
-    db.setSnippets([{ trigger: words.guestTrigger, replacement: "guest text" }]);
-    db.setActiveAccountId(A);
-    db.upsertDictionaryFromCloud({ id: "a-w1", client_dict_id: "a-c1", word: words.own });
-    db.upsertSnippetFromCloud({
-      id: "a-s1",
-      client_snippet_id: "a-cs1",
-      trigger: words.ownTrigger,
-      replacement: "A's text",
-    });
-
-    const dictionary = rows(db, "custom_dictionary", "word");
-    assert.equal(dictionary.length, 1, "one row for the word");
-    assert.equal(dictionary[0].account_id, A);
-    assert.deepEqual(db.getSnippets(), [{ trigger: words.ownTrigger, replacement: "A's text" }]);
-    assert.equal(rows(db, "snippets", "trigger").length, 1, "one row for the trigger");
-
-    assert.deepEqual(db.applyDictionaryChanges({ remove: [words.own] }), {
-      success: true,
-      added: 0,
-      removed: 1,
-    });
-    assert.deepEqual(db.getDictionary(), []);
-  });
 
   test(`${label}: the account's own word and trigger hide an unattributed twin a cloud holds`, (t) => {
     const db = createDb(t);
@@ -70,13 +42,8 @@ for (const [label, words] of ALPHABETS) {
       )
       .run(words.guestTrigger);
     db.setActiveAccountId(A);
-    db.upsertDictionaryFromCloud({ id: "a-w1", client_dict_id: "a-c1", word: words.own });
-    db.upsertSnippetFromCloud({
-      id: "a-s1",
-      client_snippet_id: "a-cs1",
-      trigger: words.ownTrigger,
-      replacement: "A's text",
-    });
+    db.db.prepare("INSERT INTO custom_dictionary (word, account_id, cloud_id) VALUES (?, ?, 'a-w1')").run(words.own, A);
+    db.db.prepare("INSERT INTO snippets (trigger, replacement, account_id, cloud_id) VALUES (?, ?, ?, 'a-s1')").run(words.ownTrigger, "A's text", A);
 
     assert.deepEqual(db.getDictionary(), [words.own], "the twin is hidden");
     assert.deepEqual(
@@ -107,37 +74,6 @@ for (const [label, words] of ALPHABETS) {
     ]);
   });
 }
-
-test("a pulled word or trigger merges into a never-synced unattributed casing of it", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  db.setActiveAccountId(A);
-  // Written signed out after attribution existed, so it may merge.
-  db.db
-    .prepare(
-      "INSERT INTO custom_dictionary (word, client_dict_id, sync_status) VALUES ('café', 'local-c', 'pending')"
-    )
-    .run();
-  db.db
-    .prepare(
-      "INSERT INTO snippets (trigger, replacement, client_snippet_id, sync_status) VALUES ('déjà', 'local', 'local-s', 'pending')"
-    )
-    .run();
-
-  db.upsertDictionaryFromCloud({ id: "a-w1", client_dict_id: "a-c1", word: "CAFÉ" });
-  db.upsertSnippetFromCloud({
-    id: "a-s1",
-    client_snippet_id: "a-cs1",
-    trigger: "DÉJÀ",
-    replacement: "A's text",
-  });
-
-  // The word's local edit was still pending, so it keeps its own spelling.
-  assert.deepEqual(rows(db, "custom_dictionary", "word"), [
-    { key: "café", account_id: A, deleted: 0 },
-  ]);
-  assert.deepEqual(rows(db, "snippets", "trigger"), [{ key: "DÉJÀ", account_id: A, deleted: 0 }]);
-});
 
 test("a whole-list write keeps the account's own row when an unattributed casing shares its key", (t) => {
   const db = createDb(t);
@@ -197,9 +133,8 @@ test("Turkish İ folds as JavaScript folds it, the same in SQL as in the write p
   db.setActiveAccountId(A);
   // "İ".toLowerCase() is "i̇" (i + U+0307), so "İstanbul" is not "istanbul",
   // while "İzmir" is "i̇zmir".
-  db.upsertDictionaryFromCloud({ id: "a-w1", client_dict_id: "a-c1", word: "İstanbul" });
-  db.upsertDictionaryFromCloud({ id: "a-w2", client_dict_id: "a-c2", word: "İzmir" });
+  db.applyDictionaryChanges({ add: ["İstanbul", "İzmir"] });
 
-  assert.deepEqual(db.getDictionary().sort(), ["istanbul", "i̇zmir", "İstanbul"].sort());
+  assert.deepEqual(db.getDictionary().sort(), ["istanbul", "İzmir", "İstanbul"].sort());
   assert.equal(rows(db, "custom_dictionary", "word").length, 3, "İzmir merged into i̇zmir");
 });

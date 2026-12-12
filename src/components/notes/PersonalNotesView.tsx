@@ -1236,8 +1236,6 @@ export default function PersonalNotesView({
               folders={editorFolders}
               onMoveToFolder={handleMoveToFolder}
               onCreateFolderAndMove={handleCreateFolderAndMove}
-              onCancelPendingSaves={cancelPendingSaves}
-              onFlushPendingSaves={savePendingNow}
               actionProcessingState={actionProcessingState}
               actionName={actionName}
               actionProgress={actionProgress}

@@ -95,8 +95,3 @@ export interface SharedDictionarySnapshot {
   // null until a pass has finished for this workspace.
   meta: (SharedDictionaryMeta & { syncedAt: string }) | null;
 }
-
-export interface SharedDictionaryHideRecord {
-  entryId: string;
-  updatedAt: string;
-}
