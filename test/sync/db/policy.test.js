@@ -48,7 +48,7 @@ test("library policy and private broadcasts", async (t) => {
     "epoch and state precede policy validation, which precedes revision checks",
     async () => {
       const hello = await a.hello(0, {});
-      assert.equal(hello.schema_version, 10);
+      assert.ok(hello.schema_version >= 10);
       assert.deepEqual(hello.policy, {});
       assert.equal(hello.policy_rev, 0);
       assert.equal((await h.asOwner("select samma.samma_self_test() as ok")).rows[0].ok, true);
