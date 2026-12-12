@@ -69,6 +69,7 @@ test("migration ledger with a non-superuser owner", async (t) => {
         "update storage.buckets set public=true",
         "update storage.buckets set file_size_limit=null",
         "alter table storage.objects disable row level security",
+        "create policy open_bucket on storage.buckets for update using (true)",
         "drop policy samma_attachment_read on storage.objects",
         "alter policy samma_attachment_insert on storage.objects with check (true)",
         "alter policy samma_attachment_delete on storage.objects to anon",

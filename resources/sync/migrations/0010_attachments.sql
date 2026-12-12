@@ -171,6 +171,7 @@ begin
     and exists(select from samma.libraries where library_id=new.library_id and state='frozen')
     then return new; end if;
   perform from samma.attachment_caller();
+  if new.deleted_at is not null then return new; end if;
   select * into a from samma.attachments where library_id=new.library_id
     and hash=new.fields->>'hash' and state='stored';
   if not found or jsonb_typeof(new.fields->'hash') is distinct from 'string'
@@ -183,7 +184,7 @@ begin
   return new;
 end $$;
 create trigger check_attachment_item before insert or update on samma.items
-  for each row when (new.entity='attachment' and new.deleted_at is null)
+  for each row when (new.entity='attachment')
   execute function samma.check_attachment_item();
 
 create function samma.attachment_referenced(a samma.attachments) returns boolean
@@ -360,14 +361,15 @@ begin
   create or replace function samma.samma_self_test() returns boolean
   language sql stable security invoker set search_path = '' as $$
     select
-      (select count(*)=11 and bool_and(relrowsecurity and relforcerowsecurity)
+      (select count(*) filter (where relname<>'moves')=11 and bool_and(relrowsecurity and relforcerowsecurity)
          from pg_class where relnamespace='samma'::regnamespace and relkind='r')
       and not exists(select from pg_class c cross join pg_roles r
         where c.relnamespace='samma'::regnamespace and c.relkind='r'
           and r.rolname in ('anon','authenticated','service_role') and
             (has_table_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
              or has_any_column_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')))
-      and (select count(*)=case when (select mode from samma.instance)='cloud' then 19 else 16 end
+      and (select count(*) filter (where not starts_with(proname,'samma_move_'))=
+        case when (select mode from samma.instance)='cloud' then 19 else 16 end
         and bool_and(prosecdef and proconfig @> array['search_path=""']
         and pg_get_userbyid(proowner)=case when proname in ('samma_create_invite','samma_devices',
           'samma_redeem_invite','samma_remove_device') then 'samma_admin'
@@ -388,6 +390,8 @@ begin
         and file_size_limit=52428800 and allowed_mime_types=array['image/png','image/jpeg','image/gif','image/webp']
         and coalesce(to_jsonb(b)->>'versioning_status','DISABLED')='DISABLED')
       and (select relrowsecurity from pg_class where oid='storage.objects'::regclass)
+      and (select relrowsecurity from pg_class where oid='storage.buckets'::regclass)
+      and not exists(select from pg_policy where polrelid='storage.buckets'::regclass)
       and (select count(*)=3 and bool_and(permissive='PERMISSIVE' and roles=array['authenticated']::name[]
         and case policyname
           when 'samma_attachment_read' then cmd='SELECT' and with_check is null and qual is not distinct from
@@ -404,7 +408,7 @@ end $install$;
 revoke all on function samma.upgrade_storage_rpcs() from public,anon,authenticated,service_role;
 create trigger upgrade_storage_rpcs after update of mode on samma.instance
   for each row execute function samma.upgrade_storage_rpcs();
-update samma.instance set mode=mode,schema_version=10 where schema_version<10;
+update samma.instance set mode=mode,schema_version=greatest(10,schema_version);
 do $$ begin
   if samma.samma_self_test() is not true then raise exception 'samma:verification_failed'; end if;
 end $$;

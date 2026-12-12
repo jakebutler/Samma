@@ -25,8 +25,10 @@ function fixture(h) {
       const result = await c.query(sql, params);
       await c.query("commit");
       return result;
-    } finally {
+    } catch (error) {
       await c.query("rollback");
+      throw error;
+    } finally {
       c.release();
     }
   }
@@ -312,6 +314,22 @@ test("Storage and the attachment ledger", async (t) => {
     }
   );
 
+  await t.test(
+    "an interrupted collection cannot strand or forget a replacement upload",
+    async () => {
+      const d = await device(),
+        hash = digest();
+      await upload(d, hash);
+      await age(d, hash);
+      assert.equal(await remove(d, hash), 1);
+      assert.deepEqual(await reserve(d, hash), reserved);
+      assert.deepEqual(await rpc(d, "forget", [hash]), invalid);
+      await upload(d, hash);
+      assert.equal(await remove(d, hash), 0);
+      assert.equal((await push(d, [manifest(hash)])).results[0].outcome, "applied");
+    }
+  );
+
   await t.test("expired reservations can be collected with or without an upload", async () => {
     const d = await device(),
       hashes = [digest(), digest()].sort();
@@ -357,6 +375,13 @@ test("Storage and the attachment ledger", async (t) => {
       );
       assert.equal((await reserve(d, next)).status, "moved_or_frozen");
       await h.asOwner("insert into samma.moves values($1,'target','importing')", [d.libraryId]);
+      // A frozen target may import its manifest before copying the bytes.
+      await as(
+        d,
+        "insert into samma.items(library_id,id,entity,seq,lifecycle_rev,fields) values($1,$2,'attachment',5,5,$3)",
+        [d.libraryId, randomUUID(), { hash: next }],
+        "samma_api"
+      );
       await upload(d, next);
       await state("active");
       assert.deepEqual(await rpc(d, "gc"), empty);
@@ -391,6 +416,9 @@ test("Storage and the attachment ledger", async (t) => {
       assert.deepEqual(await reserve(d, next, 1), reserved);
       assert.deepEqual(await reserve(d, digest(), 1), { status: "library_full" });
       assert.equal((await rpc(d, "inventory")).items.length, 2);
+      const other = await device();
+      const race = await Promise.all([reserve(other, digest(), 6), reserve(other, digest(), 6)]);
+      assert.deepEqual(race.map((r) => r.status).sort(), ["library_full", "ok"]);
       await h.asOwner("update samma.instance set library_writes_per_minute=1");
       await h.asOwner("update samma.libraries set write_minute=null");
       assert.deepEqual(await reserve(d, next, 1), reserved);
