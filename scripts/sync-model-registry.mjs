@@ -14,16 +14,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
-import { execFileSync } from "node:child_process";
 
 const require = createRequire(import.meta.url);
 const { verifyEnvelope, MAX_ENVELOPE_BYTES } = require("../src/models/registryEnvelope.cjs");
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const output = path.join(root, "src/models");
 const registry = path.join(root, "model-registry");
-const REPOSITORY = "https://github.com/OpenWhispr/openwhispr.git";
-const PUBLISHED_BRANCH = "model-registry-published";
-const BASE = "https://raw.githubusercontent.com/OpenWhispr/openwhispr";
+const { publicationUrl, REGISTRY_URL } = require("../model-registry/lib/registrySource.cjs");
+const { publishedTip } = require("../model-registry/lib/published.cjs");
 // How far back a release looks for the publication of its own catalog: a release cut
 // from an older commit bundles the publication made from it, not the newest one.
 const HISTORY_DEPTH = 25;
@@ -176,20 +174,10 @@ async function readLocal(dir = output) {
   };
 }
 
-function publishedTip() {
-  const line = execFileSync("git", ["ls-remote", REPOSITORY, `refs/heads/${PUBLISHED_BRANCH}`], {
-    encoding: "utf8",
-    timeout: 30000,
-  });
-  const commit = line.split(/\s/)[0];
-  if (!isCommit(commit)) throw new Error(`No ${PUBLISHED_BRANCH} branch on ${REPOSITORY}`);
-  return commit;
-}
-
 async function status() {
   const { metadata, keys, reader } = await readLocal();
   const manifest = reader.validateManifest(
-    verifyEnvelope(await fetchText(`${BASE}/${PUBLISHED_BRANCH}/v2/manifest.json`), keys)
+    verifyEnvelope(await fetchText(REGISTRY_URL), keys)
   );
   const tested = manifest.testedClientContracts.includes(metadata.clientContract);
   return [
@@ -241,7 +229,7 @@ export async function pinRelease(
   if (revision !== null && !isCommit(revision))
     throw new Error("--revision takes a commit of the published branch");
   const commit = revision ?? tip();
-  const at = `${BASE}/${commit}/v2`;
+  const at = publicationUrl(commit);
   const load = async (file) => {
     const bytes = await fetchFile(`${at}/${file}`);
     return { bytes, manifest: reader.validateManifest(verifyEnvelope(bytes, keys)) };
@@ -260,7 +248,7 @@ export async function pinRelease(
     try {
       earlier = await load(`history/${version}.json`);
     } catch (error) {
-      // The v2 history starts where the retired v1 format stopped.
+      // The Samma sequence starts after a gap in the inherited history.
       if (error.status === 404) break;
       throw error;
     }

@@ -8,7 +8,7 @@ const {
 const { signEnvelope, verifyEnvelope } = require("./envelope.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
-const { createHash } = require("node:crypto");
+const { createHash, createPublicKey } = require("node:crypto");
 const seed = require("../test/seed.json");
 
 // The three files an app vendors as its catalog reader, in `dir`.
@@ -36,6 +36,22 @@ function assertReadersKept(testedClientContracts, previous, dropped = []) {
       `Readers tested by the last publication are no longer tested: ${missing.join(", ")}. ` +
         "Vendor them under compat/clients, or list them in compat/dropped-clients.json."
     );
+}
+
+// Both slots must be usable before signing. Only a dry run may carry placeholders.
+function assertPublicKeys(trusted, keyId, dryRun = false) {
+  if (!Object.hasOwn(trusted, keyId)) throw new Error(`Unpinned signing key: ${keyId}`);
+  const values = Object.values(trusted);
+  if (values.length < 2 || new Set(values).size !== values.length)
+    throw new Error("Configure distinct primary and recovery public keys");
+  if (dryRun && values.every((pem) => pem.startsWith("PLACEHOLDER:"))) return;
+  for (const [id, pem] of Object.entries(trusted)) {
+    if (!pem.startsWith("-----BEGIN PUBLIC KEY-----"))
+      throw new Error(`Expected a public key for ${id}`);
+    const key = createPublicKey(pem);
+    if (key.asymmetricKeyType !== "ed25519" || key.export({ type: "spki", format: "pem" }) !== pem)
+      throw new Error(`Expected an Ed25519 SPKI PEM for ${id}`);
+  }
 }
 
 // A run whose catalog is already published never signs, so a wrong key would otherwise pass
@@ -78,6 +94,7 @@ function alreadyPublished({ data, previous, sourceCommit, testedClientContracts 
 function createPublication({
   data,
   previous,
+  initialVersion = 1,
   sourceCommit,
   headCommit,
   testedClientContracts,
@@ -102,7 +119,7 @@ function createPublication({
   assertReadersKept(testedClientContracts, previous, droppedClientContracts);
   const manifest = validateManifest({
     schemaVersion: SCHEMA_VERSION,
-    manifestVersion: (previous?.manifestVersion || 0) + 1,
+    manifestVersion: previous ? previous.manifestVersion + 1 : initialVersion,
     publishedAt,
     sourceCommit,
     contractHashes: readerHashes(),
@@ -111,4 +128,4 @@ function createPublication({
   });
   return signEnvelope(Buffer.from(JSON.stringify(manifest)), keyId, privateKey);
 }
-module.exports = { createPublication, readPreviousManifest, readerHashes, assertReadersKept, assertSigningKey };
+module.exports = { createPublication, readPreviousManifest, readerHashes, assertReadersKept, assertSigningKey, assertPublicKeys };

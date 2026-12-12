@@ -101,3 +101,48 @@ test("a signing key is checked against its pinned public key before anything is 
   assert.throws(() => assertSigningKey("not-a-key", "test", trusted), /not the private half/);
   assert.throws(() => assertSigningKey(keys.privateKey, "unpinned", trusted), /not the private half/);
 });
+
+test("Samma starts at 18, then increments even when the signer changes", () => {
+  const { FIRST_VERSION } = require("../lib/registrySource.cjs");
+  const first = open(createPublication({ ...options, initialVersion: FIRST_VERSION }));
+  assert.equal(first.manifestVersion, 18);
+  const recovery = generateKeyPairSync("ed25519");
+  const next = createPublication({
+    ...options,
+    previous: first,
+    initialVersion: FIRST_VERSION,
+    force: true,
+    keyId: "recovery",
+    privateKey: recovery.privateKey,
+  });
+  const pins = { ...trusted, recovery: recovery.publicKey.export({ type: "spki", format: "pem" }) };
+  assert.equal(verifyEnvelope(JSON.stringify(next), pins).manifestVersion, 19);
+});
+
+test("real publication requires distinct Ed25519 pins and a configured signer", () => {
+  const { assertPublicKeys } = require("../lib/publication.cjs");
+  const { keyId } = require("../signing.json");
+  const pinned = require("../trusted-keys.json");
+  assert.doesNotThrow(() => assertPublicKeys(pinned, keyId, true));
+  const slots = { primary: "PLACEHOLDER: primary", recovery: "PLACEHOLDER: recovery" };
+  assert.throws(() => assertPublicKeys(slots, "primary"), /public key/);
+  const recovery = generateKeyPairSync("ed25519").publicKey.export({ type: "spki", format: "pem" });
+  const pins = { ...trusted, recovery };
+  assert.doesNotThrow(() => assertPublicKeys(pins, "recovery"));
+  assert.throws(() => assertPublicKeys(pins, "unknown"), /Unpinned/);
+  assert.throws(() => assertPublicKeys({ ...trusted, recovery: trusted.test }, "test"), /distinct/);
+  assert.throws(() => assertPublicKeys({ ...trusted, recovery: slots.recovery }, "test", true), /public key/);
+});
+
+test("only the exact inherited tip counts as unpublished in registry CI", async () => {
+  const { fetchPublished } = require("../lib/published.cjs");
+  const { INHERITED_TIP } = require("../lib/registrySource.cjs");
+  assert.equal(await fetchPublished(() => assert.fail("read inherited catalog"), () => INHERITED_TIP), null);
+  const tip = () => "e".repeat(40);
+  await assert.rejects(fetchPublished(async (url) => {
+    assert.equal(url, `https://raw.githubusercontent.com/jakebutler/Samma/${tip()}/v2/manifest.json`);
+    return new Response(null, { status: 404 });
+  }, tip), /HTTP 404/);
+  const other = createPublication({ ...options, keyId: "upstream" });
+  await assert.rejects(fetchPublished(async () => Response.json(other), tip), /Untrusted/);
+});

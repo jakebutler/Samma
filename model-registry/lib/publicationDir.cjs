@@ -70,12 +70,6 @@ function readPublicationDir(directory, trustedKeys) {
   }
   if (git(directory, ["log", "-1", "--format=%H", "--", `${folder}/manifest.json`]))
     throw new Error(`${folder}/manifest.json was removed from the published branch`);
-  // The retired v1 manifest, whose version numbers the v2 sequence continues.
-  const legacy = path.join(directory, "manifest.json");
-  if (fs.existsSync(legacy)) {
-    const bytes = fs.readFileSync(legacy);
-    return { manifest: readPreviousManifest(verifyEnvelope(bytes, trustedKeys)), bytes };
-  }
   if (git(directory, ["rev-parse", "--verify", "--quiet", "HEAD"]))
     throw new Error("The published branch has commits but no manifest");
   return null;

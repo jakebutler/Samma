@@ -1,12 +1,12 @@
 # Contributing
 
-Thanks for helping keep OpenWhispr's model list current. Every change is reviewed by a maintainer before it merges, and merging publishes it to installed apps, so please keep pull requests small: one model or one correction each.
+Thanks for helping keep Samma's model list current. Every change is reviewed by a maintainer before it merges, and the protected workflow publishes it to installed apps after approval, so please keep pull requests small: one model or one correction each.
 
-Pull requests go to `OpenWhispr/openwhispr`, the repository this folder is part of. Adding `?template=model-registry.md` to the address of the "Open a pull request" page fills in the checklist.
+Pull requests go to `jakebutler/Samma`, the repository this folder is part of. Adding `?template=model-registry.md` to the address of the "Open a pull request" page fills in the checklist.
 
 ## Setup
 
-Use Node 24. From the repository root:
+Use Node 24.22.0. From the repository root:
 
 ```sh
 npm ci --ignore-scripts              # once; the registry uses the app's dependencies
@@ -18,9 +18,19 @@ node model-registry/scripts/check-artifacts.cjs   # needs network
 
 Commit the files `model-registry:sync` changes under `src/models/` with your change; CI fails when they differ. To work on the registry alone, `cd model-registry && npm ci && npm test` still works.
 
+A dry run needs a separate, clean checkout of the publication branch. From the repository root, run the following with no signing key in the environment.
+
+```sh
+publication=$(mktemp -d)
+git clone --single-branch --branch model-registry-published https://github.com/jakebutler/Samma.git "$publication" &&
+  (cd model-registry && REGISTRY_DRY_RUN=1 PUBLICATION_DIR="$publication" node scripts/publish.cjs)
+```
+
+This commits only in the temporary clone. Discard the clone after inspection. See [Keys](README.md#keys) for maintainer setup. Never put a private key in a checkout.
+
 ## Trying a change in the app
 
-A build made from a branch (`npm run dev`, or the build CI attaches to a pull request) bundles your catalog as version 0 and still reads the live publication. A model you add shows up, but for a model that is already published the published values win until your change is published too: a retirement, a corrected field or a new provider default does not show. To try those, turn the live list off first: Settings → Privacy → Model list updates, then restart the app (or put `OPENWHISPR_MODEL_REGISTRY_MODE=bundled` in the app's `.env`).
+A build made from a branch (`npm run dev`, or the build CI attaches to a pull request) bundles your catalog as version 0 and polls only Samma’s signed publication. Before the first publication or with placeholder keys, the bundle remains in use. A model you add shows up, but for a model that is already published the published values win until your change is published too: a retirement, a corrected field or a new provider default does not show. To try those, turn the live list off first: Settings → Privacy → Model list updates, then restart the app (or put `SAMMA_MODEL_REGISTRY_MODE=bundled` in the app's `.env`).
 
 ## Adding a model
 
@@ -47,7 +57,7 @@ Some models need code in the app (a new reasoning control, a new adapter). Put b
 
 `lib/schema.cjs`, `lib/envelope.cjs` and `lib/registrySelection.js` are the reader every app carries. If your change alters one of them, add the new reader in the same pull request:
 
-1. Run `npm run model-registry:sync`, then create `compat/clients/<contract>/` with the three files copied from `lib/`, a `floor.json` holding the catalog the release bundles (`bundledRegistryData` from `src/models/registryData.js`: `src/models/modelRegistryData.json` plus the providers `src/models/appTranscriptionProviders.js` adds), and a `client.json` holding `{ "appVersion": "<the release that will carry it>", "source": "OpenWhispr/openwhispr@<commit>" }`. `<contract>` is the `clientContract` in `src/models/registryMetadata.json`.
+1. Run `npm run model-registry:sync`, then create `compat/clients/<contract>/` with the three files copied from `lib/`, a `floor.json` holding the catalog the release bundles (`bundledRegistryData` from `src/models/registryData.js`: `src/models/modelRegistryData.json` plus the providers `src/models/appTranscriptionProviders.js` adds), and a `client.json` holding `{ "appVersion": "<the release that will carry it>", "source": "jakebutler/Samma@<commit>" }`. `<contract>` is the `clientContract` in `src/models/registryMetadata.json`.
 2. CI proves the folder name matches the files and that the catalog works for that reader.
 
 A release build fails until its reader is listed there and a publication has been tested with it.

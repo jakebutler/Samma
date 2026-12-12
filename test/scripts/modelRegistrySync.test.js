@@ -88,7 +88,7 @@ function release(t) {
     from: registry,
     tip: () => PUBLISHED,
     fetchFile: async (url) => {
-      const prefix = `https://raw.githubusercontent.com/OpenWhispr/openwhispr/${PUBLISHED}/v2/`;
+      const prefix = `https://raw.githubusercontent.com/jakebutler/Samma/${PUBLISHED}/v2/`;
       assert.ok(url.startsWith(prefix), url);
       const file = url.slice(prefix.length);
       requested.push(file);
@@ -112,7 +112,7 @@ test("verify rejects a hand-edited copy and says how to change models", async (t
   for (const [file, edit] of [
     ["modelRegistryData.json", (text) => text.replace('"GPT-6 Luna"', '"GPT-6 Luna!"')],
     ["registrySelection.js", (text) => `${text}\n// local tweak\n`],
-    ["registryTrustedKeys.json", (text) => text.replace("primary-2026-10", "primary-2026-11")],
+    ["registryTrustedKeys.json", (text) => text.replace("samma-primary", "other-primary")],
     [
       "registryMetadata.json",
       (text) => text.replace(/"clientContract": "[a-f0-9]{4}/, '"clientContract": "0000'),
