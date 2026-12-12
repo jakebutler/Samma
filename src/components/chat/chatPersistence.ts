@@ -104,7 +104,11 @@ export function decodeChatMessages(row: StoredChatConversation, recover = true):
 }
 
 // A saved conversation, keeping the ids of the messages already shown (a card's state is keyed by them).
-export function withShownIds(row: StoredChatConversation, shown: Message[], recover = true): Message[] {
+export function withShownIds(
+  row: StoredChatConversation,
+  shown: Message[],
+  recover = true
+): Message[] {
   const ids = new Map(shown.map((message) => [message.dbId, message.id]));
   return decodeChatMessages(row, recover).map((message) => {
     const id = ids.get(message.dbId);

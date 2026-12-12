@@ -6,13 +6,16 @@ const record = (value) =>
 // Only a real data URL (with a MIME type) or a long base64 image run: prose like
 // "the data: a,b" or a short "/9j/" path must sync unchanged.
 const dataUrl = /\bdata:[a-z]+\/[a-z0-9.+-]+(?:;[^\s,]*)?,[^\s"')<>]*/gi;
-const base64Image = /(?:iVBORw0KGgo|\/9j\/|R0lGOD[dl]h|UklGR[A-Za-z0-9+/]{6}XRUJQ)[A-Za-z0-9+/_=-]{40,}/g;
+const base64Image =
+  /(?:iVBORw0KGgo|\/9j\/|R0lGOD[dl]h|UklGR[A-Za-z0-9+/]{6}XRUJQ)[A-Za-z0-9+/_=-]{40,}/g;
 const withoutImages = (value) =>
   typeof value === "string" ? value.replace(dataUrl, "").replace(base64Image, "") : value;
 const safeText = (value) =>
   typeof value === "string" &&
   withoutImages(value) === value &&
-  !/(?:image\/|"(?:image|screenshot|image_url|base64|untrusted)"\s*:|[a-z0-9+/]{256})/i.test(value) &&
+  !/(?:image\/|"(?:image|screenshot|image_url|base64|untrusted)"\s*:|[a-z0-9+/]{256})/i.test(
+    value
+  ) &&
   !/iVBORw0KGgo|R0lGOD[dl]h|UklGR[A-Za-z0-9+/]{6}XRUJQ|\/9j\/[A-Za-z0-9+/]/.test(value);
 
 function pick(value, strings, numbers = [], flags = []) {
