@@ -12,7 +12,8 @@ const { createManagementApi } = require("./setup/managementApi");
 const { verifyBackend } = require("./setup/verify");
 const { parsePairing, encodePairing } = require("./setup/pairing");
 const { isUuid } = require("./ids");
-const adapters = { note: require("./adapters/note"), folder: require("./adapters/folder") };
+const adapters = require("./adapters");
+const accountEntities = require("./accountEntities");
 
 function createSyncService({
   database,
@@ -198,6 +199,10 @@ function createSyncService({
     const b = current();
     if (b?.state === "active")
       for (const { id, entity } of db.prepare("SELECT * FROM temp.sync_remote_applied").all()) {
+        if (accountEntities.entities[entity]) {
+          notify(entity + "-synced", { itemId: id, origin: "remote" });
+          continue;
+        }
         const row = adapters[entity].readRow(db, id);
         if (row && row.account_id === b.account_id && row.space_id === b.space_id)
           notify(entity + "-synced", { ...row, origin: "remote" });
@@ -323,11 +328,13 @@ function createSyncService({
     s.account = database.activeAccountId;
     const rows = {};
     for (const entity of Object.keys(adapters))
-      rows[entity] = db
-        .prepare(
-          `SELECT * FROM ${entity}s WHERE space_id=? AND deleted_at IS NULL AND (account_id IS NULL OR account_id IS ?) ORDER BY id`
-        )
-        .all(space, s.account);
+      rows[entity] = accountEntities.entities[entity]
+        ? accountEntities.importRows(db, entity, s.account)
+        : db
+            .prepare(
+              `SELECT * FROM ${entity}s WHERE space_id=? AND deleted_at IS NULL AND (account_id IS NULL OR account_id IS ?) ORDER BY id`
+            )
+            .all(space, s.account);
     return rows;
   }
   function snapshotVersion(rows) {
@@ -338,7 +345,7 @@ function createSyncService({
           canonicalJson([
             entity,
             row.id,
-            row["client_" + entity + "_id"],
+            row[adapters[entity].column],
             adapters[entity].toFields(db, row),
           ])
         );
@@ -351,18 +358,25 @@ function createSyncService({
     const inv = await readInventory({ transport: client(s.backend), epoch: s.binding.epoch });
     if (inv.status !== "ok") throw new Error("inventory_failed");
     const tally = {
-      notes: rows.note.length,
-      folders: rows.folder.length,
+      ...Object.fromEntries(
+        Object.entries(rows).map(([entity, items]) => [adapters[entity].plural, items.length])
+      ),
       identical: 0,
       different: 0,
       deleted: 0,
       localOnly: 0,
     };
-    s.imports = { notes: [], folders: [] };
+    s.imports = Object.fromEntries(Object.values(adapters).map((adapter) => [adapter.plural, []]));
     for (const [entity, records] of Object.entries(rows))
       for (const row of records) {
-        s.imports[entity + "s"].push({ id: row.id, clientId: row["client_" + entity + "_id"] });
-        const remote = inv.items.get(row["client_" + entity + "_id"]);
+        s.imports[adapters[entity].plural].push({
+          id: row.id,
+          clientId: row[adapters[entity].column],
+        });
+        const itemId = accountEntities.entities[entity]
+          ? accountEntities.itemIdentity(db, entity, row.id, s.binding.library_id)
+          : row[adapters[entity].column];
+        const remote = inv.items.get(itemId);
         if (!remote) {
           tally.localOnly++;
         } else if (remote.deleted) tally.deleted++;
@@ -406,8 +420,8 @@ function createSyncService({
       if (s.importChoice === "include") {
         const imports = {};
         for (const [entity, records] of Object.entries(rows)) {
-          const ids = new Map(records.map((r) => [r.id, r["client_" + entity + "_id"]]));
-          imports[entity + "s"] = s.imports[entity + "s"]
+          const ids = new Map(records.map((r) => [r.id, r[adapters[entity].column]]));
+          imports[adapters[entity].plural] = (s.imports[adapters[entity].plural] || [])
             .filter((r) => ids.has(r.id) && ids.get(r.id) === r.clientId)
             .map((r) => r.id);
         }
@@ -434,22 +448,10 @@ function createSyncService({
     counts,
     deviceName,
     dictationCount: () =>
-      db
-        .prepare(
-          "SELECT COUNT(*) AS n FROM transcriptions WHERE deleted_at IS NULL AND status != 'discarded' AND (account_id IS NULL OR account_id IS ?)"
-        )
-        .get(database.activeAccountId).n,
+      accountEntities.importRows(db, "dictation", database.activeAccountId).length,
     localCounts: () =>
       Object.fromEntries(
-        ["notes", "folders"].map((table) => [
-          table,
-          db
-            .prepare(
-              `SELECT COUNT(*) AS n FROM ${table} WHERE deleted_at IS NULL AND space_id=?
-        AND (account_id IS NULL OR account_id IS ?)`
-            )
-            .get(database.getPrivateSpaceId(), database.activeAccountId).n,
-        ])
+        Object.entries(snapshot({})).map(([entity, rows]) => [adapters[entity].plural, rows.length])
       ),
     bind,
     verify,

@@ -12,6 +12,7 @@ function registerJournal(database, { origin = "user" } = {}) {
     bound: exists && !!db.prepare("SELECT 1 FROM sync_binding WHERE state='active'").get(),
   };
   connections.set(db, context);
+  db.function("fold_key", { deterministic: true }, require("../foldKey").foldKey);
   db.function("sync_reentry_id", uuidv5);
   db.function("sync_fresh_id", uuidv4);
   db.function("sync_origin", () => context.origin);
@@ -230,6 +231,7 @@ function installTriggers(database) {
       DELETE FROM sync_deferred_links WHERE entity=NEW.entity AND item_id=NEW.item_id;
       UPDATE sync_membership SET local_id=-rowid WHERE entity=NEW.entity AND item_id=NEW.item_id;
     END`);
+  require("./accountEntities").installAccountTriggers(db);
   const boundOrMemberSpace = `(space_id=OLD.id OR EXISTS (SELECT 1 FROM sync_membership m
     LEFT JOIN notes n ON m.entity='note' AND m.local_id=n.id
     LEFT JOIN folders f ON m.entity='folder' AND m.local_id=f.id

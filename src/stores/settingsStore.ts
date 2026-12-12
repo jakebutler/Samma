@@ -4870,6 +4870,16 @@ export async function initializeSettings(): Promise<void> {
         "settings"
       );
     });
+  window.electronAPI?.onDictionaryWordSynced?.(() => {
+    void adoptStoredDictionary().catch((error) =>
+      logger.warn("Failed to read synced dictionary", { error: String(error) }, "settings")
+    );
+  });
+  window.electronAPI?.onSnippetSynced?.(() => {
+    void adoptStoredSnippets().catch((error) =>
+      logger.warn("Failed to read synced snippets", { error: String(error) }, "settings")
+    );
+  });
   window.electronAPI?.onDatabaseAccountScopeChanged?.((scope) => {
     listsAccountId = scope.accountId;
     noteListsVisibleAccount(scope.visibleAccountId);

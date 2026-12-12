@@ -181,3 +181,31 @@ schedule(
     assert.equal(s.row(b, note).fields.body, "Unsent through switch");
   }
 );
+
+schedule(
+  "two Macs round-trip dictation, dictionary, snippets and templates through Postgres",
+  1802,
+  async (s, a, b) => {
+    a.manager.saveTranscription("fixture", "raw");
+    a.manager.setDictionary(["École"]);
+    a.manager.setSnippets([{ trigger: "hi", replacement: "hello" }]);
+    a.manager.createAction("My template", "Description", "Summarize");
+    b.manager.setDictionary(["École"]);
+    b.manager.setSnippets([{ trigger: "hi", replacement: "hello" }]);
+    const expected = s.rows(a);
+    assert.deepEqual(expected.map((r) => r.entity).sort(), [
+      "dictation",
+      "dictionary_word",
+      "snippet",
+      "template",
+    ]);
+    for (const row of expected) s.model.author(a.name, row.id, "create", {}, row.fields);
+    await s.push(a);
+    assert.deepEqual(
+      (await s.push(b)).results.map((r) => r.outcome),
+      ["equivalent", "equivalent"]
+    );
+    await s.quiet();
+    assert.deepEqual(s.rows(b), expected);
+  }
+);

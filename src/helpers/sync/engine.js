@@ -16,7 +16,8 @@ const variants = require("./merge/variants");
 const blobs = require("./blobs");
 const inventory = require("./inventory");
 const { rememberSnapshot } = require("./history");
-const adapters = { note: require("./adapters/note"), folder: require("./adapters/folder") };
+const adapters = require("./adapters");
+const account = require("./accountEntities");
 const operationQueues = new WeakMap();
 const BATCH_LIMIT = 1048576;
 const parse = (text, fallback = {}) => (text == null ? fallback : JSON.parse(text));
@@ -177,6 +178,7 @@ function createSyncEngine({
           field_revs: parse(row.field_revs),
           unknown: parse(row.unknown),
           deleted: !!row.deleted,
+          origin: parse(row.origin),
         }
       : {
           id,
@@ -226,11 +228,27 @@ function createSyncEngine({
     const member = db
       .prepare("SELECT local_id FROM sync_membership WHERE entity=? AND item_id=?")
       .get(entity, id);
-    if (member?.local_id < 0) return { row: null, fields: {}, deleted: true };
+    if (member?.local_id < 0) {
+      if (adapter?.key) {
+        const dirty = db
+          .prepare("SELECT deleted,generated_fields FROM sync_dirty WHERE entity=? AND item_id=?")
+          .get(entity, id);
+        const old = shadow(entity, id);
+        if (!dirty?.deleted && dirty?.generated_fields)
+          return { row: null, fields: parse(dirty.generated_fields), deleted: false };
+        if (!dirty && !old.absent && !old.deleted)
+          return { row: null, fields: blobs.decodeFields(db, old.fields), deleted: false };
+      }
+      return { row: null, fields: {}, deleted: true };
+    }
     const row = adapter?.readRow(db, id);
     if (
       adapter &&
-      (!row || row.id !== member?.local_id || !eligibleSpace(db, bound(), row.space_id))
+      (!row ||
+        row.id !== member?.local_id ||
+        !(account.entities[entity]
+          ? row.account_id === bound().account_id
+          : eligibleSpace(db, bound(), row.space_id)))
     ) {
       const old = shadow(entity, id);
       const dirty = db
@@ -243,7 +261,7 @@ function createSyncEngine({
     const fields = row ? adapter.toFields(db, row) : {};
     return { row, fields, deleted: !row || !!row.deleted_at };
   }
-  function apply(item) {
+  function apply(item, previousFields) {
     if (!adapters[item.entity]) {
       adapters.folder.inbox(db, item, "unknown_entity");
       return false;
@@ -257,6 +275,9 @@ function createSyncEngine({
       return true;
     }
     try {
+      const key = adapters[item.entity].key;
+      const removedKey =
+        item.deleted && key && (previousFields ?? shadow(item.entity, item.id).fields)[key];
       const fields = item.deleted ? {} : blobs.decodeFields(db, item.fields);
       const result = adapters[item.entity].applyItem({
         db: database,
@@ -264,7 +285,25 @@ function createSyncEngine({
         item: { ...item, fields },
         now,
       });
-      if (result.applied) onRemoteApply?.(item.entity, item.id);
+      if (result.applied) {
+        onRemoteApply?.(item.entity, item.id);
+        // A tombstone for the displayed identity can expose another live item
+        // for the same word/trigger (including one downloaded on an older page).
+        if (typeof removedKey === "string") {
+          const alternate = db
+            .prepare(
+              `SELECT s.item_id FROM sync_shadow s
+            WHERE s.entity=? AND s.item_id<>? AND NOT s.deleted
+            AND fold_key(json_extract(s.fields,'$.${key}'))=fold_key(?)
+            AND NOT EXISTS (SELECT 1 FROM sync_evicted e WHERE e.entity=s.entity AND e.item_id=s.item_id)
+            AND NOT EXISTS (SELECT 1 FROM sync_dirty d WHERE d.entity=s.entity AND d.item_id=s.item_id)
+            AND NOT EXISTS (SELECT 1 FROM sync_membership m WHERE m.entity=s.entity AND m.item_id=s.item_id AND m.local_id>=0)
+            ORDER BY s.item_id LIMIT 1`
+            )
+            .get(item.entity, item.id, removedKey);
+          if (alternate) apply(shadow(item.entity, alternate.item_id));
+        }
+      }
       return result.applied;
     } catch (error) {
       blobs.rememberMissing(db, item.fields);
@@ -400,6 +439,7 @@ function createSyncEngine({
           ).run(dirty.entity, dirty.item_id, dirty.generated_fields);
           if (
             !current.row &&
+            !account.entities[dirty.entity] &&
             !db
               .prepare("SELECT 1 FROM sync_evicted WHERE entity=? AND item_id=?")
               .get(dirty.entity, dirty.item_id)
@@ -436,9 +476,10 @@ function createSyncEngine({
           op = "create";
           if (dirty.restore_tombstone && current.deleted)
             set =
-              dirty.entity === "note"
+              adapter.placeholder?.(dirty.item_id) ??
+              (dirty.entity === "note"
                 ? { title: "Deleted note", body: "", note_type: "personal", created_at: now() }
-                : { name: `Deleted folder ${dirty.item_id}`, sort_order: 0 };
+                : { name: `Deleted folder ${dirty.item_id}`, sort_order: 0 });
           else set = current.fields;
         } else if (dirty.deleted || current.deleted) op = "delete";
         else {
@@ -551,7 +592,21 @@ function createSyncEngine({
       saveShadow(item);
       return;
     }
-    const variant = (fields, recovered, serverSeq) =>
+    const variant = (fields, recovered, serverSeq) => {
+      if (account.entities[item.entity]) {
+        recordDecision({
+          db,
+          id: uuidv5(b.library_id, `deleted_edit:${item.id}:${item.seq}`),
+          itemId: item.id,
+          kind: "delete_conflict",
+          field: "fields",
+          base: baseFields,
+          local: current.deleted ? null : fields,
+          remote: item.deleted ? null : fields,
+          now,
+        });
+        return;
+      }
       variants.createVariant({
         db: database,
         binding: b,
@@ -565,6 +620,35 @@ function createSyncEngine({
         serverSeq,
         now,
       });
+    };
+    if (
+      item.deleted &&
+      account.entities[item.entity]?.key &&
+      !current.deleted &&
+      base.absent &&
+      dirty
+    ) {
+      // A create raced a permanent tombstone that this writer had never seen.
+      saveShadow(item);
+      const next = account.nextLife(db, item.entity, item.id, b.library_id);
+      db.prepare("UPDATE sync_membership SET item_id=? WHERE entity=? AND item_id=?").run(
+        next,
+        item.entity,
+        item.id
+      );
+      db.prepare("UPDATE sync_dirty SET item_id=? WHERE entity=? AND item_id=?").run(
+        next,
+        item.entity,
+        item.id
+      );
+      db.prepare("DELETE FROM sync_inbox WHERE item_id=?").run(item.id);
+      // Pull may already have seen the next life while the old create
+      // awaited its receipt. Merge with that committed create using its
+      // original empty base, just as a conflicting push would.
+      const successor = shadow(item.entity, next);
+      if (!successor.absent) mergeRemote(successor, base, identity);
+      return;
+    }
     if (item.deleted) {
       // A received folder tombstone can unfile a child before its own
       // tombstone arrives. That automatic root move is not an authored edit.
@@ -622,9 +706,14 @@ function createSyncEngine({
         result.folder_id = current.fields.folder_id;
         continue;
       }
-      if (unproven && field === "body") {
+      if (item.entity === "note" && unproven && field === "body") {
         bodyConflict = true;
-      } else if (field === "body" && reverted && !equal(current.fields[field], baseFields[field])) {
+      } else if (
+        item.entity === "note" &&
+        field === "body" &&
+        reverted &&
+        !equal(current.fields[field], baseFields[field])
+      ) {
         // The reverted edits cannot be located in the final text. Preserve
         // a divergent local body, ignoring Markdown serializer noise as usual.
         bodyConflict = !require("./merge/markdownMerge").equivalentMarkdown(
@@ -898,7 +987,7 @@ function createSyncEngine({
           !meta.releaseParent &&
           !(meta.intendedDeleted && request.op !== "delete")
         ) {
-          if (request.op === "delete") apply({ ...next, seq: result.seq });
+          if (request.op === "delete") apply({ ...next, seq: result.seq }, meta.base.fields);
           else if (freshLifecycle) {
             const current = local(request.entity, request.id);
             const canonical = { ...current.fields, ...(result.fields || {}) };
@@ -1647,26 +1736,56 @@ function createSyncEngine({
           : lastStatus,
     };
   }
-  function importLocal({ notes = [], folders = [] }) {
+  function importLocal(imports = {}) {
     return withOrigin(db, "maintenance", () => {
       const binding = bound();
       if (binding.state !== "active") throw new Error("active_binding_required");
       let count = 0;
-      for (const [entity, ids] of [
-        ["folder", folders],
-        ["note", notes],
-      ])
-        for (const id of ids) {
-          const adapter = adapters[entity];
-          const table = entity === "note" ? "notes" : "folders";
+      for (const [entity, adapter] of Object.entries(adapters))
+        for (const id of imports[adapter.plural] || []) {
+          const { table, column } = adapter;
           const row =
             typeof id === "number"
               ? db.prepare(`SELECT * FROM ${table} WHERE id=?`).get(id)
-              : adapter.readRow(db, id);
+              : db.prepare(`SELECT * FROM ${table} WHERE ${column}=?`).get(id);
           if (!row) throw new Error("import_row_not_found");
+          if (account.entities[entity]) {
+            if (
+              row.account_id !== binding.account_id ||
+              (row.account_id == null && row.legacy_unattributed) ||
+              row.deleted_at ||
+              (row.is_builtin && !row.builtin_edited)
+            )
+              throw new Error("outside_bound_account");
+            const existing = db
+              .prepare(
+                "SELECT item_id,library_id FROM sync_membership WHERE entity=? AND local_id=?"
+              )
+              .get(entity, row.id);
+            if (existing && existing.library_id !== binding.library_id)
+              throw new Error("row_belongs_to_another_library");
+            // Old editor rows may predate the client-id backfill.
+            if (!row[column] && !adapter.key && !row.is_builtin)
+              db.prepare(`UPDATE ${table} SET ${column}=? WHERE id=?`).run(uuid(), row.id);
+            const itemId =
+              existing?.item_id || account.itemIdentity(db, entity, row.id, binding.library_id);
+            if (
+              db
+                .prepare("SELECT 1 FROM sync_evicted WHERE entity=? AND item_id=?")
+                .get(entity, itemId)
+            )
+              continue;
+            const other = db
+              .prepare("SELECT local_id FROM sync_membership WHERE entity=? AND item_id=?")
+              .get(entity, itemId);
+            if (other && other.local_id !== row.id) continue;
+            addMembership(db, entity, row.id, itemId, binding.library_id);
+            markDirty(db, entity, itemId);
+            count++;
+            continue;
+          }
           if (row.space_id !== binding.space_id || !eligibleSpace(db, binding, row.space_id))
             throw new Error("outside_bound_space");
-          const column = `client_${entity}_id`;
           const identity = row[column] ?? uuid();
           if (row[column] == null)
             db.prepare(`UPDATE ${table} SET ${column}=? WHERE id=?`).run(identity, row.id);
@@ -1749,6 +1868,23 @@ function createSyncEngine({
           AND deleted_at IS NULL`
           )
           .all(spaceId)
+          .map((row) => row.id);
+      }
+      for (const [entity, spec] of Object.entries(account.entities)) {
+        const members = db
+          .prepare(
+            `SELECT m.item_id,m.local_id,r.account_id,r.id FROM sync_membership m
+          LEFT JOIN ${spec.table} r ON r.id=m.local_id WHERE m.entity=? AND m.library_id=?`
+          )
+          .all(entity, binding.library_id);
+        for (const member of members)
+          if (
+            (member.local_id >= 0 && (!member.id || member.account_id !== space.account_id)) ||
+            (member.local_id < 0 && binding.account_id !== space.account_id)
+          )
+            detachLocal(db, entity, member.item_id);
+        imports[spec.plural] = account
+          .importRows(db, entity, space.account_id)
           .map((row) => row.id);
       }
       // Retry the original receipt if every frozen item is still authorized.

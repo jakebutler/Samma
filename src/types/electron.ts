@@ -2446,6 +2446,18 @@ declare global {
       syncNow?: () => Promise<SyncStatus>;
       onSyncStatusChanged?: (callback: (value: SyncStatus) => void) => () => void;
       onSyncPairingAvailable?: (callback: (value: { available: boolean }) => void) => () => void;
+      onDictationSynced?: (
+        callback: (change: { itemId: string; origin: "remote" }) => void
+      ) => () => void;
+      onDictionaryWordSynced?: (
+        callback: (change: { itemId: string; origin: "remote" }) => void
+      ) => () => void;
+      onSnippetSynced?: (
+        callback: (change: { itemId: string; origin: "remote" }) => void
+      ) => () => void;
+      onTemplateSynced?: (
+        callback: (change: { itemId: string; origin: "remote" }) => void
+      ) => () => void;
       onNoteSynced?: (callback: (note: NoteItem) => void) => () => void;
       onFolderSynced?: (callback: (folder: FolderItem) => void) => () => void;
       // noteIds: the notes the delete took with the folder (main's own delete and pulled ones).

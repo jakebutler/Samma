@@ -1,4 +1,4 @@
-const SYNC_SCHEMA_VERSION = 5;
+const SYNC_SCHEMA_VERSION = 6;
 function repairMemberAccounts(db) {
   for (const entity of ["folder", "note"]) {
     db.exec(`UPDATE ${entity}s AS r SET account_id=(SELECT account_id FROM sync_binding)
@@ -24,6 +24,7 @@ function createSyncSchema(database) {
     if (version > SYNC_SCHEMA_VERSION) throw new Error("sync_schema_too_new");
   }
   db.transaction(() => {
+    require("./actionSchema").ensureActionColumns(db);
     // Reinstall every sync-owned trigger atomically, including obsolete bodies.
     for (const { name } of db
       .prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND name GLOB 'sync_*'")

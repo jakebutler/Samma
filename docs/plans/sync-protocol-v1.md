@@ -165,13 +165,26 @@ As design §6.3, created by `src/helpers/sync/localSchema.js`, called from `data
 - To resume, call `await engine.resume(spaceId)` with a live Private space. The transaction imports its live rows, preserves eligible existing members and their shadows, and keeps pending user deletes for both hard-deleted and trashed rows, including a trash entry outside the selected account. Only the library tombstone follows that entry across accounts. Other missing live members and rows outside the chosen account detach locally. Normal pull and revision-checked push merge retained work by identity. Frozen batches containing detached identities are archived and retained edits and deletes are rebuilt under a new writer. An already committed request can be observed on the server even when its reply arrived after suspension.
 - Origin `merge` writes are journaled by the merge code explicitly, in the same transaction.
 
-### 6.3 Field maps (phase 0)
+### 6.3 Field maps
 
 `note` item fields ← local `notes` columns: `title`, `body` ← `content`, `note_type`, `folder_id` ← folder's `client_folder_id` (absent when NULL), `participants` (parsed JSON array), `calendar_event_id`, `meeting_type`, `audio_duration_seconds`, `created_at`, and the `summary` group as one field `summary` = `{"enhanced_content","enhancement_prompt","enhancement_template_id","enhanced_at_content_hash"}` (absent when all four are null). Any value over 64 KB as text is uploaded as a blob first and sent as `{"$blob": hash, "size": n}`.
 
 `folder` item fields ← `folders`: `name`, `parent_id` ← parent's `client_folder_id`, `sort_order`, `default_key` (the built-in folder's stable key when `is_default`, else absent).
 
 Binding requires `getPrivateSpaceId()` to identify a live Private space. Reopening an engine uses the stored `space_id`. Remote inserts use this space. Remote updates preserve local placement. When a member and its library parent occupy different local Private spaces, the editor shows the member at root and sync retains the parent ID as a deferred link. It resolves the link once both rows occupy the same Private. Seeded folders persist their built-in key across renames.
+
+SQLite sync schema v6 adds four account-scoped entities. Membership requires `row.account_id IS binding.account_id`. A NULL owner matches a signed-out binding. History, words and snippets marked `legacy_unattributed` need a proven account before import. New bindings and v5 upgrades leave existing rows for explicit import.
+
+| Entity | Library identity | Fields from the editor |
+|---|---|---|
+| `dictation` | `transcriptions.client_transcription_id` | `text`, `raw_text`, `provider`, `model`, `audio_duration_ms`, `status`, `created_at`. Local SQLite has no language column. Audio, its local metadata flag and file paths stay on the Mac. |
+| `dictionary_word` | First life `uuidv5(library_id, "dict:" + fold_key(word))` | `custom_dictionary.word`, `source` |
+| `snippet` | First life `uuidv5(library_id, "snippet:" + fold_key(trigger))` | `snippets.trigger`, `body` ← `replacement` |
+| `template` | Custom `actions.client_id`, edited built-in `uuidv5(library_id, "builtin:" + translation_key)` | `kind`, `name`, `description`, `prompt`, `sections` (parsed JSON), `icon`, `sort_order`, `output` |
+
+`fold_key` uses the editor’s Unicode lowercase conversion. A deleted word or trigger takes its next life at `uuidv5(library_id, "reentry:" + previous_id)`. Walk past each known tombstone or pending local delete. A create that encounters a previously unseen tombstone repeats the walk and retries under the new identity. Renaming a trigger across folds deletes the old identity and creates the new one. A live pull attaches to the existing row for that account and fold. If several live identities share the fold, the lexicographically lowest UUID represents it locally. The other snapshots remain in the shadow and export.
+
+An incoming edited built-in updates its account’s built-in row by stable key and keeps that key available to the editor. Stock seeding and launch-time order updates run under maintenance origin. Snippet bodies and template prompts use scalar conflict decisions. A dictation tombstone with `origin.reason = "library_purge"` detaches the local row. Local history retention also detaches membership.
 
 ### 6.4 Transport interface
 

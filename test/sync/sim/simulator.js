@@ -82,7 +82,39 @@ function projection(mac) {
         fields: f.deleted_at ? {} : fields,
       };
     });
-  return [...notes, ...folders]
+  const accountRows = [];
+  for (const [entity, table, columns] of [
+    [
+      "dictation",
+      "transcriptions",
+      ["text", "raw_text", "provider", "model", "audio_duration_ms", "status", "created_at"],
+    ],
+    ["dictionary_word", "custom_dictionary", ["word", "source"]],
+    ["snippet", "snippets", ["trigger", "replacement"]],
+    [
+      "template",
+      "actions",
+      ["kind", "name", "description", "prompt", "sections", "icon", "sort_order", "output"],
+    ],
+  ]) {
+    const records = mac.db
+      .prepare(
+        `SELECT m.item_id,r.* FROM sync_membership m LEFT JOIN ${table} r ON r.id=m.local_id WHERE m.entity=?`
+      )
+      .all(entity);
+    for (const row of records) {
+      const deleted = !row.id || !!row.deleted_at;
+      const fields = {};
+      if (!deleted)
+        for (const name of columns) {
+          if (row[name] != null)
+            fields[name === "replacement" ? "body" : name] =
+              name === "sections" ? JSON.parse(row[name]) : row[name];
+        }
+      accountRows.push({ id: row.item_id, entity, deleted, fields });
+    }
+  }
+  return [...notes, ...folders, ...accountRows]
     .filter((row) => !mac.privateIds.has(row.id) && !mac.detached.has(row.id))
     .sort(byId);
 }

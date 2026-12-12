@@ -477,6 +477,26 @@ contextBridge.exposeInMainWorld("electronAPI", {
     ipcRenderer.on("sync-pairing-available", listener);
     return () => ipcRenderer.removeListener("sync-pairing-available", listener);
   },
+  onDictationSynced: (callback) => {
+    const listener = (_event, change) => callback(change);
+    ipcRenderer.on("dictation-synced", listener);
+    return () => ipcRenderer.removeListener("dictation-synced", listener);
+  },
+  onDictionaryWordSynced: (callback) => {
+    const listener = (_event, change) => callback(change);
+    ipcRenderer.on("dictionary_word-synced", listener);
+    return () => ipcRenderer.removeListener("dictionary_word-synced", listener);
+  },
+  onSnippetSynced: (callback) => {
+    const listener = (_event, change) => callback(change);
+    ipcRenderer.on("snippet-synced", listener);
+    return () => ipcRenderer.removeListener("snippet-synced", listener);
+  },
+  onTemplateSynced: (callback) => {
+    const listener = (_event, change) => callback(change);
+    ipcRenderer.on("template-synced", listener);
+    return () => ipcRenderer.removeListener("template-synced", listener);
+  },
   onNoteSynced: (callback) => {
     const listener = (_event, note) => callback?.(note);
     ipcRenderer.on("note-synced", listener);
