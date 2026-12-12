@@ -1,5 +1,47 @@
 const { projectOrigin } = require("../transport/httpTransport");
 const { randomUUID } = require("node:crypto");
+const { isDeepStrictEqual } = require("node:util");
+
+// Compare catalog definitions independently of the installed self-test. An
+// additional permissive policy could open the bucket despite these three.
+const storagePolicies = {
+  samma_attachment_read: [
+    "SELECT",
+    "((bucket_id = 'samma-attachments'::text) AND samma.attachment_access(name, 'select'::text))",
+    null,
+  ],
+  samma_attachment_insert: [
+    "INSERT",
+    null,
+    "((bucket_id = 'samma-attachments'::text) AND samma.attachment_access(name, ('insert'::text || COALESCE((':'::text || (metadata ->> 'size'::text)), ''::text))))",
+  ],
+  samma_attachment_delete: [
+    "DELETE",
+    "((bucket_id = 'samma-attachments'::text) AND samma.attachment_access(name, 'delete'::text))",
+    null,
+  ],
+};
+
+async function verifyStorage(api, ref) {
+  const [row] = await api.runQuery(
+    ref,
+    `
+    select exists(select from storage.buckets b where id='samma-attachments' and name=id
+      and public is false and file_size_limit=52428800
+      and allowed_mime_types=array['image/png','image/jpeg','image/gif','image/webp']
+      and coalesce(to_jsonb(b)->>'versioning_status','DISABLED')='DISABLED') as bucket_ok,
+      (select relrowsecurity from pg_catalog.pg_class where oid='storage.objects'::regclass) as rls,
+      bool_and(permissive='PERMISSIVE' and roles=array['authenticated']::name[]) as roles_ok,
+      jsonb_object_agg(policyname,jsonb_build_array(cmd,qual,with_check)) as policies
+      from pg_catalog.pg_policies where schemaname='storage' and tablename='objects'`
+  );
+  check(
+    row?.bucket_ok === true &&
+      row.rls === true &&
+      row.roles_ok === true &&
+      isDeepStrictEqual(row.policies, storagePolicies)
+  );
+}
 
 function authLock(current) {
   const social = Object.keys(current).filter((key) => /^external_.*_enabled$/.test(key));
@@ -44,7 +86,7 @@ async function verifySurface({ api, ref, url, publishableKey, fetch: request = g
   }
   const listing = await probe("/rest/v1/");
   const privateObject =
-    /^(?:instance|libraries|devices|items|changes|invites|blobs|blob_?chunks|writer_?receipts|schema_?migrations)(?:collection|connection|edge|filter|insertinput|updateinput|orderBy)?$/i;
+    /^(?:instance|libraries|devices|items|changes|invites|attachments|blobs|blob_?chunks|writer_?receipts|schema_?migrations)(?:collection|connection|edge|filter|insertinput|updateinput|orderBy)?$/i;
   if (listing.status === 200) {
     check(
       listing.data?.paths &&
@@ -80,6 +122,12 @@ async function verifySurface({ api, ref, url, publishableKey, fetch: request = g
     inventory: { p_epoch: 1 },
     put_blob_chunks: { p_epoch: 1, p_hash: hash, p_size: 0, p_chunk_count: 1, p_chunks: [] },
     get_blob: { p_epoch: 1, p_hash: hash },
+    attachment_reserve: { p_epoch: 1, p_hash: hash, p_size: 1, p_mime: "image/png" },
+    attachment_stored: { p_epoch: 1, p_hash: hash },
+    attachment_inventory: { p_epoch: 1 },
+    attachment_gc: { p_epoch: 1 },
+    attachment_forget: { p_epoch: 1, p_hash: hash },
+    attachment_purge_moved: { p_epoch: 1 },
     create_invite: {},
     devices: {},
     redeem_invite: { p_code: "", p_name: "" },
@@ -91,7 +139,8 @@ async function verifySurface({ api, ref, url, publishableKey, fetch: request = g
   }
   const denied = await probe("/auth/v1/signup", {});
   check(denied.status === 403 && JSON.stringify(denied.data).includes("samma:invite_required"));
+  await verifyStorage(api, ref);
   check((await api.runQuery(ref, "select samma.samma_self_test() as ok"))[0]?.ok === true);
 }
 
-module.exports = { authLock, verifyBackend, verifySurface };
+module.exports = { authLock, verifyBackend, verifySurface, verifyStorage };
