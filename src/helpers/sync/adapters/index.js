@@ -1,4 +1,5 @@
 module.exports = {
+  attachment: require("./attachment"),
   folder: {
     ...require("./folder"),
     table: "folders",

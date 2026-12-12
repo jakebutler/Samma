@@ -2,7 +2,7 @@ function networkError(cause) {
   return Object.assign(new Error("Sync connection failed", { cause }), { code: "network" });
 }
 
-function createPgTransport({ pool, authUserId, sessionId, timeoutMs = 30000 }) {
+function createPgTransport({ pool, authUserId, sessionId, storage, timeoutMs = 30000 }) {
   // The pool also enforces the acquisition deadline when all clients are busy.
   if (pool.options) {
     pool.options.connectionTimeoutMillis = timeoutMs;
@@ -67,6 +67,29 @@ function createPgTransport({ pool, authUserId, sessionId, timeoutMs = 30000 }) {
       call("push", [epoch, writerId, writerVersion, batchNo, requestHash, JSON.stringify(items)]),
     pull: ({ epoch, cursor, maxItems = 500, maxBytes = 4000000 }) =>
       call("pull", [epoch, cursor, maxItems, maxBytes]),
+    attachmentReserve: ({ epoch, hash, size, mime }) =>
+      call("attachment_reserve", [epoch, hash, size, mime]),
+    attachmentStored: ({ epoch, hash }) => call("attachment_stored", [epoch, hash]),
+    attachmentInventory: ({ epoch, afterHash = null, limit = 1000 }) =>
+      call("attachment_inventory", [epoch, afterHash, limit]),
+    attachmentGc: ({ epoch, graceSeconds = 604800 }) =>
+      call("attachment_gc", [epoch, graceSeconds]),
+    attachmentForget: ({ epoch, hash }) => call("attachment_forget", [epoch, hash]),
+    attachmentPurgeMoved: ({ epoch }) => call("attachment_purge_moved", [epoch]),
+    // Postgres has no Storage HTTP endpoint. Inject the device's Storage
+    // transport for simulations rather than bypassing policies with SQL.
+    ...Object.fromEntries(
+      [
+        "createAttachmentUpload",
+        "headAttachmentUpload",
+        "patchAttachmentUpload",
+        "getAttachment",
+        "deleteAttachment",
+      ].map((method) => [
+        method,
+        (args) => (storage ? storage[method](args) : { status: "storage_unavailable" }),
+      ])
+    ),
     putBlobChunks: ({ epoch, hash, size, chunkCount, chunks }) =>
       call("put_blob_chunks", [epoch, hash, size, chunkCount, JSON.stringify(chunks)]),
     getBlob: ({ epoch, hash, fromChunk = 0, maxChunks = 4 }) =>
