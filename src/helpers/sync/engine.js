@@ -54,7 +54,7 @@ function createSyncEngine({
   maxPullBytes = 4000000,
   attachmentDirectory,
   attachmentDir,
-  maxAttachmentBytes = 8 * 1048576,
+  maxAttachmentBytes = 0,
   maxBlobBytes = 4 * blobs.CHUNK_SIZE,
 }) {
   const db = database.db || database;
@@ -121,13 +121,10 @@ function createSyncEngine({
       "getBlob",
       "attachmentReserve",
       "attachmentStored",
-      "attachmentGc",
-      "attachmentForget",
       "createAttachmentUpload",
       "headAttachmentUpload",
       "patchAttachmentUpload",
       "getAttachment",
-      "deleteAttachment",
     ].map((method) => [
       method,
       async (...args) => {
@@ -1072,8 +1069,6 @@ function createSyncEngine({
     adapters.folder.resolveDeferred(database, bound());
   }
   let schemaVersion;
-  let serverState;
-  let lastGc = 0;
   async function sendFrozen(op) {
     const b = bound();
     const refusal = parse(op.outcome);
@@ -1508,7 +1503,6 @@ function createSyncEngine({
     if (response.library_id !== b.library_id || response.instance_id !== b.instance_id)
       return { status: "identity_mismatch" };
     schemaVersion = response.schema_version;
-    serverState = response.state;
     const provedThrough = checkpoint?.seq ?? b.cursor;
     const witnesses = db
       .prepare(
@@ -1649,22 +1643,18 @@ function createSyncEngine({
           };
         }
         if (!s.inbox && s.dirty === s.held) {
-          if (schemaVersion >= 10) {
+          // The service schedules background transfers and GC. Standalone
+          // engines can opt into one bounded download pass per invocation.
+          if (schemaVersion >= 10 && maxAttachmentBytes > 0) {
             const b = bound();
-            const options = { db, transport, epoch: b.epoch, checkBinding: () => checkBinding(b) };
-            if (maxAttachmentBytes > 0) {
-              await attachments.downloadPending({ ...options, maxBytes: maxAttachmentBytes });
-              checkBinding(b);
-            }
-            if (
-              serverState === "active" &&
-              Date.now() - lastGc > 86400000 &&
-              db.prepare("SELECT 1 FROM sync_attachments LIMIT 1").get()
-            ) {
-              await attachments.collectGarbage(options);
-              checkBinding(b);
-              lastGc = Date.now();
-            }
+            await attachments.downloadPending({
+              db,
+              transport,
+              epoch: b.epoch,
+              checkBinding: () => checkBinding(b),
+              maxBytes: maxAttachmentBytes,
+            });
+            checkBinding(b);
           }
           if (s.held) {
             lastStatus = s.heldReasons.library_full ? "library_full" : "outbound_held";

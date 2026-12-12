@@ -94,18 +94,17 @@ function createSyncSchema(database) {
         error TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
       );
       CREATE TABLE IF NOT EXISTS sync_note_attachments (
-        note_id INTEGER NOT NULL, ref TEXT NOT NULL, hash TEXT NOT NULL, size INTEGER NOT NULL,
-        mime TEXT NOT NULL, origin_device TEXT NOT NULL, note TEXT NOT NULL,
+        note_id TEXT NOT NULL, ref TEXT NOT NULL, hash TEXT NOT NULL, size INTEGER NOT NULL,
+        mime TEXT NOT NULL, origin_device TEXT NOT NULL,
         item_id TEXT NOT NULL UNIQUE, PRIMARY KEY(note_id,ref)
       );
       CREATE INDEX IF NOT EXISTS sync_attachment_hash ON sync_note_attachments(hash);
-      CREATE INDEX IF NOT EXISTS sync_attachment_note ON sync_note_attachments(note);
       CREATE TRIGGER sync_attachment_unbind AFTER DELETE ON sync_binding BEGIN
         DELETE FROM sync_note_attachments;
         DELETE FROM sync_attachments;
       END;
-      CREATE TRIGGER sync_attachment_rebind AFTER UPDATE OF library_id,instance_id ON sync_binding
-        WHEN OLD.library_id<>NEW.library_id OR OLD.instance_id<>NEW.instance_id BEGIN
+      CREATE TRIGGER sync_attachment_rebind AFTER UPDATE OF library_id ON sync_binding
+        WHEN OLD.library_id<>NEW.library_id BEGIN
         DELETE FROM sync_note_attachments;
         DELETE FROM sync_attachments;
       END;

@@ -39,10 +39,10 @@ function enroll(db, id, libraryId) {
 function readRow(database, id) {
   return rawDb(database)
     .prepare(
-      `SELECT a.*,m.local_id AS id,n.space_id,n.deleted_at
-    FROM sync_note_attachments a JOIN notes n ON n.id=a.note_id AND n.client_note_id=a.note
+      `SELECT a.*,a.note_id AS note,m.local_id AS id,n.space_id,n.deleted_at
+    FROM sync_note_attachments a JOIN notes n ON n.client_note_id=a.note_id
     JOIN sync_binding b JOIN sync_membership m ON m.entity='attachment' AND m.library_id=b.library_id AND m.item_id=a.item_id
-    JOIN sync_membership p ON p.entity='note' AND p.library_id=b.library_id AND p.item_id=a.note AND p.local_id=n.id
+    JOIN sync_membership p ON p.entity='note' AND p.library_id=b.library_id AND p.item_id=a.note_id AND p.local_id=n.id
     WHERE a.item_id=?`
     )
     .get(id);
@@ -65,24 +65,15 @@ function store(db, note, id, fields) {
   validate(fields);
   enroll(db, id, note.library_id);
   db.prepare(
-    `INSERT INTO sync_note_attachments(note_id,item_id,note,ref,hash,size,mime,origin_device)
-    VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(item_id) DO UPDATE SET
+    `INSERT INTO sync_note_attachments(item_id,note_id,ref,hash,size,mime,origin_device)
+    VALUES(?,?,?,?,?,?,?) ON CONFLICT(item_id) DO UPDATE SET
     hash=excluded.hash,size=excluded.size,mime=excluded.mime,origin_device=excluded.origin_device`
-  ).run(
-    note.id,
-    id,
-    fields.note,
-    fields.ref,
-    fields.hash,
-    fields.size,
-    fields.mime,
-    fields.origin_device
-  );
+  ).run(id, fields.note, fields.ref, fields.hash, fields.size, fields.mime, fields.origin_device);
 }
 function record(db, note, entries) {
   const previous = new Map(
     db
-      .prepare("SELECT * FROM sync_note_attachments WHERE note=?")
+      .prepare("SELECT * FROM sync_note_attachments WHERE note_id=?")
       .all(note.client_note_id)
       .map((row) => [row.ref, row])
   );
@@ -131,7 +122,7 @@ function applyItem({ db: database, binding, item }) {
         const existing = db
           .prepare("SELECT * FROM sync_note_attachments WHERE item_id=?")
           .get(item.id);
-        if (existing && (existing.ref !== f.ref || existing.note !== f.note))
+        if (existing && (existing.ref !== f.ref || existing.note_id !== f.note))
           throw new Error("invalid_attachment_identity");
         store(db, note, item.id, f);
         db.prepare(
