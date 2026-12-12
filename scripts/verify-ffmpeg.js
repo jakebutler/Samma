@@ -68,6 +68,27 @@ async function smoke(dir) {
     assert.ok(audio.length >= 15900 * 4 && ffmpeg.computeFloat32RMS(audio) > 0.05);
     console.log(path.basename(file), "converted to non-silent 16 kHz mono PCM16 WAV");
   }
+  // yt-dlp's M4A and HLS fixups remux the download with `-c copy -f mp4` before
+  // extracting audio, so YouTube AAC imports need the mp4 muxer.
+  const remuxed = path.join(dir, "fixup.m4a");
+  run(
+    "-loglevel",
+    "error",
+    "-i",
+    webm,
+    "-map",
+    "0",
+    "-c",
+    "copy",
+    "-f",
+    "mp4",
+    "-movflags",
+    "+faststart",
+    remuxed
+  );
+  await ffmpeg.convertToWav(remuxed, remuxed + ".wav");
+  assert.ok(ffmpeg.isPcm16Mono16kWav(fs.readFileSync(remuxed + ".wav")));
+  console.log("yt-dlp style mp4 remux passed");
   const segment = { buffer: fs.readFileSync(webm) };
   const merged = path.join(dir, "merged.webm");
   fs.writeFileSync(merged, await ffmpeg.mergeAudioSegments([segment, segment]));
