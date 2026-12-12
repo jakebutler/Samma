@@ -1,5 +1,7 @@
 const { withOrigin, addMembership } = require("../journal");
 const folder = require("./folder");
+const editions = require("./transcriptEdition");
+const { hashJson } = require("../canonicalJson");
 const SUMMARY = [
   "enhanced_content",
   "enhancement_prompt",
@@ -15,13 +17,31 @@ const DIRECT = [
   "audio_duration_seconds",
   "created_at",
 ];
-const FIELDS = [...DIRECT, "body", "folder_id", "summary"];
+const FIELDS = [...DIRECT, "body", "folder_id", "summary", "transcript_edition"];
 function readRow(database, id) {
   return folder.rawDb(database).prepare("SELECT * FROM notes WHERE client_note_id=?").get(id);
 }
-function toFields(database, row) {
+function toFields(database, row, previewLibrary) {
   if (!row) return {};
   const fields = { body: row.content };
+  const edition = editions.current(folder.rawDb(database), row.client_note_id);
+  if (edition) fields.transcript_edition = edition;
+  else if (previewLibrary && row.transcript && !editions.live(folder.rawDb(database), row.id)) {
+    // Before import there is no membership yet. Compare the future pointer
+    // without enrolling the note or storing any bytes during the preview.
+    try {
+      const segments = editions.segmentsForSync(row.transcript);
+      if (segments.length)
+        fields.transcript_edition = editions.editionId(
+          previewLibrary,
+          row.client_note_id,
+          hashJson(segments)
+        );
+    } catch (error) {
+      // Capture will hold this note for repair. Don't block setup for the library.
+      if (!(error instanceof SyntaxError)) throw error;
+    }
+  }
   for (const key of DIRECT)
     if (row[key] != null) fields[key] = key === "participants" ? JSON.parse(row[key]) : row[key];
   if (row.folder_id != null) {
@@ -108,6 +128,7 @@ function applyItem({ db: database, binding, item, now }) {
       fields.created_at ?? now(),
       ...SUMMARY.map((key) => fields.summary?.[key] ?? null),
     ];
+    let localId = row?.id;
     if (row)
       db.prepare(
         `UPDATE notes SET ${columns.map((key) => `${key}=?`).join(",")},deleted_at=NULL WHERE id=?`
@@ -118,9 +139,25 @@ function applyItem({ db: database, binding, item, now }) {
           `INSERT INTO notes (${columns.join(",")},space_id,client_note_id,updated_at) VALUES (${columns.map(() => "?").join(",")},?,?,?)`
         )
         .run(...values, binding.space_id, item.id, now());
-      addMembership(db, "note", Number(inserted.lastInsertRowid), item.id, binding.library_id);
+      localId = Number(inserted.lastInsertRowid);
+      addMembership(db, "note", localId, item.id, binding.library_id);
     }
+    const waiting = editions.applyPointer(db, item.id, localId, fields.transcript_edition ?? null);
     db.prepare("DELETE FROM sync_inbox WHERE item_id=?").run(item.id);
+    if (waiting) {
+      // Other fields are already visible. Retry only the pointer against the
+      // latest shadow after the recording stops, even across a restart.
+      folder.inbox(
+        db,
+        {
+          id: item.id,
+          entity: item.entity,
+          seq: item.seq,
+          _recordingBase: waiting.previous,
+        },
+        "recording_in_progress"
+      );
+    }
     return { applied: true };
   });
 }

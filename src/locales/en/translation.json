@@ -4615,6 +4615,8 @@
     "editor": {
       "untitled": "Untitled",
       "noteTitle": "Note title",
+      "transcriptVariant": "Another version of this transcript was saved from {{device}}",
+      "transcriptVariantUnknown": "Another version of this transcript was saved",
       "stop": "Stop",
       "transcribe": "Transcribe",
       "processing": "Processing...",

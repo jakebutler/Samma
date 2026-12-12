@@ -17,6 +17,7 @@ const blobs = require("./blobs");
 const inventory = require("./inventory");
 const { rememberSnapshot } = require("./history");
 const adapters = require("./adapters");
+const editions = adapters.transcript_edition;
 const account = require("./accountEntities");
 const { historyEnabled, storePolicy, reenrollHistory, queuePurge } = require("./policy");
 const operationQueues = new WeakMap();
@@ -129,6 +130,8 @@ function createSyncEngine({
     )
   );
   const bound = () => db.prepare("SELECT * FROM sync_binding").get();
+  // An interrupted session has no live owner on this connection.
+  editions.capturePending(db);
   let lastStatus = "idle";
   let initializedGeneration;
   let operationBinding;
@@ -159,6 +162,7 @@ function createSyncEngine({
         if (!requested || requested.state !== "active") return inactiveStatus(requested);
         operationBinding = requested;
         checkBinding();
+        editions.capturePending(db);
         return fn();
       })
     );
@@ -196,6 +200,12 @@ function createSyncEngine({
         };
   };
   const saveShadow = (item) => {
+    if (item.entity === "note" && item.deleted) editions.retire(db, item.id);
+    if (item.entity === "transcript_edition" && typeof item.fields.note_id === "string")
+      db.prepare(
+        `UPDATE sync_dirty SET held_reason=NULL WHERE entity='note'
+        AND item_id=? AND held_reason='missing_transcript_edition'`
+      ).run(item.fields.note_id);
     // A parent delete rejected by the server can run again once a child
     // actually leaves that parent, including a child evicted on this Mac.
     if (item.entity === "folder") {
@@ -245,6 +255,8 @@ function createSyncEngine({
       return { row: null, fields: {}, deleted: true };
     }
     const row = adapter?.readRow(db, id);
+    if (adapter?.immutable)
+      return { row, fields: row ? adapter.toFields(db, row) : {}, deleted: !row };
     if (
       adapter &&
       (!row ||
@@ -285,11 +297,13 @@ function createSyncEngine({
       const result = adapters[item.entity].applyItem({
         db: database,
         binding: bound(),
+        wireFields: item.fields,
         item: { ...item, fields },
         now,
       });
       if (result.applied) {
-        onRemoteApply?.(item.entity, item.id);
+        if (result.noteId) onRemoteApply?.("note", result.noteId);
+        else if (!adapters[item.entity].immutable) onRemoteApply?.(item.entity, item.id);
         // A tombstone for the displayed identity can expose another live item
         // for the same word/trigger (including one downloaded on an older page).
         if (typeof removedKey === "string") {
@@ -310,6 +324,16 @@ function createSyncEngine({
       return result.applied;
     } catch (error) {
       blobs.rememberMissing(db, item.fields);
+      // A revert may reuse an edition whose cached bytes have gone away.
+      // Its reference is on the edition, not on this incoming note.
+      if (
+        item.entity === "note" &&
+        error.message === "blob_missing" &&
+        typeof item.fields.transcript_edition === "string"
+      ) {
+        const edition = editions.readRow(db, item.fields.transcript_edition);
+        if (edition?.note_id === item.id) blobs.rememberMissing(db, editions.toFields(db, edition));
+      }
       adapters.folder.inbox(db, item, error.message);
       return false;
     }
@@ -396,12 +420,13 @@ function createSyncEngine({
           `SELECT d.* FROM sync_dirty d LEFT JOIN sync_membership m ON d.entity=m.entity AND d.item_id=m.item_id
         WHERE d.held_reason IS NULL AND (d.purge OR (m.library_id=?
           AND (d.entity<>'dictation' OR ?)
-          AND NOT EXISTS (SELECT 1 FROM sync_inbox i WHERE i.item_id=d.item_id AND i.reason<>'awaiting_ack')))
+          AND NOT EXISTS (SELECT 1 FROM sync_inbox i WHERE i.item_id=d.item_id AND i.reason NOT IN ('awaiting_ack','recording_in_progress'))))
         ORDER BY CASE d.entity WHEN 'folder' THEN 0 ELSE 1 END,d.rowid`
         )
         .all(b.library_id, Number(historyEnabled(b)));
       // Creates need roots first; cascading deletes need children first.
       const rank = (dirty) => {
+        if (dirty.entity === "transcript_edition") return 1;
         if (dirty.entity !== "folder") return 2;
         const row = adapters.folder.readRow(db, dirty.item_id);
         const parent = row?.parent_folder_id || shadow("folder", dirty.item_id).fields.parent_id;
@@ -427,12 +452,27 @@ function createSyncEngine({
           current = dirty.purge
             ? { deleted: true, fields: {} }
             : local(dirty.entity, dirty.item_id);
-          baseFields = dirty.purge ? {} : blobs.decodeFields(db, base.fields);
+          baseFields = dirty.purge
+            ? {}
+            : adapter.immutable
+              ? base.fields
+              : blobs.decodeFields(db, base.fields);
         } catch (error) {
           if (error.message === "blob_missing") continue;
           if (!(error instanceof SyntaxError) && error.message !== "blob_hash_mismatch")
             throw error;
           recordInvalid(dirty, error);
+          continue;
+        }
+        if (
+          adapter.immutable &&
+          !dirty.deleted &&
+          current.row &&
+          !editions.owned(db, current.row.note_id)
+        ) {
+          // A pending note delete may still be undone. Its receipt retires
+          // acknowledged editions. Unpublished creates never leave this Mac.
+          if (!base.lifecycle_rev) editions.cancelUnsent(db, current.row);
           continue;
         }
         if (
@@ -494,13 +534,29 @@ function createSyncEngine({
                 : { name: `Deleted folder ${dirty.item_id}`, sort_order: 0 });
           else set = current.fields;
         } else if (dirty.deleted || current.deleted) op = "delete";
-        else {
+        else if (adapter.immutable) {
+          db.prepare("DELETE FROM sync_dirty WHERE entity=? AND item_id=?").run(
+            dirty.entity,
+            dirty.item_id
+          );
+          continue;
+        } else {
           op = "patch";
-          for (const key of adapter.FIELDS)
+          for (const key of adapter.FIELDS) {
+            if (
+              key === "transcript_edition" &&
+              db
+                .prepare(
+                  "SELECT 1 FROM sync_inbox WHERE item_id=? AND reason='recording_in_progress'"
+                )
+                .get(dirty.item_id)
+            )
+              continue;
             if (!equal(current.fields[key], baseFields[key])) {
               if (Object.hasOwn(current.fields, key)) set[key] = current.fields[key];
               else clear.push(key);
             }
+          }
           if (releaseParent) {
             delete set.parent_id;
             clear.push("parent_id");
@@ -527,6 +583,23 @@ function createSyncEngine({
           if (error.message !== "blob_too_large") throw error;
           recordInvalid(dirty, error);
           continue;
+        }
+        // Push has per-item savepoints. Even a prior create in this batch can
+        // be rejected. Publish the pointer only after the edition's receipt,
+        // leaving the note dirty while its other fields sync normally.
+        const pointer = set.transcript_edition;
+        const target = pointer && shadow("transcript_edition", pointer);
+        const deferPointer = pointer && (!target.lifecycle_rev || target.deleted);
+        if (deferPointer) {
+          delete set.transcript_edition;
+          if (!Object.keys(set).length && !clear.length) {
+            db.prepare(
+              `UPDATE sync_dirty SET held_reason='missing_transcript_edition'
+              WHERE entity='note' AND item_id=? AND NOT EXISTS (SELECT 1 FROM sync_dirty
+                WHERE entity='transcript_edition' AND item_id=? AND held_reason IS NULL)`
+            ).run(dirty.item_id, pointer);
+            continue;
+          }
         }
         const expected = {
           lifecycle_rev: base.lifecycle_rev,
@@ -561,6 +634,7 @@ function createSyncEngine({
           local: current.fields,
           intendedDeleted: !!dirty.deleted || current.deleted,
           ...(releaseParent && { releaseParent: true }),
+          ...(deferPointer && { deferPointer: true }),
         });
       }
       if (!requests.length) return null;
@@ -591,6 +665,16 @@ function createSyncEngine({
   function mergeRemote(item, base, identity) {
     if (applyPurge(item)) return;
     const b = bound();
+    if (adapters[item.entity]?.immutable) {
+      // The committed create owns provenance even when another Mac created
+      // the same bytes. A pending deletion still has to follow that create.
+      if (apply(item))
+        db.prepare(
+          "DELETE FROM sync_dirty WHERE entity=? AND item_id=? AND (NOT deleted OR ?)"
+        ).run(item.entity, item.id, Number(item.deleted));
+      saveShadow(item);
+      return;
+    }
     if (
       db
         .prepare("SELECT 1 FROM sync_evicted WHERE entity=? AND item_id=? AND action='detach'")
@@ -700,8 +784,25 @@ function createSyncEngine({
       if (
         (!identity.regression && !generated && item.seq !== base.seq) ||
         !equal(remoteFields, baseFields)
-      )
+      ) {
+        // A conflicting delete receipt can arrive before the new edition.
+        // Preserve its base and retry the recovered copy after the blob pull.
+        if (
+          item.entity === "note" &&
+          remoteFields.transcript_edition &&
+          (typeof remoteFields.transcript_edition !== "string" ||
+            editions.readRow(db, remoteFields.transcript_edition)?.note_id !== item.id)
+        ) {
+          adapters.folder.inbox(
+            db,
+            { ...item, _mergeBase: base, _identity: identity },
+            "missing_transcript_edition"
+          );
+          saveShadow(item);
+          return;
+        }
         variant(remoteFields, true, item.seq);
+      }
       saveShadow(item);
       db.prepare("DELETE FROM sync_inbox WHERE entity=? AND item_id=?").run(item.entity, item.id);
       markDirty(db, item.entity, item.id, true);
@@ -813,6 +914,13 @@ function createSyncEngine({
     const op = frozen();
     return new Set(op ? parse(op.items, []).map((m) => m.id) : []);
   }
+  function visibleBase(snapshot, queued) {
+    if (!Object.hasOwn(queued, "_recordingBase")) return queued._mergeBase;
+    const fields = { ...snapshot.fields };
+    if (queued._recordingBase) fields.transcript_edition = queued._recordingBase;
+    else delete fields.transcript_edition;
+    return { ...snapshot, fields, field_revs: { ...snapshot.field_revs, transcript_edition: 0 } };
+  }
   function processRemote(item, pending = pendingItems(), regressionBase) {
     const old = shadow(item.entity, item.id);
     if (!regressionBase && !old.absent && item.seq <= old.seq) return;
@@ -859,11 +967,16 @@ function createSyncEngine({
     if ((dirty || regressionBase) && adapters[item.entity]) {
       const queued = db.prepare("SELECT raw FROM sync_inbox WHERE item_id=?").get(item.id);
       const mergeBase =
-        regressionBase || item._mergeBase || (queued && parse(queued.raw)._mergeBase) || old;
+        regressionBase || item._mergeBase || (queued && visibleBase(old, parse(queued.raw))) || old;
       try {
         mergeRemote(
           item,
-          { ...mergeBase, fields: blobs.decodeFields(db, mergeBase.fields) },
+          {
+            ...mergeBase,
+            fields: adapters[item.entity].immutable
+              ? mergeBase.fields
+              : blobs.decodeFields(db, mergeBase.fields),
+          },
           identity
         );
       } catch (error) {
@@ -1031,6 +1144,7 @@ function createSyncEngine({
         if (
           dirty?.generation === meta.generation &&
           !meta.releaseParent &&
+          !meta.deferPointer &&
           !(meta.intendedDeleted && request.op !== "delete")
         ) {
           if (request.op === "delete") apply({ ...next, seq: result.seq }, meta.base.fields);
@@ -1147,14 +1261,24 @@ function createSyncEngine({
           continue;
         }
         const latest = shadow(item.entity, item.id);
+        if (
+          row.reason === "recording_in_progress" &&
+          editions.live(db, editions.owned(db, item.id)?.id)
+        )
+          continue;
         if (!latest.absent && latest.seq >= item.seq)
-          item = { ...item, ...latest, _mergeBase: item._mergeBase, _identity: item._identity };
+          item = { ...item, ...latest, _mergeBase: visibleBase(latest, item) };
         if (item._mergeBase) {
           try {
             const base = item._mergeBase;
             mergeRemote(
               item,
-              { ...base, fields: blobs.decodeFields(db, base.fields) },
+              {
+                ...base,
+                fields: adapters[item.entity]?.immutable
+                  ? base.fields
+                  : blobs.decodeFields(db, base.fields),
+              },
               item._identity || { writerId: bound().writer_id, pullSeq: item.seq }
             );
             if (!db.prepare("SELECT 1 FROM sync_inbox WHERE item_id=?").get(item.id))
@@ -1851,7 +1975,7 @@ function createSyncEngine({
       if (binding.state !== "active") throw new Error("active_binding_required");
       let count = 0;
       for (const [entity, adapter] of Object.entries(adapters))
-        for (const id of imports[adapter.plural] || []) {
+        for (const id of (adapter.table && imports[adapter.plural]) || []) {
           const { table, column } = adapter;
           const row =
             typeof id === "number"
@@ -1909,6 +2033,7 @@ function createSyncEngine({
           markDirty(db, entity, itemId, !!row.deleted_at);
           count++;
         }
+      editions.capturePending(db);
       return { imported: count };
     });
   }

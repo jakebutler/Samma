@@ -232,6 +232,25 @@ function installTriggers(database) {
       UPDATE sync_membership SET local_id=-rowid WHERE entity=NEW.entity AND item_id=NEW.item_id;
     END`);
   require("./accountEntities").installAccountTriggers(db);
+  // A recording can outlive an ordinary note acknowledgement. Keep this intent
+  // until stop (or the next process) even if sync_dirty has already drained.
+  db.exec(`CREATE TRIGGER IF NOT EXISTS sync_transcript_enroll AFTER INSERT ON sync_membership
+    WHEN NEW.entity='note' AND sync_origin()<>'remote'
+      AND EXISTS (SELECT 1 FROM notes WHERE id=NEW.local_id AND transcript IS NOT NULL)
+    BEGIN UPDATE sync_membership SET transcript_dirty=1 WHERE rowid=NEW.rowid; END;
+    CREATE TRIGGER IF NOT EXISTS sync_transcript_edit AFTER UPDATE OF transcript ON notes
+    WHEN sync_origin()='user' AND NEW.transcript IS NOT OLD.transcript
+    BEGIN UPDATE sync_membership SET transcript_dirty=1
+      WHERE entity='note' AND local_id=NEW.id AND item_id=NEW.client_note_id; END;
+    CREATE TRIGGER IF NOT EXISTS sync_transcript_detach AFTER DELETE ON sync_membership
+    WHEN OLD.entity='note'
+    BEGIN
+      DELETE FROM sync_dirty WHERE entity='transcript_edition' AND item_id IN
+        (SELECT item_id FROM sync_transcript_editions WHERE note_id=OLD.item_id);
+      DELETE FROM sync_membership WHERE entity='transcript_edition' AND item_id IN
+        (SELECT item_id FROM sync_transcript_editions WHERE note_id=OLD.item_id);
+      DELETE FROM sync_transcript_editions WHERE note_id=OLD.item_id;
+    END`);
   const boundOrMemberSpace = `(space_id=OLD.id OR EXISTS (SELECT 1 FROM sync_membership m
     LEFT JOIN notes n ON m.entity='note' AND m.local_id=n.id
     LEFT JOIN folders f ON m.entity='folder' AND m.local_id=f.id

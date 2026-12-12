@@ -2772,7 +2772,7 @@ async function copyRecordingNote(lostNoteId: number): Promise<number | null> {
   const transcript = recorded.length > 0 ? serializeTranscriptSegments(recorded) : null;
   const save = async (spaceId: number | null) =>
     (await api
-      ?.saveNote?.("", "", "meeting", null, null, null, spaceId, transcript, guard)
+      ?.saveNote?.("", "", "meeting", null, null, null, spaceId, transcript, guard, lostNoteId)
       .catch(() => null)) ?? null;
   let saved = ownPrivate ? await save(ownPrivate.id) : null;
   if (!saved?.success) saved = await save(null);

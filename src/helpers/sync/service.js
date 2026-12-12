@@ -356,7 +356,7 @@ function createSyncService({
     s.space = space;
     s.account = database.activeAccountId;
     const rows = {};
-    for (const entity of Object.keys(adapters))
+    for (const entity of Object.keys(adapters).filter((key) => adapters[key].table))
       rows[entity] = accountEntities.entities[entity]
         ? accountEntities.importRows(db, entity, s.account)
         : db
@@ -376,6 +376,7 @@ function createSyncService({
             row.id,
             row[adapters[entity].column],
             adapters[entity].toFields(db, row),
+            ...(entity === "note" ? [row.transcript] : []),
           ])
         );
     }
@@ -412,7 +413,10 @@ function createSyncService({
         else if (
           contentHash({
             entity,
-            fields: require("./blobs").encodeFields(db, adapters[entity].toFields(db, row)),
+            fields: require("./blobs").encodeFields(
+              db,
+              adapters[entity].toFields(db, row, s.binding.library_id)
+            ),
           }) === remote.content_hash
         )
           tally.identical++;
@@ -585,6 +589,7 @@ function createSyncService({
           "inbox",
           "deferred_links",
           "blobs",
+          "transcript_editions",
           "blob_chunks",
           "cancelled_creates",
           "evicted",
@@ -834,6 +839,19 @@ function createSyncService({
         secret("pair-link").forget();
         return status();
       }),
+    async transcriptVariant(localId) {
+      const binding = current();
+      if (leaving || binding?.state !== "active" || !Number.isSafeInteger(localId)) return null;
+      const id = adapters.transcript_edition.variantDevice(db, localId);
+      if (!id) return null;
+      const devices = await device.listDevices().catch(() => []);
+      if (
+        current()?.generation !== binding.generation ||
+        adapters.transcript_edition.variantDevice(db, localId) !== id
+      )
+        return null;
+      return { name: devices.find((d) => d.device_id === id)?.name || null };
+    },
     listDevices: () => {
       if (leaving || current()?.state !== "active") throw new Error("binding_required");
       return device.listDevices();

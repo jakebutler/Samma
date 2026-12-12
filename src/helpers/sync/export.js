@@ -3,9 +3,10 @@ const path = require("node:path");
 const { canonicalJson, sha256 } = require("./canonicalJson");
 const { isUuid, uuidv5 } = require("./ids");
 const { withOrigin, markDirty, addMembership, eligibleSpace } = require("./journal");
-const { decodeFields } = require("./blobs");
+const { decodeFields, encodeFields, isBlob } = require("./blobs");
 const { readInventory } = require("./inventory");
 const adapters = require("./adapters");
+const editions = adapters.transcript_edition;
 const { entities } = require("./accountEntities");
 const FORMAT = "samma-sync-export";
 function exportLibrary({ db: database, directory }) {
@@ -25,6 +26,7 @@ function exportLibrary({ db: database, directory }) {
   };
   // Take one synchronous SQLite snapshot, including current unacknowledged edits.
   db.transaction(() => {
+    editions.capturePending(db);
     for (const row of db.prepare("SELECT * FROM sync_shadow ORDER BY item_id").all())
       items.set(row.item_id, {
         id: row.item_id,
@@ -44,7 +46,10 @@ function exportLibrary({ db: database, directory }) {
       const dirtyDelete = db
         .prepare("SELECT 1 FROM sync_dirty WHERE entity=? AND item_id=? AND deleted")
         .get(member.entity, member.item_id);
-      if (entities[member.entity] && dirtyDelete) {
+      if (
+        dirtyDelete &&
+        (member.entity === "note" || entities[member.entity] || adapter?.immutable)
+      ) {
         items.set(member.item_id, {
           ...items.get(member.item_id),
           id: member.item_id,
@@ -57,9 +62,11 @@ function exportLibrary({ db: database, directory }) {
       if (
         !local ||
         local.id !== member.local_id ||
-        !(entities[member.entity]
-          ? local.account_id === binding.account_id
-          : eligibleSpace(db, binding, local.space_id))
+        !(adapter?.immutable
+          ? editions.owned(db, local.note_id)
+          : entities[member.entity]
+            ? local.account_id === binding.account_id
+            : eligibleSpace(db, binding, local.space_id))
       )
         continue;
       const item = items.get(member.item_id) || {
@@ -73,16 +80,29 @@ function exportLibrary({ db: database, directory }) {
       const unknown = Object.fromEntries(
         Object.entries(item.fields || {}).filter(([key]) => !adapter.FIELDS.includes(key))
       );
-      item.fields = item.deleted ? {} : { ...unknown, ...adapter.toFields(db, local) };
+      item.fields = item.deleted
+        ? {}
+        : { ...unknown, ...encodeFields(db, adapter.toFields(db, local)) };
       items.set(item.id, item);
-      if (member.entity === "note" && local.transcript != null) {
-        const name = `transcripts/${item.id}.json`;
-        write(name, local.transcript);
-        transcripts[item.id] = name;
-      }
     }
     for (const row of db.prepare("SELECT * FROM sync_inbox ORDER BY item_id").all())
       if (!items.has(row.item_id)) items.set(row.item_id, JSON.parse(row.raw));
+    // An old shadow or cached blob can outlive editor membership. Only
+    // reachable bytes belong in this archive, including its readable copies.
+    const hashes = new Set();
+    for (const item of items.values()) {
+      if (
+        item.entity === "transcript_edition" &&
+        !item.deleted &&
+        !editions.owned(db, item.fields.note_id)
+      ) {
+        items.delete(item.id);
+        continue;
+      }
+      if (item.entity === "note" && item.fields.transcript_edition && !editions.owned(db, item.id))
+        delete item.fields.transcript_edition;
+      for (const value of Object.values(item.fields)) if (isBlob(value)) hashes.add(value.$blob);
+    }
     for (const item of [...items.values()].sort((a, b) => a.id.localeCompare(b.id))) {
       if (!isUuid(item.id)) throw new Error("invalid_export_item_id");
       write(`items/${item.id}.json`, canonicalJson(item));
@@ -90,15 +110,21 @@ function exportLibrary({ db: database, directory }) {
         try {
           const fields = decodeFields(db, item.fields);
           write(`bodies/${item.id}.md`, fields.body || "");
+          const edition = items.get(fields.transcript_edition);
+          if (edition?.entity === "transcript_edition" && edition.fields.note_id === item.id) {
+            const name = `transcripts/${item.id}.json`;
+            write(name, canonicalJson(decodeFields(db, edition.fields).blob));
+            transcripts[item.id] = name;
+          }
         } catch (error) {
           if (error.message !== "blob_missing") throw error;
         }
       }
     }
-    for (const blob of db
-      .prepare("SELECT * FROM sync_blobs WHERE data IS NOT NULL ORDER BY hash")
-      .all())
-      write(`blobs/${blob.hash}`, blob.data);
+    for (const hash of hashes) {
+      const blob = db.prepare("SELECT data FROM sync_blobs WHERE hash=?").get(hash);
+      if (blob?.data) write(`blobs/${hash}`, blob.data);
+    }
     write("attachments.json", "[]");
   })();
   const manifest = {
@@ -135,8 +161,33 @@ function previewRestore({ directory }) {
       throw new Error("invalid_export_item");
     return item;
   });
-  if (new Set(items.map((item) => item.id)).size !== items.length)
-    throw new Error("duplicate_export_item");
+  const byId = new Map(items.map((item) => [item.id, item]));
+  if (byId.size !== items.length) throw new Error("duplicate_export_item");
+  for (const item of items) {
+    if (item.deleted) continue;
+    if (item.entity === "transcript_edition") {
+      const { note_id, blob, parent_edition } = item.fields;
+      const owner = byId.get(note_id);
+      if (
+        owner?.entity !== "note" ||
+        owner.deleted ||
+        !isBlob(blob) ||
+        editions.editionId(manifest.library_id, note_id, blob.$blob) !== item.id ||
+        manifest.files[`blobs/${blob.$blob}`]?.sha256 !== blob.$blob ||
+        (parent_edition && byId.get(parent_edition)?.fields.note_id !== note_id)
+      )
+        throw new Error("invalid_export_edition");
+    }
+    if (item.entity === "note" && item.fields.transcript_edition) {
+      const target = byId.get(item.fields.transcript_edition);
+      if (
+        target?.entity !== "transcript_edition" ||
+        target.deleted ||
+        target.fields.note_id !== item.id
+      )
+        throw new Error("invalid_export_edition");
+    }
+  }
   for (const [id, name] of Object.entries(manifest.transcripts || {})) {
     if (!isUuid(id) || name !== `transcripts/${id}.json` || !Object.hasOwn(manifest.files, name))
       throw new Error("invalid_export_transcript");
@@ -145,6 +196,7 @@ function previewRestore({ directory }) {
     items: items.length,
     notes: items.filter((x) => x.entity === "note" && !x.deleted).length,
     folders: items.filter((x) => x.entity === "folder" && !x.deleted).length,
+    transcriptEditions: items.filter((x) => x.entity === "transcript_edition" && !x.deleted).length,
     ...Object.fromEntries(
       Object.entries(entities).map(([entity, spec]) => [
         spec.plural,
@@ -166,6 +218,10 @@ function restoreItems(db, preview, binding) {
   if (from !== to)
     for (const item of items.values()) {
       const spec = entities[item.entity];
+      if (item.entity === "transcript_edition" && !item.deleted) {
+        const { note_id, blob } = item.fields;
+        ids.set(item.id, editions.editionId(to, note_id, blob.$blob));
+      }
       if (item.entity === "template") {
         const builtin = adapters.template.builtinForId(from, item.id);
         if (builtin) ids.set(item.id, uuidv5(to, "builtin:" + builtin.translationKey));
@@ -183,8 +239,22 @@ function restoreItems(db, preview, binding) {
       }
     }
   return [...items.values()]
-    .map((item) => ({ ...item, id: ids.get(item.id) ?? item.id }))
-    .sort((a, b) => a.id.localeCompare(b.id));
+    .map((item) => {
+      const fields = { ...item.fields };
+      const link =
+        item.entity === "note"
+          ? "transcript_edition"
+          : item.entity === "transcript_edition"
+            ? "parent_edition"
+            : null;
+      if (link && ids.has(fields[link])) fields[link] = ids.get(fields[link]);
+      return { ...item, fields, id: ids.get(item.id) ?? item.id };
+    })
+    .sort(
+      (a, b) =>
+        Number(b.entity === "transcript_edition") - Number(a.entity === "transcript_edition") ||
+        a.id.localeCompare(b.id)
+    );
 }
 function attachArchiveIdentity(db, binding, item) {
   db.prepare(
@@ -249,7 +319,7 @@ async function restoreExport({
           progress = true;
           continue;
         }
-        if (entities[item.entity] && item.deleted) {
+        if ((entities[item.entity] || adapter.immutable) && item.deleted) {
           attachArchiveIdentity(db, binding, item);
           db.prepare("INSERT INTO sync_shadow(entity,item_id,deleted) VALUES (?,?,1)").run(
             item.entity,
@@ -271,6 +341,7 @@ async function restoreExport({
         const applied = adapter.applyItem({
           db: database,
           binding,
+          wireFields: item.fields,
           item: { ...item, fields, deleted: false },
           now,
         });
@@ -302,11 +373,17 @@ async function restoreExport({
           adapter.applyItem({ db: database, binding, item, now });
         }
         const transcript = preview.manifest.transcripts?.[item.id];
-        if (item.entity === "note" && transcript)
+        if (item.entity === "note" && transcript && !fields.transcript_edition) {
+          // Older archives stored raw editor JSON, including Mac-local hints.
+          const raw = fs.readFileSync(path.join(directory, transcript), "utf8");
           db.prepare("UPDATE notes SET transcript=? WHERE id=?").run(
-            fs.readFileSync(path.join(directory, transcript), "utf8"),
+            canonicalJson(editions.segmentsForSync(raw)),
             row.id
           );
+          db.prepare(
+            "UPDATE sync_membership SET transcript_dirty=1 WHERE entity='note' AND item_id=?"
+          ).run(item.id);
+        }
         markDirty(db, item.entity, item.id, item.deleted);
         if (item.deleted)
           db.prepare("UPDATE sync_dirty SET restore_tombstone=1 WHERE entity=? AND item_id=?").run(
@@ -319,6 +396,7 @@ async function restoreExport({
       if (!progress) throw new Error("restore_parent_missing");
     }
     adapters.folder.resolveDeferred(database, binding);
+    editions.capturePending(db);
   });
   return { status: "ok", ...preview.counts };
 }

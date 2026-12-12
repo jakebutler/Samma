@@ -274,3 +274,32 @@ When `realtime.messages` exists, its SELECT policy permits `authenticated` to re
 The client retries a conflicting policy change once against the returned revision if the desired value still differs. Missing `policy_rev` disables policy changes only. A purge confirmation names the device and the observed off revision. A newer on policy cancels any outstanding purge work.
 
 The server stores `origin` verbatim. When a dictation tombstone carries `origin.reason: "library_purge"`, receiving clients detach membership and keep the local history row.
+
+## 7. Transcript editions (phase 3, SQLite sync schema v8)
+
+### 7.1 Identity and content
+
+A note's optional scalar `transcript_edition` names its current immutable `transcript_edition` item. For format 1, parse the stored JSON array in segment order, remove `suggestedProfileId` and all profile ID, embedding and `source_file` fields (including nested ones). Preserve segment IDs. A plain-text fallback becomes one segment with a `text` field. Before hashing, repair legacy missing, malformed or duplicate IDs with the same deterministic `withTranscriptSegmentIds` helper used by the editor. This does not rewrite the local recording or its private suggestions. The exact blob bytes are the UTF-8 canonical JSON of this array under §1. With `content_hash = sha256_hex(bytes)`, the item ID is `uuidv5(library_id, note_id + ":" + content_hash)`.
+
+| Field | Format 1 |
+|---|---|
+| `note_id` | Library note UUID |
+| `blob` | `{"$blob": content_hash, "size": byte_length}` even for short transcripts |
+| `format_version` | Integer 1 |
+| `speaker_labels` | Speaker key to last nonempty speaker name in segment order. Individual corrections remain in the segments. |
+| `parent_edition` | Previous current edition UUID, or JSON null on first capture |
+| `created_by_device` | Creator's enrolled device UUID |
+
+The first committed create determines provenance when different Macs submit identical content. Writers never patch an edition. Readers park a snapshot if any format 1 field has been revised after creation or its blob, identity or labels fail validation. Reverting to known bytes reuses the existing item. The §5 chunk RPCs, size limits, hash verification and resumable download budget apply unchanged. The edition and note travel through the ordinary item, receipt, inventory and reconcile paths. Because §5 permits individual item rejection, a writer waits for a live edition receipt or snapshot before sending its pointer. Other note fields can commit earlier. A missing edition or blob parks the incoming snapshot in the inbox. The previous transcript stays visible until the complete validated edition and pointer can be applied together on the owning note.
+
+### 7.2 Recording, edits and conflicts
+
+The main process tracks queued, starting, recording and draining sessions by note and session ID. If the recording continues in a rescue copy, ownership follows it. While any such session owns the note, ordinary fields continue syncing both ways and the transcript stays local. An incoming pointer waits in the inbox with its previous visible pointer as the merge base. SQLite records a pending transcript edit independently of acknowledgements of other note fields. Final session cleanup captures the saved segments. A later stop fallback, diarization result or speaker correction goes through the same note write path. Launch recovers pending edits without a live owner. Import and first enrolment capture existing transcripts. An unchanged hash creates nothing.
+
+The pointer uses §6.5 scalar conflict rules. When two Macs branch from the same parent, the committed pointer stays current. Both edition items survive. The losing Mac records the scalar decision. Each Mac can follow the current edition's ancestors to identify a sibling from a different device and show the other creator's device name even after a later correction. A body variant or recovered note gets its own edition identity for the copied content.
+
+### 7.3 Membership and recovery
+
+Edition ownership follows the note's library membership and Private space. A committed note tombstone retires its known editions through ordinary revision-checked deletes, including late arrivals. Waiting for the committed delete preserves undo before the delete freezes. An unsent creation can be cancelled locally. Account detachment removes the local association without publishing a delete. Blob storage retains the existing library-wide deduplication and retention rules.
+
+Exports include the edition items and their referenced blobs, with a readable copy of the current sanitized transcript. Unrelated cached blobs are excluded. Restore into a different library recomputes live edition IDs and translates both note pointers and parent links. A move retaining the library UUID carries these ordinary items and blobs unchanged.

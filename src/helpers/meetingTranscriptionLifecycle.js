@@ -2,6 +2,7 @@ function createMeetingTranscriptionLifecycle({
   start,
   stop,
   onOwnerLost = () => {},
+  onRemoved = () => {},
   onError = () => {},
 }) {
   let operationTail = Promise.resolve();
@@ -33,6 +34,7 @@ function createMeetingTranscriptionLifecycle({
     detachOwnerListeners(session);
     if (sessions.get(session.sessionId) === session) {
       sessions.delete(session.sessionId);
+      onRemoved(session.sessionId);
     }
   };
 

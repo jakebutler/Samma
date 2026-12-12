@@ -301,7 +301,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
     folderId,
     spaceId,
     transcript,
-    writeGuard
+    writeGuard,
+    recordingCopyOf
   ) =>
     ipcRenderer.invoke(
       "db-save-note",
@@ -313,7 +314,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
       folderId,
       spaceId,
       transcript,
-      writeGuard
+      writeGuard,
+      recordingCopyOf
     ),
   getNote: (id) => ipcRenderer.invoke("db-get-note", id),
   getNotes: (noteType, limit, folderId, spaceId, spaceIds) =>
@@ -462,6 +464,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   syncPreviewPairingLink: (link) => ipcRenderer.invoke("sync-preview-pairing-link", link),
   syncJoinPairingLink: (link, previewId) => ipcRenderer.invoke("sync-join-pairing-link", link, previewId),
   syncListDevices: () => ipcRenderer.invoke("sync-list-devices"),
+  syncTranscriptVariant: (noteId) => ipcRenderer.invoke("sync-transcript-variant", noteId),
   syncRemoveDevice: (id) => ipcRenderer.invoke("sync-remove-device", id),
   syncResume: () => ipcRenderer.invoke("sync-resume"),
   syncCloudCode: email => ipcRenderer.invoke("sync-cloud-code", email),

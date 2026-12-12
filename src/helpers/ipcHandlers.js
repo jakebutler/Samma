@@ -205,6 +205,7 @@ const LocalModelDownloadStatus = require("./localModelDownloadStatus");
 const { readLocalSetupSpace } = require("./localSetupSpace");
 const AgentStreamRequestRegistry = require("./agentStreamRequestRegistry");
 const createMeetingTranscriptionLifecycle = require("./meetingTranscriptionLifecycle");
+const transcriptEditions = require("./sync/adapters/transcriptEdition");
 const {
   connectMeetingWithRetry,
   isTransientMeetingConnectionError,
@@ -3228,7 +3229,8 @@ class IPCHandlers {
         folderId,
         spaceId,
         transcript,
-        writeGuard
+        writeGuard,
+        recordingCopyOf
       ) => {
         if (isStaleNoteWrite(writeGuard)) return { success: false, error: "Account changed" };
         const result = this.databaseManager.saveNote(
@@ -3239,7 +3241,8 @@ class IPCHandlers {
           audioDuration,
           folderId,
           spaceId,
-          transcript
+          transcript,
+          recordingCopyOf
         );
         if (result?.success && result?.note) {
           setImmediate(() => broadcastToWindows("note-added", result.note));
@@ -11847,6 +11850,9 @@ class IPCHandlers {
     };
 
     const meetingTranscriptionLifecycle = createMeetingTranscriptionLifecycle({
+      onRemoved: (sessionId) => {
+        transcriptEditions.recordingEnded(this.databaseManager, sessionId);
+      },
       onOwnerLost: (sessionId) => {
         if (policyMeetingStop?.sessionId === sessionId) stopMeetingReconnect();
       },
@@ -11937,7 +11943,10 @@ class IPCHandlers {
             policySignal,
             authGeneration: 0,
           },
-          onQueued: () => sendMeetingStartProgress(event.sender, sessionId, "accepted"),
+          onQueued: () => {
+            transcriptEditions.recordingStarted(this.databaseManager, sessionId, options.noteId);
+            sendMeetingStartProgress(event.sender, sessionId, "accepted");
+          },
         });
       },
       (failure, options = {}) => auditMeetingRefusal(failure, options.startSource, options.noteId)

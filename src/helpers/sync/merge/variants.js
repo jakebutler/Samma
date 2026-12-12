@@ -43,6 +43,14 @@ function createVariant({
   return withOrigin(db, "merge", () => {
     if (!adapter.readRow(db, id)) {
       const copy = { ...fields };
+      if (entity === "note" && copy.transcript_edition)
+        copy.transcript_edition = require("../adapters/transcriptEdition").copyPointer(
+          db.db || db,
+          binding,
+          itemId,
+          id,
+          copy.transcript_edition
+        );
       if (entity === "note")
         copy.title = `${recovered ? "Recovered: " : "Variant: "}${copy.title || "Untitled Note"}`;
       if (entity === "folder")
