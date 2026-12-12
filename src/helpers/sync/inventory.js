@@ -46,6 +46,7 @@ function missingAcknowledged(database, inventory) {
 }
 function contentHash(item) {
   return sha256(
+    // Withdrawn items are deleted for good, so the flag stays out of the hash.
     postgresJsonText({ entity: item.entity, deleted: !!item.deleted, fields: item.fields })
   );
 }

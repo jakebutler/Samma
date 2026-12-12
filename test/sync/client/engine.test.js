@@ -50,7 +50,7 @@ function database(t) {
     if (db.db.open) db.db.close();
     fs.rmSync(directory, { recursive: true, force: true });
   });
-  assert.equal(db.db.pragma("user_version", { simple: true }), 7);
+  assert.equal(db.db.pragma("user_version", { simple: true }), 8);
   return db;
 }
 function mac(t, server, name, options = {}) {
@@ -756,6 +756,8 @@ test("export hashes and restore preview counts, then restore into an empty bindi
     dictionaryWords: 0,
     snippets: 0,
     templates: 0,
+    conversations: 0,
+    messages: 0,
     tombstones: 0,
     blobs: 1,
   });
@@ -2518,7 +2520,7 @@ test("v2 claim_split upgrades to durable suspension with the journal intact", as
   );
   const engine = createSyncEngine({ db: a.db, transport: a.transport });
   await assertSuspended(engine, server);
-  assert.equal(db.prepare("SELECT version FROM sync_meta").get().version, 8);
+  assert.equal(db.prepare("SELECT version FROM sync_meta").get().version, 9);
   assert.equal(engine.status().dirty, 1);
   assert.equal(engine.status().pending, 1);
   assert.equal(row(a, item.id).content, "Base body");
@@ -3103,7 +3105,7 @@ for (const version of [1, 2, 3]) {
     const reopened = new DatabaseManager();
     t.after(() => reopened.db.close());
     const upgraded = reopened.db;
-    assert.equal(upgraded.prepare("SELECT version FROM sync_meta").get().version, 8);
+    assert.equal(upgraded.prepare("SELECT version FROM sync_meta").get().version, 9);
     assert.deepEqual(objects(upgraded, "trigger"), triggers);
     for (const name of ["sync_membership", "sync_dirty", "sync_shadow", "sync_history", "sync_ops"])
       assert.deepEqual(upgraded.prepare(`SELECT * FROM ${name}`).all(), data[name], name);
@@ -3411,7 +3413,7 @@ test("v5 upgrade installs account triggers without importing, and explicit impor
   ).run(id("unknown"));
   const engine = createSyncEngine({ db: a.db, transport: a.transport });
   assert.equal(engine.status().dirty, 0);
-  assert.equal(db.prepare("SELECT version FROM sync_meta").get().version, 8);
+  assert.equal(db.prepare("SELECT version FROM sync_meta").get().version, 9);
   const wordId = (name) => db.prepare("SELECT id FROM custom_dictionary WHERE word=?").get(name).id;
   assert.throws(
     () => engine.importLocal({ dictionaryWords: [wordId("foreign")] }),

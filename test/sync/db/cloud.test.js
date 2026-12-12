@@ -194,8 +194,8 @@ test("fresh Cloud installation and retry share one migration ledger", async (t) 
   await applyCloudMigrations(h.asOwner);
   await applyCloudMigrations(h.asOwner);
   assert.deepEqual((await h.asOwner("select mode,schema_version from samma.instance")).rows, [
-    { mode: "cloud", schema_version: 10 },
+    { mode: "cloud", schema_version: 11 },
   ]);
-  assert.equal((await h.asOwner("select version from samma.schema_migrations")).rowCount, 10);
+  assert.equal((await h.asOwner("select version from samma.schema_migrations")).rowCount, 11);
   assert.equal((await h.asOwner("select samma.samma_self_test() as ok")).rows[0].ok, true);
 });

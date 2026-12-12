@@ -502,6 +502,16 @@ contextBridge.exposeInMainWorld("electronAPI", {
     ipcRenderer.on("template-synced", listener);
     return () => ipcRenderer.removeListener("template-synced", listener);
   },
+  onConversationSynced: (callback) => {
+    const listener = (_event, change) => callback(change);
+    ipcRenderer.on("conversation-synced", listener);
+    return () => ipcRenderer.removeListener("conversation-synced", listener);
+  },
+  onMessageSynced: (callback) => {
+    const listener = (_event, change) => callback(change);
+    ipcRenderer.on("message-synced", listener);
+    return () => ipcRenderer.removeListener("message-synced", listener);
+  },
   onNoteSynced: (callback) => {
     const listener = (_event, note) => callback?.(note);
     ipcRenderer.on("note-synced", listener);

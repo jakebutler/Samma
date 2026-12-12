@@ -34,6 +34,7 @@ function exportLibrary({ db: database, directory }) {
         seq: row.seq,
         lifecycle_rev: row.lifecycle_rev,
         deleted: !!row.deleted,
+        ...(row.withdrawn && { withdrawn: true }),
         fields: JSON.parse(row.fields),
         field_revs: JSON.parse(row.field_revs),
         origin: JSON.parse(row.origin || "{}"),
@@ -87,6 +88,38 @@ function exportLibrary({ db: database, directory }) {
     }
     for (const row of db.prepare("SELECT * FROM sync_inbox ORDER BY item_id").all())
       if (!items.has(row.item_id)) items.set(row.item_id, JSON.parse(row.raw));
+    // A privacy revision takes effect locally before its receipt. Never
+    // export the last live shadows of a withdrawn tree in that interval.
+    const retired = new Set(
+      db
+        .prepare(
+          `SELECT item_id FROM sync_dirty WHERE withdraw
+          UNION SELECT item_id FROM sync_shadow WHERE entity='conversation' AND withdrawn
+          UNION SELECT s.item_id FROM sync_shadow s JOIN sync_evicted e USING(entity,item_id)
+            JOIN agent_conversations c ON c.client_conversation_id=s.item_id
+            WHERE s.entity='conversation' AND c.device_only`
+        )
+        .all()
+        .map((r) => r.item_id)
+    );
+    for (const id of retired) {
+      const root = items.get(id);
+      items.set(id, {
+        ...root,
+        id,
+        entity: "conversation",
+        deleted: true,
+        withdrawn: true,
+        fields: {},
+        field_revs: {},
+      });
+      for (const child of items.values()) {
+        if (child.entity === "conversation" && child.fields.fork_parent_id === id)
+          retired.add(child.id);
+        if (child.entity === "message" && child.fields.conversation_id === id)
+          Object.assign(child, { deleted: true, withdrawn: true, fields: {}, field_revs: {} });
+      }
+    }
     // An old shadow or cached blob can outlive editor membership. Only
     // reachable bytes belong in this archive, including its readable copies.
     const hashes = new Set();
@@ -307,6 +340,9 @@ async function restoreExport({
       ).run(hash, data.length, data);
     }
     const queue = restoreItems(db, preview, binding);
+    // A tombstone carries no parent fields. Use a content-free conversation
+    // placeholder of the same disposition to retire the archived message ids.
+    const deletedChats = queue.filter((item) => item.entity === "conversation" && item.deleted);
     let passes = queue.length + 1;
     while (queue.length && passes-- > 0) {
       let progress = false;
@@ -321,14 +357,27 @@ async function restoreExport({
         }
         if ((entities[item.entity] || adapter.immutable) && item.deleted) {
           attachArchiveIdentity(db, binding, item);
-          db.prepare("INSERT INTO sync_shadow(entity,item_id,deleted) VALUES (?,?,1)").run(
-            item.entity,
-            item.id
-          );
-          db.prepare("UPDATE sync_dirty SET restore_tombstone=1 WHERE entity=? AND item_id=?").run(
-            item.entity,
-            item.id
-          );
+          db.prepare(
+            "INSERT INTO sync_shadow(entity,item_id,deleted,withdrawn) VALUES (?,?,1,?)"
+          ).run(item.entity, item.id, item.withdrawn ? 1 : 0);
+          db.prepare(
+            "UPDATE sync_dirty SET restore_tombstone=1,withdraw=? WHERE entity=? AND item_id=?"
+          ).run(item.entity === "conversation" && item.withdrawn ? 1 : 0, item.entity, item.id);
+          if (item.entity === "message") {
+            const parent = deletedChats.find((chat) => !!chat.withdrawn === !!item.withdrawn);
+            if (!parent) throw new Error("restore_parent_missing");
+            db.prepare(
+              "UPDATE sync_dirty SET generated_fields=? WHERE entity='message' AND item_id=?"
+            ).run(
+              JSON.stringify({
+                conversation_id: parent.id,
+                role: "user",
+                turn_id: item.id,
+                content: "",
+              }),
+              item.id
+            );
+          }
           queue.splice(i, 1);
           progress = true;
           continue;

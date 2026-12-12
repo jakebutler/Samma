@@ -79,7 +79,7 @@ for (const surface of ["note chat", "agent window"]) {
       const vite = await createRendererServer(t, {
         mockModules: {
           ...SIGNED_OUT_AUTH_MOCK,
-          "/ui/useToast": `export function useToast() { return { toast() {} }; }`,
+          "/ui/useToast": `import { createContext } from "react"; export const ToastContext = createContext(null); export function useToast() { return { toast() {} }; }`,
           "/chat/ChatInput": `export function ChatInput() { return null; }`,
         },
       });

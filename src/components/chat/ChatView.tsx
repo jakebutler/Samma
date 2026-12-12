@@ -52,7 +52,10 @@ export default function ChatView({
 }: ChatViewProps) {
   const { t } = useTranslation();
   const { toast } = useToast();
-  const session = useMainChatSession();
+  const showOpenFailed = useCallback(() => {
+    toast({ title: t("chat.openFailed"), variant: "destructive" });
+  }, [t, toast]);
+  const session = useMainChatSession(showOpenFailed);
   const {
     selection,
     skills: chatSkills,
@@ -79,11 +82,9 @@ export default function ChatView({
   } = useDialogs();
   const handleSelectConversation = useCallback(
     async (id: number): Promise<void> => {
-      if ((await openConversation(id, "sidebar")) === null) {
-        toast({ title: t("chat.openFailed"), variant: "destructive" });
-      }
+      if ((await openConversation(id, "sidebar")) === null) showOpenFailed();
     },
-    [openConversation, t, toast]
+    [openConversation, showOpenFailed]
   );
 
   const composerElementRef = useRef<HTMLDivElement | null>(null);

@@ -7,7 +7,13 @@ const { isUuid } = require("../../src/helpers/sync/ids");
 const { CHUNK_SIZE, MAX_BLOB_SIZE, isBlob } = require("../../src/helpers/sync/blobs");
 const copy = (value) => JSON.parse(JSON.stringify(value));
 function contentHash(item) {
-  return sha256(pgJson({ entity: item.entity, deleted: item.deleted, fields: item.fields }));
+  return sha256(
+    pgJson({
+      entity: item.entity,
+      deleted: item.deleted,
+      fields: item.fields,
+    })
+  );
 }
 // Size of an uncompressed JSONB datum (including the varlena header). The
 // push limit measures this representation. Stored pull fields may be compressed
@@ -53,11 +59,14 @@ class FakeServer {
     libraryId = "10000000-0000-4000-8000-000000000001",
     instanceId = "20000000-0000-4000-8000-000000000001",
     epoch = 1,
+    schemaVersion = 11,
     now = () => "2026-12-10T00:00:00.000Z",
   } = {}) {
     this.libraryId = libraryId;
     this.instanceId = instanceId;
     this.epoch = epoch;
+    this.schemaVersion = schemaVersion;
+    this.parents = new Map();
     this.state = "active";
     this.minWriterVersion = 1;
     this.now = now;
@@ -117,7 +126,7 @@ class FakeServer {
       epoch: this.epoch,
       state: this.state,
       moved_to: this.movedTo ?? null,
-      schema_version: 10,
+      schema_version: this.schemaVersion,
       policy: copy(this.policy),
       policy_rev: this.policyRev,
       min_writer_version: this.minWriterVersion,
@@ -166,6 +175,11 @@ class FakeServer {
     const prior = this.items.get(item.id)?.seq || 0;
     item.seq = ++this.lastSeq;
     this.items.set(item.id, item);
+    if (!item.deleted && ["conversation", "message"].includes(item.entity)) {
+      const parent =
+        item.entity === "message" ? item.fields.conversation_id : item.fields.fork_parent_id;
+      if (parent) this.parents.set(item.id, parent);
+    }
     this.chainHead = sha256(`${this.chainHead}:${item.seq}:${item.id}:${contentHash(item)}`);
     this.changes.set(item.seq, { id: item.id, chain: this.chainHead });
     return prior;
@@ -248,8 +262,49 @@ class FakeServer {
       this.broadcast({ seq: this.lastSeq, device_id: deviceId });
     return outcome;
   }
+  withdraw(op) {
+    const current = this.items.get(op.id);
+    const ids = new Set([op.id]);
+    for (const id of ids) {
+      if (this.items.get(id)?.entity === "message") continue;
+      for (const [child, parent] of this.parents) if (parent === id) ids.add(child);
+    }
+    let changed = false;
+    for (const id of ids) {
+      const item = this.items.get(id);
+      if (item?.withdrawn) continue;
+      changed = true;
+      this.commit({
+        id,
+        entity: item?.entity ?? "conversation",
+        deleted: true,
+        withdrawn: true,
+        fields: {},
+        field_revs: {},
+        lifecycle_rev: this.lastSeq + 1,
+        origin: op.origin ?? null,
+      });
+    }
+    const root = this.items.get(op.id);
+    return {
+      id: op.id,
+      outcome: changed ? "applied" : "equivalent",
+      seq: root.seq,
+      lifecycle_rev: root.lifecycle_rev,
+      field_revs: {},
+      ...(changed && { prior_seq: current?.seq ?? 0 }),
+      withdrawn_ids: [...ids],
+    };
+  }
   apply(op) {
     const rejected = (code) => ({ id: op?.id, outcome: "rejected", code });
+    if (op?.op === "withdraw") {
+      if (op.entity !== "conversation") return rejected("invalid_op");
+      if (!isUuid(op.id)) return rejected("invalid_request");
+      const prior = this.items.get(op.id);
+      if (prior && prior.entity !== op.entity) return rejected("entity_mismatch");
+      return this.withdraw(op);
+    }
     if (
       !op ||
       !isUuid(op.id) ||
@@ -261,6 +316,7 @@ class FakeServer {
     )
       return rejected("invalid_request");
     const current = this.items.get(op.id);
+    if (current?.withdrawn) return rejected("conversation_withdrawn");
     const set = op.set || {};
     const clear = op.clear || [];
     const keys =
@@ -281,6 +337,24 @@ class FakeServer {
       )
         return rejected("blob_missing");
     if (current && current.entity !== op.entity) return rejected("entity_mismatch");
+    if (["message", "conversation"].includes(op.entity) && op.op !== "delete") {
+      const message = op.entity === "message";
+      const key = message ? "conversation_id" : "fork_parent_id";
+      const parentId = clear.includes(key)
+        ? undefined
+        : Object.hasOwn(set, key)
+          ? set[key]
+          : current?.fields[key];
+      const parent = this.items.get(parentId);
+      if (parent?.withdrawn) return rejected("conversation_withdrawn");
+      if (op.op === "patch" && current && !current.deleted && parentId !== current.fields[key])
+        return rejected("conversation_immutable");
+      if (
+        (message || (op.op === "create" && parentId != null)) &&
+        (!parent || parent.entity !== "conversation" || parent.deleted)
+      )
+        return rejected("conversation_missing");
+    }
     const conflict = () => {
       const snapshot = copy(current);
       delete snapshot.id;
@@ -485,6 +559,7 @@ class FakeServer {
       seq: x.seq,
       lifecycle_rev: x.lifecycle_rev,
       deleted: x.deleted,
+      ...(x.withdrawn && { withdrawn: true }),
       content_hash: contentHash(x),
     }));
     return {
@@ -497,6 +572,7 @@ class FakeServer {
   snapshot() {
     return {
       items: copy([...this.items]),
+      parents: [...this.parents],
       receipts: copy([...this.receipts]),
       changes: copy([...this.changes]),
       lastSeq: this.lastSeq,
@@ -511,6 +587,7 @@ class FakeServer {
   }
   restore(snapshot) {
     this.items = new Map(copy(snapshot.items));
+    this.parents = new Map(snapshot.parents);
     this.receipts = new Map(copy(snapshot.receipts));
     this.changes = new Map(copy(snapshot.changes));
     this.lastSeq = snapshot.lastSeq;

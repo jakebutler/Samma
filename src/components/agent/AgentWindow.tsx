@@ -211,7 +211,10 @@ export default function AgentWindow() {
     () => dispatch({ type: "notice", notice: "agentWindow.notices.regenerateFailed" }),
     [dispatch]
   );
-  const chat = useAgentChat({ onRegenerateFailed });
+  const chat = useAgentChat({
+    onRegenerateFailed,
+    onDeleted: () => dispatch({ type: "notice", notice: "chat.openFailed" }),
+  });
   const {
     busy: chatBusy,
     cancel: cancelTurn,

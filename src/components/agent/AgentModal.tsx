@@ -13,6 +13,7 @@ import {
 import type { ConversationPreview } from "../../types/electron";
 import { subscribeAuthBoundary } from "../../lib/authRequestContext";
 import { isConversationInScope, resolveAssistantScopeSpaceIds } from "../../lib/assistantNoteScope";
+import { useChatSync } from "../chat/useChatSync";
 import { useAgentWindowDrag } from "./useAgentWindowDrag";
 
 const CHAT_LIST_LIMIT = 50;
@@ -49,28 +50,34 @@ function ChatSwitcher({
     []
   );
 
+  const refresh = () => {
+    const request = ++requestRef.current;
+    const show = (list: ConversationPreview[]): void => {
+      if (request === requestRef.current) setChats(list);
+    };
+    // As in the Chat list: chats about another workspace's notes stay out.
+    void resolveAssistantScopeSpaceIds()
+      .then(async (scopeSpaceIds) => {
+        const list = await window.electronAPI?.getAgentConversationsWithPreview?.(
+          CHAT_LIST_LIMIT,
+          0,
+          false,
+          scopeSpaceIds
+        );
+        show((list ?? []).filter((chat) => isConversationInScope(chat, scopeSpaceIds)));
+      })
+      .catch(() => show([]));
+  };
+  useChatSync(() => {
+    if (open) refresh();
+  });
+
   return (
     <DropdownMenu
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (!next) return;
-        const request = ++requestRef.current;
-        const show = (list: ConversationPreview[]): void => {
-          if (request === requestRef.current) setChats(list);
-        };
-        // As in the Chat list: chats about another workspace's notes stay out.
-        void resolveAssistantScopeSpaceIds()
-          .then(async (scopeSpaceIds) => {
-            const list = await window.electronAPI?.getAgentConversationsWithPreview?.(
-              CHAT_LIST_LIMIT,
-              0,
-              false,
-              scopeSpaceIds
-            );
-            show((list ?? []).filter((chat) => isConversationInScope(chat, scopeSpaceIds)));
-          })
-          .catch(() => show([]));
+        if (next) refresh();
       }}
     >
       <DropdownMenuTrigger

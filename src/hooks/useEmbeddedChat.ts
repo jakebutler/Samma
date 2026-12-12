@@ -1,4 +1,15 @@
-import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import {
+  useContext,
+  useState,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
+import i18n from "../i18n";
+import { ToastContext } from "../components/ui/useToast";
+import { useChatSync } from "../components/chat/useChatSync";
 import { useChatPersistence } from "../components/chat/useChatPersistence";
 import {
   useChatStreaming,
@@ -80,7 +91,19 @@ export function useEmbeddedChat({
   const noteIdRef = useRef(noteId);
   const [prevNoteId, setPrevNoteId] = useState(noteId);
 
+  const mainTurn = useChatTurnStore((state) =>
+    conversationId === null ? undefined : state.entries[`conversation:${conversationId}`]
+  );
+  const [submissionInFlight, setSubmissionInFlight] = useState(false);
+  const notifications = useContext(ToastContext);
   const persistence = useChatPersistence({
+    sync: {
+      busy: submissionInFlight || Boolean(mainTurn),
+      onDeleted: () => {
+        setConversationId(null);
+        notifications?.toast({ title: i18n.t("chat.openFailed"), variant: "destructive" });
+      },
+    },
     conversationId,
     onConversationCreated: (id) => {
       setConversationId(id);
@@ -127,13 +150,17 @@ export function useEmbeddedChat({
     claimConversation: persistence.claimConversation,
   });
 
+  const listRequest = useRef(0);
   const fetchNoteConversations = useCallback(async () => {
     if (!noteId) return;
+    const request = ++listRequest.current;
     const conversations = await window.electronAPI?.getConversationsForNote?.(noteId);
-    if (noteIdRef.current !== noteId) return;
+    if (noteIdRef.current !== noteId || request !== listRequest.current) return;
     setNoteConversations(conversations ?? []);
     return conversations ?? [];
   }, [noteId]);
+
+  useChatSync(() => void fetchNoteConversations());
 
   if (noteId !== prevNoteId) {
     setPrevNoteId(noteId);
@@ -196,15 +223,11 @@ export function useEmbeddedChat({
   // be answering. It stays Chat's turn: this chat shows it and can stop it, but can't start a
   // second one into the same conversation. Once it ends, its outcome moves here, so Chat can't
   // later show that outcome in place of what this chat saved after it.
-  const mainTurn = useChatTurnStore((state) =>
-    conversationId === null ? undefined : state.entries[`conversation:${conversationId}`]
-  );
   useLayoutEffect(() => {
     if (conversationId === null || !mainTurn || mainTurn.running || mainTurn.settling) return;
     persistence.setMessages(mainTurn.messages);
     takeCompletedChatTurn(conversationId, persistence.setMessages);
   }, [conversationId, mainTurn, persistence]);
-  const [submissionInFlight, setSubmissionInFlight] = useState(false);
   const sendMessageWithResult = useChatMessageSender({
     conversationId,
     persistence,
