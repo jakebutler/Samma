@@ -15,20 +15,22 @@ export function createIcon(
   Glyph: ComponentType<IconProps>,
   rotate = 0
 ): IconComponent {
-  // Tailwind's rotate utilities (including RTL flips) use the separate CSS
-  // rotate property, so they still compose with the glyph's base transform.
-  const Icon: IconComponent = ({ size, style, ...props }) => {
-    if (rotate) {
+  // Orient the SVG itself so Tailwind's rotate utilities can still flip it in RTL.
+  // An explicit CSS transform overrides the SVG attribute, so compose it there.
+  const Icon: IconComponent = ({ size, transform, style, ...props }) => {
+    if (rotate && style?.transform) {
       const base = `rotate(${rotate}deg)`;
-      const transform = style?.transform;
       style = {
         ...style,
-        transform: transform && transform !== "none" ? `${transform} ${base}` : base,
+        transform: style.transform === "none" ? base : `${style.transform} ${base}`,
       };
+    } else if (rotate) {
+      transform = `${transform || ""} rotate(${rotate})`.trim();
     }
     return (
       <Glyph
         {...(size !== undefined && { width: size, height: size })}
+        transform={transform}
         style={style}
         data-icon={name}
         aria-hidden={props["aria-label"] ? undefined : true}

@@ -16,19 +16,18 @@ test("directional icons keep their orientation alongside caller transforms", asy
     PanelRight: 180,
     Sliders: -90,
   })) {
-    const markup = renderToStaticMarkup(
-      React.createElement(icons[name], { size: 14, style: { transform: "scale(2)" } })
-    );
-    assert.ok(markup.includes(`transform:scale(2) rotate(${angle}deg)`), name);
+    const markup = renderToStaticMarkup(React.createElement(icons[name], { size: 14 }));
+    assert.ok(markup.includes(`transform="rotate(${angle})"`), name);
+    assert.doesNotMatch(markup, /style="[^"]*transform:/);
   }
 
   const left = renderToStaticMarkup(
     React.createElement(icons.ChevronLeft, {
       className: "rtl:rotate-180",
-      style: { transform: "none" },
+      style: { transform: "scale(2)" },
     })
   );
   assert.match(left, /data-icon="chevron-left"/);
   assert.match(left, /class="rtl:rotate-180"/);
-  assert.match(left, /transform:rotate\(90deg\)/);
+  assert.match(left, /transform:scale\(2\) rotate\(90deg\)/);
 });
