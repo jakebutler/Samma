@@ -254,7 +254,7 @@ POST `{ "confirm": true, "delete_account": false }` to `samma-cloud-delete` with
 
 ### 7.1 Identity and content
 
-A note's optional scalar `transcript_edition` names its current immutable `transcript_edition` item. For format 1, parse the stored JSON array in segment order, remove `suggestedProfileId` and all profile ID and embedding fields (including nested ones), and retain every other field, including any segment `id`. A legacy segment without an ID stays that way. A plain-text stop fallback becomes a single segment with a `text` field. The exact blob bytes are the UTF-8 canonical JSON of this array under §1. With `content_hash = sha256_hex(bytes)`, the item ID is `uuidv5(library_id, note_id + ":" + content_hash)`.
+A note's optional scalar `transcript_edition` names its current immutable `transcript_edition` item. For format 1, parse the stored JSON array in segment order, remove `suggestedProfileId` and all profile ID, embedding and `source_file` fields (including nested ones). Preserve segment IDs. A plain-text fallback becomes one segment with a `text` field. Before hashing, repair legacy missing, malformed or duplicate IDs with the same deterministic `withTranscriptSegmentIds` helper used by the editor. This does not rewrite the local recording or its private suggestions. The exact blob bytes are the UTF-8 canonical JSON of this array under §1. With `content_hash = sha256_hex(bytes)`, the item ID is `uuidv5(library_id, note_id + ":" + content_hash)`.
 
 | Field | Format 1 |
 |---|---|

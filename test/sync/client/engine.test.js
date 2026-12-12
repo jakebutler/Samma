@@ -24,6 +24,7 @@ const {
   previewRestore,
   restoreExport,
 } = require("../../../src/helpers/sync/export");
+const { withTranscriptSegmentIds } = require("../../../src/utils/transcriptSegmentIds");
 const { sha256 } = require("../../../src/helpers/sync/canonicalJson");
 const LIBRARY = "10000000-0000-4000-8000-000000000001";
 const NOW = "2026-12-10T00:00:00.000Z";
@@ -755,7 +756,7 @@ test("export hashes and restore preview counts, then restore into an empty bindi
   await b.engine.syncUntilQuiet({});
   assert.equal(row(b, n.id).content, "Unsynced latest body");
   assert.equal(targetServer.items.size, 3);
-  assert.equal(row(b, n.id).transcript, '[{"text":"Saved transcript"}]');
+  assert.deepEqual(JSON.parse(row(b, n.id).transcript), withTranscriptSegmentIds([{ text: "Saved transcript" }]));
   await assert.rejects(
     restoreExport({ db: b.db, transport: b.transport, directory: dir }),
     /empty_binding/
@@ -3669,7 +3670,7 @@ test("transcript editions wait for main stop, omit private data and preserve ids
   const n = note(a);
   const segments = [
     { id: "stable", text: "hi", speaker: "spk0", speakerName: "Lee" },
-    { text: "legacy" },
+    { id: "second", text: "legacy" },
   ];
   const local = segments.map((segment, i) => ({
     ...segment,
@@ -3821,13 +3822,13 @@ test("transcript edition blob fetch waits, resumes by chunk and preserves edits 
   assert.ok(Buffer.byteLength(JSON.stringify(page.items)) < 4096);
   assert.equal(page.blobs.status, "not_found");
   assert.equal(b.engine.status().inboxReasons.blob_missing, 1);
-  assert.equal(row(b, n.id).transcript, '[{"text":"old"}]');
+  assert.deepEqual(JSON.parse(row(b, n.id).transcript), withTranscriptSegmentIds([{ text: "old" }]));
   edit(b, n.id, "title", "Still editing");
   server.blobs.set(ref.$blob, blob);
   const first = await b.engine.pullOnce();
   assert.equal(first.blobs.downloaded, CHUNK_SIZE);
   assert.equal(first.blobs.more, true);
-  assert.equal(row(b, n.id).transcript, '[{"text":"old"}]');
+  assert.deepEqual(JSON.parse(row(b, n.id).transcript), withTranscriptSegmentIds([{ text: "old" }]));
   const resumed = createSyncEngine({ db: b.db, transport: b.transport, maxBlobBytes: CHUNK_SIZE });
   assert.equal((await resumed.syncUntilQuiet()).status, "quiet");
   assert.deepEqual(JSON.parse(row(b, n.id).transcript), large);
@@ -3866,8 +3867,11 @@ test("transcript editions import legacy rows, inventory and restore the whole ch
   assert.equal(engine.status().dirty, 0);
   engine.importLocal({ notes: [n.localId] });
   const p = editions.current(db.db, n.id);
-  assert.ok(p);
-  const next = saveTranscript({ db }, n.id, [{ text: "correction", suggestedProfileId: 9 }]);
+  const [segment] = withTranscriptSegmentIds([{ text: "legacy" }]);
+  assert.match(segment.id, /^legacy-0-[a-f0-9]{8}$/);
+  assert.equal(p, id(n.id + ":" + sha256(canonicalJson([segment]))));
+  const correction = { ...segment, text: "correction" };
+  const next = saveTranscript({ db }, n.id, [{ ...correction, suggestedProfileId: 9 }]);
   await engine.syncUntilQuiet();
   const inv = await readInventory({ transport, epoch: 1, limit: 1 });
   for (const eid of [p, next])
@@ -3887,7 +3891,7 @@ test("transcript editions import legacy rows, inventory and restore the whole ch
     uuidv5(fresh.libraryId, n.id + ":" + server.items.get(eid).fields.blob.$blob);
   assert.equal(fresh.items.get(n.id).fields.transcript_edition, mapped(next));
   assert.equal(fresh.items.get(mapped(next)).fields.parent_edition, mapped(p));
-  assert.equal(row(b, n.id).transcript, '[{"text":"correction"}]');
+  assert.deepEqual(JSON.parse(row(b, n.id).transcript), [correction]);
 });
 
 for (const mode of ["trash", "purge", "team", "account"]) {
@@ -3954,7 +3958,7 @@ test("v6 upgrades recover unknown edition pointers and preserve unsent note edit
   edit(b, n.id, "title", "Edited offline");
   const engine = createSyncEngine({ db: b.db, transport: b.transport });
   assert.equal((await engine.syncUntilQuiet()).status, "quiet");
-  assert.equal(row(b, n.id).transcript, '[{"text":"older reader"}]');
+  assert.deepEqual(JSON.parse(row(b, n.id).transcript), withTranscriptSegmentIds([{ text: "older reader" }]));
   assert.equal(server.items.get(n.id).fields.title, "Edited offline");
   assert.equal(server.items.get(n.id).fields.transcript_edition, key);
 });
@@ -3978,7 +3982,7 @@ test("an edition racing a note delete is recovered under the new note's identity
   assert.equal(child.fields.parent_edition, null);
   assert.equal(server.items.get(changed).deleted, true);
   assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
-  assert.equal(row(a, recovered.id).transcript, '[{"text":"preserved"}]');
+  assert.deepEqual(JSON.parse(row(a, recovered.id).transcript), withTranscriptSegmentIds([{ text: "preserved" }]));
 });
 
 test("a remote edition cannot overwrite live segments and is merged after stop", async (t) => {
@@ -3990,12 +3994,12 @@ test("a remote edition cannot overwrite live segments and is merged after stop",
   const primary = saveTranscript(a, n.id, [{ text: "committed" }]);
   await a.engine.syncUntilQuiet();
   assert.equal((await b.engine.syncUntilQuiet()).status, "inbox_pending");
-  assert.equal(row(b, n.id).transcript, '[{"text":"live"}]');
+  assert.deepEqual(JSON.parse(row(b, n.id).transcript), withTranscriptSegmentIds([{ text: "live" }]));
   assert.equal(storedEditions(server).length, 1);
   editions.recordingEnded(b.db, "live");
   assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
   assert.equal(server.items.get(n.id).fields.transcript_edition, primary);
-  assert.equal(row(b, n.id).transcript, '[{"text":"committed"}]');
+  assert.deepEqual(JSON.parse(row(b, n.id).transcript), withTranscriptSegmentIds([{ text: "committed" }]));
   assert.equal(storedEditions(server).length, 2);
 });
 

@@ -1,3 +1,4 @@
+const { withTranscriptSegmentIds } = require("../../../utils/transcriptSegmentIds");
 const { canonicalJson, sha256 } = require("../canonicalJson");
 const { uuidv5, isUuid } = require("../ids");
 const { addMembership, markDirty, withOrigin } = require("../journal");
@@ -37,14 +38,16 @@ function recordingEnded(database, sessionId) {
 // No speaker profile or embedding material, including in nested provider data.
 // Old plain-text stop fallbacks represent one segment with no speaker or time.
 function segmentsForSync(raw) {
-  if (!raw?.trim()) return [];
-  if (!raw.trimStart().startsWith("[")) return [{ text: raw }];
+  if (raw == null || raw === "") return [];
+  if (typeof raw !== "string") throw new SyntaxError("invalid_transcript");
+  if (!raw.trim()) return [];
+  if (!raw.trimStart().startsWith("[")) return withTranscriptSegmentIds([{ text: raw }]);
   const segments = JSON.parse(raw, (key, value) =>
-    /embedding|profile_?ids?$/i.test(key) ? undefined : value
+    /embedding|profile[_-]?ids?$|^source_file$/i.test(key) ? undefined : value
   );
   if (!Array.isArray(segments) || segments.some((s) => !s || typeof s.text !== "string"))
     throw new SyntaxError("invalid_transcript");
-  return segments;
+  return withTranscriptSegmentIds(segments);
 }
 function speakerLabels(segments) {
   const labels = Object.create(null);

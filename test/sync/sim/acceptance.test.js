@@ -16,6 +16,7 @@ schedule(
       mac.manager.updateNote(note.id, {
         transcript: JSON.stringify([
           {
+            id: "first-utterance",
             text: "Hello",
             speaker: "one",
             speakerName: name,

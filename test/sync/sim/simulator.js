@@ -9,6 +9,7 @@ const { startPgCluster } = require("../harness/pgCluster");
 const { createPgTransport } = require("../../../src/helpers/sync/transport/pgTransport");
 const { createSyncEngine } = require("../../../src/helpers/sync/engine");
 const { mergeMarkdown } = require("../../../src/helpers/sync/merge/markdownMerge");
+const { withTranscriptSegmentIds } = require("../../../src/utils/transcriptSegmentIds");
 const { hashJson } = require("../../../src/helpers/sync/canonicalJson");
 const variants = require("../../../src/helpers/sync/merge/variants");
 const { uuidv5 } = require("../../../src/helpers/sync/ids");
@@ -61,7 +62,7 @@ function projection(mac) {
         );
         fields.transcript_edition = uuidv5(
           mac.binding.library_id,
-          n.client_note_id + ":" + hashJson(segments)
+          n.client_note_id + ":" + hashJson(withTranscriptSegmentIds(segments))
         );
       }
       if (n.parent != null) fields.folder_id = n.parent;
