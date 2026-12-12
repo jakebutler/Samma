@@ -445,6 +445,40 @@ test("opting out keeps a saved model from a newer cached catalog, without using 
   assert.equal(none.applied[0].pending, false, "nothing cached, nothing to wait for");
 });
 
+test("opting out ignores copies signed by a key this build no longer trusts", async (t) => {
+  const retired = generateKeyPairSync("ed25519");
+  const upstream = (version) => signed(version, seed, { keyId: "retired", signer: retired });
+
+  // A catalog cached from the previous publisher, newer than the bundle.
+  const migrated = setup(t, {
+    isEnabled: () => false,
+    bundledSnapshot: { data: seed, manifestVersion: 18 },
+  });
+  fs.writeFileSync(migrated.config.cachePath, upstream(17));
+  fs.writeFileSync(`${migrated.config.cachePath}.backup`, upstream(99));
+  await migrated.loader.start();
+  assert.equal(migrated.applied[0].pending, false, "an untrusted copy holds nothing to wait for");
+
+  // A verified copy in use, with the previous publisher's catalog left as its backup.
+  const healed = setup(t, {
+    isEnabled: () => false,
+    bundledSnapshot: { data: seed, manifestVersion: 18 },
+  });
+  fs.writeFileSync(healed.config.cachePath, signed(18));
+  fs.writeFileSync(`${healed.config.cachePath}.backup`, upstream(17));
+  await healed.loader.start();
+  assert.equal(healed.applied[0].pending, false, "the verified copy settles it");
+
+  // A damaged copy still keeps it pending: it may have held additions.
+  const damaged = setup(t, {
+    isEnabled: () => false,
+    bundledSnapshot: { data: seed, manifestVersion: 18 },
+  });
+  fs.writeFileSync(damaged.config.cachePath, signed(19).slice(0, -20));
+  await damaged.loader.start();
+  assert.equal(damaged.applied[0].pending, true);
+});
+
 test("a refused publication is not downloaded again until it changes", async (t) => {
   let body = signed(9, seed, { tested: ["d".repeat(64)] });
   let tag = '"untested"';
