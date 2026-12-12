@@ -7,7 +7,6 @@ import {
   GalleryVerticalEnd,
   KeyRound,
   Laptop,
-  MonitorSmartphone,
   Server,
   ShieldCheck,
   WandSparkles,

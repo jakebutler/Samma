@@ -3,10 +3,7 @@ const path = require("node:path");
 const { verifyEnvelope, MAX_ENVELOPE_BYTES } = require("../models/registryEnvelope.cjs");
 const { validateManifest, acceptCatalog } = require("../models/registrySchema.cjs");
 
-// Published from model-registry/ in this repository. Apps released before the registry
-// moved here read OpenWhispr/model-registry's `published` branch, which mirrors this one.
-const REGISTRY_URL =
-  "https://raw.githubusercontent.com/OpenWhispr/openwhispr/model-registry-published/v2/manifest.json";
+const { REGISTRY_URL } = require("../../model-registry/lib/registrySource.cjs");
 // A stolen signing key could otherwise publish the largest possible version once and
 // lock every app out of all later corrections.
 const MAX_VERSION_STEP = 10000;
@@ -230,16 +227,32 @@ function createRegistryLoader({
 
   // Opted out, the cache stays unused. A saved model may still be one of its additions,
   // and providers keep serving those, so it is not treated as unknown.
+  // A copy signed by a key this build doesn't trust (a catalog cached from another
+  // publisher before the move to Samma's keys) can't hold anything this build would
+  // use, so it counts as absent; otherwise it would keep the catalog pending for good.
+  // The first copy that verifies is the newest one, so the backup behind it is not read.
   async function cacheHoldsNewerCatalog() {
     for (const file of [cachePath, backupPath]) {
+      let bytes;
       try {
-        const manifest = readManifest(await readBoundedCache(file));
-        if (manifest.manifestVersion > snapshot.manifestVersion) return true;
+        bytes = await readBoundedCache(file);
+        return readManifest(bytes).manifestVersion > snapshot.manifestVersion;
       } catch (error) {
-        if (error.code !== "ENOENT") return true;
+        if (error.code === "ENOENT" || signedByUntrustedKey(bytes)) continue;
+        return true;
       }
     }
     return false;
+  }
+
+  function signedByUntrustedKey(bytes) {
+    if (!bytes) return false;
+    try {
+      const { keyId } = JSON.parse(bytes.toString("utf8"));
+      return typeof keyId === "string" && !Object.hasOwn(trustedKeys, keyId);
+    } catch {
+      return false;
+    }
   }
 
   async function start() {

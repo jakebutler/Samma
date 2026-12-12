@@ -12,7 +12,6 @@ import {
   Mic,
   Shield,
   FolderOpen,
-  LogOut,
   UserCircle,
   Sun,
   Moon,
