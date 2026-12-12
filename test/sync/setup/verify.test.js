@@ -8,6 +8,33 @@ function fixture(change = () => null) {
     api: {
       getAuthConfig: () => fixed,
       runQuery: (_ref, q) => {
+        if (q.includes("storage.buckets")) {
+          checked.push("storage");
+          return [
+            {
+              bucket_ok: true,
+              rls: true,
+              roles_ok: true,
+              policies: {
+                samma_attachment_read: [
+                  "SELECT",
+                  "((bucket_id = 'samma-attachments'::text) AND samma.attachment_access(name, 'select'::text))",
+                  null,
+                ],
+                samma_attachment_insert: [
+                  "INSERT",
+                  null,
+                  "((bucket_id = 'samma-attachments'::text) AND samma.attachment_access(name, ('insert'::text || COALESCE((':'::text || (metadata ->> 'size'::text)), ''::text))))",
+                ],
+                samma_attachment_delete: [
+                  "DELETE",
+                  "((bucket_id = 'samma-attachments'::text) AND samma.attachment_access(name, 'delete'::text))",
+                  null,
+                ],
+              },
+            },
+          ];
+        }
         assert.ok(q.includes("samma_self_test"));
         checked.push("self_test");
         return [{ ok: true }];
@@ -41,6 +68,7 @@ test("outside probes precede SQL self-test and exercise every public RPC", async
 });
 for (const [label, path, reply] of [
   ["exposed samma schema", "/rest/v1/instance", () => Response.json([])],
+  ["visible attachments", "/rest/v1/", () => Response.json({ paths: { "/attachments": {} } })],
   ["visible table", "/rest/v1/", () => Response.json({ paths: { "/devices": {} } })],
   [
     "GraphQL collection",

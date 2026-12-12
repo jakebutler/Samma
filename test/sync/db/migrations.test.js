@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createHash, randomUUID } = require("node:crypto");
+const { verifyStorage } = require("../../../src/helpers/sync/setup/verify");
 const { startPgCluster } = require("../harness/pgCluster");
 const {
   loadMigrations,
@@ -60,6 +61,37 @@ test("migration ledger with a non-superuser owner", async (t) => {
       (await h.asOwner("select from samma.schema_migrations")).rowCount,
       migrations.length
     );
+  });
+  await t.test("the outside check and SQL self-test detect bucket and policy drift", async () => {
+    const api = { runQuery: async (_, sql) => (await h.asOwner(sql)).rows };
+    const selfTest = async () => (await h.asOwner("select samma.samma_self_test() ok")).rows[0].ok;
+    await verifyStorage(api);
+    assert.equal(await selfTest(), true);
+    const c = await h.pool.connect();
+    try {
+      for (const sql of [
+        "update storage.buckets set public=true",
+        "update storage.buckets set file_size_limit=null",
+        "alter table storage.objects disable row level security",
+        "drop policy samma_attachment_read on storage.objects",
+        "alter policy samma_attachment_insert on storage.objects with check (true)",
+        "alter policy samma_attachment_delete on storage.objects to anon",
+        "create policy other on storage.objects for update using (true)",
+      ]) {
+        await c.query("begin");
+        await c.query("set local role " + h.owner);
+        await c.query(sql);
+        assert.equal((await c.query("select samma.samma_self_test() ok")).rows[0].ok, false, sql);
+        await assert.rejects(
+          verifyStorage({ runQuery: async (_, query) => (await c.query(query)).rows }),
+          { code: "verification_failed" }
+        );
+        await c.query("rollback");
+      }
+    } finally {
+      c.release(true);
+    }
+    assert.equal(await selfTest(), true);
   });
   await t.test("lost commit reply and retry leave one copy of the next migration", async () => {
     const sql = "create table samma.upgrade_example (id int)";
