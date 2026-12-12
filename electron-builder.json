@@ -94,6 +94,7 @@
   ],
   "extraResources": [
     ".env",
+    "{LICENSE,NOTICE,THIRD_PARTY_NOTICES.md,third-party-licenses/*.txt}",
     {
       "from": "src/assets",
       "to": "src/assets",

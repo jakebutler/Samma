@@ -66,6 +66,6 @@ the `model-registry/compat/clients/*` schemas, and `*.openwhispr.test` hosts in 
 ## E. Attribution
 
 - `README.md` credits OpenWhispr as the project Samma is forked from. Keep it.
-- `LICENSE` now reads "Copyright (c) 2024 Samma Team". Upstream's line was
-  "Copyright (c) 2024 OpenWhispr Team". The MIT licence requires keeping the original
-  copyright notice, so restore it and add ours beside it before promoting the fork.
+- [LICENSE](../LICENSE) retains the 2024 OpenWhispr Team copyright and adds the
+  2026 Samma Team copyright. [NOTICE](../NOTICE) credits the fork and
+  [third-party notices](../THIRD_PARTY_NOTICES.md) cover the bundled and downloaded components.
