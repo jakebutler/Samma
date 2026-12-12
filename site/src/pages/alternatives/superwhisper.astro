@@ -1,0 +1,60 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { pageHref } from "../../lib/siteUrls";
+
+const rows = [
+  ["License", "Commercial", "MIT open source"],
+  ["Local models", "Strong local STT focus", "whisper.cpp, Parakeet, Cohere Transcribe catalog"],
+  ["Meetings", "Dictation-first", "Meeting capture + speaker labels + calendar-linked notes"],
+  ["LLM cleanup", "Product features", "Local LLMs or BYOK, including OpenRouter Free mode"],
+  ["Install", "Notarized app", "Build from source today; notarized installer in progress"],
+];
+---
+
+<BaseLayout
+  title="Sammā vs Superwhisper: local macOS dictation"
+  description="Compare Sammā and Superwhisper for local macOS voice dictation: open source, meeting notes, OpenRouter Free mode, and BYOK providers."
+>
+  <article class="mx-auto max-w-3xl px-4 py-14 sm:px-6">
+    <p class="samma-kicker">Alternatives</p>
+    <h1 class="samma-section-title mt-3">Sammā vs Superwhisper</h1>
+    <p class="mt-4 text-pretty leading-relaxed text-[var(--color-muted-foreground)]">
+      Superwhisper is a polished local dictation app for Mac. Sammā is a free, MIT-licensed alternative that also covers
+      meeting transcription, notes, a voice assistant, and OpenRouter Free mode for language-model features, while keeping
+      speech local by default.
+    </p>
+
+    <div class="mt-8 overflow-x-auto">
+      <table class="w-full min-w-[34rem] border-collapse text-sm">
+        <thead>
+          <tr>
+            <th class="border border-[var(--color-border)] bg-[var(--color-surface-1)] px-3 py-2 text-left">Topic</th>
+            <th class="border border-[var(--color-border)] bg-[var(--color-surface-1)] px-3 py-2 text-left">Superwhisper</th>
+            <th class="border border-[var(--color-border)] bg-[var(--color-surface-1)] px-3 py-2 text-left">Sammā</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            rows.map(([topic, a, b]) => (
+              <tr>
+                <td class="border border-[var(--color-border)] px-3 py-2 font-medium">{topic}</td>
+                <td class="border border-[var(--color-border)] px-3 py-2 text-[var(--color-muted-foreground)]">{a}</td>
+                <td class="border border-[var(--color-border)] px-3 py-2 text-[var(--color-muted-foreground)]">{b}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <p class="mt-8 text-[var(--color-muted-foreground)]">
+      Prefer Superwhisper if you want a notarized dictation app today. Prefer Sammā if you want open source, meetings,
+      and OpenRouter Free mode in one local-first toolkit.
+    </p>
+
+    <div class="mt-8 flex flex-wrap gap-3">
+      <a href={pageHref("download")} class="samma-cta">Install Sammā</a>
+      <a href={pageHref("alternatives/granola")} class="samma-cta-secondary">vs Granola</a>
+    </div>
+  </article>
+</BaseLayout>

@@ -6,9 +6,7 @@ interface BrandMarkIconProps {
 }
 
 /**
- * The brand mark in one colour (a ring half-filled by the icon's wave).
- * Draws in `currentColor` so it follows the neutral foreground treatment of the
- * surface that contains it.
+ * One-colour Dock S in `currentColor` — matches the app icon letter at small sizes.
  */
 export function BrandMarkIcon({ size = 24, className }: BrandMarkIconProps) {
   return <SammaMark size={size} className={className} />;

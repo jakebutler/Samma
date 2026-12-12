@@ -5,8 +5,8 @@ import tailwindcss from "@tailwindcss/vite";
 
 /**
  * One config value for the site origin and base path.
- * GitHub project pages: https://jakebutler.github.io/Samma/
- * Custom domain later: set SITE_ORIGIN + SITE_BASE=/ (or leave BASE empty).
+ * GitHub project pages today: https://jakebutler.github.io/Samma/
+ * Custom domain later (e.g. samma.corvolabs.com): SITE_ORIGIN=https://samma.corvolabs.com SITE_BASE=/
  */
 const SITE_ORIGIN = process.env.SITE_ORIGIN || "https://jakebutler.github.io";
 const SITE_BASE = process.env.SITE_BASE ?? "/Samma";
@@ -14,9 +14,18 @@ const SITE_BASE = process.env.SITE_BASE ?? "/Samma";
 export default defineConfig({
   site: SITE_ORIGIN,
   base: SITE_BASE,
+  trailingSlash: "always",
   // Named `static` because the repo root gitignores any `public/` folder.
   publicDir: "static",
-  integrations: [mdx(), sitemap()],
+  integrations: [
+    mdx(),
+    sitemap({
+      serialize(item) {
+        item.lastmod = new Date();
+        return item;
+      },
+    }),
+  ],
   vite: {
     plugins: [tailwindcss()],
   },

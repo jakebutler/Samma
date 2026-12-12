@@ -1,16 +1,17 @@
 import { useId } from "react";
 import { cn } from "../lib/utils";
 
-// The wave ribbon from the app icon, cut to a 24px box: three uneven crests
-// over a slow underside.
+// Wave ribbon from the app icon, cut to a 24px box.
 const RIBBON =
   "M0 14.2C1.6 14.2 2.4 9.6 4.6 9.6S7.4 13.4 9.4 13.4 12 6.4 14.6 6.4 17.4 12 19.4 12 22.4 9.4 24 9.4V16.6C20.4 18.6 16.6 15.8 12.6 17.2S4.4 16.6 0 18.2Z";
 const CREST =
   "M0 14.2C1.6 14.2 2.4 9.6 4.6 9.6S7.4 13.4 9.4 13.4 12 6.4 14.6 6.4 17.4 12 19.4 12 22.4 9.4 24 9.4";
 
-// The one-colour mark: a disc whose lower half is the tide, the wave as its
-// waterline. Solid shapes rather than thin strokes, so it still reads at 11px.
-const MARK_TIDE = "M2.9 12.6C6 8.6 8.8 8.6 12 12.6S18 16.6 21.1 12.6A9.1 9.1 0 0 1 2.9 12.6Z";
+// Bold S from the Dock icon, simplified for 11–32px. Shared by mark + tile.
+// Path was authored mirrored; always render with scale(-1,1).
+export const SAMMA_LETTER_S =
+  "M16.7 8.1c0-1.95-1.65-3.4-4.15-3.4-2.6 0-4.35 1.5-4.5 3.65h2.5c.12-.98.92-1.7 2-1.7 1.08 0 1.75.55 1.75 1.42 0 .82-.52 1.28-1.9 1.78l-1.62.56c-2.4.85-3.55 2.02-3.55 4.1 0 2.42 1.98 4.1 4.82 4.1 2.9 0 4.82-1.62 5.02-4h-2.55c-.15 1.12-1.08 2.05-2.45 2.05-1.32 0-2.2-.7-2.2-1.78 0-.92.55-1.45 2.02-1.98l1.58-.55c2.48-.9 3.78-2.08 3.78-4.25z";
+export const SAMMA_LETTER_S_TRANSFORM = "translate(24 0) scale(-1 1)";
 
 interface SammaMarkProps {
   size?: number;
@@ -18,8 +19,8 @@ interface SammaMarkProps {
 }
 
 /**
- * The brand mark in one colour: a ring half-filled by the wave. Draws in
- * `currentColor`.
+ * One-colour brand mark: the Dock icon’s S. Draws in `currentColor` so it
+ * still reads at ~11px and tints with the surface (agent, chat, onboarding).
  */
 export function SammaMark({ size = 24, className }: SammaMarkProps) {
   return (
@@ -31,8 +32,7 @@ export function SammaMark({ size = 24, className }: SammaMarkProps) {
       className={className}
       aria-hidden="true"
     >
-      <circle cx="12" cy="12" r="9.1" stroke="currentColor" strokeWidth="1.8" />
-      <path d={MARK_TIDE} fill="currentColor" />
+      <path d={SAMMA_LETTER_S} fill="currentColor" transform={SAMMA_LETTER_S_TRANSFORM} />
     </svg>
   );
 }
@@ -48,8 +48,8 @@ interface SammaTileProps {
 }
 
 /**
- * The app icon without its letter: the ink tile, the aurora in its top corner
- * and the blue-to-teal wave. Size it with `className` (it fills its box).
+ * Compact Dock icon: ink tile, blue→teal wave, pearl S. Same family as
+ * `src/assets/icon.png` — use this beside wordmarks; keep the PNG for Dock/OG.
  */
 export function SammaTile({ className, animated = false, speed, rounding = 0.26 }: SammaTileProps) {
   const id = useId();
@@ -78,6 +78,10 @@ export function SammaTile({ className, animated = false, speed, rounding = 0.26 
           <stop offset="0" stopColor="var(--tile-wave-from)" />
           <stop offset="1" stopColor="var(--tile-wave-to)" />
         </linearGradient>
+        <linearGradient id={`${id}-letter`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#f7fafc" />
+          <stop offset="1" stopColor="#d8e2ee" />
+        </linearGradient>
         <clipPath id={`${id}-clip`}>
           <rect width="24" height="24" rx={radius} />
         </clipPath>
@@ -85,8 +89,6 @@ export function SammaTile({ className, animated = false, speed, rounding = 0.26 
       <g clipPath={`url(#${id}-clip)`}>
         <rect width="24" height="24" fill={`url(#${id}-ink)`} />
         <rect width="24" height="24" fill={`url(#${id}-aurora)`} />
-        {/* Two ribbons side by side, the second mirrored, so one tile-width of
-            travel loops. */}
         <g
           className={animated ? "samma-tile-wave" : undefined}
           style={animated && speed ? { animationDuration: `${speed}s` } : undefined}
@@ -101,6 +103,10 @@ export function SammaTile({ className, animated = false, speed, rounding = 0.26 
             <path d={RIBBON} fill={`url(#${id}-wave)`} />
             <path d={CREST} stroke="#ffffff" strokeOpacity="0.55" strokeWidth="0.7" fill="none" />
           </g>
+        </g>
+        <g transform={SAMMA_LETTER_S_TRANSFORM}>
+          <path d={SAMMA_LETTER_S} fill="rgb(0 0 0 / 0.28)" transform="translate(0 0.55)" />
+          <path d={SAMMA_LETTER_S} fill={`url(#${id}-letter)`} />
         </g>
       </g>
       <rect

@@ -1,0 +1,376 @@
+---
+/**
+ * Editorial feature rows with product-specific ink vignettes
+ * (not a generic icon pack).
+ */
+const bands = [
+  {
+    id: "meetings",
+    title: "Meetings that stay home.",
+    body: "Record with consent. Speaker labels. Notes beside the calendar event. A free Granola-style workflow that never needs a hosted account.",
+  },
+  {
+    id: "assistant",
+    title: "An assistant at the edge of the screen.",
+    body: "Ask, rewrite, act. Local models when you want silence; OpenRouter Free or your own keys when you want reach.",
+  },
+  {
+    id: "keys",
+    title: "Your keys. Your models. Your machine.",
+    body: "BYOK when you want a hosted model. Local when you want silence. No subscription locked to our cloud.",
+  },
+] as const;
+---
+
+<section class="feature-bands border-t border-[var(--color-border-subtle)]">
+  <div class="mx-auto max-w-6xl px-4 sm:px-6">
+    {
+      bands.map((band) => (
+        <article class={`feature-band samma-reveal feature-band--${band.id}`}>
+          <div class="feature-viz" aria-hidden="true">
+            {band.id === "meetings" && (
+              <div class="viz viz-meet">
+                <div class="viz-cal">
+                  <span class="viz-cal-dot" />
+                  <span class="viz-cal-line w1" />
+                  <span class="viz-cal-line w2" />
+                  <span class="viz-cal-line w3" />
+                </div>
+                <div class="viz-speakers">
+                  <span class="viz-spk a" />
+                  <span class="viz-spk b" />
+                  <span class="viz-spk c" />
+                </div>
+                <span class="viz-rec">REC</span>
+              </div>
+            )}
+            {band.id === "assistant" && (
+              <div class="viz viz-agent">
+                <div class="viz-edge" />
+                <div class="viz-panel">
+                  <span class="viz-panel-bar" />
+                  <span class="viz-panel-line w1" />
+                  <span class="viz-panel-line w2" />
+                  <span class="viz-panel-chip">Ask</span>
+                </div>
+              </div>
+            )}
+            {band.id === "keys" && (
+              <div class="viz viz-keys">
+                <div class="viz-keycap">
+                  <span>⌘</span>
+                </div>
+                <div class="viz-stack">
+                  <span class="viz-chip local">Local</span>
+                  <span class="viz-chip byok">Your keys</span>
+                </div>
+              </div>
+            )}
+          </div>
+          <h2 class="samma-section-title">{band.title}</h2>
+          <p class="feature-band-body">{band.body}</p>
+        </article>
+      ))
+    }
+  </div>
+</section>
+
+<style>
+  .feature-band {
+    display: grid;
+    gap: 1rem 1.5rem;
+    padding-block: clamp(2.4rem, 4vw, 3.75rem);
+    border-bottom: 1px solid var(--color-border-subtle);
+    align-items: start;
+  }
+
+  .feature-band:last-child {
+    border-bottom: 0;
+  }
+
+  @media (min-width: 768px) {
+    .feature-band {
+      grid-template-columns: 7.5rem minmax(0, 0.95fr) minmax(0, 1.05fr);
+      gap: 1.75rem 2.25rem;
+      align-items: center;
+    }
+  }
+
+  .feature-band-body {
+    margin: 0;
+    max-width: 34rem;
+    font-size: 1.125rem;
+    line-height: 1.55;
+    color: var(--color-muted-foreground);
+  }
+
+  .feature-viz {
+    width: 6.5rem;
+    height: 6.5rem;
+  }
+
+  .viz {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 1.25rem;
+    overflow: hidden;
+    background:
+      radial-gradient(
+        80% 70% at 40% 30%,
+        color-mix(in oklab, var(--color-wave-to) 22%, transparent),
+        transparent 70%
+      ),
+      linear-gradient(160deg, #1a2438, #070b14);
+    border: 1px solid rgb(255 255 255 / 0.1);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      0 14px 28px -18px rgb(0 0 0 / 0.55);
+  }
+
+  /* --- Meetings --- */
+  .viz-cal {
+    position: absolute;
+    left: 0.7rem;
+    top: 0.85rem;
+    width: 2.85rem;
+    height: 3.35rem;
+    border-radius: 0.55rem;
+    background: linear-gradient(180deg, #2a354c, #121926);
+    border: 1px solid rgb(255 255 255 / 0.14);
+    padding: 0.45rem 0.4rem 0.4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+  }
+
+  .viz-cal-dot {
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    background: #ff5c6a;
+    box-shadow: 0 0 8px rgb(255 80 100 / 0.55);
+  }
+
+  .viz-cal-line {
+    display: block;
+    height: 0.22rem;
+    border-radius: 999px;
+    background: rgb(200 220 240 / 0.28);
+  }
+
+  .viz-cal-line.w1 {
+    width: 88%;
+  }
+  .viz-cal-line.w2 {
+    width: 70%;
+  }
+  .viz-cal-line.w3 {
+    width: 52%;
+  }
+
+  .viz-speakers {
+    position: absolute;
+    right: 0.65rem;
+    bottom: 0.85rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+  }
+
+  .viz-spk {
+    display: block;
+    height: 0.42rem;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--color-wave-from), var(--color-wave-to));
+    opacity: 0.85;
+  }
+
+  .viz-spk.a {
+    width: 2.2rem;
+  }
+  .viz-spk.b {
+    width: 1.7rem;
+    opacity: 0.55;
+  }
+  .viz-spk.c {
+    width: 2rem;
+    opacity: 0.7;
+  }
+
+  .viz-rec {
+    position: absolute;
+    top: 0.55rem;
+    right: 0.55rem;
+    font-size: 0.5rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: #ff8a95;
+  }
+
+  /* --- Assistant --- */
+  .viz-edge {
+    position: absolute;
+    inset: 0.55rem auto 0.55rem 0.45rem;
+    width: 0.9rem;
+    border-radius: 0.35rem;
+    background: rgb(255 255 255 / 0.06);
+    border: 1px solid rgb(255 255 255 / 0.08);
+  }
+
+  .viz-panel {
+    position: absolute;
+    top: 0.7rem;
+    right: 0.55rem;
+    bottom: 0.7rem;
+    width: 3.6rem;
+    border-radius: 0.7rem;
+    padding: 0.45rem;
+    background:
+      linear-gradient(160deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.03)),
+      color-mix(in oklab, #152033 80%, transparent);
+    border: 1px solid rgb(255 255 255 / 0.16);
+    box-shadow: 0 10px 20px -12px rgb(0 0 0 / 0.6);
+    backdrop-filter: blur(6px);
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+  }
+
+  .viz-panel-bar {
+    height: 0.28rem;
+    width: 55%;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--color-wave-to) 70%, white);
+  }
+
+  .viz-panel-line {
+    display: block;
+    height: 0.18rem;
+    border-radius: 999px;
+    background: rgb(200 220 240 / 0.28);
+  }
+
+  .viz-panel-line.w1 {
+    width: 90%;
+  }
+  .viz-panel-line.w2 {
+    width: 65%;
+  }
+
+  .viz-panel-chip {
+    margin-top: auto;
+    align-self: flex-start;
+    padding: 0.15rem 0.4rem;
+    border-radius: 999px;
+    font-size: 0.48rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #dff6ff;
+    background: rgb(40 140 180 / 0.35);
+    border: 1px solid rgb(140 210 240 / 0.35);
+  }
+
+  /* --- Keys --- */
+  .viz-keycap {
+    position: absolute;
+    left: 0.75rem;
+    top: 1.15rem;
+    display: grid;
+    place-items: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: 0.7rem;
+    background: linear-gradient(180deg, #4a556e, #1a2234);
+    border: 1px solid rgb(255 255 255 / 0.2);
+    box-shadow:
+      0 10px 18px -10px rgb(0 0 0 / 0.7),
+      inset 0 1px 0 rgb(255 255 255 / 0.25),
+      inset 0 -3px 0 rgb(0 0 0 / 0.35);
+    font-size: 1.05rem;
+    color: #f4f7fb;
+  }
+
+  .viz-stack {
+    position: absolute;
+    right: 0.55rem;
+    bottom: 0.85rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    align-items: flex-end;
+  }
+
+  .viz-chip {
+    padding: 0.2rem 0.45rem;
+    border-radius: 999px;
+    font-size: 0.5rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .viz-chip.local {
+    color: #d9fff7;
+    background: rgb(25 160 145 / 0.32);
+    border: 1px solid rgb(120 230 210 / 0.35);
+  }
+
+  .viz-chip.byok {
+    color: #e8f0ff;
+    background: rgb(80 120 200 / 0.28);
+    border: 1px solid rgb(150 180 240 / 0.35);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .feature-band--meetings .viz-spk {
+      animation: viz-pulse 1.8s ease-in-out infinite;
+    }
+    .feature-band--meetings .viz-spk.b {
+      animation-delay: 0.2s;
+    }
+    .feature-band--meetings .viz-spk.c {
+      animation-delay: 0.4s;
+    }
+    .feature-band--assistant .viz-panel {
+      animation: viz-float 3.2s ease-in-out infinite;
+    }
+    .feature-band--keys .viz-keycap {
+      animation: viz-tap 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+  }
+
+  @keyframes viz-pulse {
+    0%,
+    100% {
+      opacity: 0.45;
+      transform: scaleX(0.92);
+    }
+    50% {
+      opacity: 1;
+      transform: scaleX(1);
+    }
+  }
+
+  @keyframes viz-float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-3px);
+    }
+  }
+
+  @keyframes viz-tap {
+    0%,
+    60%,
+    100% {
+      transform: translateY(0);
+    }
+    68% {
+      transform: translateY(3px);
+    }
+  }
+</style>

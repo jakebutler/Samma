@@ -5,7 +5,7 @@ Named slots in the site where real captures should go:
 | Slot id | Where | Capture |
 | --- | --- | --- |
 | `hero-product` | Landing hero | `site/static/screenshots/hero-home.webp` — control panel Home (dark) |
-| `features-gallery` | Landing capabilities | `meeting-note.webp`, `openrouter-free.webp` (owner Free mode capture), `local-models.webp`, `dictation-pill.webp` (idle floating logo on tide backdrop) |
+| `features-gallery` | Landing capabilities | `meeting-note.webp`, `openrouter-free.webp`, `local-models.webp`, plus live `DictationProof` (Notes + pill) — do not ship empty pill-only crops |
 | `demo-reel` | Landing (not wired yet) | Short silent demo video of hotkey → paste |
 | Product Hunt gallery | `launch/product-hunt.md` | See shot list there |
 

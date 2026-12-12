@@ -1,38 +1,53 @@
 ---
 import { GITHUB_REPO, OPENWHISPR_REPO, SITE_NAME } from "../site.config";
-import SammaMark from "./brand/SammaMark.astro";
+import { pageHref } from "../lib/siteUrls";
 
-const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const year = new Date().getFullYear();
+const base = pageHref();
 ---
 
-<footer class="mt-auto border-t border-[var(--color-border-subtle)] bg-[var(--color-surface-1)]">
-  <div class="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr]">
+<footer class="relative z-[1] mt-auto border-t border-[var(--color-border-subtle)] bg-[var(--color-surface-1)]">
+  <div class="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
     <div>
       <div class="mb-3 flex items-center gap-2 text-[var(--color-foreground)]">
-        <SammaMark size={22} />
+        <img
+          src={`${base}samma-icon.png`}
+          alt=""
+          width="22"
+          height="22"
+          class="h-[22px] w-[22px] rounded-[0.4rem] shadow-[var(--shadow-brand-tile)]"
+        />
         <span class="font-semibold tracking-[-0.02em]">{SITE_NAME}</span>
       </div>
       <p class="max-w-sm text-sm leading-relaxed text-[var(--color-muted-foreground)]">
-        Local-first voice dictation, meeting transcription, and notes for macOS. MIT-licensed.
-        Pronounced SAH-muh.
+        Speak. Paste. Stay local. Free dictation, meetings, and notes for macOS. MIT, pronounced SAH-muh.
       </p>
     </div>
     <div>
-      <h2 class="mb-3 text-sm font-semibold text-[var(--color-foreground)]">Product</h2>
+      <p class="mb-3 text-sm font-semibold text-[var(--color-foreground)]">Product</p>
       <ul class="space-y-2 text-sm text-[var(--color-muted-foreground)]">
-        <li><a class="no-underline hover:text-[var(--color-foreground)]" href={`${base}download`}>Download</a></li>
-        <li><a class="no-underline hover:text-[var(--color-foreground)]" href={`${base}docs`}>Docs</a></li>
-        <li><a class="no-underline hover:text-[var(--color-foreground)]" href={`${base}docs/features/openrouter-free`}>OpenRouter Free</a></li>
+        <li><a class="no-underline hover:text-[var(--color-foreground)]" href={pageHref("download")}>Install</a></li>
+        <li><a class="no-underline hover:text-[var(--color-foreground)]" href={pageHref("docs")}>Docs</a></li>
+        <li><a class="no-underline hover:text-[var(--color-foreground)]" href={pageHref("docs/features/openrouter-free")}>OpenRouter Free</a></li>
+        <li><a class="no-underline hover:text-[var(--color-foreground)]" href={pageHref("faq")}>FAQ</a></li>
         <li><a class="no-underline hover:text-[var(--color-foreground)]" href={GITHUB_REPO} rel="noopener noreferrer">Source on GitHub</a></li>
       </ul>
     </div>
     <div>
-      <h2 class="mb-3 text-sm font-semibold text-[var(--color-foreground)]">Legal & support</h2>
+      <p class="mb-3 text-sm font-semibold text-[var(--color-foreground)]">Compare</p>
       <ul class="space-y-2 text-sm text-[var(--color-muted-foreground)]">
-        <li><a class="no-underline hover:text-[var(--color-foreground)]" href={`${base}privacy`}>Privacy</a></li>
-        <li><a class="no-underline hover:text-[var(--color-foreground)]" href={`${base}terms`}>Terms</a></li>
-        <li><a class="no-underline hover:text-[var(--color-foreground)]" href={`${base}support`}>Support & security</a></li>
+        <li><a class="no-underline hover:text-[var(--color-foreground)]" href={pageHref("alternatives")}>Alternatives</a></li>
+        <li><a class="no-underline hover:text-[var(--color-foreground)]" href={pageHref("alternatives/granola")}>vs Granola</a></li>
+        <li><a class="no-underline hover:text-[var(--color-foreground)]" href={pageHref("alternatives/superwhisper")}>vs Superwhisper</a></li>
+        <li><a class="no-underline hover:text-[var(--color-foreground)]" href={pageHref("alternatives/murmur")}>vs Murmur</a></li>
+      </ul>
+    </div>
+    <div>
+      <p class="mb-3 text-sm font-semibold text-[var(--color-foreground)]">Legal & support</p>
+      <ul class="space-y-2 text-sm text-[var(--color-muted-foreground)]">
+        <li><a class="no-underline hover:text-[var(--color-foreground)]" href={pageHref("privacy")}>Privacy</a></li>
+        <li><a class="no-underline hover:text-[var(--color-foreground)]" href={pageHref("terms")}>Terms</a></li>
+        <li><a class="no-underline hover:text-[var(--color-foreground)]" href={pageHref("support")}>Support & security</a></li>
       </ul>
     </div>
   </div>
@@ -42,7 +57,7 @@ const year = new Date().getFullYear();
       <p>
         Hard fork of{" "}
         <a class="underline" href={OPENWHISPR_REPO} rel="noopener noreferrer">OpenWhispr</a>
-        — not affiliated.
+        {" "}(not affiliated).
       </p>
     </div>
   </div>

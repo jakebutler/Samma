@@ -1,93 +1,165 @@
 ---
-import { NAV, SITE_NAME } from "../site.config";
-import SammaTile from "./brand/SammaTile.astro";
+/**
+ * Responsive site nav per Modern Web Guidance `navbar`:
+ * one <nav>, Popover API when collapsed, inline when wide, ResizeObserver fit check.
+ */
+import { GITHUB_REPO, NAV, SITE_NAME } from "../site.config";
+import { pageHref } from "../lib/siteUrls";
 import ThemeToggle from "./ThemeToggle.astro";
 
-const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const base = pageHref();
 const path = Astro.url.pathname.replace(base.slice(0, -1), "") || "/";
 ---
 
-<header
-  class="sticky top-0 z-40 border-b border-[var(--color-border-subtle)] bg-[color-mix(in_oklab,var(--color-background)_88%,transparent)] backdrop-blur-md"
->
-  <div class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-    <a href={base} class="group flex items-center gap-2.5 no-underline">
-      <SammaTile class="h-8 w-8 shadow-[var(--shadow-brand-tile)]" animated={false} />
+<header class="site-header sticky top-0 z-40" data-site-header>
+  <div class="header-inner mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6" data-header-inner>
+    <a href={base} class="group flex shrink-0 items-center gap-2.5 no-underline">
+      <img
+        src={`${base}samma-icon.png`}
+        alt=""
+        width="32"
+        height="32"
+        class="h-8 w-8 rounded-[0.55rem] shadow-[var(--shadow-brand-tile)]"
+      />
       <span class="text-[1.05rem] font-semibold tracking-[-0.02em] text-[var(--color-foreground)]">
         {SITE_NAME}
       </span>
     </a>
 
-    <nav class="hidden items-center gap-1 md:flex" aria-label="Primary">
-      {
-        NAV.map((item) => {
-          const href = `${base}${item.href.replace(/^\//, "")}`;
-          const active = path === item.href || path.startsWith(`${item.href}/`);
-          return (
-            <a
-              href={href}
-              class:list={[
-                "rounded-lg px-3 py-1.5 text-sm no-underline transition",
-                active
-                  ? "bg-[var(--color-secondary)] text-[var(--color-foreground)]"
-                  : "text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]",
-              ]}
-              aria-current={active ? "page" : undefined}
-            >
-              {item.label}
-            </a>
-          );
-        })
-      }
-      <a
-        href="https://github.com/jakebutler/Samma"
-        class="rounded-lg px-3 py-1.5 text-sm text-[var(--color-muted-foreground)] no-underline transition hover:text-[var(--color-foreground)]"
-        rel="noopener noreferrer"
+    <nav class="site-nav flex min-w-0 items-center gap-2" aria-label="Primary" data-site-nav>
+      <button
+        class="menu-button inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-1)] px-2.5 text-sm font-medium text-[var(--color-foreground)]"
+        type="button"
+        popovertarget="site-menu"
+        popovertargetaction="toggle"
+        aria-controls="site-menu"
+        data-menu-button
       >
-        GitHub
-      </a>
-    </nav>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16"></path>
+        </svg>
+        <span>Menu</span>
+      </button>
 
-    <div class="flex items-center gap-2">
-      <a
-        href={`${base}download`}
-        class="hidden rounded-lg bg-[var(--color-primary)] px-3 py-1.5 text-sm font-medium text-[var(--color-primary-foreground)] no-underline shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] sm:inline-flex"
+      <ul
+        id="site-menu"
+        class="site-menu list-none"
+        popover="auto"
+        data-site-menu
       >
-        Get Sammā
-      </a>
-      <ThemeToggle />
-      <details class="relative md:hidden">
-        <summary
-          class="flex h-9 w-9 list-none items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-1)]"
-          aria-label="Open menu"
-        >
-          <span class="sr-only">Menu</span>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <path d="M4 7h16M4 12h16M4 17h16"></path>
-          </svg>
-        </summary>
-        <div
-          class="absolute right-0 mt-2 w-48 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-2 shadow-[var(--shadow-float)]"
-        >
-          {
-            NAV.map((item) => (
-              <a
-                href={`${base}${item.href.replace(/^\//, "")}`}
-                class="block rounded-lg px-3 py-2 text-sm text-[var(--color-foreground)] no-underline hover:bg-[var(--color-secondary)]"
-              >
-                {item.label}
-              </a>
-            ))
-          }
+        {
+          NAV.map((item) => {
+            const href = pageHref(item.href);
+            const active = path === item.href || path.startsWith(`${item.href}/`);
+            return (
+              <li>
+                <a
+                  href={href}
+                  class:list={[
+                    "block rounded-lg px-3 py-2 text-sm no-underline transition",
+                    active
+                      ? "bg-[var(--color-secondary)] text-[var(--color-foreground)]"
+                      : "text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]",
+                  ]}
+                  aria-current={active ? "page" : undefined}
+                >
+                  {item.label}
+                </a>
+              </li>
+            );
+          })
+        }
+        <li>
           <a
-            href="https://github.com/jakebutler/Samma"
-            class="block rounded-lg px-3 py-2 text-sm text-[var(--color-foreground)] no-underline hover:bg-[var(--color-secondary)]"
+            href={GITHUB_REPO}
+            class="block rounded-lg px-3 py-2 text-sm text-[var(--color-muted-foreground)] no-underline transition hover:text-[var(--color-foreground)]"
             rel="noopener noreferrer"
           >
             GitHub
           </a>
-        </div>
-      </details>
+        </li>
+      </ul>
+    </nav>
+
+    <div class="flex shrink-0 items-center gap-2" data-header-actions>
+      <a href={pageHref("download")} class="samma-cta hidden !min-h-0 !px-3 !py-1.5 !text-sm sm:inline-flex">
+        Install
+      </a>
+      <ThemeToggle />
     </div>
   </div>
 </header>
+
+<script>
+  /**
+   * MWG navbar: measure whether the inline row fits; toggle is-wide + popover attr.
+   * Collapsed is the no-JS default.
+   */
+  function bindNavFit() {
+    const header = document.querySelector<HTMLElement>("[data-site-header]");
+    const inner = document.querySelector<HTMLElement>("[data-header-inner]");
+    const menu = document.querySelector<HTMLElement>("[data-site-menu]");
+    const button = document.querySelector<HTMLButtonElement>("[data-menu-button]");
+    if (!header || !inner || !menu || !button) return;
+
+    let lastCollapsedWidth = 0;
+
+    function measure() {
+      const wasOpen = menu!.matches(":popover-open");
+      header!.classList.add("is-measuring", "is-wide");
+      menu!.removeAttribute("popover");
+
+      const fits = inner!.scrollWidth <= inner!.clientWidth + 1;
+      if (!fits) {
+        header!.classList.remove("is-wide");
+        menu!.setAttribute("popover", "auto");
+        lastCollapsedWidth = inner!.clientWidth;
+        if (wasOpen) {
+          try {
+            (menu as HTMLElement & { showPopover?: () => void }).showPopover?.();
+          } catch (_) {}
+        }
+      } else {
+        header!.classList.add("is-wide");
+        menu!.removeAttribute("popover");
+      }
+
+      requestAnimationFrame(() => header!.classList.remove("is-measuring"));
+    }
+
+    const ro = new ResizeObserver(() => {
+      if (header!.classList.contains("is-wide")) {
+        measure();
+        return;
+      }
+      if (inner!.clientWidth > lastCollapsedWidth) measure();
+    });
+    ro.observe(inner);
+    ro.observe(menu);
+    measure();
+
+    // Anchor popover under the menu button when Anchor Positioning is available.
+    if (CSS.supports("anchor-name: --x")) {
+      button.style.setProperty("anchor-name", "--menu-button");
+      menu.style.setProperty("inset-block-start", "anchor(--menu-button bottom)");
+      menu.style.setProperty("inset-inline-end", "1rem");
+      menu.style.setProperty("margin-block-start", "0.5rem");
+      menu.style.setProperty("inline-size", "min(80dvw, 16rem)");
+    } else {
+      // Fallback placement without Anchor Positioning
+      const place = () => {
+        if (header!.classList.contains("is-wide")) return;
+        const r = button.getBoundingClientRect();
+        menu.style.top = `${r.bottom + 8}px`;
+        menu.style.right = `${Math.max(12, window.innerWidth - r.right)}px`;
+        menu.style.left = "auto";
+        menu.style.width = "min(80vw, 16rem)";
+      };
+      button.addEventListener("click", () => requestAnimationFrame(place));
+      window.addEventListener("resize", place);
+    }
+  }
+
+  bindNavFit();
+  document.addEventListener("astro:page-load", bindNavFit);
+</script>

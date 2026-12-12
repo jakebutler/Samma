@@ -1,0 +1,501 @@
+---
+/**
+ * Product loop — cascading editorial beats (not a numbered list, not a flowchart).
+ */
+---
+
+<section class="beats relative overflow-clip" data-beats>
+  <div class="pointer-events-none absolute inset-0 samma-aurora opacity-30"></div>
+
+  <div class="relative mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-28">
+    <header class="samma-reveal max-w-2xl">
+      <h2 class="beats-title">Press. Speak. Paste.</h2>
+      <p class="mt-4 max-w-md text-lg leading-snug text-[var(--color-muted-foreground)]">
+        Three moves. One muscle memory. Everything else is optional.
+      </p>
+    </header>
+
+    <div class="beats-cascade samma-reveal mt-16" role="list" aria-label="How Sammā works">
+      <article class="beat beat-a" role="listitem">
+        <div class="beat-stage" aria-hidden="true">
+          <div class="keycap">
+            <span class="keycap-glyph">fn</span>
+            <span class="keycap-hint">hold</span>
+          </div>
+          <div class="keycap-halo"></div>
+          <div class="keycap-floor"></div>
+        </div>
+        <div class="beat-copy">
+          <h3 class="beat-name">Hotkey</h3>
+          <p class="beat-line">Hold or tap. The mic opens in whatever app already has focus: Slack, Notes, the terminal, a browser tab.</p>
+        </div>
+      </article>
+
+      <article class="beat beat-b" role="listitem">
+        <div class="beat-stage" aria-hidden="true">
+          <div class="scope">
+            <span class="scope-ring r1"></span>
+            <span class="scope-ring r2"></span>
+            <div class="scope-wave">
+              {
+                Array.from({ length: 22 }, (_, i) => (
+                  <i class="scope-bar" style={`--i:${i}`} />
+                ))
+              }
+            </div>
+          </div>
+          <span class="scope-tag">on device</span>
+        </div>
+        <div class="beat-copy">
+          <h3 class="beat-name">Transcribe</h3>
+          <p class="beat-line">Speech stays on your Mac. Or you paste your own keys. No account required for the loop to work.</p>
+        </div>
+      </article>
+
+      <article class="beat beat-c" role="listitem">
+        <div class="beat-stage" aria-hidden="true">
+          <div class="caret-box">
+            <span class="caret-app">Slack</span>
+            <p class="caret-row">
+              <span class="caret-typed" data-beat-typed></span><span class="caret-blink"></span>
+            </p>
+          </div>
+        </div>
+        <div class="beat-copy">
+          <h3 class="beat-name">Paste</h3>
+          <p class="beat-line">Words land at the caret. You never leave the window you were already in.</p>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<style>
+  .beats {
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
+  .beats-title {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: clamp(2.75rem, 1.4rem + 4.2vw, 4.75rem);
+    font-weight: 800;
+    line-height: 0.96;
+    letter-spacing: -0.052em;
+    text-wrap: balance;
+  }
+
+  .beats-cascade {
+    display: grid;
+    gap: 1.25rem;
+  }
+
+  .beat {
+    position: relative;
+    display: grid;
+    gap: 1.25rem;
+    align-items: center;
+    padding: 1.35rem 1.35rem 1.5rem;
+    border-radius: 1.65rem;
+    overflow: hidden;
+    background:
+      linear-gradient(
+        145deg,
+        color-mix(in oklab, #101a2c 88%, #2a6a88) 0%,
+        color-mix(in oklab, #070c16 96%, #0e2840) 55%,
+        #05080f 100%
+      );
+    border: 1px solid rgb(255 255 255 / 0.09);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.07),
+      0 24px 48px -32px rgb(0 0 0 / 0.55);
+    color: #e8eef8;
+  }
+
+  .beat::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+    opacity: 0.055;
+    mix-blend-mode: soft-light;
+    pointer-events: none;
+  }
+
+  @media (min-width: 860px) {
+    .beat {
+      grid-template-columns: minmax(14rem, 0.9fr) 1.1fr;
+      gap: 2rem;
+      padding: 1.5rem 2rem 1.5rem 1.5rem;
+      min-height: 11.5rem;
+    }
+
+    .beat-b {
+      margin-left: 4.5rem;
+      grid-template-columns: 1.1fr minmax(14rem, 0.9fr);
+    }
+
+    .beat-b .beat-stage {
+      order: 2;
+    }
+
+    .beat-b .beat-copy {
+      order: 1;
+      text-align: right;
+    }
+
+    .beat-c {
+      margin-left: 9rem;
+    }
+  }
+
+  .beat-stage {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    min-height: 8.5rem;
+    border-radius: 1.15rem;
+    background:
+      radial-gradient(
+        70% 80% at 50% 40%,
+        color-mix(in oklab, var(--color-wave-to) 18%, transparent),
+        transparent 70%
+      ),
+      linear-gradient(165deg, #121a2a, #060a12);
+    border: 1px solid rgb(255 255 255 / 0.07);
+    overflow: hidden;
+  }
+
+  .beat-copy {
+    position: relative;
+    z-index: 1;
+  }
+
+  .beat-name {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: clamp(1.55rem, 1.2rem + 0.8vw, 2rem);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    color: #f6f9fc;
+  }
+
+  .beat-line {
+    margin: 0.45rem 0 0;
+    max-width: 28rem;
+    font-size: 1.02rem;
+    line-height: 1.45;
+    color: rgb(185 205 225 / 0.78);
+  }
+
+  .beat-b .beat-line {
+    margin-left: auto;
+  }
+
+  /* Keycap */
+  .keycap {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 5.6rem;
+    height: 5.6rem;
+    border-radius: 1.1rem;
+    background: linear-gradient(180deg, #55607a 0%, #1a2234 90%);
+    border: 1px solid rgb(255 255 255 / 0.22);
+    box-shadow:
+      0 20px 36px -14px rgb(0 0 0 / 0.75),
+      inset 0 1px 0 rgb(255 255 255 / 0.3),
+      inset 0 -5px 0 rgb(0 0 0 / 0.42);
+  }
+
+  .keycap-glyph {
+    font-size: 1.55rem;
+    font-weight: 800;
+    letter-spacing: -0.06em;
+    color: #f8fafc;
+  }
+
+  .keycap-hint {
+    margin-top: 0.12rem;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: rgb(165 205 225 / 0.72);
+  }
+
+  .keycap-halo {
+    position: absolute;
+    width: 8rem;
+    height: 8rem;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle,
+      color-mix(in oklab, var(--color-wave-to) 55%, transparent),
+      transparent 68%
+    );
+    opacity: 0.4;
+  }
+
+  .keycap-floor {
+    position: absolute;
+    bottom: 1.1rem;
+    width: 4.5rem;
+    height: 0.55rem;
+    border-radius: 999px;
+    background: rgb(0 0 0 / 0.45);
+    filter: blur(4px);
+  }
+
+  /* Scope */
+  .scope {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 11rem;
+    height: 6rem;
+  }
+
+  .scope-ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 1px solid color-mix(in oklab, var(--color-wave-to) 50%, white);
+    opacity: 0.35;
+  }
+
+  .scope-ring.r1 {
+    inset: 0.2rem;
+  }
+
+  .scope-ring.r2 {
+    inset: -0.55rem;
+    opacity: 0.18;
+  }
+
+  .scope-wave {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    height: 2.9rem;
+  }
+
+  .scope-bar {
+    display: block;
+    width: 3px;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(to top, var(--color-wave-from), #b6f0ff);
+    transform-origin: center;
+  }
+
+  .scope-tag {
+    position: absolute;
+    top: 0.7rem;
+    right: 0.7rem;
+    border-radius: 999px;
+    padding: 0.25rem 0.55rem;
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: #d9fff7;
+    background: rgb(25 160 145 / 0.3);
+    border: 1px solid rgb(120 230 210 / 0.35);
+  }
+
+  /* Caret */
+  .caret-box {
+    position: relative;
+    z-index: 1;
+    width: min(100%, 15.5rem);
+    padding: 0.75rem 0.9rem 0.85rem;
+    border-radius: 0.85rem;
+    background: rgb(255 255 255 / 0.05);
+    border: 1px solid rgb(255 255 255 / 0.12);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.06),
+      0 14px 28px -18px rgb(0 0 0 / 0.6);
+    text-align: left;
+  }
+
+  .caret-app {
+    display: block;
+    margin-bottom: 0.45rem;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgb(150 190 215 / 0.7);
+  }
+
+  .caret-row {
+    margin: 0;
+    min-height: 1.35rem;
+    font-size: 0.95rem;
+    font-weight: 550;
+    letter-spacing: -0.015em;
+    color: #eef4fb;
+  }
+
+  .caret-blink {
+    display: inline-block;
+    width: 2px;
+    height: 1.05em;
+    margin-left: 1px;
+    background: #9fe9ff;
+    vertical-align: text-bottom;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .beats[data-live="true"] .keycap {
+      animation: key-press 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    .beats[data-live="true"] .keycap-halo {
+      animation: key-halo 2.6s ease-in-out infinite;
+    }
+    .beats[data-live="true"] .scope-ring.r1 {
+      animation: scope-pulse 2.1s ease-out infinite;
+    }
+    .beats[data-live="true"] .scope-ring.r2 {
+      animation: scope-pulse 2.1s ease-out 0.35s infinite;
+    }
+    .beats[data-live="true"] .scope-bar {
+      animation: scope-bar 0.78s ease-in-out infinite;
+      animation-delay: calc(var(--i) * 42ms);
+    }
+    .beats[data-live="true"] .caret-blink {
+      animation: caret-blink 1s steps(1) infinite;
+    }
+  }
+
+  @keyframes key-press {
+    0%,
+    58%,
+    100% {
+      transform: translateY(0) scale(1);
+    }
+    64% {
+      transform: translateY(6px) scale(0.94);
+    }
+    72% {
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes key-halo {
+    0%,
+    58%,
+    100% {
+      opacity: 0.18;
+      transform: scale(0.75);
+    }
+    64%,
+    74% {
+      opacity: 0.85;
+      transform: scale(1.25);
+    }
+  }
+
+  @keyframes scope-pulse {
+    0% {
+      transform: scale(0.7);
+      opacity: 0.5;
+    }
+    100% {
+      transform: scale(1.4);
+      opacity: 0;
+    }
+  }
+
+  @keyframes scope-bar {
+    0%,
+    100% {
+      transform: scaleY(0.2);
+    }
+    50% {
+      transform: scaleY(1);
+    }
+  }
+
+  @keyframes caret-blink {
+    0%,
+    45% {
+      opacity: 1;
+    }
+    50%,
+    100% {
+      opacity: 0;
+    }
+  }
+</style>
+
+<script>
+  const PHRASES = [
+    "ship the notes by Friday",
+    "thanks, sending the deck",
+    "local first, always",
+  ];
+
+  function bindBeats() {
+    const root = document.querySelector("[data-beats]");
+    if (!(root instanceof HTMLElement)) return;
+    if (root.dataset.bound === "1") return;
+    root.dataset.bound = "1";
+    root.dataset.live = "true";
+
+    const typed = root.querySelector("[data-beat-typed]");
+    if (!(typed instanceof HTMLElement)) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      typed.textContent = PHRASES[0];
+      return;
+    }
+
+    let phrase = 0;
+    let i = 0;
+    let deleting = false;
+    let wait = 0;
+    let visible = true;
+
+    const tick = () => {
+      if (!visible) return;
+      const full = PHRASES[phrase];
+      if (wait > 0) {
+        wait -= 1;
+        return;
+      }
+      if (!deleting) {
+        i += 1;
+        typed.textContent = full.slice(0, i);
+        if (i >= full.length) {
+          deleting = true;
+          wait = 18;
+        }
+      } else {
+        i -= 1;
+        typed.textContent = full.slice(0, Math.max(0, i));
+        if (i <= 0) {
+          deleting = false;
+          phrase = (phrase + 1) % PHRASES.length;
+          wait = 6;
+        }
+      }
+    };
+
+    window.setInterval(tick, 55);
+    new IntersectionObserver(
+      (entries) => {
+        visible = entries.some((e) => e.isIntersecting);
+      },
+      { threshold: 0.12 },
+    ).observe(root);
+  }
+
+  bindBeats();
+  document.addEventListener("astro:page-load", bindBeats);
+</script>

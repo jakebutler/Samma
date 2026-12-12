@@ -1,20 +1,40 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import DownloadPanel from "../components/DownloadPanel.astro";
+import { GITHUB_REPO } from "../site.config";
+import { pageHref } from "../lib/siteUrls";
 ---
 
 <BaseLayout
-  title="Download"
-  description="Install Sammā by building from the public repository on macOS."
+  title="Install Sammā for macOS: build from source"
+  description="Install Sammā by building from the public GitHub repository on macOS. A notarized .dmg installer is in progress; helper-only releases are ignored."
 >
   <div class="mx-auto max-w-3xl px-4 py-14 sm:px-6">
-    <h1 class="text-3xl font-semibold tracking-[-0.03em]">Download Sammā</h1>
-    <p class="mt-3 text-[var(--color-muted-foreground)]">
-      The supported path is <strong>build it yourself</strong> from
-      <a class="text-[var(--color-link)]" href="https://github.com/jakebutler/Samma">github.com/jakebutler/Samma</a>.
-      If a future GitHub release ever includes a real app asset (<code>.dmg</code>, <code>.exe</code>, or <code>.AppImage</code>),
-      download buttons appear below automatically. Helper-binary-only releases are ignored.
+    <h1 class="samma-section-title">Build Sammā on your Mac</h1>
+    <p class="mt-4 text-lg text-[var(--color-muted-foreground)]">
+      Clone
+      <a class="text-[var(--color-link)]" href={GITHUB_REPO}>github.com/jakebutler/Samma</a>,
+      build, run. A notarized installer is in progress. It ships when demand earns an Apple Developer account.
     </p>
+    <p class="mt-3 text-sm text-[var(--color-muted-foreground)]">
+      When a release includes a real app asset (<code>.dmg</code> / <code>.exe</code> / <code>.AppImage</code>),
+      buttons appear below. Helper-only releases are ignored.
+    </p>
+
+    <div class="samma-glass mt-8 rounded-2xl p-5 text-sm text-[var(--color-muted-foreground)]">
+      <p class="font-semibold text-[var(--color-foreground)]">After install</p>
+      <ul class="mt-2 list-disc space-y-1.5 pl-5">
+        <li>Hotkey dictation that pastes at the cursor</li>
+        <li>Meeting notes and hotkey dictation: a free Granola and Wispr Flow replacement on your machine</li>
+        <li>OpenRouter Free for cleanup, notes, chat, assistant</li>
+      </ul>
+      <p class="mt-3">
+        <a class="text-[var(--color-link)]" href={pageHref("docs")}>Docs</a>
+        ·
+        <a class="text-[var(--color-link)]" href={pageHref("faq")}>FAQ</a>
+      </p>
+    </div>
+
     <div class="mt-8">
       <DownloadPanel />
     </div>

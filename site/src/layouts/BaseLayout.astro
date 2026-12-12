@@ -3,17 +3,25 @@ import "../styles/global.css";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import {
+  GITHUB_REPO,
+  HOME_FAQS,
+  PUBLISHER,
   SITE_DESCRIPTION,
   SITE_NAME,
   SITE_NAME_ASCII,
   SITE_TAGLINE,
 } from "../site.config";
+import { absoluteAssetUrl, canonicalUrl, siteBase } from "../lib/siteUrls";
 
 interface Props {
   title?: string;
   description?: string;
   ogImage?: string;
   noindex?: boolean;
+  /** Extra JSON-LD objects merged into @graph (already-typed schema.org nodes). */
+  schemaExtra?: Record<string, unknown>[];
+  /** Include homepage FAQ schema (only on pages that render those FAQs). */
+  includeFaqSchema?: boolean;
 }
 
 const {
@@ -21,12 +29,88 @@ const {
   description = SITE_DESCRIPTION,
   ogImage = "og.png",
   noindex = false,
+  schemaExtra = [],
+  includeFaqSchema = false,
 } = Astro.props;
 
-const pageTitle = title ? `${title} · ${SITE_NAME}` : `${SITE_NAME} — ${SITE_TAGLINE}`;
-const canonical = new URL(Astro.url.pathname, Astro.site);
-const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
-const ogUrl = new URL(`${base}${ogImage}`.replace(/\/{2,}/g, "/").replace(":/", "://"), Astro.site);
+const pageTitle = title ? `${title} · ${SITE_NAME}` : `${SITE_NAME}: ${SITE_TAGLINE}`;
+const canonical = canonicalUrl(Astro.url.pathname, Astro.site!);
+const base = siteBase();
+const ogUrl = absoluteAssetUrl(ogImage, Astro.site!);
+const homeUrl = new URL(base, Astro.site!).href;
+
+const graph: Record<string, unknown>[] = [
+  {
+    "@type": "Organization",
+    "@id": `${homeUrl}#organization`,
+    name: PUBLISHER.legalName,
+    url: homeUrl,
+    email: PUBLISHER.contactEmail,
+    sameAs: [GITHUB_REPO],
+  },
+  {
+    "@type": "WebSite",
+    "@id": `${homeUrl}#website`,
+    name: SITE_NAME_ASCII,
+    alternateName: [SITE_NAME, "Samma dictation"],
+    url: homeUrl,
+    description: SITE_DESCRIPTION,
+    publisher: { "@id": `${homeUrl}#organization` },
+    inLanguage: "en",
+  },
+  {
+    "@type": "SoftwareApplication",
+    "@id": `${homeUrl}#app`,
+    name: SITE_NAME_ASCII,
+    alternateName: SITE_NAME,
+    applicationCategory: "ProductivityApplication",
+    operatingSystem: "macOS",
+    url: homeUrl,
+    downloadUrl: new URL(`${base}download/`, Astro.site!).href,
+    description: SITE_DESCRIPTION,
+    license: "https://opensource.org/licenses/MIT",
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "USD",
+      availability: "https://schema.org/InStock",
+      description: "Free and open source. Build from GitHub; notarized installer in progress.",
+    },
+    author: { "@id": `${homeUrl}#organization` },
+    isAccessibleForFree: true,
+  },
+  {
+    "@type": "WebPage",
+    "@id": `${canonical.href}#webpage`,
+    url: canonical.href,
+    name: pageTitle,
+    description,
+    isPartOf: { "@id": `${homeUrl}#website` },
+    about: { "@id": `${homeUrl}#app` },
+    inLanguage: "en",
+  },
+  ...schemaExtra,
+];
+
+if (includeFaqSchema) {
+  graph.push({
+    "@type": "FAQPage",
+    "@id": `${canonical.href}#faq`,
+    mainEntity: HOME_FAQS.map((item) => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.answer,
+      },
+    })),
+  });
+}
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": graph,
+};
 ---
 
 <!doctype html>
@@ -36,21 +120,27 @@ const ogUrl = new URL(`${base}${ogImage}`.replace(/\/{2,}/g, "/").replace(":/", 
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
+    <link rel="canonical" href={canonical.href} />
     {noindex && <meta name="robots" content="noindex" />}
+    <meta name="theme-color" content="#121723" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f4f6fa" media="(prefers-color-scheme: light)" />
     <link rel="icon" type="image/png" href={`${base}favicon-32.png`} sizes="32x32" />
     <link rel="icon" type="image/png" href={`${base}samma-icon.png`} sizes="192x192" />
     <link rel="apple-touch-icon" href={`${base}apple-touch-icon.png`} />
     <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
     <meta property="og:site_name" content={SITE_NAME_ASCII} />
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonical} />
-    <meta property="og:image" content={ogUrl} />
+    <meta property="og:url" content={canonical.href} />
+    <meta property="og:image" content={ogUrl.href} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={pageTitle} />
     <meta name="twitter:description" content={description} />
-    <meta name="twitter:image" content={ogUrl} />
+    <meta name="twitter:image" content={ogUrl.href} />
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
     <script is:inline>
       (function () {
         try {
@@ -63,6 +153,7 @@ const ogUrl = new URL(`${base}${ogImage}`.replace(/\/{2,}/g, "/").replace(":/", 
     </script>
   </head>
   <body class="flex min-h-screen flex-col bg-[var(--color-background)] text-[var(--color-foreground)]">
+    <div class="samma-grain" aria-hidden="true"></div>
     <a
       href="#main"
       class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[var(--color-primary)] focus:px-3 focus:py-2 focus:text-[var(--color-primary-foreground)]"
@@ -70,7 +161,7 @@ const ogUrl = new URL(`${base}${ogImage}`.replace(/\/{2,}/g, "/").replace(":/", 
       Skip to content
     </a>
     <Header />
-    <main id="main" class="flex-1">
+    <main id="main" class="relative z-[1] flex-1">
       <slot />
     </main>
     <Footer />
