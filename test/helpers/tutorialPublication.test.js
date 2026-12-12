@@ -797,7 +797,9 @@ function syncFixture(t, h, include = []) {
   const engine = createSyncEngine({ db: database, transport, binding });
   engine.importLocal({ notes: include });
   db.exec("DELETE FROM sync_dirty");
-  const calls = [], manifests = [], reads = [];
+  const calls = [],
+    manifests = [],
+    reads = [];
   const cacheDir = path.join(h.userData, "sync-attachments");
   const status = { pendingUpload: [], missing: [], quota: null };
   const attachments = {
@@ -828,7 +830,10 @@ function syncFixture(t, h, include = []) {
     },
   };
   const service = createSyncService({
-    database, cacheDir, attachments, notify() {},
+    database,
+    cacheDir,
+    attachments,
+    notify() {},
     getTutorialAssets: (note) => h.service.getTutorialAssets(note),
     makeTransport: () => transport,
     makeEngine: ({ onRemoteApply }) => ({
@@ -849,15 +854,19 @@ function syncFixture(t, h, include = []) {
 test("sync backfills enrolled publications once, records verified edits and removes deleted images", async (t) => {
   const h = fixture(t);
   if (!h) return;
-  const a = h.prepare([black, white]), skipped = h.prepare();
+  const a = h.prepare([black, white]),
+    skipped = h.prepare();
   const { noteId } = await h.run(a);
   await h.run(skipped);
   const { service, calls, manifests, status, binding } = syncFixture(t, h, [noteId]);
   await service.syncNow();
   assert.deepEqual(calls, ["manifest", "upload", "sync", "download", "gc"]);
-  assert.deepEqual(manifests, [{
-    noteId: a.id, attachments: a.refs.map((ref, i) => ({ ref, bytes: a.shots[i], mime: "image/png" })),
-  }]);
+  assert.deepEqual(manifests, [
+    {
+      noteId: a.id,
+      attachments: a.refs.map((ref, i) => ({ ref, bytes: a.shots[i], mime: "image/png" })),
+    },
+  ]);
   calls.length = 0;
   await service.syncNow();
   assert.deepEqual(calls, ["upload", "sync", "download"]);
@@ -870,25 +879,34 @@ test("sync backfills enrolled publications once, records verified edits and remo
   assert.equal(h.service.readImage({ noteId, fileName: a.refs[0] }).code, "not_found");
   await service.syncNow();
   assert.deepEqual(manifests.at(-1), {
-    noteId: a.id, attachments: [{ ref: a.refs[1], bytes: white, mime: "image/png" }],
+    noteId: a.id,
+    attachments: [{ ref: a.refs[1], bytes: white, mime: "image/png" }],
   });
   h.db.db.prepare("INSERT INTO sync_shadow(entity,item_id,seq) VALUES ('note',?,12)").run(a.id);
   h.db.db.prepare("DELETE FROM sync_dirty WHERE item_id=?").run(a.id);
   const row = { noteId: a.id, count: 1, originDevice: binding.device_id };
   status.pendingUpload = [row, { ...row, noteId: skipped.id }];
-  status.missing = [{ ...row, error: null }, { ...row, error: "sensitive details" }];
+  status.missing = [
+    { ...row, error: null },
+    { ...row, error: "sensitive details" },
+  ];
   status.quota = { code: "library_full" };
   calls.length = 0;
   const result = await service.syncNow();
   assert.deepEqual(calls, ["upload", "sync", "download"]);
   const safe = { ...row, title: "Tutorial", textSynced: true };
   assert.deepEqual(result.attachmentStatus, {
-    pendingUpload: [safe], missing: [safe], quota: status.quota,
+    pendingUpload: [safe],
+    missing: [safe],
+    quota: status.quota,
   });
   h.db.deleteNote(noteId);
   await service.syncNow();
   assert.deepEqual(manifests.at(-1), { noteId: a.id, attachments: [] });
-  assert.equal(manifests.some((m) => m.noteId === skipped.id), false);
+  assert.equal(
+    manifests.some((m) => m.noteId === skipped.id),
+    false
+  );
 });
 
 test("only a current, referenced, bound tutorial can read an attachment without a package", async (t) => {
@@ -898,7 +916,8 @@ test("only a current, referenced, bound tutorial can read an attachment without 
   const note = h.db.saveNote("Remote", draft.content, "tutorial").note;
   const unbound = h.db.saveNote("Excluded", draft.content, "tutorial").note;
   const { service, reads, attachments, cacheDir, transport } = syncFixture(t, h, [note.id]);
-  const read = (id = note.id, fileName = draft.refs[0]) => h.drafts.readImage({ noteId: id, fileName });
+  const read = (id = note.id, fileName = draft.refs[0]) =>
+    h.drafts.readImage({ noteId: id, fileName });
   assert.equal((await read(unbound.id)).code, "not_found");
   assert.equal((await read(note.id, draft.refs[0].replace("0001", "0003"))).code, "not_found");
   assert.equal(reads.length, 0);
@@ -925,4 +944,35 @@ test("only a current, referenced, bound tutorial can read an attachment without 
   assert.equal((await read()).code, "not_found");
   assert.equal(service.status().attachmentStatus, null);
   assert.throws(reads[0].checkBinding, { code: "binding_changed" });
+});
+
+test("editing a pulled tutorial preserves retained image bytes and never publishes a partial set", async (t) => {
+  const h = fixture(t);
+  if (!h) return;
+  const draft = h.prepare([black, white]);
+  const note = h.db.saveNote("Remote", draft.content, "tutorial").note;
+  const { attachments, manifests, service } = syncFixture(t, h, [note.id]);
+  const noteId = h.db.getNote(note.id).client_note_id;
+  for (const ref of draft.refs)
+    h.db.db
+      .prepare("INSERT INTO sync_shadow(entity,item_id,seq,fields) VALUES ('attachment',?,1,?)")
+      .run(randomUUID(), JSON.stringify({ note: noteId, ref }));
+  h.db.updateNote(note.id, { title: "Remote renamed" });
+  await service.syncNow();
+  assert.deepEqual(manifests, []);
+  h.db.updateNote(note.id, { content: `![kept](${draft.refs[1]})` });
+  attachments.readAttachment = () => null;
+  await service.syncNow();
+  assert.deepEqual(manifests, []);
+  attachments.readAttachment = () => white;
+  await service.syncNow();
+  assert.deepEqual(manifests, [
+    {
+      noteId,
+      attachments: [{ ref: draft.refs[1], bytes: white, mime: "image/png" }],
+    },
+  ]);
+  h.db.updateNote(note.id, { content: "Text only" });
+  await service.syncNow();
+  assert.deepEqual(manifests.at(-1), { noteId, attachments: [] });
 });
