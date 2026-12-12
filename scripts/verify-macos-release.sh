@@ -37,8 +37,8 @@ verify_app() {
     spctl --assess --type execute --verbose=2 "$app"
   fi
   [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")" == "$version" ]]
-  lipo -verify_arch "$cpu" "$app/Contents/MacOS/Samma"
-  lipo -verify_arch "$cpu" "$app/Contents/Resources/bin/macos-click-listener"
+  lipo "$app/Contents/MacOS/Samma" -verify_arch "$cpu"
+  lipo "$app/Contents/Resources/bin/macos-click-listener" -verify_arch "$cpu"
 }
 
 ditto -x -k "$base.zip" "$scratch/update"
