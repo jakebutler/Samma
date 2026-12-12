@@ -3059,7 +3059,7 @@
       "description": "Control what data leaves your device. Everything is off by default.",
       "title": "Privacy",
       "usageAnalytics": "Usage analytics",
-      "usageAnalyticsDescription": "Help us improve Sammā by sharing anonymous performance metrics. We never send transcription content — only timing and error data.",
+      "usageAnalyticsDescription": "This build saves your preference but doesn’t send usage reports. Your Insights statistics are calculated on this device.",
       "modelListUpdates": "Model list updates",
       "modelListUpdatesDescription": "Check Sammā's public model list on GitHub every 15 minutes for new and retired models. Changes take full effect after restart.",
       "insightsSync": "Sync personal Insights",
@@ -6023,6 +6023,7 @@
     "waitingForAnswer": "Waiting for answer"
   },
   "integrations": {
+    "calendarNotConfigured": "{{name}} sign-in isn’t configured in this build. The app needs OAuth credentials for this calendar provider.",
     "apiAccessDisabled": "Your organization has turned off API and MCP access.",
     "title": "Integrations",
     "googleCalendar": {

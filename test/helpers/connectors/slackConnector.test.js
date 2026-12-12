@@ -16,6 +16,7 @@ const {
 const BOUND = { binding: BINDING };
 const NOT_CONNECTED = {
   connected: false,
+  configured: true,
   accountLabel: null,
   workspaceLabel: null,
   needsReconnect: false,

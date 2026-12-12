@@ -90,7 +90,9 @@ async function main() {
     return;
   }
 
-  const release = await fetchRelease(token);
+  // A signed-in developer may still be offline or behind a proxy. A failed
+  // lookup is the same as no access, including the strict release-build gate.
+  const release = await fetchRelease(token).catch(() => null);
   if (!release) {
     skip(`Cannot read ${REPO} release ${TAG} (no access?)`);
     return;

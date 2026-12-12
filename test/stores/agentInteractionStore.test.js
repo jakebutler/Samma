@@ -133,6 +133,22 @@ test("dismissing a calendar card cancels its actual request; only a connect main
   }
 });
 
+test("calendar cards distinguish missing build credentials from a retryable failure", async () => {
+  for (const provider of ["google", "microsoft"]) {
+    for (const error of ["calendar_not_configured", "network"]) {
+      const connect = async () => ({ success: false, error });
+      const { connectTarget } = await loadStore({
+        gcalStartOAuth: connect,
+        mcalStartOAuth: connect,
+      });
+      assert.deepEqual(await connectTarget(provider), {
+        status: "failed",
+        errorCode: error === "network" ? "connect_failed" : "calendar_not_configured",
+      });
+    }
+  }
+});
+
 test("legacy Settings and onboarding calendar calls still save successful connections", async () => {
   await loadStore({
     gcalStartOAuth: async () => ({ success: true, email: "google@test" }),

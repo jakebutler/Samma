@@ -1,7 +1,7 @@
 const { resolveTarget } = require("./targetResolution");
 const { isValidEmailAddress } = require("./emailCompose");
 const { createSlackApi } = require("./slackApi");
-const { createSlackAuth } = require("./slackAuth");
+const { createSlackAuth, slackRedirectUri } = require("./slackAuth");
 const { createSlackDirectory } = require("./slackDirectory");
 const { slackTitleNames } = require("./slackWindowTitle");
 const { connectorResultPage } = require("./oauthResultPage");
@@ -483,9 +483,15 @@ function createSlackConnector({ api, auth, directory, credentials }) {
 
     async getStatus() {
       const entry = credentials.read(credentials.activeAccountId(), "slack");
-      return entry
-        ? auth.statusOf(entry.credential)
-        : { connected: false, accountLabel: null, workspaceLabel: null, needsReconnect: false };
+      // A saved login must still be reachable for Disconnect.
+      if (entry) return { ...auth.statusOf(entry.credential), configured: true };
+      return {
+        connected: false,
+        configured: auth.isConfigured(),
+        accountLabel: null,
+        workspaceLabel: null,
+        needsReconnect: false,
+      };
     },
 
     async getBinding() {
@@ -739,7 +745,8 @@ function buildSlackConnector(deps) {
   const auth = createSlackAuth({
     api,
     credentials: deps.credentials,
-    getClientId: () => deps.env.SLACK_CLIENT_ID,
+    getClientId: () => deps.env?.SLACK_CLIENT_ID?.trim(),
+    redirectUri: slackRedirectUri(deps.env),
     runOAuthLoopbackFlow: deps.runOAuthLoopbackFlow,
     OAuthFlowError: deps.OAuthFlowError,
     renderResultPage: connectorResultPage(deps, "slack"),

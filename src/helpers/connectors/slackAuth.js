@@ -214,6 +214,7 @@ function createSlackAuth({
 
   return {
     authorize,
+    isConfigured: () => Boolean(getClientId()),
     getAccessToken: login.getAccessToken,
     markReconnect: login.markReconnect,
     revoke,
