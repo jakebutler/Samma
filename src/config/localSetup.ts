@@ -355,7 +355,7 @@ function textRow(
   };
 }
 
-const TEXT_MODES_OFF_DEVICE: InferenceMode[] = ["samma", "providers", "self-hosted", "enterprise"];
+const TEXT_MODES_OFF_DEVICE: InferenceMode[] = ["providers", "self-hosted", "enterprise"];
 
 export function buildLocalSetupPlan(input: {
   profile: ComputerProfile;

@@ -18,10 +18,11 @@ const snapshot = ({ speech = null, llm = null, speechModes, llmModes } = {}) => 
   policy: {
     ...managedPolicy({
       transcription: {
+        allowedByokProviders: ["openai"],
         allowedModes: speechModes ?? ["local", "samma"],
         allowedLocalModels: speech,
       },
-      llm: { allowedModes: llmModes ?? ["local", "samma"], allowedLocalModels: llm },
+      llm: { allowedByokProviders: ["openai"], allowedModes: llmModes ?? ["local", "samma"], allowedLocalModels: llm },
     }),
     features: { agentEnabled: true, webSearchEnabled: false },
   },
@@ -157,22 +158,22 @@ test("a workspace with Local off moves members to an allowed mode, list or no li
     ["a dormant list", { speech: ["base"], llm: [LLM_MODEL] }],
   ]) {
     await t.test(label, () => {
-      const state = snapshot({ ...lists, speechModes: ["samma"], llmModes: ["samma"] });
+      const state = snapshot({ ...lists, speechModes: ["providers"], llmModes: ["providers"] });
       const effective = selectPolicyEffectiveSettings(raw, state);
       for (const mode of ["transcriptionMode", "meetingTranscriptionMode"]) {
-        assert.equal(effective[mode], "samma", mode);
+        assert.equal(effective[mode], "providers", mode);
       }
-      assert.equal(effective.uploadTranscriptionMode, "samma");
+      assert.equal(effective.uploadTranscriptionMode, "providers");
       assert.equal(effective.useLocalWhisper, false);
       assert.deepEqual(effective.policyBlockedLocalScopes, []);
       for (const scope of Object.keys(INFERENCE_SCOPES)) {
         if (INFERENCE_SCOPES[scope].optional) continue;
-        assert.equal(selectResolvedLLMConfig(effective, scope).mode, "samma", scope);
+        assert.equal(selectResolvedLLMConfig(effective, scope).mode, "providers", scope);
       }
       assert.equal(raw.transcriptionMode, "local", "the saved preference is untouched");
 
       // The Settings tiles highlight the same mode the runtime uses, so no tile is a dead end.
-      const tiles = [{ id: "samma" }, { id: "local" }, { id: "providers" }];
+      const tiles = [{ id: "local" }, { id: "providers" }];
       assert.equal(
         reconcilePolicyModeSelection(tiles, "transcription", state, raw.transcriptionMode),
         effective.transcriptionMode

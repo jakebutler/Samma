@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { Cloud, Key, Cpu, Network } from "../icons";
 import { TRANSCRIPTION_POLICY_PROVIDER_IDS, useSettingsStore } from "../../stores/settingsStore";
 import { usePolicyModeOptions } from "../../hooks/usePolicy";
-import { requestSignIn } from "../../utils/requestSignIn";
 import { InferenceModeSelector } from "../ui/SettingsSection";
 import { Button } from "../ui/button";
 import type { InferenceModeOption } from "../ui/SettingsSection";
@@ -48,14 +47,6 @@ export function UploadTranscriptionPanel() {
   } = usePolicyModeOptions<InferenceModeOption>(
     [
       {
-        id: "samma",
-        label: t("settingsPage.transcription.modes.samma"),
-        description: t("settingsPage.transcription.modes.sammaDesc"),
-        icon: <Cloud className="w-4 h-4" />,
-        disabled: !isSignedIn,
-        signInRequired: !isSignedIn,
-      },
-      {
         id: "providers",
         label: t("settingsPage.transcription.modes.providers"),
         description: t("settingsPage.transcription.modes.providersDesc"),
@@ -82,14 +73,11 @@ export function UploadTranscriptionPanel() {
   );
   const handleTranscriptionModeSelect = (mode: InferenceMode) => {
     if (!isModeAllowed(mode)) return;
-    if (mode === "samma" && !isSignedIn) {
-      requestSignIn();
-      return;
-    }
+    if (mode === "samma") return;
     if (mode === effectiveTranscriptionMode) return;
     setUploadTranscriptionMode(mode);
     setUploadUseLocalWhisper(mode === "local");
-    setUploadCloudTranscriptionMode(mode === "samma" ? "samma" : "byok");
+    setUploadCloudTranscriptionMode("byok");
   };
 
   const handleLocalTranscriptionModelSelect = useCallback(

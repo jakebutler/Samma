@@ -242,22 +242,16 @@ test("sectionMeta shows connection counts and never plan badges", async (t) => {
 
   assert.deepEqual(sectionMeta("connectors", paid), { kind: "count", value: 2 });
   assert.deepEqual(sectionMeta("calendars", paid), { kind: "count", value: 1 });
-  assert.equal(sectionMeta("api", paid), null);
-  assert.equal(sectionMeta("mcp", paid), null);
   assert.equal(sectionMeta("cli", paid), null);
 
   assert.equal(sectionMeta("connectors", free), null);
   assert.deepEqual(sectionMeta("calendars", free), { kind: "count", value: 1 });
-  assert.equal(sectionMeta("api", free), null);
-  assert.equal(sectionMeta("mcp", free), null);
   assert.equal(sectionMeta("cli", free), null);
 
   assert.equal(sectionMeta("connectors", empty), null);
   assert.equal(sectionMeta("calendars", empty), null);
 
   const restricted = { ...free, apiAccessRestricted: true };
-  assert.equal(sectionMeta("api", restricted), null);
-  assert.equal(sectionMeta("mcp", restricted), null);
   assert.equal(sectionMeta("cli", restricted), null);
 
   for (const isPaid of [true, false]) {
@@ -325,7 +319,7 @@ test("the nav lists every section and switches the pane it shows", async (t) => 
     }
     return false;
   });
-  assert.deepEqual(order, ["calendars", "connectors", "skills", "api", "mcp", "cli"]);
+  assert.deepEqual(order, ["calendars", "connectors", "skills", "cli"]);
   assert.equal(navButton(container, "connectors").getAttribute("aria-current"), "page");
   assert.match(container.textContent, /CONNECTORS SECTION/);
 
@@ -340,7 +334,7 @@ test("the nav lists every section and switches the pane it shows", async (t) => 
 test("a section keeps its state while another one is open", async (t) => {
   const { container } = await renderView(t);
 
-  await React.act(async () => click(navButton(container, "api")));
+  await React.act(async () => click(navButton(container, "cli")));
   await React.act(async () => click(navButton(container, "connectors")));
 
   // A connect running in a connector row (GitHub's device code) would stop on unmount.
@@ -354,12 +348,12 @@ test("the Connectors title carries the one beta badge; other sections carry none
   assert.match(titleRow.textContent, /connectors\.beta/);
   assert.equal(shownText(container).match(/connectors\.beta/g).length, 1);
 
-  await React.act(async () => click(navButton(container, "api")));
+  await React.act(async () => click(navButton(container, "cli")));
   assert.doesNotMatch(shownText(container), /connectors\.beta/);
 });
 
 test("Calendars stays mounted from any section, so its listeners keep the nav count fresh", async (t) => {
-  const { container } = await renderView(t, { section: "api" });
+  const { container } = await renderView(t, { section: "cli" });
 
   assert.match(container.textContent, /CALENDARS PANE/);
   assert.doesNotMatch(shownText(container), /CALENDARS PANE/);
@@ -370,39 +364,6 @@ test("the section it's given opens first", async (t) => {
 
   assert.equal(navButton(container, "calendars").getAttribute("aria-current"), "page");
   assert.match(shownText(container), /CALENDARS PANE/);
-});
-
-test("MCP's Create API key step opens the API keys section and asks it to create one", async (t) => {
-  const { container } = await renderView(t, { section: "mcp" });
-
-  await React.act(async () => click(buttonWithText(container, "apiKeysSection.createButton")));
-
-  assert.equal(navButton(container, "api").getAttribute("aria-current"), "page");
-  assert.match(shownText(container), /apiKeysSection\.create\.title/);
-  assert.equal(
-    container.ownerDocument.activeElement.getAttribute("placeholder"),
-    "apiKeysSection.create.namePlaceholder"
-  );
-});
-
-test("the API keys section links on to MCP and the command line", async (t) => {
-  const { container } = await renderView(t, { section: "api" });
-
-  const cliLink = findElement(
-    container,
-    (node) =>
-      node.tagName === "BUTTON" &&
-      node.textContent.trim() === "integrations.nav.sections.cli" &&
-      !nav(container).contains(node)
-  );
-  await React.act(async () => click(cliLink));
-
-  assert.equal(navButton(container, "cli").getAttribute("aria-current"), "page");
-  // The link is hidden with its section, so focus moves to the opened one.
-  assert.equal(
-    container.ownerDocument.activeElement === heading(container, "integrations.nav.sections.cli"),
-    true
-  );
 });
 
 test("picking a section from the nav leaves focus on the nav", async (t) => {
@@ -428,7 +389,6 @@ test("a paid plan sees how many connectors and calendars are connected", async (
 
   assert.equal(label(navButton(container, "connectors")), "integrations.nav.sections.connectors2");
   assert.equal(label(navButton(container, "calendars")), "integrations.nav.sections.calendars1");
-  assert.equal(label(navButton(container, "api")), "integrations.nav.sections.api");
 });
 
 test("personal desktop never shows plan badges on Integrations nav", async (t) => {
@@ -438,194 +398,5 @@ test("personal desktop never shows plan badges on Integrations nav", async (t) =
   });
 
   assert.equal(label(navButton(container, "connectors")), "integrations.nav.sections.connectors");
-  assert.equal(label(navButton(container, "api")), "integrations.nav.sections.api");
-  assert.equal(label(navButton(container, "mcp")), "integrations.nav.sections.mcp");
   assert.equal(label(navButton(container, "cli")), "integrations.nav.sections.cli");
-});
-
-test("API keys stay available without a personal Pro plan", async (t) => {
-  const { container } = await renderView(t, { isPaid: false, section: "api" });
-
-  assert.doesNotMatch(shownText(container), /integrations\.api\.proRequired|viewPlans/);
-  assert.match(shownText(container), /Personal test key/);
-  assert.ok(buttonWithText(container, "apiKeysSection.createButton"));
-});
-
-test("MCP setup stays available without a personal Pro plan", async (t) => {
-  const { container } = await renderView(t, { isPaid: false, section: "mcp" });
-
-  assert.doesNotMatch(container.textContent, /integrations\.mcp\.proRequired/);
-  assert.match(container.textContent, /https:\/\/mcp\.openwhispr\.com\/mcp/);
-  assert.equal(
-    buttonWithText(container, "apiKeysSection.createButton").getAttribute("disabled"),
-    null
-  );
-});
-
-test("the API header opens the existing creation dialog through its request", async (t) => {
-  const { container } = await renderView(t, { section: "api" });
-  const createButton = buttonWithText(container, "apiKeysSection.createButton");
-  assert.ok(createButton);
-  assert.equal(createButton.getAttribute("disabled") !== null, false);
-  await React.act(async () => click(createButton));
-  assert.match(shownText(container), /apiKeysSection\.create\.title/);
-});
-
-test("revoking API access closes the open dialog and keeps only revoking in both mounted panes", async (t) => {
-  const { container, setApiAccess } = await renderView(t, { section: "mcp" });
-  await React.act(async () => click(buttonWithText(container, "apiKeysSection.createButton")));
-  assert.match(shownText(container), /apiKeysSection\.create\.title/);
-
-  await setApiAccess(false);
-  assert.match(shownText(container), /common\.managedByOrg/);
-  assert.match(shownText(container), /integrations\.apiAccessDisabled/);
-  // A leaked key can still be revoked while access is off.
-  assert.match(shownText(container), /Personal test key/);
-  assert.doesNotMatch(container.textContent, /apiKeysSection\.create|integrations\.api\.useWith/);
-  await React.act(async () => click(navButton(container, "mcp")));
-  assert.match(shownText(container), /integrations\.apiAccessDisabled/);
-  assert.doesNotMatch(container.textContent, /mcp\.openwhispr\.com|integrations\.mcp\.oauthTitle/);
-
-  await setApiAccess(true);
-  assert.match(shownText(container), /integrations\.mcp\.oauthTitle/);
-  await React.act(async () => click(navButton(container, "api")));
-  assert.match(shownText(container), /Personal test key/);
-  assert.doesNotMatch(shownText(container), /apiKeysSection\.create\.title|apiAccessDisabled/);
-  await React.act(async () => click(buttonWithText(container, "apiKeysSection.createButton")));
-  assert.match(shownText(container), /apiKeysSection\.create\.title/);
-});
-
-test("with access off the API pane lists existing keys with revoke, and nothing creates one", async (t) => {
-  const { container, setApiAccess } = await renderView(t, { section: "api" });
-  await setApiAccess(false);
-
-  assert.match(shownText(container), /common\.managedByOrg/);
-  assert.match(shownText(container), /Personal test key/);
-  assert.equal(buttonWithText(container, "apiKeysSection.createButton"), null);
-  const revoke = findElement(
-    container,
-    (node) =>
-      node.tagName === "BUTTON" &&
-      node.getAttribute("aria-label") === "apiKeysSection.revoke.button"
-  );
-  await React.act(async () => click(revoke));
-  assert.match(shownText(container), /CONFIRM REVOKE/);
-});
-
-test("a policy still loading shows the usual API pane, with no notice", async (t) => {
-  const { container, setPolicy } = await renderView(t, { section: "api" });
-  await setPolicy({ status: "loading", policy: null });
-
-  assert.doesNotMatch(container.textContent, /managedByOrg|policy\.unresolved|updateRequiredByOrg/);
-  assert.match(shownText(container), /Personal test key/);
-  assert.ok(buttonWithText(container, "apiKeysSection.createButton"));
-  assert.equal(label(navButton(container, "api")), "integrations.nav.sections.api");
-});
-
-test("an org minimum version or an unresolvable policy says why API and MCP are unavailable", async (t) => {
-  const { container, setPolicy, managedPolicy } = await renderView(t, { section: "api" });
-  for (const [state, pattern] of [
-    [
-      { status: "managed", policy: managedPolicy({ minAppVersion: "9.0.0" }), appVersion: "1.0.0" },
-      /controlPanel\.updateRequiredByOrg\.title.*controlPanel\.updateRequiredByOrg\.description/,
-    ],
-    [{ status: "error", policy: null }, /models\.policy\.unresolved/],
-  ]) {
-    await setPolicy(state);
-    for (const section of ["api", "mcp"]) {
-      await React.act(async () => click(navButton(container, section)));
-      assert.match(shownText(container), pattern);
-      // The policy blocks listing keys too, so the pane can't say there are none.
-      assert.doesNotMatch(
-        shownText(container),
-        /apiKeysSection\.createButton|common\.policy|Personal test key/
-      );
-    }
-  }
-});
-
-test("an org minimum version under IT-managed updates says to contact IT", async (t) => {
-  const { container, setPolicy, managedPolicy } = await renderView(t, {
-    section: "api",
-    updateMode: "it_managed",
-  });
-  await setPolicy({
-    status: "managed",
-    policy: managedPolicy({ minAppVersion: "9.0.0" }),
-    appVersion: "1.0.0",
-  });
-  assert.match(shownText(container), /controlPanel\.updateRequiredByOrg\.contactIT/);
-  assert.doesNotMatch(shownText(container), /controlPanel\.updateRequiredByOrg\.description/);
-});
-
-test("a list the policy refused stays hidden until it allows actions, then loads", async (t) => {
-  globalThis.__apiKeysListRefused = true;
-  t.after(() => delete globalThis.__apiKeysListRefused);
-  const { container, setPolicy, setApiAccess, managedPolicy } = await renderView(t, {
-    section: "api",
-  });
-  await setPolicy({ status: "error", policy: null });
-  // Access off below the org minimum: main still refuses the list and revoking.
-  await setPolicy({
-    status: "managed",
-    policy: managedPolicy({ minAppVersion: "9.0.0", features: { apiAccessEnabled: false } }),
-    appVersion: "1.0.0",
-  });
-  assert.match(shownText(container), /integrations\.apiAccessDisabled/);
-  assert.doesNotMatch(shownText(container), /apiKeysSection\.empty|Personal test key/);
-
-  globalThis.__apiKeysListRefused = false;
-  await setApiAccess(false);
-  assert.match(shownText(container), /Personal test key/);
-});
-
-test("with access off the CLI's cloud mode says why, and local mode is unchanged", async (t) => {
-  const { container, setApiAccess } = await renderView(t, { section: "cli" });
-  assert.match(shownText(container), /samma auth login/);
-
-  await setApiAccess(false);
-  assert.match(shownText(container), /integrations\.cli\.cloud\.label/);
-  assert.match(shownText(container), /integrations\.apiAccessDisabled/);
-  assert.doesNotMatch(shownText(container), /samma auth login|cli\.cloud\.description/);
-  assert.match(shownText(container), /samma --local notes list/);
-});
-
-test("a managed restriction still blocks API and MCP create actions", async (t) => {
-  const { container, setApiAccess } = await renderView(t, { section: "api", isPaid: false });
-  await setApiAccess(false);
-  for (const section of ["api", "mcp"]) {
-    await React.act(async () => click(navButton(container, section)));
-    assert.match(shownText(container), /integrations\.apiAccessDisabled/);
-    assert.doesNotMatch(shownText(container), /proRequired|apiKeysSection\.createButton/);
-    assert.equal(label(navButton(container, section)), "integrations.nav.sections." + section);
-  }
-});
-
-test("API, MCP and CLI use one docs label and open their own documentation", async (t) => {
-  const { container, openedUrls } = await renderView(t, { section: "api" });
-  for (const [section, url] of [
-    ["api", "https://jakebutler.github.io/Samma/docs/api/overview"],
-    ["mcp", "https://jakebutler.github.io/Samma/docs/integrations/mcp"],
-    ["cli", "https://jakebutler.github.io/Samma/docs/cli/install"],
-  ]) {
-    await React.act(async () => click(navButton(container, section)));
-    const pane = heading(container, `integrations.nav.sections.${section}`).parentNode.parentNode
-      .parentNode;
-    await React.act(async () => click(buttonWithText(pane, "integrations.readDocs")));
-    assert.equal(openedUrls.at(-1), url);
-  }
-});
-
-test("MCP offers OAuth and API-key alternatives without a Pro gate", async (t) => {
-  for (const isPaid of [true, false])
-    await t.test(String(isPaid), async (st) => {
-      const { container } = await renderView(st, { section: "mcp", isPaid });
-      assert.match(shownText(container), /integrations\.mcp\.oauthDescription/);
-      assert.match(shownText(container), /integrations\.mcp\.apiKeyDescription/);
-      assert.match(shownText(container), /Authorization: Bearer YOUR_API_KEY/);
-      assert.equal(
-        buttonWithText(container, "apiKeysSection.createButton").getAttribute("disabled"),
-        null
-      );
-    });
 });

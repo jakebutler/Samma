@@ -175,7 +175,6 @@ export const CACHE_CONFIG = {
 } as const;
 
 // Samma Cloud API
-export const SAMMA_API_URL = (env.VITE_SAMMA_API_URL as string) || "";
 
 // Retry Configuration
 export const RETRY_CONFIG = {

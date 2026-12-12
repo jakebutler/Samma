@@ -78,7 +78,7 @@ for (const [file, anchor, first] of [
   [
     "src/components/SettingsPage.tsx",
     'title: t("settingsPage.developer.resetAll.title")',
-    "signOut()",
+    "cleanupApp()",
   ],
 ]) {
   test(`chat stops before ${first} after ${anchor}`, () => {

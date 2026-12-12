@@ -15,10 +15,6 @@ const helperSources = fs
   }));
 
 const NON_POLICY_ROUTE_REASONS = new Map([
-  ["usage", "entitlement and recovery status must remain available"],
-  ["referrals/stats", "referral data is outside the policy capability surface"],
-  ["referrals/invite", "referral actions are outside the policy capability surface"],
-  ["referrals/invites", "referral data is outside the policy capability surface"],
 ]);
 
 test("all Samma multipart transcription transports use policy headers", () => {

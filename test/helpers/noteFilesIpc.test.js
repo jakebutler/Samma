@@ -1216,7 +1216,6 @@ for (const channel of [
   "db-delete-note",
   "db-delete-folder",
   "db-purge-space",
-  "delete-account-data",
 ]) {
   test(`${channel} removes unchanged legacy files during background migration`, async (t) => {
     const db = target.databaseManager;
@@ -1297,33 +1296,7 @@ for (const channel of [
   });
 }
 
-for (const transition of ["account switch", "scope sign-out", "token sign-out"]) {
-  test(`${transition} drains queued body updates before the scoped reader changes`, async () => {
-    await enableMirror();
-    const db = target.databaseManager;
-    db.activeAccountId = "account-a";
-    db.setActiveAccountId = (accountId) => {
-      db.activeAccountId = accountId;
-      db.state.outOfScopeNoteIds.add(100);
-    };
-    db.claimSignedOutLocalRows = () => {};
-    db.claimLegacyRowsOfOnlyAccount = () => {};
-    Object.assign(target.databaseManager.state.notes.find((note) => note.id === 100), { content: "latest cloud body" });
-    target.noteFiles.queueNote(100);
-    if (transition === "token sign-out") {
-      target._handleAuthTokenChange({ token: null, generation: 2 });
-    } else {
-      const result = await invoke(
-        "set-active-account-scope",
-        transition === "account switch" ? "account-b" : null,
-        tokenState.generation
-      );
-      assert.equal(result.success, true);
-    }
-    await settle();
-    assert.match(fs.readFileSync(fileOf(100), "utf8"), /latest cloud body$/);
-  });
-}
+
 
 for (const mode of ["normal", "update", "held delete"]) {
   const updating = mode === "update";
@@ -1871,12 +1844,12 @@ test("tutorial IPC commits once, waits for restored mirror settings and serves t
   if (!db) return;
   // Register this launch over its actual temporary userData and DB.
   t.mock.method(electronStub.app, "getPath", () => basePath);
-  db.setActiveAccountId("account-a");
+  db.setActiveAccountId(null);
   registerHandlers();
   target._tutorialScope = { accountId: "account-a", generation: tokenState.generation };
   const id = require("node:crypto").randomUUID(),
     storage = target.tutorialDrafts.storage;
-  const dir = storage.create(id, "account-a");
+  const dir = storage.create(id, null);
   const bytes = Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC",
     "base64"
@@ -1888,7 +1861,7 @@ test("tutorial IPC commits once, waits for restored mirror settings and serves t
   const m = {
     id,
     version: 1,
-    ownerAccountId: "account-a",
+    ownerAccountId: null,
     title: "Tutorial",
     startedAtMs: 0,
     stoppedAtMs: 2000,

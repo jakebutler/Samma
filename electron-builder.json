@@ -15,6 +15,7 @@
   "buildDependenciesFromSource": false,
   "files": [
     "main.js",
+    "resources/sync/migrations/*.sql",
     "preload.js",
     "package.json",
     "model-registry/lib/qwen3AsrManifest.cjs",

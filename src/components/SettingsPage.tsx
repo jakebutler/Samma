@@ -40,7 +40,6 @@ import {
 } from "./icons";
 import { useAuth } from "../hooks/useAuth";
 import { resetForAccountChange as resetChatForAccountChange } from "../stores/chatTurnStore";
-import { signOut } from "../lib/auth";
 import MicPermissionWarning from "./ui/MicPermissionWarning";
 import MicrophoneSettings from "./ui/MicrophoneSettings";
 import PermissionCard from "./ui/PermissionCard";
@@ -140,10 +139,10 @@ import {
 } from "../stores/policyRules";
 import { usePolicyModeOptions, usePolicySnapshot } from "../hooks/usePolicy";
 import { usePolicyStore } from "../stores/policyStore";
-import { requestSignIn } from "../utils/requestSignIn";
 import { canManageSystemAudioInApp } from "../utils/systemAudioAccess";
 import HelpSection from "./settings/HelpSection";
 import ToneStyleSection from "./settings/ToneStyleSection";
+import SyncSettings from "./SyncSettings";
 import type { SettingsSectionType } from "../lib/settingsNav";
 import { getTranscriptionProvider } from "../models/ModelRegistry";
 import { supportsLiveTranscriptionPreview } from "../utils/transcriptionPreview";
@@ -505,14 +504,6 @@ function TranscriptionSection({
   } = usePolicyModeOptions<InferenceModeOption>(
     [
       {
-        id: "samma",
-        label: t("settingsPage.transcription.modes.samma"),
-        description: t("settingsPage.transcription.modes.sammaDesc"),
-        icon: <Cloud className="w-4 h-4" />,
-        disabled: !isSignedIn,
-        signInRequired: !isSignedIn,
-      },
-      {
         id: "providers",
         label: t("settingsPage.transcription.modes.providers"),
         description: t("settingsPage.transcription.modes.providersDesc"),
@@ -540,15 +531,12 @@ function TranscriptionSection({
   );
   const handleTranscriptionModeSelect = (mode: InferenceMode) => {
     if (!isModeAllowed(mode)) return;
-    if (mode === "samma" && !isSignedIn) {
-      requestSignIn();
-      return;
-    }
+    if (mode === "samma") return;
     if (mode === effectiveTranscriptionMode) return;
     setTranscriptionMode(mode);
     setUseLocalWhisper(mode === "local");
     updateTranscriptionSettings({ useLocalWhisper: mode === "local" });
-    setCloudTranscriptionMode(mode === "samma" ? "samma" : "byok");
+    setCloudTranscriptionMode("byok");
 
     const toastKey = {
       samma: "switchedCloud",
@@ -1782,6 +1770,8 @@ export default function SettingsPage({
 
   const renderSectionContent = () => {
     switch (activeSection) {
+      case "account":
+        return <SyncSettings />;
       case "help":
         return <HelpSection />;
 
@@ -3549,9 +3539,6 @@ EOF`,
                             onConfirm: async () => {
                               resetChatForAccountChange();
                               try {
-                                try {
-                                  await signOut();
-                                } catch {}
                                 const cleanup = await window.electronAPI?.cleanupApp();
                                 if (!cleanup?.success) throw new Error("Device cleanup failed");
                                 showAlertDialog({

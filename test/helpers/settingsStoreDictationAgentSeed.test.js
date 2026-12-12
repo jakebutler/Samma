@@ -49,7 +49,7 @@ test("the Voice Assistant scope is seeded from Chat once for profiles that never
 
   await t.test("a Voice Assistant scope the user configured is left alone", async () => {
     const state = await load({ ...localChat, dictationAgentMode: "samma" });
-    assert.equal(state.dictationAgentMode, "samma");
+    assert.equal(state.dictationAgentMode, "local");
     assert.equal(state.dictationAgentProvider, "");
     assert.equal(storage.getItem("_dictationAgentSeeded"), "1");
   });
@@ -57,26 +57,27 @@ test("the Voice Assistant scope is seeded from Chat once for profiles that never
   await t.test("a scope with only a provider and model written counts as configured", async () => {
     const state = await load({
       ...localChat,
+      dictationAgentMode: "providers",
       dictationAgentProvider: "groq",
       dictationAgentModel: "openai/gpt-oss-20b",
     });
-    assert.equal(state.dictationAgentMode, "samma");
+    assert.equal(state.dictationAgentMode, "providers");
     assert.equal(state.dictationAgentProvider, "groq");
     assert.equal(state.dictationAgentModel, "openai/gpt-oss-20b");
   });
 
   // The provider-settings and agent-mode migrations leave a fresh profile's Chat
   // scope on the cloud default, so the copy is a no-op in effect.
-  await t.test("a fresh profile inherits the same cloud default Chat was migrated to", async () => {
+  await t.test("a fresh profile defaults Chat and Voice Assistant to local setup", async () => {
     const state = await load({});
-    assert.equal(storage.getItem("chatAgentMode"), "samma");
-    assert.equal(state.dictationAgentMode, "samma");
+    assert.equal(storage.getItem("chatAgentMode"), "local");
+    assert.equal(state.dictationAgentMode, "local");
     assert.equal(state.dictationAgentProvider, "");
   });
 
   await t.test("a seeded profile is not seeded again after Chat changes", async () => {
     const state = await load({ ...localChat, _dictationAgentSeeded: "1" });
-    assert.equal(state.dictationAgentMode, "samma");
-    assert.equal(storage.getItem("dictationAgentMode"), null);
+    assert.equal(state.dictationAgentMode, "local");
+    assert.equal(storage.getItem("dictationAgentMode"), "local");
   });
 });

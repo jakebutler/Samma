@@ -581,6 +581,28 @@ test("ack prior_seq never skips unseen fields and late receipts preserve newer p
   assert.equal(row(b, item.id).title, "Unseen title");
 });
 
+test("a quota refusal releases the writer and retries the held note after a delete", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "quota");
+  if (!a) return;
+  const original = note(a, "original");
+  await a.engine.syncUntilQuiet();
+  let full = true;
+  const push = a.transport.push;
+  a.transport.push = async (request) => {
+    if (full && request.items.some((item) => item.op !== "delete")) return { status: "library_full" };
+    full = false;
+    return push(request);
+  };
+  const added = note(a, "added");
+  assert.equal((await a.engine.syncUntilQuiet()).status, "library_full");
+  assert.equal(a.engine.status().pending, 0);
+  a.db.deleteNote(original.localId);
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(server.items.get(original.id).deleted, true);
+  assert.ok(server.items.has(added.id));
+});
+
 for (const code of ["too_large", "invalid_request"]) {
   test(code + " partitions the batch and holds only the refused generation", async (t) => {
     const server = new FakeServer();

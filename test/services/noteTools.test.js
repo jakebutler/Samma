@@ -24,22 +24,7 @@ test.beforeEach(async () => {
       getNote: async () => NOTE,
     },
   };
-  const auth = await import("../../src/lib/authRequestContext.ts");
-  auth.resetAuthRequestContextForTests();
-  global.window.electronAPI.authGetTokenState = async () => ({
-    token: "test-token",
-    generation: 1,
-  });
-  await auth.handleAuthRequestSuccess({
-    data: { user: { id: "account-a" }, session: { id: "session" } },
-    response: new Response("{}"),
-    request: {
-      url: "https://auth.test/get-session",
-      headers: { Authorization: "Bearer test-token" },
-      sammaAuthGeneration: 1,
-    },
-  });
-  assert.equal(auth.commitValidatedAuthContext(1, "account-a"), true);
+
 });
 
 test.afterEach(() => {
@@ -65,46 +50,7 @@ test("other notes reach the model without the attendee fence's tag name", async 
   }
 });
 
-test("a cloud search keeps an untitled note and strips the fence from the rest", async (t) => {
-  const { NotesService } = await import("../../src/services/NotesService.ts");
-  const cloudNote = (title) => ({
-    client_note_id: null,
-    title,
-    content: NOTE.content,
-    enhanced_content: null,
-    note_type: "meeting",
-    created_at: NOTE.created_at,
-    score: 0.9,
-    space_id: "cloud-team",
-  });
-  t.mock.method(NotesService, "search", async () => ({
-    notes: [cloudNote(null), cloudNote(NOTE.title)],
-  }));
-  // The cloud answers before local fallback.
-  Object.assign(global.window.electronAPI, {
-    getSpaces: async () => [
-      { id: 1, name: "Personal", kind: "private" },
-      { id: 2, name: "Team", kind: "team", cloud_space_id: "cloud-team" },
-    ],
-    searchNotes: async () => [],
-  });
-  const { createSearchNotesTool } = await import("../../src/services/tools/searchNotesTool.ts");
-
-  const result = await createSearchNotesTool({
-    useCloudSearch: true,
-    scopeSpaceIds: [1, 2],
-  }).execute({ query: "sync" });
-
-  // Two results means the cloud answered; the local library had none.
-  assert.equal(result.data.length, 2);
-  assert.equal(result.data[0].title, null);
-  assert.match(result.data[1].title, /^Sync <meeting attendees>/);
-  assert.doesNotMatch(JSON.stringify(result.data), /meeting_attendees/);
-});
-
 test("an unbound Private container uses the local library with its container scope", async (t) => {
-  const { NotesService } = await import("../../src/services/NotesService.ts");
-  const cloud = t.mock.method(NotesService, "search", async () => ({ notes: [] }));
   const queries = [];
   global.window.electronAPI.searchNotes = async (...args) => {
     queries.push(args);
@@ -119,7 +65,6 @@ test("an unbound Private container uses the local library with its container sco
   assert.equal(result.success, true);
   assert.equal(result.data[0].id, 3);
   assert.deepEqual(queries, [["pricing", 5, null, null, [1]]]);
-  assert.equal(cloud.mock.callCount(), 0);
 });
 
 // create_note as a turn's registry makes it, for the given read scope and saved active workspace.

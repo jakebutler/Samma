@@ -93,3 +93,41 @@ test("successful single-instance lock continues startup without failure logging"
     ["continue"],
   ]);
 });
+
+test("cold startup with a legacy session cookie opens the window without an account request", async () => {
+  const requests = [];
+  const fetch = (...args) => { requests.push(args[0]); throw Error("Unexpected network request"); };
+  const reachedWindow = Symbol("first window");
+  const quietManager = new Proxy({}, { get: () => () => undefined });
+  const electronSession = { defaultSession: { cookies: { get: async () => [{ value: "fixture" }] } } };
+  // Execute the startup orchestrator up to its first window. Managers that normally
+  // start native processes or connect to update services are isolated here.
+  const context = {
+    require: (name) => {
+      if (name.endsWith("tokenStore")) return { get: () => null, set() {} };
+      if (name.endsWith("registryMetadata.json")) return {};
+      if (name.endsWith("debugLogger")) return quietManager;
+      throw Error("Unexpected dependency " + name);
+    },
+    reapStaleSidecars: async () => {}, configureInstalledModels() {}, path, __dirname,
+    app: { getPath: () => "/fixture", getVersion: () => "1" }, session: electronSession,
+    fetch, net: { fetch }, process: { env: {}, platform: "darwin" },
+    bundledRegistryData: {}, registryTrustedKeys: {}, createRegistryLoader: () => quietManager,
+    registerRegistryIpc() {}, ipcMain: quietManager, initializeCoreManagers() {},
+    installManagedNetworkGuard() {}, managedDevicePolicy: { start() {}, getSnapshot: () => ({}) },
+    environmentManager: quietManager, ipcHandlers: quietManager, updateManager: quietManager,
+    resetWhisperGpuFailureOnUpgrade() {}, registerSidecars() {}, dockManager: quietManager,
+    CliBridge: class { async start() {} }, wasLaunchedAtLoginHidden: () => false,
+    windowManager: new Proxy({}, { get: (_, key) => key === "createMainWindow"
+      ? () => { throw reachedWindow; } : () => undefined }),
+  };
+  const ts = require("typescript");
+  const source = ts.createSourceFile(mainPath, mainSource, ts.ScriptTarget.Latest, true);
+  const functions = source.statements.filter(ts.isFunctionDeclaration).map((fn) => fn.getText(source));
+  // Keep startup's dependencies isolated but execute any cookie exchange helper
+  // defined by main itself, so a restored legacy boot call is detectable.
+  const helpers = functions.filter((fn) => /function (?:startApp|migrateCookieToBearerToken|exchangeSignedTokenForRawBearer|getOauthCookieName|resolveAuthUrl)\(/.test(fn));
+  await assert.rejects(vm.runInNewContext(helpers.join("\n") + "\nstartApp()", context),
+    (error) => error === reachedWindow);
+  assert.deepEqual(requests, []);
+});

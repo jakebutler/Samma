@@ -71,7 +71,7 @@ test("a managed policy never invents a target for an unconfigured vision overrid
     assert.equal(effective.dictationAgentVisionModel, "");
   });
 
-  await t.test("a screenshot command stays on the cloud with its screenshot", () => {
+  await t.test("a retired hosted screenshot command has no configured vision provider", () => {
     const { config, attachScreenContext } = resolveChatStreamingInference(effective, {
       inferenceScope: "dictationAgent",
       hasScreenContext: true,
@@ -79,8 +79,8 @@ test("a managed policy never invents a target for an unconfigured vision overrid
     });
 
     assert.equal(config.scope, "dictationAgent");
-    assert.equal(config.mode, "samma");
-    assert.equal(attachScreenContext, true);
+    assert.equal(config.mode, "local");
+    assert.equal(attachScreenContext, false);
   });
 });
 

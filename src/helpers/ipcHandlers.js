@@ -1,3 +1,4 @@
+const { connectorPolicyState } = require("./connectors/connectorPolicy");
 const { parseSelfHostedSttHeaders, selfHostedSttRequest } = require("./selfHostedSttHeaders.js");
 const {
   registryData: modelRegistryData,
@@ -6,18 +7,8 @@ const {
 } = require("../models/registryData.js");
 const { isLocalModelPolicyRefusal } = require("./localModelPolicyGate");
 const { OrukeetStreaming, MANAGED_STREAM_OPTIONS } = require("./orukeetStreaming");
-const { connectManagedOrukeet } = require("./orukeetCloudSession");
 const { WARM_IDLE_TIMEOUT_MS } = require("./warmConnectionIdleTimer");
-const {
-  ipcMain,
-  app,
-  shell,
-  BrowserWindow,
-  systemPreferences,
-  net,
-  session,
-  powerMonitor,
-} = require("electron");
+const { ipcMain, app, shell, BrowserWindow, systemPreferences, net, session } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
@@ -38,14 +29,8 @@ const { resolveFailedGpuBackends } = require("./whisper");
 const { WHISPER_GPU_FAILURE_REASON_KEYS } = require("./whisperGpuFailureReason");
 const { BYOK_API_KEYS } = require("../config/secretKeys");
 const { dictionaryWordKey } = require("../utils/dictionaryWordKey");
-const tokenStore = require("./tokenStore");
-const oauthDeepLinkGuard = require("./oauthDeepLinkGuard");
-const accountScopeBinding = require("./accountScopeBinding");
 const { createNoteFilesSync } = require("./noteFilesSync");
 const { registerProductHelpIpc, remoteHelpPolicyState } = require("./productHelp");
-const { captureAuthFence, createCloudApiRequestHandler } = require("./cloudApiRequest");
-const { MetaActivation } = require("./metaActivation");
-const { ProductEvents, createFileStore: createProductEventsStore } = require("./productEvents");
 const { withPolicyRequestHeaders } = require("./policyRequestHeaders");
 const {
   createWorkspacePolicyManager,
@@ -80,9 +65,10 @@ const {
   redactProviderBody,
 } = require("./providerHttpErrors");
 const { getLlmRequestTimeoutSeconds, llmRequestTimeoutError } = require("./llmRequestTimeout");
-const { isSettingsTarget, isPlansBillingTarget } = require("./settingsTargets");
+const { isSettingsTarget } = require("./settingsTargets");
 const {
   registerConnectorIpc,
+  LOCAL_CONNECTOR_SCOPE,
   createConnectorPolicyResolver,
   createConnectorAuthLookup,
   POLICY_TIMEOUT_MS,
@@ -357,9 +343,7 @@ const { createAbortError } = require("./abortError");
 const { describeCortiTokenFailure, testProviderConnection } = require("./providerConnectionTest");
 const { createConnectionCheckCache } = require("./connectionCheckCache");
 const { PAID_KEY_CHECKS_FILE, createPaidKeyCheck } = require("./paidKeyCheck");
-const productEventsFile = () => path.join(app.getPath("userData"), "product-events.json");
 const { createUploadCancelRegistry } = require("./uploadCancelRegistry");
-const { applySammaOriginHeader } = require("./sessionHeaders");
 const {
   CLOUD_UPLOAD_TIMEOUT_MS,
   CLOUD_CHUNK_MAX_ATTEMPTS,
@@ -394,7 +378,6 @@ const cloudUploadSessions = new Map();
 function getCloudUploadSession(partition) {
   if (!cloudUploadSessions.has(partition)) {
     const uploadSession = session.fromPartition(partition);
-    applySammaOriginHeader(uploadSession);
     cloudUploadSessions.set(partition, uploadSession);
   }
   return cloudUploadSessions.get(partition);
@@ -466,7 +449,6 @@ function approveAudioPath(filePath) {
 }
 
 // __Secure-openwhispr.session_token in production, and the names older builds used.
-const SESSION_COOKIE_PATTERN = /(?:^|;\s*)[^=;]*session_token=/;
 
 // Recordings save-temp-audio wrote for the chat voice draft, until deleted.
 const voiceDraftAudioPaths = new Set();
@@ -947,7 +929,6 @@ class IPCHandlers {
     resolveSystemDefaultMicrophone();
     this.setupHandlers();
     // Lives for the app's lifetime; IPCHandlers has no teardown path.
-    tokenStore.subscribe((state) => this._handleAuthTokenChange(state));
 
     if (this.whisperManager?.serverManager) {
       this._attachWhisperServerListeners(this.whisperManager.serverManager);
@@ -1094,7 +1075,6 @@ class IPCHandlers {
   }
 
   _initLocalModelPolicy(localLlmManager) {
-    this._authTokenHeld = Boolean(tokenStore.get());
     const { createLocalModelPolicyGate } = require("./localModelPolicyGate");
     const localServers = [
       [
@@ -1124,7 +1104,7 @@ class IPCHandlers {
         this.refreshEffectivePolicy?.(undefined, options) ?? { success: false },
       getHeldPolicy: () =>
         this.refreshEffectivePolicy?.(undefined, { held: true }) ?? { success: false },
-      getIdentity: () => tokenStore.getState().generation,
+      getIdentity: () => 0,
       getAppVersion: () => app.getVersion(),
       isSnapshotCurrent: (snapshot) =>
         snapshot?.accountId === undefined ||
@@ -1188,81 +1168,6 @@ class IPCHandlers {
     void this._localModelPolicy.resolve().catch(() => {});
   }
 
-  _handleAuthTokenChange({ generation, token }) {
-    this._meetingAdmission?.cancelPending();
-    this._cancelCalendarAuthorizations();
-    // A new bearer may belong to another account, so its policy is fetched
-    // before new work; only a sign-out ends the work already running. A real
-    // account switch is cancelled once set-active-account-scope learns it.
-    // Clearing a session that never existed changes no one's identity, so a
-    // guest's running work carries on.
-    const provenGuest =
-      this._authTokenHeld === false && typeof this.databaseManager.activeAccountId !== "string";
-    this._authTokenHeld = Boolean(token);
-    // Only one bearer replacement directly following an established account
-    // may carry its admitted tutorial work until the next binding is known.
-    // A guest, a sign-out or an intervening unbound bearer breaks that chain.
-    const previousTutorialScope = this._tutorialScope;
-    this._tutorialRotationOwner =
-      token &&
-      previousTutorialScope?.generation === generation - 1 &&
-      typeof previousTutorialScope.accountId === "string" &&
-      previousTutorialScope.accountId === this.databaseManager.activeAccountId
-        ? previousTutorialScope.accountId
-        : undefined;
-    this._tutorialScope = { generation, accountId: undefined };
-    if (token) {
-      if (
-        !this._tutorialRotationOwner &&
-        (this.databaseManager.activeAccountId === null ||
-          this.tutorialRecorder?.live ||
-          this.tutorialDrafts?.operations.size)
-      )
-        this.tutorialRecorder?.scopeChanged();
-      this._localModelPolicy?.invalidate();
-      this._audioFeaturePolicy?.invalidate();
-    } else {
-      if (!provenGuest) this._localModelPolicy?.cancelJobs();
-      this._audioFeaturePolicy?.invalidate();
-      if (!provenGuest) {
-        this._audioFeaturePolicy?.cancelJobs();
-        this._stopMeetingForPolicy?.("accountChanged");
-      }
-    }
-    this.windowManager.retireMeetingNotificationScope();
-    if (!token) {
-      this._activeAccountSessionStartGeneration = generation;
-      const scopeChanged = this.databaseManager.activeAccountId !== null;
-      this._noteFilesSync?.flushSync();
-      this.databaseManager.setActiveAccountId(null);
-      if (scopeChanged || !provenGuest) this.tutorialRecorder?.scopeChanged();
-      this.databaseManager.ensureAccountDefaultFolders();
-      this._flushAccountRepairMirrors();
-      if (scopeChanged) this._noteFilesSync?.accountChanged();
-      this._clearDictionaryHotwordHints();
-      accountScopeBinding.clear();
-      broadcastToWindows("active-account-scope-changed", null);
-      this._broadcastDatabaseAccountScope();
-      if (scopeChanged) this._broadcastAccountScopedSettings();
-      // As set-active-account-scope does: a connect can't outlive its account.
-      this.connectorManager?.accountChanged();
-    }
-    this.updateManager?.invalidatePolicy();
-    const effectivePolicy = this.effectivePolicyManager?.invalidate();
-    // Signed out is a guest, whose verdict (the device's policy, if any) is known.
-    if (!token) this._localModelPolicy?.invalidate(effectivePolicy);
-    void this.updateManager?.refreshPolicy();
-    void this.refreshEffectivePolicy?.();
-    broadcastToWindows("auth-token-state-changed", {
-      generation,
-      hasToken: Boolean(token),
-    });
-    // A sign-out or another account changes whose login shows.
-    void this.connectorManager?.notifyStatusChanged();
-  }
-
-  // A failed claim leaves the notes where they were, visible signed out, and
-  // must not stop the sign-in that runs it.
   _claimSignedOutPrivateNotes() {
     try {
       const claimed = this.databaseManager.claimSignedOutPrivateNotes();
@@ -1299,7 +1204,7 @@ class IPCHandlers {
 
   /** Whether a signed-in account is bound to this install. */
   _hasActiveAccountScope() {
-    return Boolean(accountScopeBinding.read());
+    return false;
   }
 
   // The switch alone is not enough to start: a managed workspace can force local
@@ -2220,6 +2125,7 @@ class IPCHandlers {
   }
 
   setupHandlers() {
+    this.syncService = require("./sync/ipc").mainSync(this, ipcMain, broadcastToWindows);
     this._remoteStreamPolicies = new Map();
     // One pill recording owns both its socket and its optional whole-audio upload.
     // Closing the socket is a normal step before fallback and doesn't release this owner.
@@ -2578,27 +2484,16 @@ class IPCHandlers {
     // token drops the scope to signed out, and a row still arriving from that
     // sign-in's pull would be stored with no owner.
     const isStaleSyncAck = (expectedAuthGeneration) =>
-      tokenStore.getState().generation !== expectedAuthGeneration ||
+      0 !== expectedAuthGeneration ||
       scopedAccountByGeneration.get(expectedAuthGeneration) !==
         this.databaseManager.activeAccountId;
     const isStaleNoteWrite = (guard) => {
       if (guard === undefined) return false;
-      const tokenState = tokenStore.getState();
-      const sessionStart = this._activeAccountSessionStartGeneration ?? 0;
       return (
         !guard ||
         typeof guard !== "object" ||
-        !(guard.accountId === null || typeof guard.accountId === "string") ||
-        !Number.isSafeInteger(guard.authGeneration) ||
         guard.accountId !== this.databaseManager.activeAccountId ||
-        (guard.authGeneration !== tokenState.generation &&
-          !(
-            guard.allowTokenRotation === true &&
-            guard.accountId !== null &&
-            Boolean(tokenState.token) &&
-            guard.authGeneration >= sessionStart &&
-            guard.authGeneration <= tokenState.generation
-          ))
+        guard.authGeneration !== 0
       );
     };
     // Each handler takes at most one renderer argument, so the job's signal
@@ -2842,11 +2737,7 @@ class IPCHandlers {
     });
 
     ipcMain.handle("open-settings-section", async (_event, section) => {
-      if (
-        !isSettingsTarget(section) &&
-        !isProviderSettingsTarget(section) &&
-        !isPlansBillingTarget(section)
-      ) {
+      if (!isSettingsTarget(section) && !isProviderSettingsTarget(section)) {
         return { success: false };
       }
       await this.windowManager.openSettings(section);
@@ -3268,9 +3159,8 @@ class IPCHandlers {
         return;
       }
       const activeAccountId = this.databaseManager.activeAccountId;
-      // A saved snapshot can arrive before startup validates its owner. Once
-      // bound, ignore late snapshots from another account.
-      if (!accountId || (activeAccountId !== null && accountId !== activeAccountId)) return;
+      // A cached snapshot from an old account does not belong to the local profile.
+      if (accountId !== activeAccountId) return;
       this._dictionaryHotwordHints = {
         accountId,
         space: [...hotwordHints.space],
@@ -3622,223 +3512,21 @@ class IPCHandlers {
       }
     );
 
-    ipcMain.handle("set-active-account-scope", async (_event, accountId, expectedGeneration) => {
-      const state = tokenStore.getState();
-      const verdict = accountScopeBinding.evaluateScopeRequest({
-        accountId,
-        expectedGeneration,
-        token: state.token,
-        generation: state.generation,
-      });
-      if (!verdict.ok) {
-        return {
-          success: false,
-          code: verdict.code,
-          error:
-            verdict.code === "INVALID_ACCOUNT"
-              ? "Invalid account scope"
-              : "Authentication context changed before account scoping",
-        };
-      }
-      const previousScope = accountScopeBinding.resolveActiveAccountScope({
-        ...state,
-        binding: accountScopeBinding.read(),
-      });
-      const accountChanged = this.databaseManager.activeAccountId !== accountId;
-      // Every window asks again whenever its auth state moves, so most calls repeat the scope
-      // this process last applied. A repeat changes nothing below: the claims only find rows
-      // written signed out, which can't appear while an account is active (see saveTranscription
-      // for the one that can), and the flushes ran for this scope already. Nor does it broadcast:
-      // every window reacts to the broadcast, and those reactions led back here.
-      if (
-        !accountChanged &&
-        this._appliedAccountScope?.accountId === accountId &&
-        this._appliedAccountScope.generation === state.generation &&
-        (accountId === null
-          ? previousScope === null
-          : accountScopeBinding.matchesActiveAccountScope(previousScope, {
-              accountId,
-              authGeneration: state.generation,
-            }))
-      ) {
-        return { success: true };
-      }
-      const guest = accountId === null && !state.token;
-      const scopeChanged =
-        accountChanged || (accountId !== null && previousScope?.accountId !== accountId);
-      // Work a guest started needs no account's leave to go on: the new verdict
-      // decides it when it lands. Leaving an account does end its work.
-      const leftAccount =
-        accountChanged && typeof this.databaseManager.activeAccountId === "string";
-      if (accountChanged) this._meetingAdmission?.cancelPending();
-      if (accountChanged && !leftAccount && accountId !== null) {
-        for (const operation of this._productRequests.values()) {
-          if (operation.guestLocalDictation && operation.accountId === null)
-            operation.accountId = accountId;
-        }
-      }
-      if (leftAccount) this._localModelPolicy?.cancelJobs();
-      if (leftAccount) this._retireAccountProductStreams?.(this.databaseManager.activeAccountId);
-      // A rotated bearer no longer matches the stored binding, so this also
-      // holds for the same account: that only re-scopes the policy, and only a
-      // different account ends the work and meeting already running.
-      if (scopeChanged) {
-        this.updateManager?.invalidatePolicy();
-        this._audioFeaturePolicy?.invalidate();
-        if (leftAccount) {
-          this._audioFeaturePolicy?.cancelJobs();
-          this._stopMeetingForPolicy?.("accountChanged");
-        }
-        this.windowManager.retireMeetingNotificationScope();
-        this._cancelCalendarAuthorizations();
-      }
-      if (accountChanged) {
-        this._activeAccountSessionStartGeneration = tokenStore.getState().generation;
-        this._noteFilesSync?.flushSync();
-      }
-      const previousTutorialOwner = this.tutorialDrafts?.getOwner();
-      this.databaseManager.setActiveAccountId(accountId);
-      this.databaseManager.claimSignedOutLocalRows();
-      this.databaseManager.claimLegacyRowsOfOnlyAccount();
-      // After those two: they give the account the signed-out chats this moves
-      // out of the stand-in along with the notes.
-      const privateNotesClaimed = this._claimSignedOutPrivateNotes();
-      this.databaseManager.ensureAccountDefaultFolders();
-      this._flushAccountRepairMirrors();
-      // After the claims, so the new account's notes include the ones it took over.
-      if (accountChanged) this.noteFiles.accountChanged();
-      if (accountChanged) {
-        if (this._dictionaryHotwordHints?.accountId === accountId) {
-          this.parakeetManager.refreshHotwordsSoon();
-        } else {
-          this._clearDictionaryHotwordHints();
-        }
-      }
-      if (accountId !== null) {
-        accountScopeBinding.persist(accountId, state.token);
-        scopedAccountByGeneration.set(state.generation, accountId);
-      } else accountScopeBinding.clear();
-      // Refresh from main's bearer-fingerprinted binding, including when a
-      // best-effort persist failed or the DB account has just moved.
-      const hadPendingRotation = typeof this._tutorialRotationOwner === "string";
-      this._tutorialScope = undefined;
-      this._tutorialRotationOwner = undefined;
-      if (
-        accountChanged ||
-        hadPendingRotation ||
-        previousTutorialOwner !== this.tutorialDrafts?.getOwner()
-      )
-        this.tutorialRecorder?.scopeChanged();
-      else void this.tutorialDrafts?.recover();
-      // After the scope moved: the verdict this fetches is stamped with the
-      // account and cached under the binding, so neither may still be the old one.
-      if (scopeChanged) {
-        this._localModelPolicy?.invalidate(
-          guest ? this.effectivePolicyManager.getCurrent() : undefined
-        );
-        this.effectivePolicyManager.invalidate();
-      } else if (guest) this._localModelPolicy?.update(this.effectivePolicyManager.getCurrent());
-      void this.updateManager?.refreshPolicy();
-      void this.refreshEffectivePolicy();
-      // A failed best-effort claim must remain eligible for the next scope request.
-      this._appliedAccountScope = privateNotesClaimed
-        ? { accountId, generation: state.generation }
-        : null;
-      broadcastToWindows(
-        "active-account-scope-changed",
-        accountId !== null ? { accountId, authGeneration: state.generation } : null
-      );
-      this._broadcastDatabaseAccountScope();
-      if (accountChanged) this._broadcastAccountScopedSettings();
-      this.connectorManager?.accountChanged();
-      void this.connectorManager?.notifyStatusChanged();
-      void this.metaActivation?.flush();
-      void this.productEvents?.flush();
-      return { success: true };
-    });
-
-    ipcMain.handle("get-active-account-scope", () =>
-      accountScopeBinding.resolveActiveAccountScope({
-        ...tokenStore.getState(),
-        binding: accountScopeBinding.read(),
-      })
-    );
+    ipcMain.handle("set-active-account-scope", (_event, accountId) => ({
+      success: accountId === null,
+    }));
+    ipcMain.handle("get-active-account-scope", () => null);
 
     // A tool can wait on folder lookup or a lock before writing; keep its original account.
     ipcMain.handle("get-note-write-guard", () => ({
       accountId: this.databaseManager.activeAccountId,
-      authGeneration: tokenStore.getState().generation,
+      authGeneration: 0,
     }));
 
     // The binding above stops matching as soon as the token rotates, while the
     // database keeps the account until the renderer re-scopes it, so a window
     // taking its baseline from the binding reads that re-scope as a change.
     ipcMain.handle("get-database-account-scope", () => this.databaseManager.getAccountScope());
-
-    ipcMain.handle(
-      "delete-account-data",
-      async (_event, accountId, expectedGeneration, options) => {
-        const state = tokenStore.getState();
-        if (
-          typeof accountId !== "string" ||
-          accountId.trim().length === 0 ||
-          this.databaseManager.activeAccountId !== accountId ||
-          !state.token ||
-          state.generation !== expectedGeneration
-        ) {
-          return {
-            success: false,
-            code: "AUTH_CONTEXT_CHANGED",
-            error: "Authentication context changed before local account cleanup",
-          };
-        }
-        try {
-          return await this.tutorialDrafts.withOperationsPaused(accountId, async () => {
-            if (this.databaseManager.activeAccountId !== accountId)
-              throw Error("Account scope changed");
-            await this.tutorialRecorder.drainForErase(accountId);
-            // Best effort; each revoke has a 5s deadline (connectorManager.js).
-            // Erasing the device takes the calendar logins with it, so a grant
-            // Gmail shares with a calendar is revoked too: cleanup-app runs
-            // after this and finds no Gmail login left to revoke.
-            await this.connectorManager?.disconnectAll({
-              erasingDevice: options?.erasingDevice === true,
-            });
-            const current = tokenStore.getState();
-            if (
-              !current.token ||
-              current.generation !== expectedGeneration ||
-              this.databaseManager.activeAccountId !== accountId
-            )
-              throw Error("Account scope changed");
-            const snapshots = this._captureMirrorDeletionNotes({ account_id: accountId });
-            const result = this.tutorialPublication.commitAccountErase(accountId, () =>
-              this.databaseManager.deleteAccountData(accountId)
-            );
-            let productEventsFailure;
-            try {
-              this.productEvents?.purge(accountId);
-            } catch (error) {
-              productEventsFailure = error;
-            }
-            this.audioStorageManager.deleteAudioForTranscriptions(result.deletedTranscriptionIds);
-            this.metaActivation?.purge(accountId);
-            for (const noteId of result.deletedNoteIds) {
-              this._asyncMirrorDelete(noteId, snapshots);
-            }
-            for (const note of result.relocatedNotes) {
-              if (!note.deleted_at) this._asyncMirrorWrite(note);
-            }
-            this.noteFiles.containersChanged();
-            this.tutorialPublication.finishErase(accountId);
-            if (productEventsFailure) throw productEventsFailure;
-            return { success: true, ...result };
-          });
-        } catch (error) {
-          return { success: false, code: "LOCAL_ACCOUNT_CLEANUP_FAILED", error: error.message };
-        }
-      }
-    );
 
     ipcMain.handle("db-update-space", async (event, id, updates) => {
       const result = this.databaseManager.updateSpace(id, updates);
@@ -3851,7 +3539,7 @@ class IPCHandlers {
 
     ipcMain.handle("db-purge-space", async (event, id, options) => {
       if (options?.expectedAuthGeneration !== undefined) {
-        const state = tokenStore.getState();
+        const state = { token: null, generation: 0 };
         if (!state.token || state.generation !== options.expectedAuthGeneration) {
           return {
             success: false,
@@ -3918,8 +3606,7 @@ class IPCHandlers {
     // One renderer owns a running turn or a recoverable question. Process lifecycle
     // events release it even when the renderer cannot run its effect cleanup.
     const conversationOwners = new Map();
-    const conversationScope = () =>
-      `${this.databaseManager.activeAccountId ?? ""}:${tokenStore.getState().generation}`;
+    const conversationScope = () => `${this.databaseManager.activeAccountId ?? ""}:${0}`;
     ipcMain.handle("claim-agent-conversation", (event, id, ownerId) => {
       if (
         !Number.isSafeInteger(id) ||
@@ -5475,8 +5162,6 @@ class IPCHandlers {
       }
 
       try {
-        this.metaActivation?.dispose();
-        this.metaActivation = null;
         const activationPath = path.join(app.getPath("userData"), "meta-activation.db");
         for (const suffix of ["", "-wal", "-shm"])
           fs.rmSync(activationPath + suffix, { force: true });
@@ -5484,9 +5169,11 @@ class IPCHandlers {
         errors.push(`Activation data cleanup: ${e.message}`);
       }
       try {
-        this.productEvents?.dispose();
-        this.productEvents = null;
-        createProductEventsStore(productEventsFile()).erase();
+        const directory = app.getPath("userData");
+        for (const file of fs.readdirSync(directory)) {
+          if (/^product-events\.json(?:\.\d+\.tmp)?$/.test(file))
+            fs.rmSync(path.join(directory, file), { force: true });
+        }
       } catch (e) {
         errors.push(`Product events cleanup: ${e.message}`);
       }
@@ -5561,18 +5248,13 @@ class IPCHandlers {
         errors.push(`Environment settings: ${e.message}`);
       }
       try {
-        const tokenCleanup = tokenStore.clear();
-        if (!tokenCleanup.success) throw new Error("Could not clear the stored bearer token");
-      } catch (e) {
-        errors.push(`Authentication token: ${e.message}`);
-      }
-      try {
         for (const fileName of [
           "workspace-policy.json",
           "managed-enterprise-config.json",
           "globe-preference-state.json",
           ".system-audio-permission",
           "account-scope-binding.json",
+          "auth-token.bin",
           "installed-models.json",
           "model-registry.json",
           "model-registry.json.backup",
@@ -7730,18 +7412,7 @@ class IPCHandlers {
       getOwner: () => {
         const owner = this.databaseManager.activeAccountId;
         if (this.tutorialPublication?.unavailable(owner)) return undefined;
-        const { token, generation } = tokenStore.getState();
-        if (!token) return owner === null ? null : undefined;
-        // Boot may restore a validated account. A new bearer must establish its
-        // own binding before it can read guest or previous-account recordings.
-        if (this._tutorialScope?.generation !== generation) {
-          const accountId = accountScopeBinding.resolveBootAccountScope({
-            token,
-            binding: accountScopeBinding.read(),
-          });
-          this._tutorialScope = { generation, accountId: accountId ?? undefined };
-        }
-        return this._tutorialScope.accountId === owner ? owner : undefined;
+        return owner === null ? null : undefined;
       },
       isRotating: (owner) =>
         typeof owner === "string" &&
@@ -7919,153 +7590,14 @@ class IPCHandlers {
       });
     });
 
-    ipcMain.handle("auth-clear-session", async (event) => {
-      try {
-        await Promise.race([
-          this.metaActivation?.close(),
-          new Promise((resolve) => setTimeout(resolve, 1500)),
-        ]).catch(() => {});
-        let tokenState;
-        try {
-          const win = BrowserWindow.fromWebContents(event.sender);
-          if (win) {
-            await win.webContents.session.clearStorageData({ storages: ["cookies"] });
-          }
-        } finally {
-          // Retire cookie-authorized requests after cookie storage has settled.
-          tokenState = tokenStore.clear();
-        }
-        return {
-          success: tokenState.success,
-          tokenState,
-          ...(tokenState.success ? {} : { error: "Could not clear persisted bearer token" }),
-        };
-      } catch (error) {
-        debugLogger.error("Failed to clear auth session:", error);
-        return { success: false, error: error.message };
-      }
-    });
-
-    ipcMain.handle("auth-get-token", () => tokenStore.get());
-    ipcMain.handle("auth-get-token-state", () => tokenStore.getState());
-    ipcMain.handle("auth-set-token", (_event, token, expectedGeneration) => {
-      if (typeof token !== "string" || !token) {
-        // Surface silent rotation-to-empty so we can spot regressions where the
-        // renderer thinks it's persisting a token but the value never lands.
-        debugLogger.debug("auth-set-token ignored: empty or non-string token", {
-          type: typeof token,
-        });
-        return {
-          success: false,
-          code: "AUTH_CONTEXT_UNVALIDATED",
-          ...tokenStore.getState(),
-        };
-      }
-      const result = tokenStore.setIfGeneration(token, expectedGeneration);
-      if (result.success) {
-        oauthDeepLinkGuard.clearPendingSignIn();
-      }
-      return result;
-    });
-
-    ipcMain.handle("auth-begin-oauth-signin", () => oauthDeepLinkGuard.beginSignIn());
-
-    // In production, VITE_* env vars aren't available in the main process because
-    // Vite only inlines them into the renderer bundle at build time. Load the
-    // runtime-env.json that the Vite build writes to src/dist/ as a fallback.
-    const runtimeEnv = (() => {
-      const fs = require("fs");
-      const envPath = path.join(__dirname, "..", "dist", "runtime-env.json");
-      try {
-        if (fs.existsSync(envPath)) return JSON.parse(fs.readFileSync(envPath, "utf8"));
-      } catch {}
-      return {};
-    })();
-
-    const getApiUrl = () =>
-      process.env.SAMMA_API_URL ||
-      process.env.VITE_SAMMA_API_URL ||
-      runtimeEnv.VITE_SAMMA_API_URL ||
-      "";
-
-    const getAuthUrl = () =>
-      process.env.AUTH_URL ||
-      process.env.VITE_AUTH_URL ||
-      runtimeEnv.VITE_AUTH_URL ||
-      "https://auth.openwhispr.com";
-
-    const getSessionCookiesFromWindow = async (win) => {
-      const scopedUrls = [getAuthUrl(), getApiUrl()].filter(Boolean);
-      const cookiesByName = new Map();
-
-      for (const url of scopedUrls) {
-        try {
-          const scopedCookies = await win.webContents.session.cookies.get({ url });
-          for (const cookie of scopedCookies) {
-            if (!cookiesByName.has(cookie.name)) {
-              cookiesByName.set(cookie.name, cookie.value);
-            }
-          }
-        } catch (error) {
-          debugLogger.warn("Failed to read scoped auth cookies", {
-            url,
-            error: error.message,
-          });
-        }
-      }
-
-      // Fallback for older sessions where cookies are not URL-scoped as expected.
-      if (cookiesByName.size === 0) {
-        const allCookies = await win.webContents.session.cookies.get({});
-        for (const cookie of allCookies) {
-          if (!cookiesByName.has(cookie.name)) {
-            cookiesByName.set(cookie.name, cookie.value);
-          }
-        }
-      }
-
-      const cookieHeader = [...cookiesByName.entries()]
-        .map(([name, value]) => `${name}=${value}`)
-        .join("; ");
-
-      debugLogger.debug(
-        "Resolved auth cookies for cloud request",
-        {
-          cookieCount: cookiesByName.size,
-          scopedUrls,
-        },
-        "auth"
-      );
-
-      return cookieHeader;
-    };
-
-    const getSessionCookies = async (event) => {
-      const win = BrowserWindow.fromWebContents(event.sender);
-      if (!win) return "";
-      return getSessionCookiesFromWindow(win);
-    };
-
-    // Bearer auth is preferred. Cookie fallback covers the brief window before
-    // main.js's startup migration bridge runs (or if it failed for this user).
-    const getAuthHeaderFromWindow = async (win) => {
-      const token = tokenStore.get();
-      if (token) return { Authorization: `Bearer ${token}` };
-      const cookieHeader = win ? await getSessionCookiesFromWindow(win) : "";
-      return cookieHeader ? { Cookie: cookieHeader } : {};
-    };
-
-    const getAuthHeader = async (event) => {
-      const win = BrowserWindow.fromWebContents(event.sender);
-      return getAuthHeaderFromWindow(win);
-    };
+    const getApiUrl = () => "";
+    const getAuthHeaderFromWindow = async () => ({});
+    const getAuthHeader = async () => ({});
 
     // Honors system proxy via Electron's net stack. useSessionCookies:false so
     // Electron doesn't auto-attach jar cookies on top of our explicit headers.
-    const controlOrigins = () =>
-      [getApiUrl(), getAuthUrl()].filter(Boolean).map((url) => new URL(url).origin);
     const networkAllowed = (url) =>
-      devicePolicyNetworkAllowed(this.effectivePolicyManager.getCurrent(), url, controlOrigins());
+      devicePolicyNetworkAllowed(this.effectivePolicyManager.getCurrent(), url);
     this.isProductNetworkAllowed = networkAllowed;
     const proxyFetch = async (url, init = {}) => {
       const operation = this._productRequestContext.getStore();
@@ -8100,194 +7632,22 @@ class IPCHandlers {
       return response;
     };
     const withPolicyHeaders = (headers) => withPolicyRequestHeaders(headers, app.getVersion());
-    const handleCloudApiRequest = createCloudApiRequestHandler({
-      getApiUrl,
-      getAppVersion: () => app.getVersion(),
-      proxyFetch,
-      tokenStore,
-      logger: debugLogger,
+    const workspacePolicyManager = createWorkspacePolicyManager();
+    const getScope = () => ({
+      accountId: null,
+      authGeneration: 0,
+      authenticated: false,
     });
-    const backgroundCloudApiRequest = createCloudApiRequestHandler({
-      getApiUrl,
-      getAppVersion: () => app.getVersion(),
-      tokenStore,
-      proxyFetch: (url, init) => proxyFetch(url, { ...init, signal: AbortSignal.timeout(10_000) }),
-    });
-    // Collectors have no renderer IPC operation to own their policy checks or
-    // cancellation, but their uploads follow the same backup rules as sync.
-    const requestBackgroundCloudApi = createProductHandler(
-      "cloud-api-request",
-      (_event, opts) => backgroundCloudApiRequest(opts),
-      true
-    );
-    const handleBackgroundCloudApiRequest = async (opts) => {
-      const origin = this.effectivePolicyManager.getCurrent();
-      const result = await requestBackgroundCloudApi(undefined, opts);
-      if (result?.code !== "DEVICE_POLICY_BLOCKED") return result;
-      const current = this.effectivePolicyManager.getCurrent();
-      // A settled backup denial has the API's discard semantics. Loading or a
-      // replacement identity only delays the original account's pending facts.
-      if (
-        current.success &&
-        current.policy?.dataRetention.cloudBackupAllowed === false &&
-        current.accountId === origin.accountId &&
-        current.authGeneration === opts.expectedAuthGeneration &&
-        origin.authGeneration === opts.expectedAuthGeneration
-      ) {
-        return { ...result, status: 403, code: "POLICY_CLOUD_BACKUP_BLOCKED" };
-      }
-      return result;
-    };
-    try {
-      const ActivationDatabase = require("better-sqlite3");
-      const activationDb = new ActivationDatabase(
-        path.join(app.getPath("userData"), "meta-activation.db")
-      );
-      activationDb.pragma("foreign_keys = ON");
-      this.metaActivation = new MetaActivation({
-        db: activationDb,
-        getScope: () =>
-          accountScopeBinding.resolveActiveAccountScope({
-            ...tokenStore.getState(),
-            binding: accountScopeBinding.read(),
-          }),
-        request: handleBackgroundCloudApiRequest,
-        logger: debugLogger,
-      });
-      this.metaActivation.start();
-      // A machine that slept through the hourly re-sync takes server time
-      // again on wake, before its next batch.
-      powerMonitor.on("resume", () => void this.metaActivation?.resync());
-    } catch {
-      // Marketing bookkeeping must never prevent ordinary dictation/startup.
-      debugLogger.warn("Activation storage unavailable");
-    }
-    // Dashboard funnel milestones (app sign-in, onboarding completion). Like
-    // activation, it must never stand in the way of dictation or startup.
-    try {
-      this.productEvents = new ProductEvents({
-        store: createProductEventsStore(productEventsFile()),
-        getScope: () =>
-          accountScopeBinding.resolveActiveAccountScope({
-            ...tokenStore.getState(),
-            binding: accountScopeBinding.read(),
-          }),
-        request: handleBackgroundCloudApiRequest,
-        getAppVersion: () => app.getVersion(),
-        logger: debugLogger,
-      });
-      void this.productEvents.flush();
-    } catch {
-      debugLogger.warn("Product events storage unavailable");
-    }
-    ipcMain.handle("product-events-record-app-session", (_event, context) =>
-      this.productEvents?.recordAppSession(context)
-    );
-    ipcMain.handle("product-events-record-onboarding-completed", (_event, completion) =>
-      this.productEvents?.recordOnboardingCompleted(completion)
-    );
-    ipcMain.handle("product-events-record-dictation", (_event, dictation) => {
-      const startedAt = Date.parse(dictation?.startedAt);
-      // History's recovery fallback uses the current account. A funnel fact
-      // needs a proven live origin instead, including an explicitly guest one.
-      if (
-        !Number.isFinite(startedAt) ||
-        startedAt < this.databaseManager._accountTrackedSince ||
-        startedAt > Date.now()
-      ) {
-        return;
-      }
-      const accountId = this.databaseManager._accountSpokenUnder(dictation.startedAt);
-      if (!accountId) return;
-      return this.productEvents?.recordDictationCompleted(
-        {
-          ...dictation,
-          // While onboarding holds the app only its try-it dictation can run.
-          practice: this.windowManager?.isOnboardingActive() !== false,
-        },
-        { accountId, authGeneration: null }
-      );
-    });
-    ipcMain.handle("activation-close", async () => {
-      await Promise.race([
-        this.metaActivation?.close(),
-        new Promise((resolve) => setTimeout(resolve, 1500)),
-      ]).catch(() => {});
-    });
-    ipcMain.handle("activation-begin", () => this.metaActivation?.begin() ?? null);
-    ipcMain.handle("activation-stop", (_event, id) => {
-      if (typeof id === "string") this.metaActivation?.stopCapture(id);
-    });
-    ipcMain.handle("activation-finish", (_event, id, words) =>
-      this.metaActivation?.finish(id, words)
-    );
-    ipcMain.handle("activation-cancel", (_event, id) => this.metaActivation?.cancel(id));
-    const workspacePolicyManager = createWorkspacePolicyManager({
-      cachePath: path.join(app.getPath("userData"), "workspace-policy.json"),
-      getApiUrl,
-      getAppVersion: () => app.getVersion(),
-      proxyFetch,
-      tokenStore,
-      // Only the binding main validated may hand a verdict to a rotated credential.
-      getValidatedAccountId: () =>
-        accountScopeBinding.resolveActiveAccountScope({
-          ...tokenStore.getState(),
-          binding: accountScopeBinding.read(),
-        })?.accountId ?? null,
-      broadcast: (snapshot) => this.effectivePolicyManager?.updateWorkspace(snapshot),
-      logger: debugLogger,
-    });
-    let cookieGeneration = null;
-    // The credential generation whose session was last read. Until it is, no
-    // bearer doesn't prove a guest: a cookie session may await its migration.
-    let credentialsGeneration = null;
-    const getScope = () => {
-      const state = tokenStore.getState();
-      const active = accountScopeBinding.resolveActiveAccountScope({
-        ...state,
-        binding: accountScopeBinding.read(),
-      });
-      return {
-        // A binding the credential doesn't match names no account (see
-        // accountScopeBinding), so a guest or cookie session has none.
-        accountId:
-          active?.accountId ??
-          (typeof this.databaseManager.activeAccountId === "string"
-            ? this.databaseManager.activeAccountId
-            : null),
-        authGeneration: state.generation,
-        authenticated:
-          Boolean(state.token) ||
-          typeof this.databaseManager.activeAccountId === "string" ||
-          cookieGeneration === state.generation,
-      };
-    };
     this.effectivePolicyManager = createEffectivePolicyManager({
       devicePolicy: this.managedDevicePolicy,
-      workspacePolicyManager: {
-        heldPolicy: (request) => workspacePolicyManager.heldPolicy(request),
-        // A session cookie the API rejects has expired: with no bearer and no
-        // account this is a guest, not an identity waiting on its policy.
-        getPolicy: async (request) => {
-          const policy = await workspacePolicyManager.getPolicy(request);
-          if (
-            !request.authHeaders?.Authorization &&
-            typeof this.databaseManager.activeAccountId !== "string" &&
-            policy.code !== "POLICY_UNRESOLVABLE" &&
-            policy.httpStatus === 401
-          )
-            cookieGeneration = null;
-          return policy;
-        },
-      },
+      workspacePolicyManager,
       getScope,
       broadcast: (snapshot, updatePolicy) => {
         // Known restrictions still apply while the workspace decision is pending.
         if (snapshot.status !== "loading" || !snapshot.deviceReady || snapshot.policy)
           this._audioFeaturePolicy?.update(snapshot);
         if (snapshot.success || snapshot.policy) this._meetingAdmission?.recheck();
-        if (snapshot.workspaceRequired || snapshot.authGeneration === credentialsGeneration)
-          this._localModelPolicy?.update(snapshot);
+        this._localModelPolicy?.update(snapshot);
         // The updater would take a verdict still loading for a failed lookup.
         if (updatePolicy.status !== "loading") this.updateManager?.updatePolicy?.(updatePolicy);
         if (
@@ -8303,52 +7663,7 @@ class IPCHandlers {
         broadcastToWindows("effective-policy-changed", snapshot);
       },
     });
-    this.refreshEffectivePolicy = async (event, { refresh = false, held = false } = {}) => {
-      const scope = getScope();
-      if (this.managedDevicePolicy.getSnapshot().status === "loading")
-        return this.effectivePolicyManager.getCurrent();
-      let authHeaders;
-      try {
-        authHeaders = event?.sender
-          ? await getAuthHeader(event)
-          : await getAuthHeaderFromWindow(
-              [this.windowManager.controlPanelWindow, this.windowManager.mainWindow].find(
-                (win) => win && !win.isDestroyed()
-              ) ??
-                // With no window yet, a cookie session is in the default session.
-                (session.defaultSession && { webContents: { session: session.defaultSession } })
-            );
-      } catch (error) {
-        debugLogger.warn("Policy credentials could not be read", { error: error.message });
-        if (scope.authGeneration !== tokenStore.getState().generation)
-          return this.effectivePolicyManager.getCurrent();
-        cookieGeneration = scope.authGeneration;
-        credentialsGeneration = scope.authGeneration;
-        // Not the server's verdict: only an account last seen managed fails closed.
-        this.effectivePolicyManager.updateWorkspace({
-          success: false,
-          code: "POLICY_CREDENTIALS_UNREADABLE",
-          accountId: scope.accountId,
-          authGeneration: scope.authGeneration,
-          managed: workspacePolicyManager.accountWasManaged(scope.accountId),
-        });
-        return this.effectivePolicyManager.getCurrent();
-      }
-      if (scope.authGeneration !== tokenStore.getState().generation)
-        return this.effectivePolicyManager.getCurrent();
-      // Other cookies in the jar say nothing about who this is, so none is sent.
-      const sessionCookie = SESSION_COOKIE_PATTERN.test(authHeaders.Cookie ?? "");
-      cookieGeneration = sessionCookie ? scope.authGeneration : null;
-      credentialsGeneration = scope.authGeneration;
-      const currentScope = getScope();
-      return this.effectivePolicyManager.getPolicy({
-        accountId: currentScope.accountId,
-        expectedAuthGeneration: scope.authGeneration,
-        authHeaders: authHeaders.Authorization || sessionCookie ? authHeaders : {},
-        refresh,
-        held,
-      });
-    };
+    this.refreshEffectivePolicy = async () => this.effectivePolicyManager.getCurrent();
     this.getUpdatePolicy = async (options) => {
       await this.refreshEffectivePolicy(undefined, options);
       return this.effectivePolicyManager.getUpdatePolicy();
@@ -8374,7 +7689,7 @@ class IPCHandlers {
           : this._audioFeaturePolicy.resolve("meeting"),
       getNote: (id) => this.databaseManager.getNote(id),
       getEvent: (id) => this.databaseManager.getCalendarEventById(id),
-      generation: () => tokenStore.getState().generation,
+      generation: () => 0,
       confirmInternal: async (owner, signal) => {
         const parent = BrowserWindow.fromWebContents(owner);
         if (!parent || parent.isDestroyed() || signal.aborted) return false;
@@ -8430,7 +7745,7 @@ class IPCHandlers {
       fetch: proxyFetch,
       canLookup: createConnectorPolicyResolver({
         getAuthHeader: createConnectorAuthLookup({
-          hasBearerToken: () => Boolean(tokenStore.get()),
+          hasBearerToken: () => false,
           windowFor: (event) => BrowserWindow.fromWebContents(event.sender),
           authHeaderFor: getAuthHeaderFromWindow,
         }),
@@ -8438,7 +7753,7 @@ class IPCHandlers {
           this.effectivePolicyManager.getPolicy({ ...options, accountId: getScope().accountId }),
         peekPolicy: (options) =>
           this.effectivePolicyManager.peekPolicy({ ...options, accountId: getScope().accountId }),
-        getAuthGeneration: () => tokenStore.getState().generation,
+        getAuthGeneration: () => 0,
         classifySnapshot: (snapshot) => remoteHelpPolicyState(snapshot, app.getVersion()),
         fallbackOnUnavailable: true,
       }),
@@ -8466,26 +7781,8 @@ class IPCHandlers {
       registerConnectorIpc({
         ipcMain,
         manager: this.connectorManager,
-        getPolicyState: createConnectorPolicyResolver({
-          getAuthHeader: createConnectorAuthLookup({
-            hasBearerToken: () => Boolean(tokenStore.get()),
-            windowFor: (event) => BrowserWindow.fromWebContents(event.sender),
-            authHeaderFor: getAuthHeaderFromWindow,
-          }),
-          getPolicy: (options) =>
-            this.effectivePolicyManager.getPolicy({ ...options, accountId: getScope().accountId }),
-          peekPolicy: (options) =>
-            this.effectivePolicyManager.peekPolicy({ ...options, accountId: getScope().accountId }),
-          getAuthGeneration: () => tokenStore.getState().generation,
-        }),
-        // The account bound to the credential in use, the same binding
-        // get-active-account-scope serves (not the separately synced
-        // database scope, which lags a sign-in or account switch).
-        getAccountScope: () =>
-          accountScopeBinding.resolveActiveAccountScope({
-            ...tokenStore.getState(),
-            binding: accountScopeBinding.read(),
-          }),
+        getPolicyState: () => connectorPolicyState(this.effectivePolicyManager.getCurrent()),
+        getAccountScope: () => LOCAL_CONNECTOR_SCOPE,
         getSlackWindowTitle: (event) =>
           this.windowManager?.agentWindow?.slackWindowTitle(event) ?? null,
         findContacts: (query) =>
@@ -11711,14 +11008,7 @@ class IPCHandlers {
           }
           if (provider === "orukeet") {
             if (isCloud) {
-              await connectManagedOrukeet({
-                streaming,
-                getApiUrl,
-                proxyFetch,
-                tokenStore,
-                withPolicyHeaders,
-                pipelineOptions: options.pipelineOptions,
-              });
+              throw new Error("Choose a local or BYOK transcription provider.");
             } else {
               await streaming.connect({
                 apiKey: this.environmentManager.getCustomTranscriptionKey(),
@@ -12644,7 +11934,7 @@ class IPCHandlers {
           options: {
             transcriptionOptions: options,
             policySignal,
-            authGeneration: tokenStore.getState().generation,
+            authGeneration: 0,
           },
           onQueued: () => sendMeetingStartProgress(event.sender, sessionId, "accepted"),
         });
@@ -12660,15 +11950,10 @@ class IPCHandlers {
     ipcMain.handle("meeting-transcription-stop", async (event, expectedSessionId, reason) => {
       const stopped = policyMeetingStop;
       if (stopped?.promise && stopped.sessionId === expectedSessionId) {
-        if (
-          stopped.ownerWebContents !== event.sender ||
-          stopped.authGeneration !== tokenStore.getState().generation
-        )
+        if (stopped.ownerWebContents !== event.sender || stopped.authGeneration !== 0)
           return { success: false, reason: "stale-session" };
         const result = await stopped.promise;
-        return stopped.authGeneration === tokenStore.getState().generation
-          ? result
-          : { success: false, reason: "stale-session" };
+        return stopped.authGeneration === 0 ? result : { success: false, reason: "stale-session" };
       }
       // "window-lost" and "app-quit" are main's own findings, never the renderer's.
       const rendererReason = ["window-lost", "app-quit"].includes(reason) ? null : reason;
@@ -13397,44 +12682,6 @@ class IPCHandlers {
       }
     });
 
-    handleRemoteProduct("agent-web-search", async (event, query, numResults = 5) => {
-      try {
-        const apiUrl = getApiUrl();
-        if (!apiUrl) throw new Error("Samma API URL not configured");
-
-        const authHeader = await getAuthHeader(event);
-        if (!Object.keys(authHeader).length) throw new Error("Not authenticated");
-
-        debugLogger.debug("Agent web search request", { query, numResults }, "cloud-api");
-
-        const response = await proxyFetch(`${apiUrl}/api/agent/web-search`, {
-          method: "POST",
-          headers: withPolicyHeaders({
-            "Content-Type": "application/json",
-            ...authHeader,
-          }),
-          body: JSON.stringify({ query, numResults }),
-        });
-
-        if (!response.ok) {
-          if (response.status === 401) {
-            return { success: false, error: "Session expired", code: "AUTH_EXPIRED" };
-          }
-          if (response.status === 503) {
-            return { success: false, error: "Request timed out", code: "SERVER_ERROR" };
-          }
-          const error = await readPolicyResponseError(response, `API error: ${response.status}`);
-          return toPolicyFailure(error);
-        }
-
-        const data = await response.json();
-        return { success: true, ...data };
-      } catch (error) {
-        debugLogger.error("Agent web search error:", error);
-        return toPolicyFailure(error);
-      }
-    });
-
     ipcMain.handle(
       "cloud-streaming-usage",
       async (event, text, audioDurationSeconds, opts = {}) => {
@@ -13498,71 +12745,6 @@ class IPCHandlers {
         }
       }
     );
-
-    ipcMain.handle("cloud-usage", async (event) => {
-      try {
-        const apiUrl = getApiUrl();
-        if (!apiUrl) throw new Error("Samma API URL not configured");
-
-        const authHeader = await getAuthHeader(event);
-        if (!Object.keys(authHeader).length) throw new Error("Not authenticated");
-
-        // Never serve entitlement from Chromium's HTTP cache: a cached
-        // response can outlive the account that produced it.
-        const response = await proxyFetch(`${apiUrl}/api/usage`, {
-          headers: authHeader,
-          cache: "no-store",
-        });
-
-        if (!response.ok) {
-          if (response.status === 401) {
-            return { success: false, error: "Session expired", code: "AUTH_EXPIRED" };
-          }
-          if (response.status === 503) {
-            return { success: false, error: "Request timed out", code: "SERVER_ERROR" };
-          }
-          const errorData = await response.json().catch(() => ({}));
-          const message = errorData.error || `API error: ${response.status}`;
-          debugLogger.error(`Cloud usage fetch error: ${message}`);
-          return { success: false, error: message, code: errorData.code };
-        }
-
-        const data = await response.json();
-        return { success: true, ...data };
-      } catch (error) {
-        debugLogger.error("Cloud usage fetch error:", error);
-        return { success: false, error: error.message };
-      }
-    });
-
-    handleRemoteProduct("cloud-api-request", async (_event, opts) => {
-      const operation = this._productRequestContext.getStore();
-      if (operation.args[1]?.resolvingShareVisibility) {
-        const path = new URL(opts.path, "https://api.example.test").pathname.replace(
-          /\/rotate-token\/?$/,
-          ""
-        );
-        const current = await handleCloudApiRequest({
-          ...opts,
-          path,
-          method: "GET",
-          body: undefined,
-        });
-        if (!current.success) return current;
-        const data = current.data?.data ?? current.data;
-        operation.args = [opts, { shareVisibility: data?.share?.visibility }];
-        if (
-          !productOperationAllowed(
-            this.effectivePolicyManager.getCurrent(),
-            app.getVersion(),
-            operation.channel,
-            operation.args
-          )
-        )
-          return policyBlockedFailure(this.effectivePolicyManager.getCurrent());
-      }
-      return handleCloudApiRequest(opts);
-    });
 
     ipcMain.handle("get-stt-config", () => {
       // Local-mode STT config. Upstream fetched this from Samma Cloud
@@ -14150,116 +13332,6 @@ class IPCHandlers {
         });
       }
     );
-
-    ipcMain.handle("get-referral-stats", async (event) => {
-      try {
-        const apiUrl = getApiUrl();
-        if (!apiUrl) {
-          throw new Error("Samma API URL not configured");
-        }
-
-        const authHeader = await getAuthHeader(event);
-        if (!Object.keys(authHeader).length) {
-          throw new Error("Not authenticated");
-        }
-
-        const response = await proxyFetch(`${apiUrl}/api/referrals/stats`, {
-          headers: {
-            ...authHeader,
-          },
-        });
-
-        if (!response.ok) {
-          if (response.status === 401) {
-            throw new Error("Unauthorized - please sign in");
-          }
-          if (response.status === 503) {
-            throw new Error("Service temporarily unavailable");
-          }
-          throw new Error(`Failed to fetch referral stats: ${response.status}`);
-        }
-
-        const data = await response.json();
-        return data;
-      } catch (error) {
-        debugLogger.error("Error fetching referral stats:", error);
-        throw error;
-      }
-    });
-
-    ipcMain.handle("send-referral-invite", async (event, email) => {
-      try {
-        const apiUrl = getApiUrl();
-        if (!apiUrl) {
-          throw new Error("Samma API URL not configured");
-        }
-
-        const authHeader = await getAuthHeader(event);
-        if (!Object.keys(authHeader).length) {
-          throw new Error("Not authenticated");
-        }
-
-        const response = await proxyFetch(`${apiUrl}/api/referrals/invite`, {
-          method: "POST",
-          headers: {
-            ...authHeader,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ email }),
-        });
-
-        if (!response.ok) {
-          let errorMessage = `Failed to send invite: ${response.status}`;
-          try {
-            const errorData = await response.json();
-            if (errorData.error) errorMessage = errorData.error;
-          } catch (_) {}
-          throw new Error(errorMessage);
-        }
-
-        const data = await response.json();
-        return data;
-      } catch (error) {
-        debugLogger.error("Error sending referral invite:", error);
-        throw error;
-      }
-    });
-
-    ipcMain.handle("get-referral-invites", async (event) => {
-      try {
-        const apiUrl = getApiUrl();
-        if (!apiUrl) {
-          throw new Error("Samma API URL not configured");
-        }
-
-        const authHeader = await getAuthHeader(event);
-        if (!Object.keys(authHeader).length) {
-          throw new Error("Not authenticated");
-        }
-
-        const response = await proxyFetch(`${apiUrl}/api/referrals/invites`, {
-          headers: {
-            ...authHeader,
-          },
-        });
-
-        if (!response.ok) {
-          if (response.status === 401) {
-            throw new Error("Unauthorized - please sign in");
-          }
-          if (response.status === 503) {
-            throw new Error("Service temporarily unavailable");
-          }
-          throw new Error(`Failed to fetch referral invites: ${response.status}`);
-        }
-
-        const data = await response.json();
-        return data;
-      } catch (error) {
-        debugLogger.error("Error fetching referral invites:", error);
-        throw error;
-      }
-    });
 
     ipcMain.handle("get-model-cache-root", () => {
       const { getCacheRoot } = require("./modelDirUtils");

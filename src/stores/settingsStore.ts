@@ -9,7 +9,6 @@ import { resolveSarvamMode, type SarvamMode } from "../utils/sarvam.js";
 import { GENERATE_NOTES_KEY } from "../helpers/builtinActions";
 import { API_ENDPOINTS } from "../config/constants";
 import i18n, { normalizeUiLanguage } from "../i18n";
-import { readStoredAccountScopeUserId } from "../lib/authAccountScope";
 import { ensureAgentNameInDictionary } from "../utils/agentName";
 import { chooseDictionaryStartupAction } from "../helpers/dictionaryStartup";
 import logger from "../utils/logger";
@@ -149,14 +148,14 @@ export const LLM_ENTERPRISE_POLICY_PROVIDER_IDS = ["bedrock"] as const;
 export const TRANSCRIPTION_ENTERPRISE_POLICY_PROVIDER_IDS = ["azure", "openai-compatible"] as const;
 
 const TRANSCRIPTION_POLICY_CATALOG = {
-  modes: ["samma", "providers", "local", "self-hosted", "enterprise"] as const,
+  modes: ["providers", "local", "self-hosted", "enterprise"] as const,
   byokProviders: TRANSCRIPTION_POLICY_PROVIDER_IDS,
   enterpriseProviders: TRANSCRIPTION_ENTERPRISE_POLICY_PROVIDER_IDS,
 };
 
 const MEETING_TRANSCRIPTION_POLICY_CATALOG = {
   // Self-hosted realtime is not implemented for Note Recording.
-  modes: ["samma", "providers", "local", "enterprise"] as const,
+  modes: ["providers", "local", "enterprise"] as const,
   enterpriseProviders: TRANSCRIPTION_ENTERPRISE_POLICY_PROVIDER_IDS,
   byokProviders: modelRegistryData.transcriptionProviders
     .filter(
@@ -168,7 +167,7 @@ const MEETING_TRANSCRIPTION_POLICY_CATALOG = {
 };
 
 const LLM_POLICY_CATALOG = {
-  modes: ["samma", "providers", "local", "self-hosted", "enterprise"] as const,
+  modes: ["providers", "local", "self-hosted", "enterprise"] as const,
   byokProviders: LLM_POLICY_PROVIDER_IDS,
   enterpriseProviders: LLM_ENTERPRISE_POLICY_PROVIDER_IDS,
 };
@@ -371,10 +370,7 @@ function parseSharedHints(
   raw: string | null,
   activeWorkspaceId: string | null
 ): ScopedSharedHintWords {
-  const currentAccountId = readStoredAccountScopeUserId();
-  const empty = currentAccountId
-    ? { ...EMPTY_SHARED_HINTS, accountId: currentAccountId }
-    : EMPTY_SHARED_HINTS;
+  const empty = EMPTY_SHARED_HINTS;
   if (raw === null) return empty;
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -392,7 +388,7 @@ function parseSharedHints(
     const suppressed = Array.isArray(suppressedPersonal) ? words(suppressedPersonal) : [];
     // Older caches predate the owner field and share the reconciled account's
     // lifetime. Explicit null records that no owner was known when we wrote it.
-    const owner = accountId === undefined ? currentAccountId : accountId;
+    const owner = accountId;
     return {
       space: sharedWords(space),
       workspace: sharedWords(workspace),
@@ -613,7 +609,6 @@ const BOOLEAN_SETTINGS = new Set([
   "meetingSileroEnabled",
   "meetingAecEnabled",
   "meetingMicChannelHintDismissed",
-  "isSignedIn",
   "autoPasteEnabled",
   "keepTranscriptionInClipboard",
   "dataRetentionEnabled",
@@ -748,6 +743,64 @@ function migrateProviderSettings() {
   }
 
   localStorage.setItem("_providerSettingsMigrated", "1");
+}
+
+// Remember explicit hosted choices before older migrations derive defaults for empty profiles.
+const speechSetupScopes = [
+  ["transcriptionMode", "cloudTranscriptionMode", "cloudTranscriptionProvider", "useLocalWhisper"],
+  [
+    "meetingTranscriptionMode",
+    "meetingCloudTranscriptionMode",
+    "meetingCloudTranscriptionProvider",
+    "meetingUseLocalWhisper",
+  ],
+  [
+    "uploadTranscriptionMode",
+    "uploadCloudTranscriptionMode",
+    "uploadCloudTranscriptionProvider",
+    "uploadUseLocalWhisper",
+  ],
+] as const;
+const retiredSpeechModes = new Set<string>(
+  isBrowser
+    ? speechSetupScopes
+        .filter(([mode, cloud, provider, local]) => {
+          if (localStorage.getItem(local) === "true") return false;
+          const saved = localStorage.getItem(mode);
+          return (
+            saved === "samma" ||
+            ((!saved || saved === "providers") && localStorage.getItem(provider) === "samma") ||
+            ((!saved || saved === "providers") && localStorage.getItem(cloud) === "samma")
+          );
+        })
+        .map(([mode]) => mode)
+    : []
+);
+
+if (isBrowser && retiredSpeechModes.has("transcriptionMode")) {
+  // Older meeting profiles inherited dictation when the follow flag was unset or true.
+  if (
+    localStorage.getItem("meetingFollowsTranscription") !== "false" &&
+    !localStorage.getItem("meetingTranscriptionMode") &&
+    !localStorage.getItem("meetingUseLocalWhisper")
+  ) {
+    retiredSpeechModes.add("meetingTranscriptionMode");
+  }
+}
+
+const legacyReasoningProviders = new Map<string, string>();
+if (isBrowser) {
+  for (const { storeKeys } of Object.values(INFERENCE_SCOPES)) {
+    const provider = localStorage.getItem(storeKeys.provider);
+    if (
+      !localStorage.getItem(storeKeys.mode) &&
+      provider &&
+      provider !== "samma" &&
+      localStorage.getItem(storeKeys.cloudMode) === "byok"
+    ) {
+      legacyReasoningProviders.set(storeKeys.mode, provider);
+    }
+  }
 }
 
 migrateProviderSettings();
@@ -1210,6 +1263,41 @@ function migrateRetiredCloudModels() {
 
 migrateRetiredCloudModels();
 
+// Retired hosted inference has no credentials or models to carry forward.
+if (isBrowser) {
+  for (const [mode, cloud, provider, local] of speechSetupScopes) {
+    if (retiredSpeechModes.has(mode)) {
+      localStorage.setItem(mode, "providers");
+      localStorage.setItem(cloud, "byok");
+      // Distinguish an explicit unconfigured scope from an empty scope that inherits dictation.
+      localStorage.setItem(provider, "needs-setup");
+      localStorage.setItem(local, "false");
+      continue;
+    }
+    const saved = localStorage.getItem(mode);
+    if (saved && saved !== "samma") continue;
+    localStorage.setItem(mode, "local");
+    localStorage.setItem(cloud, "byok");
+    localStorage.setItem(local, "true");
+  }
+  for (const { storeKeys } of Object.values(INFERENCE_SCOPES)) {
+    const saved = localStorage.getItem(storeKeys.mode);
+    const provider = localStorage.getItem(storeKeys.provider);
+    const legacyProvider = legacyReasoningProviders.get(storeKeys.mode);
+    if (saved === "samma" && legacyProvider) {
+      localStorage.setItem(storeKeys.mode, deriveLegacyReasoningMode("byok", legacyProvider));
+      localStorage.setItem(storeKeys.cloudMode, "byok");
+      continue;
+    }
+    if (saved !== "samma" && provider !== "samma" && (saved || provider)) continue;
+    const optional = storeKeys.mode === "dictationAgentVisionMode";
+    localStorage.setItem(storeKeys.mode, optional ? "providers" : "local");
+    localStorage.setItem(storeKeys.provider, "");
+    localStorage.setItem(storeKeys.model, "");
+    localStorage.setItem(storeKeys.cloudMode, "byok");
+  }
+}
+
 export type SelfHostedSttHeader = { name: string; value: string };
 // Dictation and uploads post to different self-hosted servers (#2049).
 export type SelfHostedSttSurface = "dictation" | "upload";
@@ -1620,7 +1708,6 @@ export interface SettingsState
   setKeepTranscriptionInClipboard: (value: boolean) => void;
   setNoteFilesEnabled: (value: boolean) => void;
   setNoteFilesPath: (value: string) => void;
-  setIsSignedIn: (value: boolean) => void;
 
   setChatAgentModel: (value: string) => void;
   setChatAgentProvider: (value: string) => void;
@@ -1915,8 +2002,8 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   reasoningModelByProvider: readModelMemory("reasoningModelByProvider"),
   // Secrets aren't hydrated yet at construction; the BYOK default is set
   // post-hydration in initializeSettings.
-  cloudTranscriptionMode: readString("cloudTranscriptionMode", "samma"),
-  cleanupCloudMode: readString("cleanupCloudMode", "samma"),
+  cloudTranscriptionMode: readString("cloudTranscriptionMode", "byok"),
+  cleanupCloudMode: readString("cleanupCloudMode", "byok"),
   cleanupCloudBaseUrl: readString("cleanupCloudBaseUrl", API_ENDPOINTS.OPENAI_BASE),
   sarvamMode: resolveSarvamMode(readString("sarvamMode", "")),
   meetingSarvamMode: resolveSarvamMode(readString("meetingSarvamMode", "")),
@@ -2098,12 +2185,12 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   keepTranscriptionInClipboard: readBoolean("keepTranscriptionInClipboard", false),
   noteFilesEnabled: readBoolean("noteFilesEnabled", false),
   noteFilesPath: readString("noteFilesPath", ""),
-  isSignedIn: readBoolean("isSignedIn", false),
+  isSignedIn: false,
 
   transcriptionMode: (() => {
-    const v = readString("transcriptionMode", "samma");
+    const v = readString("transcriptionMode", "local");
     if (v === "samma" || v === "providers" || v === "local" || v === "self-hosted") return v;
-    return "samma" as InferenceMode;
+    return "local" as InferenceMode;
   })(),
   remoteTranscriptionType: (() => {
     const v = readString("remoteTranscriptionType", "lan");
@@ -2113,7 +2200,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   remoteTranscriptionModel: readString("remoteTranscriptionModel", ""),
   selfHostedSttHeaders: { dictation: [], upload: [] },
   cleanupMode: (() => {
-    const v = readString("cleanupMode", "samma");
+    const v = readString("cleanupMode", "local");
     if (
       v === "samma" ||
       v === "providers" ||
@@ -2122,15 +2209,15 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
       v === "enterprise"
     )
       return v;
-    return "samma" as InferenceMode;
+    return "local" as InferenceMode;
   })(),
   cleanupRemoteUrl: readString("cleanupRemoteUrl", ""),
   keepLocalModelLoaded: readBoolean("keepLocalModelLoaded", false),
 
   meetingTranscriptionMode: (() => {
-    const v = readString("meetingTranscriptionMode", "samma");
+    const v = readString("meetingTranscriptionMode", "local");
     if (v === "samma" || v === "providers" || v === "local" || v === "self-hosted") return v;
-    return "samma" as InferenceMode;
+    return "local" as InferenceMode;
   })(),
   meetingUseLocalWhisper: readBoolean("meetingUseLocalWhisper", false),
   meetingWhisperModel: readString("meetingWhisperModel", ""),
@@ -2149,9 +2236,9 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   meetingRemoteTranscriptionUrl: readString("meetingRemoteTranscriptionUrl", ""),
 
   uploadTranscriptionMode: (() => {
-    const v = readString("uploadTranscriptionMode", "samma");
+    const v = readString("uploadTranscriptionMode", "local");
     if (v === "samma" || v === "providers" || v === "local" || v === "self-hosted") return v;
-    return "samma" as InferenceMode;
+    return "local" as InferenceMode;
   })(),
   uploadUseLocalWhisper: readBoolean("uploadUseLocalWhisper", false),
   uploadWhisperModel: readString("uploadWhisperModel", ""),
@@ -2166,7 +2253,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   uploadRemoteTranscriptionModel: readString("uploadRemoteTranscriptionModel", ""),
 
   noteFormattingMode: (() => {
-    const v = readString("noteFormattingMode", "samma");
+    const v = readString("noteFormattingMode", "local");
     if (
       v === "samma" ||
       v === "providers" ||
@@ -2175,7 +2262,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
       v === "enterprise"
     )
       return v;
-    return "samma" as InferenceMode;
+    return "local" as InferenceMode;
   })(),
   noteFormattingProvider: readString("noteFormattingProvider", ""),
   noteFormattingModel: readString("noteFormattingModel", ""),
@@ -2185,7 +2272,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   noteFormattingCustomApiKey: readString("noteFormattingCustomApiKey", ""),
 
   translationMode: (() => {
-    const v = readString("translationMode", "samma");
+    const v = readString("translationMode", "local");
     if (
       v === "samma" ||
       v === "providers" ||
@@ -2194,11 +2281,11 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
       v === "enterprise"
     )
       return v;
-    return "samma" as InferenceMode;
+    return "local" as InferenceMode;
   })(),
   translationProvider: readString("translationProvider", ""),
   translationModel: readString("translationModel", ""),
-  translationCloudMode: readString("translationCloudMode", "samma"),
+  translationCloudMode: readString("translationCloudMode", "byok"),
   translationCloudBaseUrl: readString("translationCloudBaseUrl", ""),
   translationRemoteUrl: readString("translationRemoteUrl", ""),
   translationCustomApiKey: readString("translationCustomApiKey", ""),
@@ -2305,9 +2392,9 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
 
   chatAgentModel: readString("chatAgentModel", "openai/gpt-oss-120b"),
   chatAgentProvider: readString("chatAgentProvider", "groq"),
-  chatAgentCloudMode: readString("chatAgentCloudMode", "samma"),
+  chatAgentCloudMode: readString("chatAgentCloudMode", "byok"),
   chatAgentMode: (() => {
-    const v = readString("chatAgentMode", "samma");
+    const v = readString("chatAgentMode", "local");
     if (
       v === "samma" ||
       v === "providers" ||
@@ -2316,14 +2403,14 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
       v === "enterprise"
     )
       return v;
-    return "samma" as InferenceMode;
+    return "local" as InferenceMode;
   })(),
   chatAgentRemoteUrl: readString("chatAgentRemoteUrl", ""),
   chatAgentCloudBaseUrl: readString("chatAgentCloudBaseUrl", ""),
   chatAgentCustomApiKey: readString("chatAgentCustomApiKey", ""),
 
   dictationAgentMode: (() => {
-    const v = readString("dictationAgentMode", "samma");
+    const v = readString("dictationAgentMode", "local");
     if (
       v === "samma" ||
       v === "providers" ||
@@ -2332,11 +2419,11 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
       v === "enterprise"
     )
       return v;
-    return "samma" as InferenceMode;
+    return "local" as InferenceMode;
   })(),
   dictationAgentProvider: readString("dictationAgentProvider", ""),
   dictationAgentModel: readString("dictationAgentModel", ""),
-  dictationAgentCloudMode: readString("dictationAgentCloudMode", "samma"),
+  dictationAgentCloudMode: readString("dictationAgentCloudMode", "byok"),
   dictationAgentCloudBaseUrl: readString("dictationAgentCloudBaseUrl", ""),
   dictationAgentRemoteUrl: readString("dictationAgentRemoteUrl", ""),
   dictationAgentCustomApiKey: readString("dictationAgentCustomApiKey", ""),
@@ -2351,7 +2438,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   dictationAgentVisionMode: "providers" as InferenceMode,
   dictationAgentVisionProvider: readString("dictationAgentVisionProvider", ""),
   dictationAgentVisionModel: readString("dictationAgentVisionModel", ""),
-  dictationAgentVisionCloudMode: readString("dictationAgentVisionCloudMode", "samma"),
+  dictationAgentVisionCloudMode: readString("dictationAgentVisionCloudMode", "byok"),
   dictationAgentVisionCloudBaseUrl: readString("dictationAgentVisionCloudBaseUrl", ""),
   dictationAgentVisionCustomApiKey: readString("dictationAgentVisionCustomApiKey", ""),
 
@@ -2538,13 +2625,12 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
       set({ sharedDictionaryHints: readPersistedSharedHints() });
       return;
     }
-    // Attach the source account once so a later prompt-only update cannot
-    // relabel these words after another account has reconciled.
-    const accountId = readStoredAccountScopeUserId();
-    const scopedHints = accountId ? { ...hints, accountId } : hints;
-    set({ sharedDictionaryHints: scopedHints });
+    set({ sharedDictionaryHints: hints });
     try {
-      localStorage.setItem(SHARED_HINTS_KEY, JSON.stringify({ workspaceId, ...hints, accountId }));
+      localStorage.setItem(
+        SHARED_HINTS_KEY,
+        JSON.stringify({ workspaceId, ...hints, accountId: null })
+      );
     } catch (err) {
       // Quota: this window and main have the hints. Drop the stored copy so
       // other windows and the next launch don't apply outdated words.
@@ -3047,11 +3133,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   setKeepTranscriptionInClipboard: createBooleanSetter("keepTranscriptionInClipboard"),
   setNoteFilesEnabled: createBooleanSetter("noteFilesEnabled"),
   setNoteFilesPath: createStringSetter("noteFilesPath"),
-
-  setIsSignedIn: (value: boolean) => {
-    if (isBrowser) localStorage.setItem("isSignedIn", String(value));
-    set({ isSignedIn: value });
-  },
 
   setChatAgentModel: createStringSetter("chatAgentModel"),
   setChatAgentProvider: createStringSetter("chatAgentProvider"),

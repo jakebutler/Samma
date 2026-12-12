@@ -168,7 +168,7 @@ test("a team word the prompt had no room for is learned", async () => {
   assert.deepEqual(added, ["Qdrant"]);
 });
 
-function setupOrukeet(t, accountId = "first-account") {
+function setupOrukeet(t, accountId = null) {
   const DatabaseManager = require("../../src/helpers/database");
   const ParakeetManager = require("../../src/helpers/parakeet");
   const databaseManager = Object.create(DatabaseManager.prototype);
@@ -233,11 +233,9 @@ async function loadDictionaryStore(t, initialStorage = {}, electronAPI = {}) {
   const vite = await createRendererServer(t, { cachePrefix: "samma-orukeet-hints-" });
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
   const { selectSharedHintWords } = await vite.ssrLoadModule("/utils/sharedDictionaryHints.ts");
-  const { reconcileAccountScope } = await vite.ssrLoadModule("/lib/authAccountScope.ts");
   return {
     store: useSettingsStore,
     selectSharedHintWords,
-    reconcileAccountScope,
     vite,
     storage,
     sent,
@@ -307,7 +305,7 @@ test("Orukeet removes a hidden moved fallback even when prompt hints are unchang
 test("legacy prompt hints do not retain a previous Orukeet payload", async (t) => {
   const { ipc, hotwords } = setupOrukeet(t);
   const promptHints = { space: [], workspace: ["AutoLearnName"] };
-  const hotwordHints = { space: ["OrukeetName"], workspace: [], accountId: "first-account" };
+  const hotwordHints = { space: ["OrukeetName"], workspace: [], accountId: null };
 
   for (const legacyArgs of [[], [{ ...hotwordHints, suppressedPersonal: [1] }]]) {
     await setHints(promptHints, hotwordHints);
@@ -316,88 +314,6 @@ test("legacy prompt hints do not retain a previous Orukeet payload", async (t) =
     assert.deepEqual(hotwords(), []);
     assert.deepEqual(ipc._getDictionarySafe(), ["AutoLearnName"]);
   }
-});
-
-test("Orukeet drops a departing account's shared hints before renderer cleanup", async (t) => {
-  const { ipc, databaseManager, hotwords } = setupOrukeet(t);
-  databaseManager.setActiveAccountId("first-account");
-  tokenState = { token: "second-token", generation: 2 };
-  t.after(() => {
-    tokenState = { token: null, generation: 0 };
-  });
-  const hints = { space: [], workspace: ["FirstAccountName"] };
-  await setHints(hints, { ...hints, accountId: "first-account" });
-  assert.deepEqual(hotwords(), ["FirstAccountName"]);
-
-  assert.deepEqual(await handlers.get("set-active-account-scope")({}, "second-account", 2), {
-    success: true,
-  });
-  assert.deepEqual(hotwords(), []);
-
-  const nextHints = { space: [], workspace: ["SecondAccountName"] };
-  await setHints(nextHints, { ...nextHints, accountId: "second-account" });
-  assert.deepEqual(hotwords(), ["SecondAccountName"]);
-  tokenState = { token: null, generation: 3 };
-  ipc._handleAuthTokenChange(tokenState);
-  assert.deepEqual(hotwords(), []);
-});
-
-test("a returning account keeps its startup hints through an identical workspace reload", async (t) => {
-  const { hotwords } = setupOrukeet(t, null);
-  const hints = { space: [], workspace: ["ReturningName"] };
-  const { store, sent } = await loadDictionaryStore(t, {
-    [ACCOUNT_SCOPE_USER_KEY]: "returning-account",
-    sharedDictionaryHints: JSON.stringify({ workspaceId: WORKSPACE, ...hints }),
-  });
-  tokenState = { token: "returning-token", generation: 3 };
-  t.after(() => {
-    tokenState = { token: null, generation: 0 };
-  });
-
-  // An unchanged reload is normally suppressed after the startup send.
-  store.setState({ customDictionary: [] });
-  assert.equal(sent.length, 1);
-  assert.deepEqual(hotwords(), []);
-  assert.deepEqual(await handlers.get("set-active-account-scope")({}, "returning-account", 3), {
-    success: true,
-  });
-  store.getState().setSharedDictionaryHints(hints, WORKSPACE);
-  assert.deepEqual(hotwords(), ["ReturningName"]);
-  assert.equal(sent.length, 1);
-});
-
-test("a capped prompt update cannot republish a departing account's Orukeet hints", async (t) => {
-  const { databaseManager, hotwords } = setupOrukeet(t);
-  databaseManager.setActiveAccountId("first-account");
-  const { store, storage, sent } = await loadDictionaryStore(t, {
-    [ACCOUNT_SCOPE_USER_KEY]: "first-account",
-  });
-  const workspace = Array.from({ length: 55 }, (_, index) => `FirstAccountWord${index}`);
-  store.setState({ customDictionary: [], preferredLanguage: "en" });
-  store.getState().setSharedDictionaryHints({ space: [], workspace }, WORKSPACE);
-  assert.ok(hotwords().includes("FirstAccountWord0"));
-
-  tokenState = { token: "replacement-token", generation: 4 };
-  t.after(() => {
-    tokenState = { token: null, generation: 0 };
-  });
-  assert.deepEqual(await handlers.get("set-active-account-scope")({}, "second-account", 4), {
-    success: true,
-  });
-  assert.deepEqual(hotwords(), []);
-
-  // Another window can finish reconciling before this window replaces its
-  // in-memory hints. Script bias changes only the capped prompt payload.
-  storage.setItem(ACCOUNT_SCOPE_USER_KEY, "second-account");
-  const previousPrompt = sent.at(-1)[0];
-  store.setState({ preferredLanguage: "zh-CN" });
-  assert.notDeepEqual(sent.at(-1)[0], previousPrompt);
-  assert.deepEqual(hotwords(), []);
-
-  store
-    .getState()
-    .setSharedDictionaryHints({ space: [], workspace: ["SecondAccountWord"] }, WORKSPACE);
-  assert.deepEqual(hotwords(), ["SecondAccountWord"]);
 });
 
 test("every dictionary write reloads Orukeet's hotwords in the background", async (t) => {
@@ -414,7 +330,7 @@ test("every dictionary write reloads Orukeet's hotwords in the background", asyn
     hints: () =>
       setHints(
         { space: [], workspace: [] },
-        { space: [], workspace: [], accountId: "first-account" }
+        { space: [], workspace: [], accountId: null }
       ),
     autoLearn: () => {
       ipc._autoLearnLatestData = {

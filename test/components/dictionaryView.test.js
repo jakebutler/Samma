@@ -1090,7 +1090,7 @@ const buttonWithText = (container, text) =>
   findElement(container, (node) => node.tagName === "BUTTON" && node.textContent.trim() === text);
 const PAUSED = { ...SNAPSHOT, meta: { ...SNAPSHOT.meta, paused: true } };
 
-test("a locked shared list shows the upsell over dimmed lists, and View Plans opens billing", async (t) => {
+test("a locked shared list stays readable without offering billing", async (t) => {
   const { container, calls } = await renderView(t);
   globalThis.__workspace = { ...globalThis.__workspace, plan: "pro", role: "owner" };
   await openList(container, "allShared");
@@ -1101,8 +1101,8 @@ test("a locked shared list shows the upsell over dimmed lists, and View Plans op
   assert.equal(rowFor(container, "ARR"), null, "no words while locked");
   assert.ok(container.textContent.includes('dictionary.shared.memberCount{"count":14}'));
 
-  await click(buttonWithText(container, "integrations.api.viewPlans"));
-  assert.ok(calls.some(([name]) => name === "upgrade"));
+  assert.equal(buttonWithText(container, "integrations.api.viewPlans"), null);
+  assert.ok(!calls.some(([name]) => name === "upgrade"));
 });
 
 test("a paused list shows its words dimmed and read-only", async (t) => {

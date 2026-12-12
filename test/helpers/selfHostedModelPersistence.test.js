@@ -46,7 +46,7 @@ test("cloud model reconciliation respects each scope's active mode", async (t) =
     return consumeRetiredModelSwitches().length;
   }
 
-  for (const mode of MODES) {
+  for (const mode of MODES.filter((item) => item !== "samma")) {
     const cloud = CLOUD_MODES.has(mode);
 
     await t.test(`startup migration in ${mode} mode`, async () => {

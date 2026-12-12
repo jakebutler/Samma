@@ -222,7 +222,7 @@ test("upload transcript crosses the actual preload and save IPC handler before b
   assert.equal(mirrored.length, 1);
 });
 
-test("note write guard with allowTokenRotation survives same-account token refresh but rejects sign-out and account switch", () => {
+test("note write guard accepts the local profile and rejects stale owners and generations", () => {
   const vm = require("node:vm");
   const ts = require("typescript");
   const source = ts.createSourceFile(
@@ -241,52 +241,13 @@ test("note write guard with allowTokenRotation survives same-account token refre
   visit(source);
   assert.ok(writeGuard);
 
-  const authState = { token: "tok-1", generation: 1 };
-  const owner = { databaseManager: { activeAccountId: "acct-a" } };
+  const owner = { databaseManager: { activeAccountId: null } };
   const isStaleNoteWrite = vm.runInNewContext(
-    `(function () { return (${writeGuard}); }).call(owner)`,
-    {
-      owner,
-      tokenStore: { getState: () => authState },
-    }
+    `(function () { return (${writeGuard}); }).call(owner)`, { owner }
   );
-
-  const guard = { accountId: "acct-a", authGeneration: 1, allowTokenRotation: true };
-  assert.equal(isStaleNoteWrite(guard), false);
-
-  // Routine token rotation for the same signed-in account keeps the write valid.
-  authState.token = "tok-2";
-  authState.generation = 2;
-  assert.equal(isStaleNoteWrite(guard), false);
-  // Callers without allowTokenRotation still reject generation changes.
-  assert.equal(isStaleNoteWrite({ accountId: "acct-a", authGeneration: 1 }), true);
-
-  // Sign-out (token cleared) rejects even if activeAccountId has not flipped yet.
-  authState.token = null;
-  assert.equal(isStaleNoteWrite(guard), true);
-
-  // Signing back in as the same account after sign-out starts a new session generation and rejects pre-sign-out guards.
-  owner._activeAccountSessionStartGeneration = 4;
-  authState.token = "tok-4";
-  authState.generation = 4;
-  assert.equal(isStaleNoteWrite(guard), true);
-  assert.equal(
-    isStaleNoteWrite({ accountId: "acct-a", authGeneration: 4, allowTokenRotation: true }),
-    false
-  );
-
-  // Switching to another account rejects even with a fresh token.
-  authState.token = "tok-3";
-  authState.generation = 3;
-  owner.databaseManager.activeAccountId = "acct-b";
-  assert.equal(isStaleNoteWrite(guard), true);
-
-  // Guest/signed-out capture (accountId: null) still rejects any auth generation change.
-  owner.databaseManager.activeAccountId = null;
-  assert.equal(
-    isStaleNoteWrite({ accountId: null, authGeneration: 1, allowTokenRotation: true }),
-    true
-  );
+  assert.equal(isStaleNoteWrite({ accountId: null, authGeneration: 0 }), false);
+  assert.equal(isStaleNoteWrite({ accountId: "legacy", authGeneration: 0 }), true);
+  assert.equal(isStaleNoteWrite({ accountId: null, authGeneration: 1 }), true);
 });
 
 test("a segment without a start keeps the complete uploaded text without invented times", async (t) => {

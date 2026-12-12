@@ -47,7 +47,7 @@ function uploadInputs(tree) {
 }
 
 test("upload policy feedback names the disabled feature independently of recording and updates without a reload", async (t) => {
-  installBrowserGlobals(t);
+  installBrowserGlobals(t, { window: { electronAPI: { checkModelStatus: async () => ({ success: true, downloaded: true }) } } });
   const container = installHookDom(t);
   const vite = await createRendererServer(t, {
     cachePrefix: "ow-upload-policy-feedback-",

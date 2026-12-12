@@ -10,7 +10,7 @@ const { i18nMain } = require("../../../src/helpers/i18nMain");
 test("real connector pipeline exports, reviews field edits, briefs linked notes and updates the same activity", async (t) => {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
-  const owner = "account-a";
+  const owner = "local";
   const instanceUrl = "https://example.my.salesforce.com";
   const recordId = "006000000000001AAA";
   const taskId = "00T000000000001EAA";
@@ -87,12 +87,12 @@ test("real connector pipeline exports, reviews field edits, briefs linked notes 
   const credentials = { activeAccountId: () => owner, read: () => ({ credential, generation: 1 }) };
   const database = {
     db,
-    activeAccountId: owner,
+    activeAccountId: null,
     getNote: (id) =>
       id === 7 && !sourceDeleted
         ? {
             id,
-            account_id: owner,
+            account_id: null,
             title: "Renewal call",
             created_at: "2026-11-02 09:00:00",
             updated_at: "2026-11-03 09:00:00",

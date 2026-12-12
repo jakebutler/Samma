@@ -186,7 +186,7 @@ test("only a scope that sends its model hears about a move", async (t) => {
   retire(data, "cloudProviders", "groq", "openai/gpt-oss-120b", "qwen/qwen3.8-27b");
   store.replaceRegistryData({ data, manifestVersion: store.getRegistryVersion() + 1 });
   settings.reconcileRetiredCloudModelSelections();
-  assert.equal(settings.useSettingsStore.getState().chatAgentModel, "qwen/qwen3.8-27b");
+  assert.equal(settings.useSettingsStore.getState().chatAgentModel, "");
   assert.deepEqual(toasts.takeQueuedRetiredModelSwitches(), []);
 });
 

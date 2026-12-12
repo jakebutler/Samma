@@ -187,7 +187,8 @@ export function usePolicyModeOptions<T extends { id: InferenceMode; disabled?: b
   }
 ): PolicyModeOptions<T> {
   const snapshot = usePolicySnapshot();
-  const modes = filterModeOptionsByPolicy(options, scope, snapshot, providerCatalog);
+  const available = options.filter((option) => option.id !== "samma");
+  const modes = filterModeOptionsByPolicy(available, scope, snapshot, providerCatalog);
   const selectionIsVisible = modes.some((option) => option.id === selectedMode && !option.disabled);
   const preservesRawSelection = snapshot.status === "idle" || snapshot.status === "unmanaged";
   return {
@@ -195,7 +196,8 @@ export function usePolicyModeOptions<T extends { id: InferenceMode; disabled?: b
     effectiveMode:
       preservesRawSelection || selectionIsVisible
         ? selectedMode
-        : reconcilePolicyModeSelection(options, scope, snapshot, selectedMode, providerCatalog),
-    isModeAllowed: (mode: InferenceMode) => isModeAllowedByPolicy(snapshot, scope, mode),
+        : reconcilePolicyModeSelection(available, scope, snapshot, selectedMode, providerCatalog),
+    isModeAllowed: (mode: InferenceMode) =>
+      mode !== "samma" && isModeAllowedByPolicy(snapshot, scope, mode),
   };
 }

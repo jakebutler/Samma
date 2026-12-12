@@ -58,19 +58,10 @@ test("conversation release subscribes with a real listener and forwards only its
   assert.equal(listeners.has("agent-conversation-released"), false);
 });
 
-test("auth token-state listener strips the Electron event object", () => {
-  const { api, listeners } = loadPreloadApi();
-  const payload = { generation: 7, hasToken: true };
-  let received;
-  const unsubscribe = api.onAuthTokenStateChanged((state) => {
-    received = state;
-  });
-
-  listeners.get("auth-token-state-changed")?.({ sender: "ipc" }, payload);
-
-  assert.equal(received, payload);
-  unsubscribe();
-  assert.equal(listeners.has("auth-token-state-changed"), false);
+test("the preload offers no hosted token reader or mutation", () => {
+  const { api } = loadPreloadApi();
+  for (const key of ["authGetToken", "authGetTokenState", "authSetToken", "onAuthTokenStateChanged"])
+    assert.equal(api[key], undefined);
 });
 
 test("account ownership operations forward the account and credential generation", async () => {

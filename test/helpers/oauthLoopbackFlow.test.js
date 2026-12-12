@@ -771,3 +771,29 @@ test("with a callback path, only that path is a callback", async () => {
   await getLocal(`http://127.0.0.1:${port}/slack/callback?code=c8&state=${state}`);
   assert.deepEqual(await started.flow, { code: "c8" });
 });
+
+test("Supabase loopback keeps the broker-issued state and checks it on provider denial", async () => {
+  const issuedState = require("node:crypto").randomBytes(32).toString("hex");
+  const flow = startFlow(undefined, { issuedState, callbackPath: "/supabase/callback" });
+  const uri = await waitForListen(flow.getRedirectUri);
+  assert.equal(flow.getState(), issuedState);
+  const path = new URL(uri).pathname;
+  assert.equal(await requestPath(uri, path + "?error=access_denied&state=wrong"), 400);
+  const denied = assert.rejects(flow.flow, { code: "oauth_denied" });
+  assert.equal(await requestPath(uri, path + "?error=access_denied&state=" + issuedState), 400);
+  await denied;
+});
+
+test("broker-issued localhost flow refuses a port occupied on IPv6", async (t) => {
+  if (!(await ipv6Available())) return t.skip("no IPv6 loopback on this machine");
+  const port = await freeDualStackPort();
+  const blocker = net.createServer();
+  await new Promise((resolve) => blocker.listen(port, "::1", resolve));
+  t.after(() => blocker.close());
+  const flow = startFlow(undefined, {
+    issuedState: require("node:crypto").randomBytes(32).toString("hex"),
+    redirectHost: "localhost", ports: [port], callbackPath: "/supabase/callback",
+  });
+  await assert.rejects(flow.flow, { code: "ports_busy" });
+  assert.equal(flow.getAuthUrlCalls(), 0);
+});

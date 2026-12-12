@@ -21,7 +21,7 @@ test("explicit device cleanup covers models, credentials, caches, and browser se
     "diarizationManager?.deleteModels",
     "modelManager.deleteAllModels",
     "environmentManager?.clearAllPersistedData",
-    "tokenStore.clear",
+    "auth-token.bin",
     "clearStorageData",
     "clearCache",
     "setAutoStartEnabled(false)",

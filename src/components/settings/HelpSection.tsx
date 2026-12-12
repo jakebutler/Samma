@@ -1,8 +1,6 @@
 import { useEffect, useId, useState, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import githubMark from "../../assets/icons/github.svg";
-import { useAuth } from "../../hooks/useAuth";
-import { AUTH_URL } from "../../lib/auth";
 import {
   DISCORD_URL,
   HELP_CENTER_URL,
@@ -12,13 +10,10 @@ import {
   type FeedbackDiagnostics,
 } from "../../lib/support";
 import { collectFeedbackDiagnostics } from "../../services/FeedbackService";
-import { usePolicyStore } from "../../stores/policyStore";
 import { openExternalLink } from "../../utils/externalLinks";
 import logger from "../../utils/logger";
-import { requestSignIn } from "../../utils/requestSignIn";
 import { BookOpen, ExternalLink, Mail } from "../icons";
 import { BillingBlock, BillingBox, BillingRow, PillButton } from "./billing/BillingUi";
-import { FeedbackForm } from "./FeedbackForm";
 
 function DiscordIcon({ className }: { className?: string }): ReactElement {
   return (
@@ -71,8 +66,6 @@ function LinkRow({
 
 export default function HelpSection(): ReactElement {
   const { t } = useTranslation();
-  const { isSignedIn, user } = useAuth();
-  const localOnly = usePolicyStore((s) => s.localOnly);
   const [diagnostics, setDiagnostics] = useState<FeedbackDiagnostics>({});
 
   useEffect(() => {
@@ -80,11 +73,6 @@ export default function HelpSection(): ReactElement {
       .then(setDiagnostics)
       .catch((error) => logger.warn("Failed to read feedback diagnostics", { error }, "support"));
   }, []);
-
-  // The form replies to the account's address, so it needs one the user verified,
-  // and it goes through the cloud, which a local-only device can't reach.
-  const formEmail = isSignedIn && user?.emailVerified && !localOnly ? user.email : "";
-  const canSignIn = !isSignedIn && !localOnly && Boolean(AUTH_URL);
 
   const emailSupport = async (): Promise<void> => {
     const result = await window.electronAPI?.openExternal(supportMailto(diagnostics));
@@ -114,36 +102,21 @@ export default function HelpSection(): ReactElement {
 
       <BillingBlock title={t("help.feedback.title")}>
         <BillingBox>
-          {formEmail ? (
-            <FeedbackForm email={formEmail} diagnostics={diagnostics} />
-          ) : (
-            <div className="flex flex-col gap-4 p-5">
-              <div className="flex flex-col gap-1">
-                <p dir="auto" className="text-sm font-medium text-foreground">
-                  {t("help.feedback.email.title")}
-                </p>
-                <p dir="auto" className="text-xs leading-relaxed text-muted-foreground">
-                  {t(
-                    canSignIn
-                      ? "help.feedback.email.description"
-                      : isSignedIn && !localOnly
-                        ? "help.feedback.email.unverifiedDescription"
-                        : "help.feedback.email.localOnlyDescription"
-                  )}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <PillButton variant="primary" icon={Mail} onClick={() => void emailSupport()}>
-                  {t("help.feedback.email.send")}
-                </PillButton>
-                {canSignIn && (
-                  <PillButton variant="secondary" onClick={requestSignIn}>
-                    {t("help.feedback.email.signIn")}
-                  </PillButton>
-                )}
-              </div>
+          <div className="flex flex-col gap-4 p-5">
+            <div className="flex flex-col gap-1">
+              <p dir="auto" className="text-sm font-medium text-foreground">
+                {t("help.feedback.email.title")}
+              </p>
+              <p dir="auto" className="text-xs leading-relaxed text-muted-foreground">
+                {t("help.feedback.email.localOnlyDescription")}
+              </p>
             </div>
-          )}
+            <div className="flex items-center gap-2">
+              <PillButton variant="primary" icon={Mail} onClick={() => void emailSupport()}>
+                {t("help.feedback.email.send")}
+              </PillButton>
+            </div>
+          </div>
         </BillingBox>
       </BillingBlock>
 

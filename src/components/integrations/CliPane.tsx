@@ -3,8 +3,6 @@ import { useTranslation } from "react-i18next";
 import { Badge } from "../ui/badge";
 import { CopyableCommand } from "../ui/CopyableCommand";
 import { SectionLabel, SettingsPanel, SettingsPanelRow } from "../ui/SettingsSection";
-import type { ApiAccessRestriction } from "../../stores/policyRules";
-import { ApiAccessNotice } from "./ApiAccessNotice";
 import { IntegrationsPane } from "./IntegrationsPane";
 
 import { DOCS_ORIGIN } from "../../config/siteOrigin";
@@ -12,15 +10,12 @@ import { DOCS_ORIGIN } from "../../config/siteOrigin";
 const CLI_DOCS_URL = `${DOCS_ORIGIN}/cli/install`;
 const INSTALL_CMD = "npm install -g @samma/cli";
 const LOCAL_EXAMPLE = "samma --local notes list";
-const CLOUD_LOGIN_CMD = "samma auth login";
 
 interface CliPaneProps {
   title: string;
-  /** Cloud mode signs in with a personal API key, which the organization may refuse. */
-  apiRestriction: ApiAccessRestriction | null;
 }
 
-export function CliPane({ title, apiRestriction }: CliPaneProps): ReactElement {
+export function CliPane({ title }: CliPaneProps): ReactElement {
   const { t } = useTranslation();
 
   return (
@@ -51,28 +46,6 @@ export function CliPane({ title, apiRestriction }: CliPaneProps): ReactElement {
               </p>
             </div>
             <CopyableCommand command={LOCAL_EXAMPLE} />
-          </SettingsPanelRow>
-        </SettingsPanel>
-
-        <SettingsPanel>
-          <SettingsPanelRow className="space-y-2.5">
-            <div>
-              <div className="flex h-[18px] items-center gap-1.5">
-                <h3 className="text-xs font-semibold text-foreground">
-                  {t("integrations.cli.cloud.label")}
-                </h3>
-              </div>
-              {!apiRestriction && (
-                <p className="text-xs text-muted-foreground/70 mt-0.5 leading-relaxed">
-                  {t("integrations.cli.cloud.description")}
-                </p>
-              )}
-            </div>
-            {apiRestriction ? (
-              <ApiAccessNotice restriction={apiRestriction} />
-            ) : (
-              <CopyableCommand command={CLOUD_LOGIN_CMD} />
-            )}
           </SettingsPanelRow>
         </SettingsPanel>
       </div>

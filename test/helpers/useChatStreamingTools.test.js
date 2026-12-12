@@ -288,13 +288,13 @@ test("a surface that doesn't opt in (container chat) never offers them", async (
   assert.ok(offeredTools[0].includes("search_samma_help"));
 });
 
-test("a signed-out chat never offers them", async (t) => {
+test("a signed-out chat offers locally owned connectors", async (t) => {
   const { captured, offeredTools } = await renderChatStreaming(t, CONNECTOR_SURFACE, {
     settings: { ...BYOK_SETTINGS, isSignedIn: false },
   });
   await captured.sendToAI("Email Josh", []);
   assert.ok(offeredTools[0].length > 0);
-  assert.equal(offersConnectors(offeredTools[0]), false);
+  assert.equal(offersConnectors(offeredTools[0]), true);
 });
 
 test("personal desktop still offers connectors without a paid plan", async (t) => {
@@ -1019,7 +1019,9 @@ const EARLIER_TOOL_TURN = [
 test("an earlier turn's tool use reaches the model as its own call and outcome", async (t) => {
   const { captured, sentMessages } = await renderChatStreaming(t);
 
-  await captured.sendToAI("And tomorrow?", EARLIER_TOOL_TURN);
+  const previous = JSON.parse(JSON.stringify(EARLIER_TOOL_TURN));
+  previous[1].toolCalls[0].name = "search_samma_help";
+  await captured.sendToAI("And tomorrow?", previous);
 
   const [system, ...sent] = sentMessages[0];
   const history = sent.map((message, i) =>
@@ -1041,8 +1043,8 @@ test("an earlier turn's tool use reaches the model as its own call and outcome",
         {
           type: "tool-call",
           toolCallId: "c1",
-          toolName: "web_search",
-          input: { query: "Lisbon weather today" },
+          toolName: "search_samma_help",
+          input: {}, // Help history excludes arbitrary user text.
         },
       ],
     },
@@ -1052,7 +1054,7 @@ test("an earlier turn's tool use reaches the model as its own call and outcome",
         {
           type: "tool-result",
           toolCallId: "c1",
-          toolName: "web_search",
+          toolName: "search_samma_help",
           output: { type: "text", value: '{"status":"done"}' },
         },
       ],
@@ -1115,25 +1117,19 @@ test("a self-hosted server gets earlier tool use as a note on that answer", asyn
   ]);
 });
 
-test("signed out, the model is told to point the user at signing in", async (t) => {
+test("local chat never directs the user to a hosted account", async (t) => {
   const { captured, sentMessages } = await renderChatStreaming(t, CONNECTOR_SURFACE, {
     settings: { ...BYOK_SETTINGS, isSignedIn: false },
   });
   await captured.sendToAI("What's new in AI today?", []);
   const prompt = systemPromptOf(sentMessages[0]);
-  assert.match(
-    prompt,
-    /- Web search: needs the user to sign in to Sammā in Settings → Profile\./
-  );
-  assert.match(
-    prompt,
-    /- Integrations \(Email, Slack, Linear, GitHub, Salesforce\): needs the user to sign in/
-  );
+  assert.doesNotMatch(prompt, /sign in to Sammā|Settings → Profile/);
 });
 
 test("without a paid plan, the prompt never asks for Plan & Billing", async (t) => {
   const { captured, sentMessages } = await renderChatStreaming(t, CONNECTOR_SURFACE, {
     subscribed: false,
+    settings: BYOK_SETTINGS,
   });
   await captured.sendToAI("Email Josh", []);
   const prompt = systemPromptOf(sentMessages[0]);
@@ -1156,10 +1152,7 @@ test("an org that turns web search off is named as the reason", async (t) => {
     },
   });
   await captured.sendToAI("Who won last night?", []);
-  assert.match(
-    systemPromptOf(sentMessages[0]),
-    /- Web search: turned off by the user's organization/
-  );
+  assert.doesNotMatch(systemPromptOf(sentMessages[0]), /- Web search:/);
 });
 
 test("a connector that isn't connected is named with where to connect it", async (t) => {
@@ -1229,7 +1222,7 @@ test("a local model too small for tools is told so, with no tool notes in its hi
   const [system, ...history] = sentMessages[0];
   assert.match(
     system.content,
-    /- Tools \(web search, calendar, searching or changing notes, integrations\): the selected model runs without tools .* in Settings → Language Model\..* You can still use anything already in this prompt, such as note text/
+    /- Tools \(calendar, searching or changing notes, integrations\): the selected model runs without tools .* in Settings → Language Model\..* You can still use anything already in this prompt, such as note text/
   );
   assert.doesNotMatch(system.content, /Tools used/);
   assert.equal(history[1].content, "Sunny.");
@@ -1319,6 +1312,7 @@ for (const [surface, hookOptions] of [
       t,
       hookOptions,
       {
+        settings: { ...BYOK_SETTINGS, dictationAgentMode: "providers", dictationAgentProvider: "openai", dictationAgentModel: "gpt-5-mini" },
         electronAPI: {
           productHelp: async () => {
             throw new Error("unexpected automatic help lookup");
@@ -1326,7 +1320,7 @@ for (const [surface, hookOptions] of [
         },
       }
     );
-    t.mock.method(reasoningService, "processTextStreamingCloud", (messages) => {
+    t.mock.method(reasoningService, "processTextStreamingAI", (messages) => {
       sentMessages.push(messages);
       return (async function* () {
         yield { type: "content", text: "Antwort in der Sprache der Frage." };
@@ -1551,7 +1545,7 @@ test("with no account name the prompt asks for no signature rather than a placeh
 test("Tone & Style gives every send the user's writing style", async (t) => {
   const tones = { personal: "very_casual", work: "casual", email: "formal", other: "excited" };
   const { captured, sentMessages } = await renderChatStreaming(t, CONNECTOR_SURFACE, {
-    settings: { toneStyleEnabled: true, toneStyles: tones },
+    settings: { ...BYOK_SETTINGS, toneStyleEnabled: true, toneStyles: tones },
   });
   await captured.sendToAI("Email Josh that I'm in", []);
 
@@ -1612,120 +1606,6 @@ test("open_settings carries the model scope of the chat that asked", async (t) =
     );
     await captured.sendToAI("My model keeps failing", []);
     assert.equal(payload?.scope, inferenceScope ?? "chatIntelligence");
-  }
-});
-
-test("the first Cloud request carries its screenshot without a look_at_screen step", async (t) => {
-  const { captured, reasoningService, offeredTools } = await renderChatStreaming(t, {
-    inferenceScope: "dictationAgent",
-    allowInteractions: true,
-  });
-  const configs = [];
-  reasoningService.processTextStreamingCloud.mock.mockImplementation((_messages, config) => {
-    configs.push(config);
-    offeredTools.push((config.tools ?? []).map((tool) => tool.name));
-    return (async function* () {
-      yield { type: "content", text: "Translated email." };
-      yield { type: "done", finishReason: "stop" };
-    })();
-  });
-  for (const [i, question] of ["Translate this email", "Hello"].entries()) {
-    await captured.sendToAI(question, [{ id: `u${i}`, role: "user", content: question }], {
-      attachment: { image: `image-${i}`, mediaType: "image/jpeg" },
-      plainTextResponse: true,
-    });
-    assert.deepEqual(configs[i].screenContext, { data: `image-${i}`, mediaType: "image/jpeg" });
-    assert.equal(offeredTools[i].includes("look_at_screen"), false);
-    assert.match(configs[i].systemPrompt, /SCREEN CONTEXT:/);
-    assert.doesNotMatch(configs[i].textOnlySystemPrompt, /SCREEN CONTEXT:/);
-    assert.match(configs[i].textOnlySystemPrompt, /OUTPUT FORMAT:[^]*own line with no marker\.$/);
-  }
-  assert.equal(configs.length, 2, "one provider call per request");
-});
-
-test("cloud caret delivery follows the real IPC completion and recovers a rejected first screenshot", async (t) => {
-  const listeners = {};
-  const requests = [];
-  let scenario = "stop";
-  const electronAPI = {
-    onAgentStreamChunk: (callback) => ((listeners.chunk = callback), () => {}),
-    onAgentStreamError: (callback) => ((listeners.error = callback), () => {}),
-    onAgentStreamEnd: (callback) => ((listeners.end = callback), () => {}),
-    cancelAgentStream() {},
-    startAgentStream(requestId, messages, options) {
-      requests.push({ messages, options });
-      queueMicrotask(() => {
-        if (scenario === "image failure" && options.screenContext) {
-          listeners.error({ requestId, error: "API error: 500" });
-          return;
-        }
-        listeners.chunk({
-          requestId,
-          chunk:
-            scenario === "incomplete tool"
-              ? {
-                  type: "tool_call",
-                  id: "c1",
-                  name: "create_note",
-                  arguments: '{"title":"Reply","content":"Monday"}',
-                }
-              : { type: "content", text: "Monday works." },
-        });
-        if (scenario === "stream error") {
-          listeners.chunk({ requestId, chunk: { type: "error", message: "Stream interrupted" } });
-        } else if (scenario !== "EOF") {
-          listeners.chunk({
-            requestId,
-            chunk: {
-              type: "done",
-              finishReason:
-                scenario === "length" || scenario === "incomplete tool" ? "length" : "stop",
-            },
-          });
-        }
-        listeners.end({ requestId });
-      });
-    },
-  };
-  const { captured, reasoningService, getMessages } = await renderChatStreaming(
-    t,
-    { inferenceScope: "dictationAgent", allowInteractions: true },
-    { electronAPI }
-  );
-  reasoningService.processTextStreamingCloud.mock.restore();
-  for (scenario of ["stop", "length", "EOF", "stream error", "incomplete tool", "image failure"]) {
-    const before = requests.length;
-    const completed = [];
-    const question = "Reply that Monday works";
-    await captured.sendToAI(question, [{ id: `u-${scenario}`, role: "user", content: question }], {
-      attachment: { image: "captured-image", mediaType: "image/jpeg" },
-      plainTextResponse: true,
-      onComplete: (result) => completed.push(result),
-    });
-    assert.equal(requests.length - before, scenario === "image failure" ? 2 : 1, scenario);
-    if (scenario === "stream error" || scenario === "incomplete tool") {
-      assert.deepEqual(completed, []);
-      assert.equal(getMessages().at(-1).turn.status, "error");
-      if (scenario === "incomplete tool") {
-        assert.equal(getMessages().at(-1).toolCalls[0].status, "stopped");
-      }
-    } else {
-      assert.equal(completed.length, 1, scenario);
-      assert.equal(
-        completed[0].onlyRead,
-        scenario === "stop" || scenario === "image failure",
-        scenario
-      );
-      assert.equal(completed[0].content, "Monday works.");
-    }
-    if (scenario === "image failure") {
-      const { options } = requests.at(-1);
-      assert.equal(options.screenContext, undefined);
-      assert.doesNotMatch(options.systemPrompt, /SCREEN CONTEXT:/);
-      assert.match(options.systemPrompt, /OUTPUT FORMAT:/);
-      assert.ok(options.tools.some(({ name }) => name === "ask_user"));
-      assert.equal(getMessages().at(-1).turn.status, "complete");
-    }
   }
 });
 

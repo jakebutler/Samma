@@ -64,7 +64,7 @@ test("cleanup validates completed provider output using the request's prompt set
   );
 
   await t.test(
-    "Cloud, Anthropic, enterprise, Gemini and Custom providers share validation",
+    "Anthropic, enterprise, Gemini and Custom providers share validation",
     async () => {
       setCustomPrompt("");
       window.electronAPI.cloudReason = async () => ({ success: true, text: DUPLICATE });
@@ -90,7 +90,6 @@ test("cleanup validates completed provider output using the request's prompt set
           { headers: { "Content-Type": "application/json" } }
         );
       for (const config of [
-        { provider: "samma" },
         { provider: "anthropic" },
         { provider: "bedrock" },
         { provider: "gemini" },

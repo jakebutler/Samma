@@ -156,7 +156,7 @@ test("startup repairs transcription routing that disagrees with the selected mod
     assert.equal(storage.getItem("cloudTranscriptionMode"), "samma", "untouched");
   });
 
-  for (const mode of ["samma", "enterprise", "nonsense"]) {
+  for (const mode of ["enterprise", "nonsense"]) {
     await t.test(`a "${mode}" mode never triggers the cloud rule`, async () => {
       await load({
         ...MIGRATED,
@@ -207,17 +207,17 @@ test("startup repairs transcription routing that disagrees with the selected mod
     assert.equal(state.useLocalWhisper, true);
     assert.deepEqual(
       writes.filter((key) =>
-        /UseLocalWhisper$|^useLocalWhisper$|CloudTranscriptionMode$/.test(key)
+        ["useLocalWhisper", "cloudTranscriptionMode"].includes(key)
       ),
       [],
       "no routing key should be written when the profile already agrees"
     );
   });
 
-  await t.test("a profile with no stored mode is left untouched", async () => {
+  await t.test("a profile with no stored mode defaults each scope to local", async () => {
     const state = await load({ ...MIGRATED, ...COPIES_DONE, useLocalWhisper: "true" });
     assert.equal(state.useLocalWhisper, true);
     assert.equal(storage.getItem("useLocalWhisper"), "true");
-    assert.equal(storage.getItem("uploadUseLocalWhisper"), null);
+    assert.equal(storage.getItem("uploadUseLocalWhisper"), "true");
   });
 });

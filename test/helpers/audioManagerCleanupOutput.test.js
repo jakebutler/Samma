@@ -248,41 +248,6 @@ test("invalid completed cleanup keeps raw text across dictation routes", async (
         chineseScriptPreference: "simplified",
         customPrompts: { cleanup: "" },
       });
-      useSettingsStore.setState({ cleanupMode: "samma", cleanupCloudMode: "samma" });
-      window.electronAPI.cloudTranscribe = async () => ({ success: true, text: raw });
-      for (const accepted of [true, false, undefined]) {
-        let options;
-        window.electronAPI.cloudReason = async (_text, config) => {
-          options = config;
-          return { success: true, text: accepted ? clean : raw, cleanupApplied: accepted };
-        };
-        const expected = accepted ? clean : "这是繁体中文软件";
-        const result = await manager.processWithSammaCloud(new Blob(["audio"]));
-        assert.equal(result.text, expected);
-        assert.equal(result.rawText, raw);
-        assert.equal(options.cleanupScript, "simplified");
-        assert.equal(options.language, "auto");
-        assert.equal(await manager.processTranscription(raw, "openai"), expected);
-      }
-      assert.equal(conversions, 4);
-      window.electronAPI.cloudReason = async () => ({
-        success: true,
-        text: raw,
-        cleanupApplied: true,
-      });
-      assert.equal(
-        (await manager.processWithSammaCloud(new Blob(["audio"]))).text,
-        "这是繁体中文软件"
-      );
-      window.electronAPI.cloudReason = async () => ({
-        success: true,
-        text: " ",
-        cleanupApplied: true,
-      });
-      assert.equal(
-        (await manager.processWithSammaCloud(new Blob(["audio"]))).text,
-        "这是繁体中文软件"
-      );
       useSettingsStore.setState({ useCleanupModel: false });
       assert.equal(await manager.processTranscription(raw, "openai"), "这是繁体中文软件");
       useSettingsStore.setState({ useCleanupModel: true });

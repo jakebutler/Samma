@@ -228,6 +228,7 @@ async function recordingHarness(t, { language = "en", spokenLanguages } = {}) {
           mode: "native",
           strategy: "native",
         }),
+        checkModelStatus: async () => ({ success: true, downloaded: true }),
         meetingTranscriptionStart: async () => ({
           success: true,
           systemAudioMode: "native",

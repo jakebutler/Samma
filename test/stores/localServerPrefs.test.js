@@ -98,10 +98,10 @@ test("a policy that forbids local inference reports the clamped mode", async (t)
     status: "managed",
     policy: {
       version: 1,
-      transcription: { allowedModes: ["samma"], allowedByokProviders: [] },
+      transcription: { allowedModes: ["providers"], allowedByokProviders: ["openai"] },
       llm: {
-        allowedModes: ["samma"],
-        allowedByokProviders: [],
+        allowedModes: ["providers"],
+        allowedByokProviders: ["openai"],
         allowedEnterpriseProviders: [],
       },
       features: { agentEnabled: true, webSearchEnabled: true, screenContextEnabled: true },

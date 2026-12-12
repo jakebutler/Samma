@@ -40,7 +40,6 @@ const ROW_ERRORS = new Set([
 
 export interface ConnectorLoginRowProps {
   row: ConnectorRowSpec;
-  isPaid: boolean;
   blockedByOrg: boolean;
 }
 
@@ -51,7 +50,6 @@ export interface ConnectorLoginRowProps {
  */
 export function ConnectorLoginRow({
   row,
-  isPaid,
   blockedByOrg,
 }: ConnectorLoginRowProps): ReactElement | null {
   const {
@@ -101,7 +99,7 @@ export function ConnectorLoginRow({
 
   const connected = Boolean(status?.connected);
   const needsReconnect = connected && Boolean(status?.needsReconnect);
-  const canConnect = isPaid && !blockedByOrg;
+  const canConnect = !blockedByOrg;
 
   // Leaving Settings mid-connect stops it, for rows that connect in place (GitHub).
   useEffect(() => () => cancelOnLeave.current?.(), []);

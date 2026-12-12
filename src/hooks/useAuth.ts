@@ -1,12 +1,6 @@
-import { useSyncExternalStore } from "react";
-import { usePolicyStore } from "../stores/policyStore";
 import type { OfflineAccountProfile } from "../lib/offlineAccountProfile";
 
-/**
- * Auth is gone in the Samma hard fork: the app is local-only. Every consumer
- * keeps its shape and sees the signed-out, loaded, local-only presentation, the
- * same one the policy store's localOnly mode presented before the fork.
- */
+/** Local profile state for surfaces that still consume the account-shaped interface. */
 export interface UseAuthResult {
   isSignedIn: boolean;
   isGracePeriodOnly: boolean;
@@ -18,14 +12,6 @@ export interface UseAuthResult {
 }
 
 export function useAuth(): UseAuthResult {
-  // Subscribing keeps this a live store consumer so components re-render on the
-  // (never-changing) local-only state the same way they did on session events.
-  useSyncExternalStore(
-    (listener) => usePolicyStore.subscribe?.(listener) ?? (() => {}),
-    () => usePolicyStore.getState().localOnly === true,
-    () => false
-  );
-
   return {
     isSignedIn: false,
     isGracePeriodOnly: false,

@@ -227,11 +227,11 @@ test("a free plan can still disconnect a Gmail login it has", async (t) => {
   assert.equal(hasButton(container, "integrations.api.viewPlans"), false);
 });
 
-test("a free plan without a login still sees what Gmail does, with no button", async (t) => {
+test("a local profile can connect Gmail", async (t) => {
   const container = await renderGmailRow(t, { status: DISCONNECTED, isPaid: false });
   assert.match(container.textContent, /connectors\.gmail\.description/);
   assert.equal(hasButton(container, "integrations.api.viewPlans"), false);
-  assert.equal(hasButton(container, "connectors.gmail.connect"), false);
+  assert.equal(hasButton(container, "connectors.gmail.connect"), true);
 });
 
 test("with connectors turned off by the org, only Disconnect remains, even needing a reconnect", async (t) => {
@@ -269,12 +269,12 @@ function textNode(root, text) {
 const lockIcon = (root) =>
   findElement(root, (element) => element.getAttribute?.("aria-label") === "connectors.locked");
 
-test("without Connect entitlement, Gmail stays full contrast and unlocked", async (t) => {
+test("Gmail stays available without a subscription", async (t) => {
   const container = await renderGmailRow(t, { status: DISCONNECTED, isPaid: false });
   assert.equal(isDimmed(textNode(container, "connectors.gmail.title")), false);
   assert.equal(isDimmed(textNode(container, "connectors.gmail.description")), false);
   assert.equal(lockIcon(container), null);
-  assert.equal(hasButton(container, "connectors.gmail.connect"), false);
+  assert.equal(hasButton(container, "connectors.gmail.connect"), true);
 });
 
 test("a connected Gmail login stays at full contrast without a plan lock", async (t) => {

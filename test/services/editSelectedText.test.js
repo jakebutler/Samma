@@ -68,130 +68,14 @@ test("the completion marker's instruction stays last, after the screen-context b
   assert.ok(withScreen.indexOf("SCREEN CONTEXT:") < withScreen.indexOf("SELECTION EDITING MODE:"));
 });
 
-test("a Cloud screenshot edit validates its JSON envelope; text-only and BYOK require a nonce", async (t) => {
-  const cloud = await editor(t, { dictationAgentMode: "samma", isSignedIn: true });
-  let response = '{"replacement":"Revised paragraph."}';
-  const calls = [];
-  t.mock.method(cloud.service, "processText", async (...args) => {
-    calls.push(args);
-    return response;
-  });
+test("a BYOK screenshot edit requires the completion marker", async (t) => {
   const signal = new AbortController().signal;
   const attachment = { image: "fixture-image", mediaType: "image/jpeg" };
-  assert.equal(
-    await cloud.editSelectedText("Elaborate this", "Short.", { attachment, signal }),
-    "Revised paragraph."
-  );
-  assert.equal(calls.length, 1);
-  assert.ok(calls[0][3].screenContext);
-  assert.equal(calls[0][3].responseFormat, undefined);
-  assert.match(calls[0][0], /Selected document \(JSON string\):\n"Short\."/);
-  assert.match(calls[0][3].systemPrompt, /Return exactly one JSON object/);
-  const literalDocument = '  "quoted" \\path\n```ts\nconst value = "literal";\n```\n';
-  response = JSON.stringify({ replacement: literalDocument });
-  assert.equal(
-    await cloud.editSelectedText("Rewrite this", "Short.", { attachment, signal }),
-    literalDocument
-  );
-  for (response of [
-    "Revised paragraph.",
-    '{"replacement":"Only the first paragraph',
-    '{"replacement":"Only the first paragraph"',
-    '{"replacement":""}',
-  ]) {
-    await assert.rejects(
-      cloud.editSelectedText("Elaborate this", "Short.", { attachment, signal })
-    );
-  }
-  for (const replacement of [
-    "__SAMMA_SELECTION_QUESTION",
-    "__SAMMA_SELECTION_QUESTION__\nWhat change should I make?",
-  ]) {
-    response = JSON.stringify({ replacement });
-    await assert.rejects(cloud.editSelectedText("Explain this", "Short.", { attachment, signal }), {
-      code: "SELECTION_EDIT_INVALID_RESPONSE",
-    });
-  }
-  const literalMarker = "The document mentions __SAMMA_SELECTION_QUESTION__ in passing.";
-  response = JSON.stringify({ replacement: literalMarker });
-  assert.equal(
-    await cloud.editSelectedText("Keep this unchanged", literalMarker, { attachment, signal }),
-    literalMarker
-  );
-  response = '{"replacement":"Revised paragraph."}';
-  await assert.rejects(cloud.editSelectedText("Elaborate this", "Short.", { signal }), {
-    code: "SELECTION_EDIT_INVALID_RESPONSE",
-  });
-  response = '{"replacement":"__SAMMA_SELECTION_QUESTION__"}';
-  assert.equal(
-    await cloud.editSelectedText("Explain this", "Short.", { attachment, signal }),
-    null
-  );
-
   const byok = await editor(t);
   t.mock.method(byok.service, "processText", async () => "Revised paragraph.");
   await assert.rejects(byok.editSelectedText("Elaborate this", "Short.", { attachment, signal }), {
     code: "SELECTION_EDIT_INVALID_RESPONSE",
   });
-});
-
-test("a Cloud screenshot retry rejects raw prose and keeps the complete JSON contract", async (t) => {
-  const { service, editSelectedText } = await editor(t, {
-    dictationAgentMode: "samma",
-    isSignedIn: true,
-  });
-  let response = "I can't see your screen, but here is a fuller version.";
-  const configs = [];
-  t.mock.method(service, "processText", async (_text, _model, _agent, config) => {
-    configs.push(config);
-    if (config.screenContext) throw new Error("image rejected");
-    return response;
-  });
-  await assert.rejects(
-    editSelectedText("Elaborate this", "Short.", {
-      attachment: { image: "fixture-image", mediaType: "image/jpeg" },
-      signal: new AbortController().signal,
-    }),
-    { code: "SELECTION_EDIT_INVALID_RESPONSE" }
-  );
-  assert.equal(configs.length, 2);
-  response = '{"replacement":"Complete fuller version."}';
-  assert.equal(
-    await editSelectedText("Elaborate this", "Short.", {
-      attachment: { image: "fixture-image", mediaType: "image/jpeg" },
-      signal: new AbortController().signal,
-    }),
-    "Complete fuller version."
-  );
-  assert.equal(configs.length, 4);
-  assert.match(configs[2].systemPrompt, /SCREEN CONTEXT:/);
-  assert.doesNotMatch(configs[3].systemPrompt, /SCREEN CONTEXT:/);
-  for (const config of configs) assert.match(config.systemPrompt, /Return exactly one JSON object/);
-
-  const options = {
-    attachment: { image: "fixture-image", mediaType: "image/jpeg" },
-    signal: new AbortController().signal,
-  };
-  for (const replacement of [
-    "__SAMMA_SELECTION_QUESTION",
-    "__SAMMA_SELECTION_QUESTION__\nWhat change should I make?",
-  ]) {
-    response = JSON.stringify({ replacement });
-    const before = configs.length;
-    await assert.rejects(editSelectedText("Explain this", "Short.", options), {
-      code: "SELECTION_EDIT_INVALID_RESPONSE",
-    });
-    assert.equal(configs.length, before + 2);
-    assert.equal(configs.at(-1).screenContext, undefined);
-  }
-  response = '{"replacement":"__SAMMA_SELECTION_QUESTION__"}';
-  assert.equal(await editSelectedText("Explain this", "Short.", options), null);
-  const literalMarker = "The document mentions __SAMMA_SELECTION_QUESTION__ in passing.";
-  response = JSON.stringify({ replacement: literalMarker });
-  assert.equal(
-    await editSelectedText("Keep this unchanged", literalMarker, options),
-    literalMarker
-  );
 });
 
 test("a screenshot the model refuses costs the edit nothing: it runs once more without it", async (t) => {

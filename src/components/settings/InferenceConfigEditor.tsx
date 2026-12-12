@@ -36,7 +36,6 @@ import {
 } from "../../stores/enterpriseIdentityStore";
 import { requiresManagedAnthropic } from "../../stores/policyRules";
 import { modeSwitchPatch } from "../../utils/llmModeSwitch";
-import { requestSignIn } from "../../utils/requestSignIn";
 import TestConnectionButton from "../TestConnectionButton";
 import { getEnterpriseCallSettings } from "../../services/ai/enterpriseSettings";
 import { Button } from "../ui/button";
@@ -89,14 +88,6 @@ export default function InferenceConfigEditor({
     (
       [
         {
-          id: "samma",
-          label: t("settingsPage.aiModels.modes.samma"),
-          description: t("settingsPage.aiModels.modes.sammaDesc"),
-          icon: <Cloud className="w-4 h-4" />,
-          disabled: !isSignedIn,
-          signInRequired: !isSignedIn,
-        },
-        {
           id: "providers",
           label: t("settingsPage.aiModels.modes.providers"),
           description: t("settingsPage.aiModels.modes.providersDesc"),
@@ -141,10 +132,7 @@ export default function InferenceConfigEditor({
   const handleModeSelect = useCallback(
     (mode: InferenceMode) => {
       if (!isModeAllowed(mode)) return;
-      if (mode === "samma" && !isSignedIn) {
-        requestSignIn();
-        return;
-      }
+      if (mode === "samma") return;
       if (mode === effectiveMode) return;
 
       setResolvedLLMConfig(
@@ -153,7 +141,7 @@ export default function InferenceConfigEditor({
       );
       onModeChange?.(mode);
     },
-    [scope, config.provider, config.model, effectiveMode, isSignedIn, onModeChange, isModeAllowed]
+    [scope, config.provider, config.model, effectiveMode, onModeChange, isModeAllowed]
   );
 
   const setMode = setField("mode");

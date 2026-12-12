@@ -21,14 +21,14 @@ interface ConnectorsSectionProps {
 
 export function ConnectorsSection(_props: ConnectorsSectionProps): ReactElement {
   const { t } = useTranslation();
-  const { isSignedIn, blockedByOrg, connectorsAllowed } = useConnectorAccess();
+  const { blockedByOrg, connectorsAllowed } = useConnectorAccess();
   const emailDraftTarget = useSettingsStore((state) => state.emailDraftTarget);
   const setEmailDraftTarget = useSettingsStore((state) => state.setEmailDraftTarget);
   const gcalConnected = useSettingsStore((state) => state.gcalConnected);
   const mcalAccounts = useSettingsStore((state) => state.mcalAccounts);
   const gmail = useConnectorStatusStore((state) => state.statuses.gmail);
   const gmailStatus = gmailSendStatus(gmail);
-  const showActions = isSignedIn && !blockedByOrg && connectorsAllowed;
+  const showActions = !blockedByOrg && connectorsAllowed;
 
   // Sending from chat needs a working Gmail login; a build without a Google
   // client never offers it.
@@ -57,9 +57,9 @@ export function ConnectorsSection(_props: ConnectorsSectionProps): ReactElement 
 
   const description = blockedByOrg
     ? t("connectors.policyOff")
-    : isSignedIn && !connectorsAllowed
+    : !connectorsAllowed
       ? t("connectors.email.unavailable")
-      : isSignedIn && currentTarget === "gmailSend"
+      : currentTarget === "gmailSend"
         ? t("connectors.email.descriptionSend")
         : t("connectors.email.description");
 
@@ -113,12 +113,7 @@ export function ConnectorsSection(_props: ConnectorsSectionProps): ReactElement 
           </div>
         </SettingsPanelRow>
         {CONNECTOR_ROWS.map((row) => (
-          <ConnectorLoginRow
-            key={row.id}
-            row={row}
-            isPaid={isSignedIn}
-            blockedByOrg={blockedByOrg}
-          />
+          <ConnectorLoginRow key={row.id} row={row} blockedByOrg={blockedByOrg} />
         ))}
       </SettingsPanel>
     </div>

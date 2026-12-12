@@ -6,16 +6,17 @@ test("Salesforce source reads reject mismatched accounts", async () => {
     await import("../../../src/helpers/connectors/salesforceNotes.js");
   const calls = [];
   const database = {
-    activeAccountId: "a",
+    activeAccountId: null,
     getNote(id) {
       calls.push(id);
       return { id, title: "Call" };
     },
   };
-  let account = "a";
+  let account = "local";
   const read = createSalesforceNoteReader({ database, getAccountId: () => account });
-  assert.equal(read(1, "a").title, "Call");
+  assert.equal(read(1, "local").title, "Call");
   assert.equal(read(1, "b"), null);
+  database.activeAccountId = "other";
   account = "b";
   assert.equal(read(1, "b"), null);
   account = null;

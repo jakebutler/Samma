@@ -145,7 +145,7 @@ async function setup(t) {
   return { db, basePath, privateDir: path.join(basePath, "Private notes") };
 }
 
-const guard = () => ({ accountId: "test-account", authGeneration: tokenState.generation });
+const guard = () => ({ accountId: "test-account", authGeneration: 0 });
 const createFolder = async (name, spaceId = null, parentFolderId = undefined) =>
   (await invoke("db-create-folder", name, spaceId, guard(), parentFolderId)).folder;
 const setParent = (id, parentFolderId) =>
@@ -218,7 +218,7 @@ test("subfolder writes from a window are fenced to the account and sign-in that 
 
   const parent = await createFolder("Client A");
   const child = await createFolder("Q1");
-  const staleGuard = { accountId: "another-account", authGeneration: tokenState.generation };
+  const staleGuard = { accountId: "another-account", authGeneration: 0 };
 
   const created = await invoke("db-create-folder", "Q2", null, staleGuard, parent.id);
   assert.deepEqual(created, { success: false, error: "Account changed" });
@@ -386,25 +386,6 @@ test("purging a space removes its subfolders' notes' files and keeps the user's"
     !markdownMirror.getNotePath(unsent.id).startsWith(teamDir(basePath, "purged")),
     "the relocated note's only copy is the rewritten one"
   );
-});
-
-test("deleting an account leaves none of its subfolders' notes' text", async (t) => {
-  const ctx = await setup(t);
-  if (!ctx) return;
-  const { db, privateDir } = ctx;
-
-  const parent = await createFolder("P");
-  const child = await createFolder("Q", null, parent.id);
-  const note = saveMirroredNote(db, "Secret", child.id);
-  await settle();
-  writeUserFile(privateDir, "P", "Q", "photo.png");
-
-  const result = await invoke("delete-account-data", "test-account", tokenState.generation);
-  await settle();
-
-  assert.ok(result.success, result.error);
-  assert.equal(markdownMirror.getNotePath(note.id), null);
-  assert.deepEqual(filesUnder(path.join(privateDir, "P", "Q")), ["photo.png"]);
 });
 
 test("renaming a parent moves its directory with its subfolder's notes and files inside", async (t) => {

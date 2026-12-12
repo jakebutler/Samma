@@ -140,6 +140,7 @@ export interface TranscriptionRouteSettings {
   remoteTranscriptionUrl?: string;
   remoteTranscriptionModel?: string;
   cloudTranscriptionProvider?: string;
+  cloudTranscriptionMode?: string;
   cloudTranscriptionModel?: string;
   cloudTranscriptionBaseUrl?: string;
   cortiEnvironment?: string;
@@ -477,6 +478,18 @@ export function resolveTranscriptionRoute({
     return { transport: "local" };
   }
 
+  if (
+    s.transcriptionMode === "samma" ||
+    s.cloudTranscriptionMode === "samma" ||
+    s.cloudTranscriptionProvider === "needs-setup" ||
+    s.cloudTranscriptionProvider === "samma"
+  ) {
+    return error(
+      "Choose a local model or a transcription provider in Settings.",
+      "TRANSCRIPTION_SETUP_REQUIRED",
+      "notes.upload.noProviderDescription"
+    );
+  }
   const provider = s.cloudTranscriptionProvider || "openai";
   const model = resolveByokModel(provider, request?.model ?? s.cloudTranscriptionModel);
   const language = getProviderLanguageHint(provider, requestedLanguage);

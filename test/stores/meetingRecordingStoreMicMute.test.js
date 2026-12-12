@@ -117,6 +117,8 @@ async function installMuteHarness(t, { connection, withDom = false } = {}) {
   };
   if (withDom) {
     const window = await installHappyDom(t);
+    api.checkModelStatus = async () => ({ success: true, downloaded: true });
+    api.checkParakeetModelStatus = api.checkModelStatus;
     window.electronAPI = api;
   } else {
     installBrowserGlobals(t, {

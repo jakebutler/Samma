@@ -176,3 +176,9 @@ test("every messageKey literal resolves in en", () => {
 
   assert.deepEqual(missing, [], `unresolved messageKey values:\n${missing.join("\n")}`);
 });
+
+test("sync copy in en is a non-empty string for every key", () => {
+  const en = flatten(load("en", "translation").sync);
+  assert.ok(en.size > 0);
+  for (const [key, value] of en) assert.ok(typeof value === "string" && value.trim(), key);
+});

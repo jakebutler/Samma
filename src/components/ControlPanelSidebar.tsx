@@ -1,5 +1,6 @@
+import SyncStatusDot from "./SyncStatusDot";
 import React, { useState } from "react";
-import { Gift, Settings, HelpCircle, Star, X } from "./icons";
+import { Settings, HelpCircle, Star, X } from "./icons";
 import githubMark from "../assets/icons/github.svg";
 import { useTranslation } from "react-i18next";
 import { cn } from "./lib/utils";
@@ -24,9 +25,8 @@ interface ControlPanelSidebarProps {
   activeView: ControlPanelView;
   chatNeedsAttention?: boolean;
   onViewChange: (view: ControlPanelView) => void;
-  onOpenSettings: () => void;
+  onOpenSettings: (section?: string) => void;
   onOpenHelp: () => void;
-  onOpenReferrals?: () => void;
   isOverLimit?: boolean;
   isSignedIn?: boolean;
   upsell: UpsellDecision;
@@ -39,7 +39,6 @@ export default function ControlPanelSidebar({
   onViewChange,
   onOpenSettings,
   onOpenHelp,
-  onOpenReferrals,
   isOverLimit: _isOverLimit,
   isSignedIn,
   upsell,
@@ -166,25 +165,17 @@ export default function ControlPanelSidebar({
           </div>
         )}
 
-        {isSignedIn && onOpenReferrals && (
+        <div className="flex items-center">
           <button
-            onClick={onOpenReferrals}
-            aria-label={t("sidebar.referral")}
+            onClick={() => onOpenSettings()}
+            aria-label={t("sidebar.settings")}
             className={rowButtonClass}
           >
-            <Gift size={16} className={rowIconClass} />
-            <span className={rowLabelClass}>{t("sidebar.referral")}</span>
+            <Settings size={16} className={rowIconClass} />
+            <span className={rowLabelClass}>{t("sidebar.settings")}</span>
           </button>
-        )}
-
-        <button
-          onClick={onOpenSettings}
-          aria-label={t("sidebar.settings")}
-          className={rowButtonClass}
-        >
-          <Settings size={16} className={rowIconClass} />
-          <span className={rowLabelClass}>{t("sidebar.settings")}</span>
-        </button>
+          <SyncStatusDot open={() => onOpenSettings("account")} />
+        </div>
 
         <button onClick={onOpenHelp} aria-label={t("sidebar.getHelp")} className={rowButtonClass}>
           <HelpCircle size={16} className={rowIconClass} />

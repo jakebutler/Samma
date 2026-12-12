@@ -22,11 +22,6 @@ export function filterMeetingStreamingProviders(providers) {
   return providers.filter((provider) => MEETING_STREAMING_PROVIDER_IDS.includes(provider.id));
 }
 
-const DEFAULT_MANAGED_PROVIDER = {
-  id: "openai",
-  models: [{ id: "gpt-4o-mini-transcribe", default: true }],
-};
-
 const resolveModel = (provider, selectedModel) =>
   provider.models.find((model) => model.id === selectedModel)?.id ??
   provider.models.find((model) => model.default || model.id === provider.defaultModel)?.id ??
@@ -75,15 +70,7 @@ export function resolveMeetingTranscriptionOptions({
     };
   }
 
-  if (transcriptionMode === "samma") {
-    const provider = managedProviders?.[0] ?? DEFAULT_MANAGED_PROVIDER;
-    return {
-      provider: `${provider.id}-realtime`,
-      model: resolveModel(provider, selectedModel),
-      mode: "samma",
-      language: getProviderLanguageHint(provider.id, language),
-    };
-  }
+  if (transcriptionMode === "samma") throw new Error("noProviderSelected");
 
   // These two are reachable from a settings copy the user never made by hand —
   // the 1.6.10 follow-flag migration carried a dictation choice Note Recording
@@ -97,6 +84,7 @@ export function resolveMeetingTranscriptionOptions({
     throw new Error(`Unsupported Note Recording transcription mode: ${transcriptionMode}`);
   }
 
+  if (selectedProvider === "needs-setup") throw new Error("noProviderSelected");
   const provider = byokProviders.find((candidate) => candidate.id === selectedProvider);
   if (!provider) {
     throw new Error(

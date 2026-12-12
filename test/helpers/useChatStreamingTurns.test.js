@@ -1169,7 +1169,9 @@ test("an idle sibling cannot stop the turn that owns a transport", async (t) => 
     })()
   );
   const sending = harness.captured.sendToAI("Go", []);
-  while (!finish) await new Promise((resolve) => setImmediate(resolve));
+  const deadline = Date.now() + 5000;
+  while (!finish && Date.now() < deadline) await new Promise((resolve) => setImmediate(resolve));
+  assert.ok(finish, "the test stream started");
   assert.ok(signal, "the stream receives its own cancellation signal");
   sibling.cancelStream();
   assert.equal(signal.aborted, false);
@@ -1207,7 +1209,9 @@ test("a throwing cancelled transport saves the stopped reply exactly once", asyn
     })()
   );
   const sending = harness.captured.sendToAI("Go", []);
-  while (!fail) await new Promise((resolve) => setImmediate(resolve));
+  const deadline = Date.now() + 5000;
+  while (!fail && Date.now() < deadline) await new Promise((resolve) => setImmediate(resolve));
+  assert.ok(fail, "the test stream started");
   harness.captured.cancelStream();
   fail();
   await sending;

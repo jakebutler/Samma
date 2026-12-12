@@ -305,7 +305,10 @@ function registerConnectorIpc({
   }
 }
 
+const LOCAL_CONNECTOR_SCOPE = Object.freeze({ accountId: "local", authGeneration: 0 });
+
 module.exports = {
+  LOCAL_CONNECTOR_SCOPE,
   POLICY_TIMEOUT_MS,
   registerConnectorIpc,
   createConnectorPolicyResolver,

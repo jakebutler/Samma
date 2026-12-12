@@ -38,7 +38,10 @@ test("sync permissions", async (t) => {
     }
   }
   const jwt = (d) => ({ sub: d.authUserId, session_id: d.sessionId, role: "authenticated" });
-  const pub = Object.entries(rpcArgs).map(([name, args]) => `select public.samma_${name}${args}`);
+  const deviceRpcArgs = { ...rpcArgs, create_invite: "()", devices: "()", remove_device: "(null)" };
+  const pub = Object.entries(deviceRpcArgs).map(
+    ([name, args]) => `select public.samma_${name}${args}`
+  );
   async function expectNonDevice(claims) {
     for (const sql of pub)
       await assert.rejects(as("authenticated", claims, sql), {
@@ -46,7 +49,7 @@ test("sync permissions", async (t) => {
         message: "samma:not_a_device",
       });
   }
-  await t.test("six public RPCs have the designated owner, search path, and ACL", async () => {
+  await t.test("public RPCs have the designated owner, search path, and ACL", async () => {
     const { rows } =
       await h.asOwner(`select proname, pg_get_userbyid(proowner) owner,prosecdef, proconfig,
       has_function_privilege('authenticated',oid,'EXECUTE') authenticated,
@@ -54,12 +57,15 @@ test("sync permissions", async (t) => {
       from pg_proc where pronamespace='public'::regnamespace and starts_with(proname,'samma_')`);
     assert.deepEqual(
       rows.map((r) => r.proname).sort(),
-      Object.keys(rpcArgs)
+      [...Object.keys(rpcArgs), "create_invite", "devices", "remove_device", "redeem_invite"]
         .map((n) => "samma_" + n)
         .sort()
     );
     for (const r of rows) {
-      assert.equal(r.owner, "samma_api");
+      assert.equal(
+        r.owner,
+        Object.hasOwn(rpcArgs, r.proname.slice(6)) ? "samma_api" : "samma_admin"
+      );
       assert.equal(r.prosecdef, true);
       assert.deepEqual(r.proconfig, ['search_path=""']);
       assert.equal(r.authenticated, true);
@@ -77,7 +83,7 @@ test("sync permissions", async (t) => {
       (select attname from pg_attribute where attrelid=c.oid and attnum=1) col
       from pg_class c where relnamespace='samma'::regnamespace and relkind='r'`)
       ).rows;
-      assert.equal(tables.length, 9);
+      assert.equal(tables.length, 10);
       for (const table of tables) {
         assert.equal(table.relrowsecurity, true);
         assert.equal(table.relforcerowsecurity, true);

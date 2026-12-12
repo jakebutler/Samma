@@ -52,9 +52,10 @@ export default function SettingsModal({
     () =>
       nav.map(({ id, group }) => ({
         id,
-        label: t(`settingsModal.sections.${id}.label`),
+        label: id === "account" ? t("sync.title") : t(`settingsModal.sections.${id}.label`),
         icon: SECTION_ICONS[id],
-        description: t(`settingsModal.sections.${id}.description`),
+        description:
+          id === "account" ? t("sync.welcome") : t(`settingsModal.sections.${id}.description`),
         group: t(`settingsModal.groups.${group}`),
       })),
     [nav, t]

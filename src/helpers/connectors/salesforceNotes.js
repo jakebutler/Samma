@@ -2,11 +2,7 @@ function createSalesforceNoteReader({ database, getAccountId }) {
   return function getSalesforceNote(noteId, ownerAccountId) {
     // The connector login and local note database must still belong to the
     // account that began the action, including across awaits in the connector.
-    if (
-      !ownerAccountId ||
-      ownerAccountId !== getAccountId() ||
-      ownerAccountId !== database.activeAccountId
-    )
+    if (!ownerAccountId || ownerAccountId !== getAccountId() || database.activeAccountId !== null)
       return null;
     return database.getNote(noteId);
   };

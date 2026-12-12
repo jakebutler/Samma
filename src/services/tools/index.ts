@@ -7,7 +7,6 @@ import { createUpdateNoteTool } from "./updateNoteTool";
 import { createListFoldersTool } from "./listFoldersTool";
 import type { NoteScope } from "./noteScope";
 import { clipboardTool } from "./clipboardTool";
-import { webSearchTool } from "./webSearchTool";
 import { calendarTool } from "./calendarTool";
 import { calendarAvailabilityTool } from "./calendarAvailabilityTool";
 import { createSnippetTool, createUpdateSnippetsTool, type SnippetActions } from "./snippetTool";
@@ -71,7 +70,6 @@ export function createToolRegistry(settings: ToolRegistrySettings): ToolRegistry
   if (settings.productHelpEnabled !== false)
     for (const tool of productHelpTools) registry.register(tool);
 
-  const useCloudSearch = settings.isSignedIn && settings.cloudBackupEnabled;
   const noteScope: NoteScope = {
     spaceIds: settings.scopeSpaceIds,
     protectNotes: settings.protectNotes,
@@ -82,7 +80,6 @@ export function createToolRegistry(settings: ToolRegistrySettings): ToolRegistry
   };
   registry.register(
     createSearchNotesTool({
-      useCloudSearch,
       fixedScope: settings.searchScope,
       scopeSpaceIds: noteScope.spaceIds,
       privateWorkspaceId: settings.privateWorkspaceId,
@@ -101,10 +98,6 @@ export function createToolRegistry(settings: ToolRegistrySettings): ToolRegistry
     if (snippets.length > 0) registry.register(createSnippetTool(snippets));
     registry.register(createUpdateDictionaryTool(settings.vocabulary));
     registry.register(createUpdateSnippetsTool(settings.vocabulary));
-  }
-
-  if (settings.isSignedIn && settings.webSearchEnabled) {
-    registry.register(webSearchTool);
   }
 
   if (settings.calendarConnected) {

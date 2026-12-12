@@ -51,7 +51,7 @@ test("a model too small for tools names that alone, with where to pick another",
     unavailable.map((item) => [item.name, item.reason, item.where]),
     [
       [
-        "Tools (web search, calendar, searching or changing notes, integrations)",
+        "Tools (calendar, searching or changing notes, integrations)",
         "modelTooSmall",
         LOCATIONS.models,
       ],
@@ -64,31 +64,12 @@ test("a model too small for tools never promises integrations a surface doesn't 
   const [entry] = resolveUnavailableCapabilities(
     input({ supportsTools: false, connectors: undefined })
   );
-  assert.equal(entry.name, "Tools (web search, calendar, searching or changing notes)");
+  assert.equal(entry.name, "Tools (calendar, searching or changing notes)");
 });
 
-test("signed out, web search and connectors say to sign in", async () => {
+test("signed-out local connectors are available and no hosted web search is advertised", async () => {
   const { resolveUnavailableCapabilities } = await load();
-  const unavailable = resolveUnavailableCapabilities(input({ isSignedIn: false }));
-  assert.deepEqual(
-    unavailable.map((item) => [item.name.split(" ")[0], item.reason]),
-    [
-      ["Web", "signedOut"],
-      ["Integrations", "signedOut"],
-    ]
-  );
-});
-
-test("web search off by the org reads as policy, while a loading policy is temporary", async () => {
-  const { resolveUnavailableCapabilities } = await load();
-  const blocked = resolveUnavailableCapabilities(
-    input({ webSearch: { allowed: false, blockedByOrg: true } })
-  );
-  const loading = resolveUnavailableCapabilities(
-    input({ webSearch: { allowed: false, blockedByOrg: false } })
-  );
-  assert.equal(blocked[0].reason, "policyOff");
-  assert.equal(loading[0].reason, "policyLoading");
+  assert.deepEqual(resolveUnavailableCapabilities(input({ isSignedIn: false })), []);
 });
 
 test("connectors name the org, then the plan, then a loading policy, as one line", async () => {
@@ -103,7 +84,7 @@ test("connectors name the org, then the plan, then a loading policy, as one line
   assert.deepEqual(reasonFor({ hasPlan: false, allowed: false, blockedByOrg: true }), [
     "policyOff",
   ]);
-  assert.deepEqual(reasonFor({ hasPlan: false }), ["signedOut"]);
+  assert.deepEqual(reasonFor({ hasPlan: false }), []);
   assert.deepEqual(reasonFor({ allowed: false, blockedByOrg: true }), ["policyOff"]);
   assert.deepEqual(reasonFor({ allowed: false }), ["policyLoading"]);
 });
@@ -152,20 +133,14 @@ test("a surface without connectors never names them", async () => {
   );
   assert.deepEqual(
     unavailable.map((item) => item.name),
-    ["Web search"]
+    []
   );
 });
 
 test("every connector entry is one that sends for the user, and nothing else is", async () => {
   const { resolveUnavailableCapabilities } = await load();
   const signedOut = resolveUnavailableCapabilities(input({ isSignedIn: false }));
-  assert.deepEqual(
-    signedOut.map((item) => [item.name, item.delivers === true]),
-    [
-      ["Web search", false],
-      ["Integrations (Email, Slack, Linear, GitHub, Salesforce)", true],
-    ]
-  );
+  assert.deepEqual(signedOut, []);
   const notConnected = resolveUnavailableCapabilities(
     input({
       connectors: {
@@ -183,14 +158,10 @@ test("every connector entry is one that sends for the user, and nothing else is"
 test("the description tells the model to explain how to enable each one", async () => {
   const { describeUnavailable } = await load();
   const text = describeUnavailable([
-    { name: "Web search", reason: "signedOut", where: LOCATIONS.account },
     { name: "Calendar", reason: "notConnected", where: LOCATIONS.calendars },
   ]);
   assert.match(text, /tell them how to enable it instead of attempting it/);
-  assert.match(
-    text,
-    /^- Web search: needs the user to sign in to Sammā in Settings → Profile\.$/m
-  );
+  assert.doesNotMatch(text, /sign in to Sammā/i);
   assert.match(
     text,
     /^- Calendar: not connected; the user can connect it in Integrations → Calendars\.$/m
@@ -201,12 +172,12 @@ test("the description tells the model to explain how to enable each one", async 
 test("a connector that can't send still gets the text written, with a pitch at the end", async () => {
   const { describeUnavailable } = await load();
   const text = describeUnavailable([
-    { name: "Web search", reason: "signedOut", where: LOCATIONS.account },
+    { name: "Calendar", reason: "policyLoading" },
     { name: "Slack", reason: "notConnected", where: LOCATIONS.connectors, delivers: true },
     { name: "Integrations", reason: "policyOff", delivers: true },
   ]);
   const [general, delivering] = text.split("\n\n");
-  assert.match(general, /^- Web search: needs the user to sign in/m);
+  assert.match(general, /^- Calendar: not available right now/m);
   assert.doesNotMatch(general, /Slack|Integrations/);
   assert.match(
     delivering,
@@ -228,11 +199,11 @@ test("the closing line offers connecting only when the user can connect", async 
   ]);
   assert.match(notConnected, /"Connect Slack and I can post this for you\."/);
 
-  const needsSignIn = describeUnavailable([
-    { name: "Integrations", reason: "planRequired", where: LOCATIONS.account, delivers: true },
+  const blocked = describeUnavailable([
+    { name: "Integrations", reason: "policyOff", delivers: true },
   ]);
-  assert.doesNotMatch(needsSignIn, /Connect Slack and I can post this/);
-  assert.match(needsSignIn, /Sign in to Sammā/);
+  assert.doesNotMatch(blocked, /Connect Slack and I can post this/);
+  assert.match(blocked, /only their admin/);
 });
 
 test("an expired paid connector keeps the reconnect closing line", async () => {
@@ -258,20 +229,6 @@ test("an expired paid connector keeps the reconnect closing line", async () => {
   assert.doesNotMatch(text, /never on connecting it|paid Sammā plan/);
 });
 
-test("signed-out connector guidance asks for sign-in instead of connecting", async () => {
-  const { resolveUnavailableCapabilities, describeUnavailable } = await load();
-  const text = describeUnavailable(resolveUnavailableCapabilities(input({ isSignedIn: false })));
-
-  assert.match(text, /still write it in full in your reply/);
-  assert.match(text, /on what sending it needs, as its line below says, never on connecting it/);
-  assert.ok(
-    text.includes(
-      `- Integrations (Email, Slack, Linear, GitHub, Salesforce): needs the user to sign in to Sammā in ${LOCATIONS.account}.`
-    )
-  );
-  assert.doesNotMatch(text, /Connect Slack and I can post this/);
-});
-
 test("a loading connector policy asks a paid user to retry instead of connecting", async () => {
   const { resolveUnavailableCapabilities, describeUnavailable } = await load();
   const text = describeUnavailable(
@@ -279,12 +236,12 @@ test("a loading connector policy asks a paid user to retry instead of connecting
   );
 
   assert.match(text, /still write it in full in your reply/);
-  assert.match(text, /on what sending it needs, as its line below says, never on connecting it/);
+  assert.match(text, /describing the restriction/);
   assert.match(
     text,
     /^- Integrations .*: not available right now; the user can try again in a moment\.$/m
   );
-  assert.match(text, /Sign in to Sammā and I can send this for you/);
+  assert.doesNotMatch(text, /Sign in to Sammā/i);
   assert.doesNotMatch(text, /Connect Slack and I can post this|paid Sammā plan|free plan/);
 });
 
