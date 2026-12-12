@@ -304,6 +304,17 @@ test("a busy conversation holds sends and incoming edits until release, includin
   await sync(right);
   assert.equal(chat(right, id), undefined);
 });
+test("a privacy withdrawal leaves even while its conversation is busy", async (t) => {
+  const busy = new Set();
+  const { left, root, id, server } = pair(t, { isConversationBusy: (id) => busy.has(id) });
+  if (!left) return;
+  await sync(left);
+  assert.ok(server.items.has(id));
+  busy.add(root.id);
+  left.manager.protectConversation(root.id, [], true, null);
+  await left.engine.syncUntilQuiet();
+  assert.equal(server.items.get(id).withdrawn, true);
+});
 test("an old backend gets no chat or blob bytes while unrelated items continue syncing", async (t) => {
   const { left, server, root } = pair(t);
   if (!left) return;

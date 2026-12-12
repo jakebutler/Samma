@@ -347,12 +347,17 @@ function createSyncEngine({
     const hold = db.prepare("UPDATE sync_dirty SET held_reason=? WHERE entity=? AND item_id=?");
     for (const row of db
       .prepare(
-        `SELECT entity,item_id AS id,held_reason FROM sync_dirty
+        `SELECT entity,item_id AS id,held_reason,withdraw FROM sync_dirty
         WHERE entity IN ('conversation','message')
           AND (held_reason IS NULL OR held_reason IN ('busy','backend_too_old'))`
       )
       .all()) {
-      const reason = !canPushChats ? "backend_too_old" : busy(row) ? "busy" : null;
+      // A privacy withdrawal never waits for a running turn.
+      const reason = !canPushChats
+        ? "backend_too_old"
+        : !row.withdraw && busy(row)
+          ? "busy"
+          : null;
       if (row.held_reason !== reason) hold.run(reason, row.entity, row.id);
     }
   }

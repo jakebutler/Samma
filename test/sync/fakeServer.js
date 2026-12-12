@@ -12,7 +12,6 @@ function contentHash(item) {
       entity: item.entity,
       deleted: item.deleted,
       fields: item.fields,
-      ...(item.withdrawn && { withdrawn: true }),
     })
   );
 }
