@@ -287,6 +287,7 @@ test("safety identifies the note and origin Mac, held storage and failed downloa
       { noteId: "one", title: "Setup", count: 3, originDevice: "other", textSynced: true },
       { noteId: "two", title: "Edit", count: 1, originDevice: "this", textSynced: false },
     ],
+    pendingManifest: [{ noteId: "four", title: "Repair" }],
     missing: [{ noteId: "three", title: "Review", count: 2, originDevice: "other" }],
     quota: { code: "library_full" },
   };
@@ -304,6 +305,7 @@ test("safety identifies the note and origin Mac, held storage and failed downloa
     assert.match(text, /Setup · Text synced · 3 images only on MacBook Pro/);
     assert.match(text, /Edit · Text pending · 1 image only on this Mac/);
     assert.match(text, /Review · 2 images not downloaded yet/);
+    assert.match(text, /Repair · Couldn’t sync the image list/);
     assert.match(
       ui.container.querySelector('[role="alert"]').textContent,
       /Storage is full.*Free up space/

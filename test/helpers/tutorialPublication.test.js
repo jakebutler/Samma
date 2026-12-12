@@ -897,6 +897,7 @@ test("sync backfills enrolled publications once, records verified edits and remo
   const safe = { ...row, title: "Tutorial", textSynced: true };
   assert.deepEqual(result.attachmentStatus, {
     pendingUpload: [safe],
+    pendingManifest: [],
     missing: [safe],
     quota: status.quota,
   });
@@ -975,4 +976,24 @@ test("editing a pulled tutorial preserves retained image bytes and never publish
   h.db.updateNote(note.id, { content: "Text only" });
   await service.syncNow();
   assert.deepEqual(manifests.at(-1), { noteId, attachments: [] });
+});
+
+test("a damaged package holds only its image list and retries even after text sync", async (t) => {
+  const h = fixture(t);
+  if (!h) return;
+  const draft = h.prepare();
+  const { noteId } = await h.run(draft);
+  const { service, calls, manifests } = syncFixture(t, h, [noteId]);
+  const file = path.join(draft.package, draft.refs[0]);
+  fs.writeFileSync(file, white);
+  const result = await service.syncNow();
+  assert.ok(calls.includes("sync"));
+  assert.deepEqual(manifests, []);
+  assert.deepEqual(result.attachmentStatus.pendingManifest, [
+    { noteId: draft.id, title: "Tutorial" },
+  ]);
+  fs.writeFileSync(file, black);
+  const retry = await service.syncNow();
+  assert.deepEqual(retry.attachmentStatus.pendingManifest, []);
+  assert.equal(manifests[0].attachments[0].ref, draft.refs[0]);
 });

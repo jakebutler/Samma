@@ -7689,6 +7689,7 @@
     "heldReason": "{{count}} items waiting · {{reason}}",
     "images": {
       "untitled": "Untitled tutorial",
+      "manifest": "Couldn’t sync the image list. Check the screenshots in this note and try Sync now.",
       "here": "this Mac",
       "other": "another Mac",
       "synced_one": "Text synced · {{count}} image only on {{device}}",

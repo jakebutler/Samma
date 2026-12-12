@@ -313,6 +313,13 @@ export default function SyncSettings() {
               </p>
             );
           })}
+          {images?.pendingManifest?.map(({ noteId, title }) => (
+            <p key={`manifest-${noteId}`}>
+              <strong>{title || msg("images.untitled")}</strong>
+              {" · "}
+              {msg("images.manifest")}
+            </p>
+          ))}
           {images?.quota && <p role="alert">{msg("images." + images.quota.code)}</p>}
           {images?.missing.map(({ noteId, title, count, originDevice }) => (
             <p key={`download-${noteId}-${originDevice}`}>
