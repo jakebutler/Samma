@@ -72,6 +72,8 @@ npm run dev
 The first run compiles native helpers and downloads binaries and model files.
 The licensed Yowza fonts are private. Without access, the app uses bundled
 Onest and Noto Sans fonts.
+See the [public build dependency audit](docs/upstream-dependencies.md) for
+optional integrations and release requirements.
 
 If Electron's platform binary is missing after `npm ci`, make sure
 `ELECTRON_SKIP_BINARY_DOWNLOAD` is unset, then run these commands.
@@ -91,5 +93,7 @@ See the [contributing guide](CONTRIBUTING.md) for development checks and
 [security policy](SECURITY.md) for private reporting. For diagnostics, see
 [debug logging](DEBUG.md).
 
-Sammā is distributed under the [MIT license](LICENSE). See [NOTICE](NOTICE)
-and [third-party notices](THIRD_PARTY_NOTICES.md) for attribution and licenses.
+Sammā's source is distributed under the [MIT license](LICENSE). See
+[NOTICE](NOTICE) for attribution. Third-party components have separate terms.
+Before publishing source or binaries, review the [third-party notices](THIRD_PARTY_NOTICES.md),
+especially the Nucleo icons and the macOS arm64 FFmpeg binary.

@@ -1,5 +1,9 @@
 # Contributing to Sammā
 
+Sammā is a fork of [OpenWhispr](https://github.com/OpenWhispr/openwhispr).
+See [NOTICE](NOTICE) for attribution and [third-party notices](THIRD_PARTY_NOTICES.md)
+for the terms covering bundled assets and dependencies.
+
 For a bug or feature request, search [existing issues](https://github.com/jakebutler/Samma/issues)
 and use the matching template. Include the app version, macOS version, processor,
 steps to reproduce and what you expected. For audio problems, include the selected
@@ -24,6 +28,7 @@ If you don't use nvm, install Node 24 directly and skip the two nvm commands.
 The development script starts Vite and Electron. The first run needs network
 access for the helper downloads. If the Electron binary is missing, see the
 [install fallback](README.md#build-from-source).
+For optional provider setup, see the [public build dependency audit](docs/upstream-dependencies.md).
 
 Use **Node 24** for any change to `package-lock.json`. Keep the lockfile in place
 for `npm ci`. For intentional dependency changes, run `npm install` under Node 24,
