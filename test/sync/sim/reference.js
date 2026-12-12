@@ -1,5 +1,7 @@
 const assert = require("node:assert/strict");
 const { isDeepStrictEqual: equal } = require("node:util");
+const { createHash } = require("node:crypto");
+const { uuidv5 } = require("../../../src/helpers/sync/ids");
 
 // Inputs come from the editor and the wire. No shadows, journal generations, or
 // engine merge functions participate in deciding whether an edit survived.
@@ -19,6 +21,14 @@ class Reference {
   verifyPlacement(mac) {
     const binding = mac.engine.status().binding;
     assert.equal(binding.account_id, mac.activeAccount ?? null);
+    for (const row of mac.db.prepare("SELECT * FROM sync_transcript_editions").all()) {
+      const { blob, note_id } = JSON.parse(row.fields);
+      const bytes = mac.db.prepare("SELECT data FROM sync_blobs WHERE hash=?").get(blob.$blob).data;
+      assert.equal(bytes.length, blob.size);
+      assert.equal(createHash("sha256").update(bytes).digest("hex"), blob.$blob);
+      assert.equal(row.item_id, uuidv5(binding.library_id, note_id + ":" + blob.$blob));
+      assert.doesNotMatch(bytes.toString(), /"suggestedProfileId":/);
+    }
     for (const entity of ["note", "folder"]) {
       const invalid = mac.db
         .prepare(
@@ -110,6 +120,14 @@ class Reference {
     for (const { id } of created)
       assert.ok(byId.has(id) || discarded(id), `authored item disappeared: ${id}`);
     for (const row of rows) {
+      if (!row.deleted && row.entity === "transcript_edition") {
+        const note = byId.get(row.fields.note_id);
+        assert.ok(note?.entity === "note" && !note.deleted);
+        if (row.fields.parent_edition)
+          assert.equal(byId.get(row.fields.parent_edition)?.fields.note_id, note.id);
+      }
+      if (row.entity === "note" && row.fields.transcript_edition)
+        assert.equal(byId.get(row.fields.transcript_edition)?.fields.note_id, row.id);
       if (row.deleted)
         assert.ok(
           this.intents.some((i) => i.id === row.id && i.op === "delete"),

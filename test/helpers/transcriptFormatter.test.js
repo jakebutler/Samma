@@ -580,3 +580,20 @@ test("the export keeps an explicitly named movable self row separate from an aut
     ["Profile", "Recorder"]
   );
 });
+
+test("stored ids leave legacy mirror bytes and all export formats unchanged", () => {
+  const note = { title: "Planning", created_at: "2026-01-01T00:00:00Z" };
+  for (const rows of [
+    [{ text: "Untimed" }],
+    [
+      { text: "One", source: "mic", timestamp: 1 },
+      { text: "Two", source: "mic", timestamp: 2 },
+    ],
+  ]) {
+    const identified = rows.map((row, i) => ({ ...row, id: `private-id-${i}` }));
+    for (const format of [formatMd, formatTxt, formatJson]) {
+      assert.equal(format(note, identified, {}), format(note, rows, {}));
+    }
+    assert.equal(formatSrt(identified, {}, note), formatSrt(rows, {}, note));
+  }
+});

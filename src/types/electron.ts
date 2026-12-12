@@ -2076,7 +2076,8 @@ declare global {
         folderId?: number | null,
         spaceId?: number | null,
         transcript?: string | null,
-        writeGuard?: NoteWriteGuard
+        writeGuard?: NoteWriteGuard,
+        recordingCopyOf?: number
       ) => Promise<{ success: boolean; note?: NoteItem }>;
       getNote: (id: number) => Promise<NoteItem | null>;
       getNotes: (
@@ -2447,6 +2448,7 @@ declare global {
           last_seen_at: string | null;
         }[]
       >;
+      syncTranscriptVariant?: (noteId: number) => Promise<{ name: string | null } | null>;
       syncRemoveDevice?: (id: string) => Promise<{ status: string }>;
       syncResume?: () => Promise<SyncStatus>;
       syncCloudCode?: (email: string) => Promise<void>;
@@ -3994,7 +3996,7 @@ declare global {
           sessionId?: string;
           noteId?: number | null;
           segments: Array<{
-            id: string;
+            id?: string;
             text: string;
             source: "mic" | "system";
             timestamp?: number;

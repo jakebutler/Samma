@@ -185,7 +185,8 @@ async function loadNoteEditor(t, permission, options = {}) {
     mockModules: {
       "react-i18next": `
         const t = (key, options) => key === "notes.editor.generateWithTemplate"
-          ? "Generate with " + options.template : key;
+          ? "Generate with " + options.template
+          : key === "notes.editor.transcriptVariant" ? key + " " + options.device : key;
         const i18n = { resolvedLanguage: "en", language: "en" };
         export function useTranslation() { return { t, i18n }; }
         export const initReactI18next = { type: "3rdParty", init() {} };
@@ -1542,4 +1543,48 @@ test("speaker corrections and recording protect the open note before asynchronou
   } finally {
     await unmount();
   }
+});
+
+test("a remote transcript variant refreshes the open note's device notice", async (t) => {
+  const ui = await loadNoteEditor(t);
+  let listener;
+  let variant = null;
+  globalThis.window.requestAnimationFrame = (callback) => {
+    callback();
+    return 1;
+  };
+  globalThis.window.cancelAnimationFrame = () => {};
+  Object.assign(globalThis.window.electronAPI, {
+    onNoteSynced: (callback) => {
+      listener = callback;
+      return () => {
+        listener = null;
+      };
+    },
+    syncTranscriptVariant: async (id) => (id === NOTE.id ? variant : null),
+  });
+  const notice = () => {
+    let value;
+    walk(ui.latest(), (node) => {
+      if (
+        node.props.role === "status" &&
+        String(node.props.children).startsWith("notes.editor.transcriptVariant")
+      )
+        value = node.props.children;
+    });
+    return value;
+  };
+  const note = { ...NOTE, transcript: '[{"id":"a","text":"Hi"}]' };
+  await ui.render(undefined, { note });
+  assert.equal(notice(), undefined);
+  variant = { name: "Second Mac" };
+  await React.act(async () => listener({ ...note, origin: "remote" }));
+  assert.equal(notice(), "notes.editor.transcriptVariant Second Mac");
+  variant = { name: null };
+  await React.act(async () => listener({ ...note, origin: "remote" }));
+  assert.equal(notice(), "notes.editor.transcriptVariantUnknown");
+  await ui.render(undefined, { note: { ...note, id: 2 } });
+  assert.equal(notice(), undefined);
+  await ui.unmount();
+  assert.equal(listener, null);
 });

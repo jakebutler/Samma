@@ -9,6 +9,7 @@ const { startPgCluster } = require("../harness/pgCluster");
 const { createPgTransport } = require("../../../src/helpers/sync/transport/pgTransport");
 const { createSyncEngine } = require("../../../src/helpers/sync/engine");
 const { mergeMarkdown } = require("../../../src/helpers/sync/merge/markdownMerge");
+const { withTranscriptSegmentIds } = require("../../../src/utils/transcriptSegmentIds");
 const { hashJson } = require("../../../src/helpers/sync/canonicalJson");
 const variants = require("../../../src/helpers/sync/merge/variants");
 const { uuidv5 } = require("../../../src/helpers/sync/ids");
@@ -55,6 +56,15 @@ function projection(mac) {
       for (const key of ["calendar_event_id", "meeting_type", "audio_duration_seconds"])
         if (n[key] != null) fields[key] = n[key];
       if (n.participants != null) fields.participants = JSON.parse(n.participants);
+      if (n.transcript) {
+        const segments = JSON.parse(n.transcript, (key, value) =>
+          key === "suggestedProfileId" ? undefined : value
+        );
+        fields.transcript_edition = uuidv5(
+          mac.binding.library_id,
+          n.client_note_id + ":" + hashJson(withTranscriptSegmentIds(segments))
+        );
+      }
       if (n.parent != null) fields.folder_id = n.parent;
       if (summaryKeys.some((key) => n[key] != null))
         fields.summary = Object.fromEntries(summaryKeys.map((key) => [key, n[key]]));
@@ -114,7 +124,19 @@ function projection(mac) {
       accountRows.push({ id: row.item_id, entity, deleted, fields });
     }
   }
-  return [...notes, ...folders, ...accountRows]
+  const editions = mac.db
+    .prepare(
+      `SELECT m.item_id,e.fields FROM sync_membership m
+    LEFT JOIN sync_transcript_editions e ON e.id=m.local_id WHERE m.entity='transcript_edition'`
+    )
+    .all()
+    .map((r) => ({
+      id: r.item_id,
+      entity: "transcript_edition",
+      deleted: !r.fields,
+      fields: JSON.parse(r.fields || "{}"),
+    }));
+  return [...notes, ...folders, ...accountRows, ...editions]
     .filter((row) => !mac.privateIds.has(row.id) && !mac.detached.has(row.id))
     .sort(byId);
 }
@@ -729,6 +751,12 @@ class Simulation {
         if (childFolderIds.has(filed.get(itemId)?.parent))
           mac.detached.set(itemId, { ...entry, deletedByEditor: true });
     }
+    const removedNotes = new Set(
+      note ? [id] : children.filter((r) => r.entity === "note").map((r) => r.id)
+    );
+    for (const edition of this.rows(mac))
+      if (edition.entity === "transcript_edition" && removedNotes.has(edition.fields.note_id))
+        this.model.author(mac.name, edition.id, "delete", edition.fields, {});
     const result = note ? mac.manager.deleteNote(local.id) : mac.manager.deleteFolder(local.id);
     assert.ok(result.success, result.error);
     for (const child of children) this.model.author(mac.name, child.id, "delete", child.fields, {});

@@ -4196,7 +4196,8 @@ class DatabaseManager {
     audioDuration = null,
     folderId = null,
     spaceId = null,
-    transcript = null
+    transcript = null,
+    recordingCopyOf = null
   ) {
     return this._insertNote(
       title,
@@ -4207,7 +4208,8 @@ class DatabaseManager {
       folderId,
       spaceId,
       transcript,
-      randomUUID()
+      randomUUID(),
+      recordingCopyOf
     );
   }
 
@@ -4220,7 +4222,8 @@ class DatabaseManager {
     folderId,
     spaceId,
     transcript,
-    clientNoteId
+    clientNoteId,
+    recordingCopyOf
   ) {
     try {
       if (!this.db) {
@@ -4278,6 +4281,9 @@ class DatabaseManager {
       const fetchStmt = this.db.prepare("SELECT * FROM notes WHERE id = ?");
       const note = fetchStmt.get(result.lastInsertRowid);
 
+      if (noteType === "meeting" && Number.isSafeInteger(recordingCopyOf))
+        require("./sync/adapters/transcriptEdition").recordingMoved(this, recordingCopyOf, note.id);
+      if (transcript) require("./sync/adapters/transcriptEdition").capturePending(this, note.id);
       return { success: true, note, ...(folderFallback && { folderFallback }) };
     } catch (error) {
       debugLogger.error("Error saving note", { error: error.message }, "notes");
@@ -4914,6 +4920,8 @@ class DatabaseManager {
       if (result.changes === 0) return { success: false, error: "Note not found" };
       const fetchStmt = this.db.prepare("SELECT * FROM notes WHERE id = ?");
       const note = fetchStmt.get(id);
+      if (updates.transcript !== undefined)
+        require("./sync/adapters/transcriptEdition").capturePending(this, id);
       this._notifyChangedMeetingInvite(previous, note);
       return { success: true, note };
     } catch (error) {

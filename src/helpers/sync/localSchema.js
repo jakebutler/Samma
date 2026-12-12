@@ -1,4 +1,4 @@
-const SYNC_SCHEMA_VERSION = 7;
+const SYNC_SCHEMA_VERSION = 8;
 function repairMemberAccounts(db) {
   for (const entity of ["folder", "note"]) {
     db.exec(`UPDATE ${entity}s AS r SET account_id=(SELECT account_id FROM sync_binding)
@@ -18,7 +18,9 @@ function createSyncSchema(database) {
     if (
       version === SYNC_SCHEMA_VERSION &&
       schema_cookie === db.pragma("schema_version", { simple: true }) &&
-      db.pragma("table_info(sync_membership)").some((column) => column.name === "restored_from")
+      db
+        .pragma("table_info(sync_membership)")
+        .some((column) => column.name === "transcript_edition")
     )
       return;
     if (version > SYNC_SCHEMA_VERSION) throw new Error("sync_schema_too_new");
@@ -87,6 +89,11 @@ function createSyncSchema(database) {
       CREATE TABLE IF NOT EXISTS sync_blob_chunks (
         hash TEXT NOT NULL, n INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY(hash, n)
       );
+      CREATE TABLE IF NOT EXISTS sync_transcript_editions (
+        id INTEGER PRIMARY KEY, item_id TEXT NOT NULL UNIQUE, note_id TEXT NOT NULL,
+        fields TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS sync_editions_by_note ON sync_transcript_editions(note_id);
       CREATE TABLE IF NOT EXISTS sync_cancelled_creates (
         entity TEXT NOT NULL,item_id TEXT NOT NULL,PRIMARY KEY(entity,item_id)
       );
@@ -140,6 +147,22 @@ function createSyncSchema(database) {
       db.exec("ALTER TABLE sync_cancelled_creates ADD COLUMN generated_fields TEXT");
     if (!db.pragma("table_info(sync_membership)").some((c) => c.name === "restored_from"))
       db.exec("ALTER TABLE sync_membership ADD COLUMN restored_from TEXT");
+    if (!db.pragma("table_info(sync_membership)").some((c) => c.name === "transcript_edition")) {
+      // A v6 reader already advanced past unknown pointers. Replay them with
+      // the fields it could actually see as the base, preserving local edits.
+      db.exec(`ALTER TABLE sync_membership ADD COLUMN transcript_edition TEXT;
+        ALTER TABLE sync_membership ADD COLUMN transcript_dirty INTEGER NOT NULL DEFAULT 0;
+        CREATE INDEX sync_transcript_pending ON sync_membership(local_id) WHERE transcript_dirty;
+        UPDATE sync_membership SET transcript_dirty=1 WHERE entity='note'
+          AND local_id IN (SELECT id FROM notes WHERE transcript IS NOT NULL);
+        INSERT OR IGNORE INTO sync_inbox(item_id,entity,reason,raw)
+          SELECT item_id,'note','missing_transcript_edition',
+            json_object('id',item_id,'entity','note','seq',seq,'_mergeBase',
+              json_object('fields',json_remove(fields,'$.transcript_edition'),
+                          'field_revs',json_remove(field_revs,'$.transcript_edition')))
+          FROM sync_shadow JOIN sync_membership USING(entity,item_id)
+          WHERE entity='note' AND NOT deleted AND json_type(fields,'$.transcript_edition')='text';`);
+    }
     if (!db.pragma("table_info(sync_dirty)").some((c) => c.name === "restore_tombstone"))
       db.exec("ALTER TABLE sync_dirty ADD COLUMN restore_tombstone INTEGER NOT NULL DEFAULT 0");
     if (!db.pragma("table_info(sync_binding)").some((c) => c.name === "policy_rev"))

@@ -435,6 +435,27 @@ export default function NoteEditor({
   }, []);
 
   const hasMeetingTranscript = !!note.transcript;
+  const [variant, setVariant] = useState<{ name: string | null } | null>(null);
+  useEffect(() => {
+    setVariant(null);
+    if (!hasMeetingTranscript) return;
+    let request = 0;
+    const refresh = async () => {
+      const version = ++request;
+      const result = await window.electronAPI?.syncTranscriptVariant?.(note.id).catch(() => null);
+      if (version === request) setVariant(result ?? null);
+    };
+    void refresh();
+    const dispose = window.electronAPI?.onNoteSynced?.((updated) => {
+      if (updated.id !== note.id || updated.origin !== "remote") return;
+      if (updated.transcript !== note.transcript) setDiarizedSegments(null);
+      void refresh();
+    });
+    return () => {
+      request++;
+      dispose?.();
+    };
+  }, [note.id, note.transcript, hasMeetingTranscript]);
 
   const filteredFolders = useMemo(
     () =>
@@ -1067,6 +1088,13 @@ export default function NoteEditor({
             role="textbox"
             aria-label={t("notes.editor.noteTitle")}
           />
+          {variant && (
+            <p role="status" className="mt-2 text-sm text-muted-foreground">
+              {variant.name
+                ? t("notes.editor.transcriptVariant", { device: variant.name })
+                : t("notes.editor.transcriptVariantUnknown")}
+            </p>
+          )}
           <div className="mt-3 flex flex-wrap items-center gap-2 [&>*]:max-w-full">
             <NoteParticipants
               noteId={note.id}

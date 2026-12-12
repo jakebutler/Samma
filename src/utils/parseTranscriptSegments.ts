@@ -1,10 +1,12 @@
 import type { TranscriptSegment } from "../stores/meetingRecordingStore";
 import { normalizeTranscriptSegments } from "./transcriptSpeakerState";
+import { mintSegmentId, withTranscriptSegmentIds } from "./transcriptSegmentIds";
 import logger from "./logger";
 export function parseTranscriptSegments(raw: string): TranscriptSegment[] {
-  if (!raw.startsWith("[")) return [];
+  if (!raw.trimStart().startsWith("[")) return [];
   try {
     const parsed = JSON.parse(raw) as Array<{
+      id?: string;
       text: string;
       source: "mic" | "system";
       timestamp?: number;
@@ -23,8 +25,8 @@ export function parseTranscriptSegments(raw: string): TranscriptSegment[] {
       transcriptionSource?: TranscriptSegment["transcriptionSource"];
     }>;
     return normalizeTranscriptSegments(
-      parsed.map((s, i) => ({
-        id: `stored-${i}`,
+      withTranscriptSegmentIds(parsed).map((s) => ({
+        id: s.id,
         text: s.text,
         source: s.source,
         timestamp: s.timestamp,
@@ -85,5 +87,5 @@ export function parseSeedSegments(raw: string | null | undefined): TranscriptSeg
   const text = raw?.trim();
   if (!text) return [];
   if (isJsonArray(text)) return parseTranscriptSegments(text);
-  return [{ id: "stored-plain", text, source: "system" }];
+  return [{ id: mintSegmentId(), text, source: "system" }];
 }

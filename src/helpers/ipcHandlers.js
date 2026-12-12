@@ -205,6 +205,7 @@ const LocalModelDownloadStatus = require("./localModelDownloadStatus");
 const { readLocalSetupSpace } = require("./localSetupSpace");
 const AgentStreamRequestRegistry = require("./agentStreamRequestRegistry");
 const createMeetingTranscriptionLifecycle = require("./meetingTranscriptionLifecycle");
+const transcriptEditions = require("./sync/adapters/transcriptEdition");
 const {
   connectMeetingWithRetry,
   isTransientMeetingConnectionError,
@@ -264,6 +265,7 @@ const {
   applySuggestedSpeaker,
   canAutoRelabelSpeaker,
 } = require("./speakerAssignmentPolicy");
+const { withTranscriptSegmentIds } = require("../utils/transcriptSegmentIds");
 const { normalizeStoredSpeakerCount } = require("./speakerCount");
 const {
   buildSpeakerRenumber,
@@ -3227,7 +3229,8 @@ class IPCHandlers {
         folderId,
         spaceId,
         transcript,
-        writeGuard
+        writeGuard,
+        recordingCopyOf
       ) => {
         if (isStaleNoteWrite(writeGuard)) return { success: false, error: "Account changed" };
         const result = this.databaseManager.saveNote(
@@ -3238,7 +3241,8 @@ class IPCHandlers {
           audioDuration,
           folderId,
           spaceId,
-          transcript
+          transcript,
+          recordingCopyOf
         );
         if (result?.success && result?.note) {
           setImmediate(() => broadcastToWindows("note-added", result.note));
@@ -11846,6 +11850,9 @@ class IPCHandlers {
     };
 
     const meetingTranscriptionLifecycle = createMeetingTranscriptionLifecycle({
+      onRemoved: (sessionId) => {
+        transcriptEditions.recordingEnded(this.databaseManager, sessionId);
+      },
       onOwnerLost: (sessionId) => {
         if (policyMeetingStop?.sessionId === sessionId) stopMeetingReconnect();
       },
@@ -11936,7 +11943,10 @@ class IPCHandlers {
             policySignal,
             authGeneration: 0,
           },
-          onQueued: () => sendMeetingStartProgress(event.sender, sessionId, "accepted"),
+          onQueued: () => {
+            transcriptEditions.recordingStarted(this.databaseManager, sessionId, options.noteId);
+            sendMeetingStartProgress(event.sender, sessionId, "accepted");
+          },
         });
       },
       (failure, options = {}) => auditMeetingRefusal(failure, options.startSource, options.noteId)
@@ -15304,7 +15314,7 @@ class IPCHandlers {
               const note = this.databaseManager.getNote(noteId);
               if (note?.transcript) {
                 try {
-                  const segments = JSON.parse(note.transcript);
+                  const segments = withTranscriptSegmentIds(JSON.parse(note.transcript));
                   let changed = false;
                   for (const seg of segments) {
                     if (seg.speaker === emb.speaker_id && !seg.speakerName) {
@@ -15362,7 +15372,9 @@ class IPCHandlers {
         const existingMappings = this.databaseManager.getSpeakerMappings(noteId);
         const mappedSpeakers = new Set(existingMappings.map((m) => m.speaker_id));
 
-        const transcript = note.transcript ? JSON.parse(note.transcript) : [];
+        const transcript = note.transcript
+          ? withTranscriptSegmentIds(JSON.parse(note.transcript))
+          : [];
         const systemSpeakers = new Set(
           transcript.filter((s) => s.source !== "mic" && s.speaker).map((s) => s.speaker)
         );
@@ -15740,9 +15752,8 @@ class IPCHandlers {
     // Raw rows, sent when there is no diarization to merge.
     const sendUndiarized = () =>
       send({
-        segments: transcriptSegments
-          .map((segment, index) => ({ ...segment, id: segment.id || `segment-${index}` }))
-          .filter((_, index) => !isEchoDuplicate(index)),
+        // The renderer matches these to captured rows and mints ids only for late finals.
+        segments: transcriptSegments.filter((_, index) => !isEchoDuplicate(index)),
       });
 
     const diarizationEnabled = (sessionConfig?.enabled ?? this.speakerDiarizationEnabled) !== false;

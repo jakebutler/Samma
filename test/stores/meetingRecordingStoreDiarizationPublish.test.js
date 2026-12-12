@@ -152,7 +152,10 @@ test("stopping after a failed reconnect keeps the transcript and reports missing
   await store.startRecording(START_ARGS);
   const result = await store.stopRecording();
   assert.equal(result.stopped, true);
-  assert.equal(notes.get(NOTE_ID).transcript, "Saved words.");
+  const [saved] = JSON.parse(notes.get(NOTE_ID).transcript);
+  assert.equal(saved.text, "Saved words.");
+  assert.equal(saved.source, undefined);
+  assert.ok(saved.id);
   assert.equal(store.useMeetingRecordingStore.getState().error, "partialTranscript");
 });
 
@@ -865,6 +868,7 @@ test("late diarization names the session recorder even when no live row arrived"
   const { store, parseTranscriptSegments } = await loadModules(t, api);
   await store.startRecording({ ...START_ARGS, recorderName: "Bob Viewer" });
   await store.stopRecording();
+  const [fallback] = JSON.parse(notes.get(NOTE_ID).transcript);
   state.diarizationCallback({
     noteId: NOTE_ID,
     sessionId: "bobs-session",
@@ -874,6 +878,7 @@ test("late diarization names the session recorder even when no live row arrived"
   const segments = parseTranscriptSegments(notes.get(NOTE_ID).transcript);
   assert.equal(segments.length, 1);
   assert.equal(segments[0].recorderName, "Bob Viewer");
+  assert.equal(segments[0].id, fallback.id);
 });
 
 test("a self correction during resumed recording leaves earlier recorders alone", async (t) => {
@@ -906,15 +911,18 @@ test("two late completions keep distinct, stable row IDs in the next live record
   const store = await loadStore(t, api);
   const note = notes.get(NOTE_ID);
   const start = () => store.startRecording({ ...START_ARGS, noteTranscript: note.transcript });
+  const captured = [];
   for (const text of ["first", "second"]) {
     await start();
     state.segmentCallback({ type: "final", source: "system", text, timestamp: Date.now() });
+    captured.push(store.useMeetingRecordingStore.getState().segments.at(-1).id);
     state.stopDiarizationSessionId = text;
     await store.stopRecording();
   }
   await start();
   const rows = () => store.useMeetingRecordingStore.getState().segments;
   const originalIds = rows().map((row) => row.id);
+  assert.deepEqual(originalIds, captured);
   for (const sessionId of ["first", "second"]) {
     state.diarizationCallback({
       noteId: NOTE_ID,
@@ -931,6 +939,11 @@ test("two late completions keep distinct, stable row IDs in the next live record
     ["first", "first tail", "second", "second tail"]
   );
   assert.deepEqual([rows()[0].id, rows()[2].id], originalIds);
-  assert.equal(new Set(rows().map((row) => row.id)).size, 4);
+  const mergedIds = rows().map((row) => row.id);
+  assert.equal(new Set(mergedIds).size, 4);
   await store.stopRecording();
+  assert.deepEqual(
+    JSON.parse(note.transcript).map((row) => row.id),
+    mergedIds
+  );
 });

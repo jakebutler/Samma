@@ -62,6 +62,7 @@ import {
   type TranscriptSpeakerLockSource,
   type TranscriptSpeakerStatus,
 } from "../utils/transcriptSpeakerState";
+import { mintSegmentId, withTranscriptSegmentIds } from "../utils/transcriptSegmentIds";
 import { parseSeedSegments } from "../utils/parseTranscriptSegments";
 import {
   mergeSessionDiarization,
@@ -538,8 +539,6 @@ const flushAndDisconnectProcessor = async (processor: AudioWorkletNode | null) =
   processor.port.onmessage = null;
   processor.disconnect();
 };
-
-let segmentCounter = 0;
 
 // Pipeline lives in module scope — not on React refs — so it survives
 // view changes and re-mounts of the consumer view.
@@ -1691,7 +1690,11 @@ async function startRecordingAttempt(
           noteTranscript !== undefined &&
           api?.getNote
             ? await adoptSavedSeed(noteId, isCurrent)
-            : adoptSeed(seedSegments ?? parseSeedSegments(noteTranscript));
+            : adoptSeed(
+                seedSegments
+                  ? withTranscriptSegmentIds(seedSegments, mintSegmentId)
+                  : parseSeedSegments(noteTranscript)
+              );
         if (pending.args !== requested) {
           previousIssue = undefined;
           continue;
@@ -2150,7 +2153,7 @@ async function startRecordingAttempt(
             },
             data,
             {
-              mintSegmentId: () => `seg-${++segmentCounter}`,
+              mintSegmentId,
               // Must not call setState: `current.segments` was snapshotted before this runs and the
               // reduction inserts into that snapshot. Reads of segmentsRefValue (assignProvisionalSpeaker)
               // still see the previous segments, exactly as before the reducer extraction.
@@ -2769,7 +2772,7 @@ async function copyRecordingNote(lostNoteId: number): Promise<number | null> {
   const transcript = recorded.length > 0 ? serializeTranscriptSegments(recorded) : null;
   const save = async (spaceId: number | null) =>
     (await api
-      ?.saveNote?.("", "", "meeting", null, null, null, spaceId, transcript, guard)
+      ?.saveNote?.("", "", "meeting", null, null, null, spaceId, transcript, guard, lostNoteId)
       .catch(() => null)) ?? null;
   let saved = ownPrivate ? await save(ownPrivate.id) : null;
   if (!saved?.success) saved = await save(null);
@@ -3013,10 +3016,7 @@ export async function stopRecording(
       serializeSegments: serializeTranscriptSegments,
       persist: persistTranscript,
       fallbackTranscript: () =>
-        stopTranscript &&
-        (finalSegments.length === 0
-          ? stopTranscript
-          : serializeTranscriptSegments(useMeetingRecordingStore.getState().segments)),
+        stopTranscript && serializeTranscriptSegments(useMeetingRecordingStore.getState().segments),
       stop: async () => {
         const seed = {
           noteId: useMeetingRecordingStore.getState().recordingNoteId,
@@ -3051,7 +3051,12 @@ export async function stopRecording(
               seed.savedRowCount = 1;
               const segments = [
                 ...useMeetingRecordingStore.getState().segments,
-                { id: "stop-plain", text: seed.fallbackTranscript, source: "system" as const },
+                {
+                  id: mintSegmentId(),
+                  text: seed.fallbackTranscript,
+                  // A standalone plain transcript has no known speaker or source.
+                  source: finalSegments.length ? ("system" as const) : undefined,
+                },
               ];
               segmentsRefValue = segments;
               useMeetingRecordingStore.setState({
@@ -3382,9 +3387,9 @@ if (typeof window !== "undefined") {
 
         const existing = parseSeedSegments(persisted.transcript);
         if (data.ok) {
-          const premiumRows = (data.segments ?? []).map((segment, index) => ({
-            id: `premium-${data.diarizationSessionId ?? data.sessionId ?? "x"}-${index}`,
+          const premiumRows = (data.segments ?? []).map((segment) => ({
             ...segment,
+            id: mintSegmentId(),
           }));
           const firstPremiumAt = premiumRows.find((row) => row.timestamp != null)?.timestamp;
           // Rows this note carried before this recording (seed rows, earlier
