@@ -5,9 +5,10 @@ const { isUuid, uuidv5 } = require("./ids");
 const { withOrigin, markDirty, addMembership, eligibleSpace } = require("./journal");
 const { decodeFields, encodeFields, isBlob } = require("./blobs");
 const { readInventory } = require("./inventory");
-const adapters = require("./adapters");
+const { adapters } = require("./adapters");
 const editions = adapters.transcript_edition;
 const { entities } = require("./accountEntities");
+const { payloads } = require("./payloads");
 const FORMAT = "samma-sync-export";
 function exportLibrary({ db: database, directory }) {
   const db = database.db || database;
@@ -21,7 +22,7 @@ function exportLibrary({ db: database, directory }) {
   const write = (name, bytes) => {
     const filename = path.join(directory, name);
     fs.mkdirSync(path.dirname(filename), { recursive: true });
-    fs.writeFileSync(filename, bytes);
+    fs.writeFileSync(filename, bytes, { mode: 0o600 });
     files[name] = { sha256: sha256(bytes), size: Buffer.byteLength(bytes) };
   };
   // Take one synchronous SQLite snapshot, including current unacknowledged edits.
@@ -43,6 +44,16 @@ function exportLibrary({ db: database, directory }) {
       .prepare("SELECT * FROM sync_membership WHERE library_id=? ORDER BY item_id")
       .all(binding.library_id)) {
       const adapter = adapters[member.entity];
+      if (
+        member.entity === "attachment" &&
+        db
+          .prepare("SELECT 1 FROM sync_dirty WHERE entity='attachment' AND item_id=? AND deleted")
+          .get(member.item_id)
+      ) {
+        const old = items.get(member.item_id);
+        if (old) items.set(member.item_id, { ...old, deleted: true, fields: {} });
+        continue;
+      }
       const local = adapter?.readRow(db, member.item_id);
       const dirtyDelete = db
         .prepare("SELECT 1 FROM sync_dirty WHERE entity=? AND item_id=? AND deleted")
@@ -154,11 +165,17 @@ function exportLibrary({ db: database, directory }) {
         }
       }
     }
-    for (const hash of hashes) {
-      const blob = db.prepare("SELECT data FROM sync_blobs WHERE hash=?").get(hash);
-      if (blob?.data) write(`blobs/${hash}`, blob.data);
+    for (const kind of payloads) {
+      // Only reachable blobs belong in the archive, in its inventory and its files.
+      const entries = kind
+        .localEntries(db)
+        .filter(({ key }) => kind.kind !== "blob" || hashes.has(key));
+      for (const { key } of entries) {
+        const bytes = kind.local({ db, key });
+        if (bytes) write(kind.directory + "/" + key, bytes);
+      }
+      write(kind.directory + ".json", canonicalJson(entries));
     }
-    write("attachments.json", "[]");
   })();
   const manifest = {
     format: FORMAT,
@@ -225,6 +242,39 @@ function previewRestore({ directory }) {
     if (!isUuid(id) || name !== `transcripts/${id}.json` || !Object.hasOwn(manifest.files, name))
       throw new Error("invalid_export_transcript");
   }
+  const inventories = {};
+  for (const kind of payloads) {
+    const name = kind.directory + ".json";
+    const prefix = kind.directory + "/";
+    const names = Object.keys(manifest.files).filter((file) => file.startsWith(prefix));
+    // Original v1 exports wrote blobs directly, with no separate index.
+    const entries = Object.hasOwn(manifest.files, name)
+      ? JSON.parse(fs.readFileSync(path.join(root, name), "utf8"))
+      : names.map((file) => ({
+          key: file.slice(prefix.length),
+          hash: manifest.files[file].sha256,
+          size: manifest.files[file].size,
+        }));
+    if (!Array.isArray(entries)) throw new Error("invalid_export_inventory");
+    const keys = new Set();
+    for (const entry of entries) {
+      const info = manifest.files[prefix + entry.key];
+      if (
+        !adapters.attachment.validHash(entry.key) ||
+        entry.hash !== entry.key ||
+        keys.has(entry.key) ||
+        !Number.isSafeInteger(entry.size) ||
+        entry.size < 0 ||
+        (kind.kind === "attachment" && !adapters.attachment.validEntry(entry)) ||
+        (info && (info.size !== entry.size || info.sha256 !== entry.hash))
+      )
+        throw new Error("invalid_export_inventory");
+      keys.add(entry.key);
+    }
+    if (names.some((file) => !keys.has(file.slice(prefix.length))))
+      throw new Error("invalid_export_inventory");
+    inventories[kind.kind] = entries;
+  }
   const counts = {
     items: items.length,
     notes: items.filter((x) => x.entity === "note" && !x.deleted).length,
@@ -239,7 +289,13 @@ function previewRestore({ directory }) {
     tombstones: items.filter((x) => x.deleted).length,
     blobs: Object.keys(manifest.files).filter((name) => name.startsWith("blobs/")).length,
   };
-  return { manifest, items, counts };
+  if (inventories.attachment.length) {
+    counts.attachments = inventories.attachment.length;
+    counts.missingAttachments = inventories.attachment.filter(
+      (entry) => !manifest.files["attachments/" + entry.key]
+    ).length;
+  }
+  return { manifest, items, counts, inventories };
 }
 // Built-ins and folded lives are namespaced by the library. Translate the
 // known chain (including its tombstones) when restoring into a new library.
@@ -313,7 +369,17 @@ async function restoreExport({
   )
     throw new Error("restore_requires_empty_binding");
   if (!transport) throw new Error("restore_requires_inventory_check");
-  const listed = await readInventory({ transport, epoch: binding.epoch });
+  const checkBinding = () => {
+    const current = db.prepare("SELECT * FROM sync_binding").get();
+    if (
+      current?.state !== "active" ||
+      current.generation !== binding.generation ||
+      current.library_id !== binding.library_id
+    )
+      throw new Error("restore_requires_empty_binding");
+  };
+  const listed = await readInventory({ transport, epoch: binding.epoch, checkBinding });
+  checkBinding();
   if (listed.status !== "ok" || listed.items.size)
     throw new Error("restore_requires_empty_library");
   withOrigin(db, "maintenance", () => {
@@ -329,15 +395,16 @@ async function restoreExport({
     ) {
       throw new Error("restore_requires_empty_binding");
     }
-    for (const name of Object.keys(preview.manifest.files).filter((name) =>
-      name.startsWith("blobs/")
-    )) {
-      const data = fs.readFileSync(path.join(directory, name));
-      const hash = name.slice(6);
-      if (sha256(data) !== hash) throw new Error("blob_hash_mismatch");
-      db.prepare(
-        "INSERT OR REPLACE INTO sync_blobs(hash,state,size,data) VALUES (?,'local',?,?)"
-      ).run(hash, data.length, data);
+    for (const kind of payloads) {
+      for (const entry of preview.inventories[kind.kind]) {
+        const name = kind.directory + "/" + entry.key;
+        if (!Object.hasOwn(preview.manifest.files, name)) continue;
+        kind.restore(
+          { db, libraryId: binding.library_id, checkBinding },
+          entry,
+          fs.readFileSync(path.join(directory, name))
+        );
+      }
     }
     const queue = restoreItems(db, preview, binding);
     // A tombstone carries no parent fields. Use a content-free conversation
@@ -382,6 +449,17 @@ async function restoreExport({
           progress = true;
           continue;
         }
+        if (item.entity === "attachment" && item.deleted) {
+          // The server rejects a placeholder without a stored file. Retain
+          // the tombstone locally without inventing or publishing bytes.
+          adapter.applyItem({ db, binding, item, now });
+          db.prepare(
+            "INSERT INTO sync_shadow(entity,item_id,deleted) VALUES ('attachment',?,1)"
+          ).run(item.id);
+          queue.splice(i, 1);
+          progress = true;
+          continue;
+        }
         const fields = item.deleted
           ? item.entity === "note"
             ? { title: "Deleted note", body: "" }
@@ -397,6 +475,11 @@ async function restoreExport({
         if (!applied.applied) {
           i++;
           continue;
+        }
+        if (item.entity === "attachment") {
+          db.prepare(
+            "UPDATE sync_attachments SET state='local',error='attachment_missing' WHERE hash=? AND local_path IS NULL"
+          ).run(fields.hash);
         }
         const row = adapter.readRow(db, item.id);
         if (!row && adapter.key) {

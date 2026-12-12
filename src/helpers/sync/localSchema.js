@@ -1,4 +1,4 @@
-const SYNC_SCHEMA_VERSION = 10;
+const SYNC_SCHEMA_VERSION = 11;
 function repairMemberAccounts(db) {
   for (const entity of ["folder", "note"]) {
     db.exec(`UPDATE ${entity}s AS r SET account_id=(SELECT account_id FROM sync_binding)
@@ -99,6 +99,35 @@ function createSyncSchema(database) {
         fields TEXT NOT NULL
       );
       CREATE INDEX IF NOT EXISTS sync_editions_by_note ON sync_transcript_editions(note_id);
+      -- v11: keep existing files and in-flight uploads when upgrading an earlier preview.
+      CREATE TABLE IF NOT EXISTS sync_attachments (
+        hash TEXT PRIMARY KEY, size INTEGER NOT NULL, mime TEXT NOT NULL, local_path TEXT,
+        state TEXT NOT NULL CHECK(state IN ('local','uploading','stored','missing','downloaded')),
+        upload_url TEXT, upload_offset INTEGER NOT NULL DEFAULT 0,
+        error TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS sync_note_attachments (
+        note_id TEXT NOT NULL, ref TEXT NOT NULL, hash TEXT NOT NULL, size INTEGER NOT NULL,
+        mime TEXT NOT NULL, origin_device TEXT NOT NULL,
+        item_id TEXT NOT NULL UNIQUE, PRIMARY KEY(note_id,ref)
+      );
+      CREATE INDEX IF NOT EXISTS sync_attachment_hash ON sync_note_attachments(hash);
+      CREATE TRIGGER sync_attachment_unbind AFTER DELETE ON sync_binding BEGIN
+        DELETE FROM sync_note_attachments;
+        DELETE FROM sync_attachments;
+      END;
+      CREATE TRIGGER sync_attachment_rebind AFTER UPDATE OF library_id ON sync_binding
+        WHEN OLD.library_id<>NEW.library_id BEGIN
+        DELETE FROM sync_note_attachments;
+        DELETE FROM sync_attachments;
+      END;
+      -- A move preserves the library and its cached files. The old TUS
+      -- endpoint belongs to the source project and the original session.
+      CREATE TRIGGER sync_attachment_move AFTER UPDATE OF instance_id,device_id ON sync_binding
+        WHEN OLD.instance_id<>NEW.instance_id OR OLD.device_id<>NEW.device_id BEGIN
+        UPDATE sync_attachments SET state='local',upload_url=NULL,upload_offset=0,
+          updated_at=CURRENT_TIMESTAMP WHERE state='uploading';
+      END;
       CREATE TABLE IF NOT EXISTS sync_cancelled_creates (
         entity TEXT NOT NULL,item_id TEXT NOT NULL,PRIMARY KEY(entity,item_id)
       );

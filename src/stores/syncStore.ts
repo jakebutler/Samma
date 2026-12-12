@@ -40,6 +40,13 @@ export function useSyncStatus() {
 }
 export function syncIndicator(status: SyncStatus | null) {
   if (!status?.library) return null;
-  if (status.state === "idle" && status.held) return "needs_action";
+  if (
+    status.state === "idle" &&
+    (status.held ||
+      status.attachmentStatus?.quota ||
+      status.attachmentStatus?.pendingManifest?.length ||
+      status.attachmentStatus?.missing.length)
+  )
+    return "needs_action";
   return status.state;
 }

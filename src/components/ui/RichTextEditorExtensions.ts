@@ -1,4 +1,4 @@
-import { TutorialImage } from "./TutorialImage";
+import { TutorialImage, type TutorialImageOptions } from "./TutorialImage";
 import { Extension, type Extensions } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import TaskList from "@tiptap/extension-task-list";
@@ -75,7 +75,7 @@ const KeepTabInNote = Extension.create<{ onTabBlocked?: () => void }>({
 export function createRichTextExtensions(
   placeholder: string,
   onTabBlocked?: () => void,
-  tutorialImages?: { noteId: number; unavailable: string }
+  tutorialImages?: TutorialImageOptions
 ): Extensions {
   return [
     StarterKit.configure({

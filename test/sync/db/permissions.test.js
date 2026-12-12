@@ -13,6 +13,12 @@ const rpcArgs = {
   push: `(1,'${randomUUID()}',1,1,'${emptyHash}','[]')`,
   pull: "(1,0)",
   inventory: "(1)",
+  attachment_reserve: `(1,'${emptyHash}',1,'image/png')`,
+  attachment_stored: `(1,'${emptyHash}')`,
+  attachment_inventory: "(1)",
+  attachment_gc: "(1)",
+  attachment_forget: `(1,'${emptyHash}')`,
+  attachment_purge_moved: "(1)",
   put_blob_chunks: `(1,'${emptyHash}',0,0,'[]')`,
   get_blob: `(1,'${emptyHash}')`,
   move_freeze: `(1,${move},'{}')`,
@@ -118,7 +124,7 @@ test("sync permissions", async (t) => {
       (select attname from pg_attribute where attrelid=c.oid and attnum=1) col
       from pg_class c where relnamespace='samma'::regnamespace and relkind='r'`)
       ).rows;
-      assert.equal(tables.length, 11);
+      assert.equal(tables.length, 12);
       for (const table of tables) {
         assert.equal(table.relrowsecurity, true);
         assert.equal(table.relforcerowsecurity, true);
@@ -149,6 +155,8 @@ test("sync permissions", async (t) => {
           "move_digest(null,0)",
           "move_lock()",
           "move_rekey(null)",
+          "attachment_access(null,null)",
+          "attachment_object(null)",
         ]) {
           await assert.rejects(as(role, jwt(a), `select samma.${helper}`), { code: "42501" });
         }
