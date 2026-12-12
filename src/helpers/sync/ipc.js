@@ -90,6 +90,8 @@ function mainSync(handlers, ipcMain, notify) {
         return require("./setup/cloudConfig").cloudConfig(process.env, development, local);
       })(),
       database: handlers.databaseManager,
+      getTutorialAssets: (note) => handlers.tutorialPublication.getTutorialAssets(note),
+      cacheDir: require("node:path").join(app.getPath("userData"), "sync-attachments"),
       protocol: handlers.oauthProtocol,
       notify,
       online: () => net.isOnline(),

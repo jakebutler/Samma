@@ -2,6 +2,7 @@ const path = require("node:path");
 const { createHash, randomUUID } = require("node:crypto");
 const { createSyncEngine } = require("./engine");
 const { createSyncSchema } = require("./localSchema");
+const { createTutorialAttachments, observeTutorials } = require("./tutorialAttachments");
 const { createHttpTransport } = require("./transport/httpTransport");
 const { readInventory, contentHash } = require("./inventory");
 const { canonicalJson } = require("./canonicalJson");
@@ -16,6 +17,9 @@ const adapters = { note: require("./adapters/note"), folder: require("./adapters
 
 function createSyncService({
   database,
+  getTutorialAssets,
+  cacheDir,
+  attachments,
   protocol,
   notify,
   online = () => true,
@@ -67,6 +71,16 @@ function createSyncService({
   // Version 6 adds a device-list display field. Existing version 5 libraries can still sync.
   const requiredSchema = 5;
   const current = () => db.prepare("SELECT * FROM sync_binding").get();
+  let tutorials;
+  function tutorialSync(binding, backend = JSON.parse(binding?.backend || "{}")) {
+    if (!getTutorialAssets || binding?.state !== "active" ||
+      binding.account_id !== database.activeAccountId || !(backend?.migrationVersion >= 10))
+      return null;
+    return (tutorials ||= createTutorialAttachments({
+      database, attachments: attachments || require("./attachments"), getTutorialAssets, cacheDir,
+      current: () => leaving || stopped ? null : current(),
+    }));
+  }
   let sessionGeneration = 0;
   const client = (backend, sessionKey = "device-session") => {
     const generation = sessionGeneration;
@@ -166,6 +180,7 @@ function createSyncService({
       lastSynced: lastSynced || null,
       pairingAvailable: !!db.prepare("SELECT 1 FROM sync_secrets WHERE name='pair-link'").get(),
       safety: safety || null,
+      attachmentStatus: tutorialSync(binding, backend)?.status() ?? null,
       state: suspended || denied ? "needs_action" : state,
       reason: suspended ? "suspended" : denied ? "verification_failed" : reason,
       pending: info
@@ -191,7 +206,9 @@ function createSyncService({
       transport: device,
       binding,
       writerIdStore,
-      onRemoteApply: (entity, id) => rememberApply.run(id, entity),
+      onRemoteApply: (entity, id) => {
+        if (adapters[entity]) rememberApply.run(id, entity);
+      },
     });
   }
   function flush() {
@@ -244,6 +261,8 @@ function createSyncService({
     reason = null;
     changed();
     try {
+      let images = tutorialSync(b, backend);
+      if (images) await images.beforePush(images.context(b, device));
       if (!online()) throw Object.assign(new Error(), { code: "network" });
       const pendingUpgrade = (backend.migrationVersion || 0) < migrations.at(-1).version;
       if ((backend.migrationVersion || 0) < requiredSchema && !backend.care)
@@ -254,11 +273,18 @@ function createSyncService({
         await maintain(b, backend, false);
         if (pendingUpgrade)
           db.prepare("UPDATE sync_binding SET backend=? WHERE device_id=?").run(
-            JSON.stringify({ ...backend, migrationVersion: migrations.at(-1).version }),
+            JSON.stringify({ ...JSON.parse(current().backend), migrationVersion: migrations.at(-1).version }),
             b.device_id
           );
       }
+      if (!images && pendingUpgrade && backend.care) {
+        images = tutorialSync(current());
+        if (images) await images.beforePush(images.context(b, device));
+      }
+      if (images) await images.upload(images.context(b, device));
       const result = await engine.syncUntilQuiet();
+      if (images && ["quiet", "ok", "outbound_held", "inbox_pending", "library_full"].includes(result.status))
+        await images.afterPull(images.context(current(), device));
       if (!["quiet", "ok"].includes(result.status))
         throw Object.assign(new Error(), { code: result.status });
       lastSynced = Date.now();
@@ -456,6 +482,7 @@ function createSyncService({
     changed,
   });
   function installWakeups() {
+    if (getTutorialAssets) observeTutorials(db);
     db.function("sync_local_wakeup", () => {
       schedule();
       return 0;
@@ -538,6 +565,9 @@ function createSyncService({
         }
       if (refreshStore.get()) await oauth.revoke();
       db.transaction(() => {
+        if (getTutorialAssets) db.exec("DELETE FROM temp.sync_tutorial_changes");
+        if (db.prepare("SELECT 1 FROM sqlite_master WHERE name='sync_attachments'").get())
+          db.exec("DELETE FROM sync_attachments");
         for (const table of [
           "binding",
           "membership",
@@ -589,6 +619,12 @@ function createSyncService({
   return {
     status,
     syncNow,
+    readTutorialAttachment(note, ref) {
+      const binding = current();
+      const images = tutorialSync(binding);
+      if (!images) throw new Error("not_found");
+      return images.read(binding, device, note, ref);
+    },
     requestCloudCode: (email) =>
       guarded(async () => {
         if (!cloud) throw new Error("cloud_unconfigured");
