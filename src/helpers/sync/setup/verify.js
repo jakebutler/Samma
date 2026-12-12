@@ -30,7 +30,9 @@ async function verifyStorage(api, ref) {
       and public is false and file_size_limit=52428800
       and allowed_mime_types=array['image/png','image/jpeg','image/gif','image/webp']
       and coalesce(to_jsonb(b)->>'versioning_status','DISABLED')='DISABLED') as bucket_ok,
-      (select relrowsecurity from pg_catalog.pg_class where oid='storage.objects'::regclass) as rls,
+      (select relrowsecurity from pg_catalog.pg_class where oid='storage.objects'::regclass)
+      and (select relrowsecurity from pg_catalog.pg_class where oid='storage.buckets'::regclass)
+      and not exists(select from pg_catalog.pg_policy where polrelid='storage.buckets'::regclass) as rls,
       bool_and(permissive='PERMISSIVE' and roles=array['authenticated']::name[]) as roles_ok,
       jsonb_object_agg(policyname,jsonb_build_array(cmd,qual,with_check)) as policies
       from pg_catalog.pg_policies where schemaname='storage' and tablename='objects'`
