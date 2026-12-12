@@ -255,11 +255,11 @@ test("tiers dedupe case-insensitively with personal spelling", () => {
 
 test("snippet triggers rank in the personal tier", () => {
   const tiers = getDictionaryHintTiers({
-    customDictionary: ["Piha"],
+    customDictionary: ["Park"],
     snippets: [{ trigger: "sig", replacement: "Regards" }],
     sharedDictionaryHints: { space: ["Kube", "SIG"], workspace: ["Acme"] },
   });
-  assert.deepEqual(tiers, [["Piha", "sig"], ["Kube"], ["Acme"]]);
+  assert.deepEqual(tiers, [["Park", "sig"], ["Kube"], ["Acme"]]);
 });
 
 test("getDictionaryHintWords without shared hints is unchanged", () => {
@@ -276,11 +276,11 @@ test("getDictionaryHintWords without shared hints is unchanged", () => {
 test("getEffectiveDictionaryWords omits triggers", () => {
   assert.deepEqual(
     getEffectiveDictionaryWords({
-      customDictionary: ["Piha"],
+      customDictionary: ["Park"],
       snippets: [{ trigger: "sig", replacement: "Regards" }],
-      sharedDictionaryHints: { space: ["Kube"], workspace: ["piha", "Acme"] },
+      sharedDictionaryHints: { space: ["Kube"], workspace: ["park", "Acme"] },
     }),
-    ["Piha", "Kube", "Acme"]
+    ["Park", "Kube", "Acme"]
   );
 });
 
@@ -289,12 +289,12 @@ const teamWords = (prefix, count) => Array.from({ length: count }, (_, i) => `${
 test("keyterms keep every personal word and fill shared ones up to 100 in total", () => {
   assert.equal(MAX_SHARED_KEYTERMS, 100);
   const keyterms = getKeytermDictionaryWords({
-    customDictionary: ["Piha", ...teamWords("Mine", 20)],
+    customDictionary: ["Park", ...teamWords("Mine", 20)],
     snippets: [{ trigger: "sig", replacement: "Regards" }],
     sharedDictionaryHints: { space: teamWords("Space", 30), workspace: teamWords("Team", 500) },
   });
 
-  assert.deepEqual(keyterms.slice(0, 21), ["Piha", ...teamWords("Mine", 20)], "personal first");
+  assert.deepEqual(keyterms.slice(0, 21), ["Park", ...teamWords("Mine", 20)], "personal first");
   assert.equal(keyterms.length, 100, "shared words stop at the providers' 100-keyterm limit");
   assert.deepEqual(keyterms.slice(21, 51), teamWords("Space", 30), "space words before workspace");
   assert.ok(!keyterms.includes("sig"), "snippet triggers are not keyterms");
@@ -316,11 +316,11 @@ test("shared keyterms stay inside the character budget and drop terms over 50 ch
     (_, i) => `${"w".repeat(28)}${String(i).padStart(2, "0")}`
   );
   const keyterms = getKeytermDictionaryWords({
-    customDictionary: ["Piha"],
+    customDictionary: ["Park"],
     sharedDictionaryHints: { space: [long, "Kube"], workspace: words },
   });
   assert.ok(!keyterms.includes(long), "AssemblyAI rejects keyterms over 50 characters");
-  assert.deepEqual(keyterms.slice(0, 2), ["Piha", "Kube"]);
+  assert.deepEqual(keyterms.slice(0, 2), ["Park", "Kube"]);
   const chars = keyterms.reduce((total, term) => total + term.length, 0);
   assert.ok(chars <= 1000, `keyterms must stay inside Deepgram's budget, got ${chars}`);
   assert.equal(keyterms.length, 2 + Math.floor((1000 - 8) / 30));
@@ -330,12 +330,12 @@ test("shared keyterms stay inside the character budget and drop terms over 50 ch
 
 test("gpt-transcribe keywords keep personal words and triggers, at most 100 shared", () => {
   const settings = {
-    customDictionary: ["Piha"],
+    customDictionary: ["Park"],
     snippets: [{ trigger: "sig", replacement: "Regards" }],
     sharedDictionaryHints: { space: ["Kube"], workspace: teamWords("Team", 500) },
   };
   const keywords = getKeywordDictionaryWords(settings);
-  assert.deepEqual(keywords.slice(0, 3), ["Piha", "sig", "Kube"]);
+  assert.deepEqual(keywords.slice(0, 3), ["Park", "sig", "Kube"]);
   assert.equal(keywords.length, 2 + 100);
   assert.deepEqual(
     getKeywordDictionaryWords({ customDictionary: ["a", "b"], snippets: [{ trigger: "t" }] }),
@@ -372,8 +372,8 @@ test("splitSharedDictionaryWords tells applied shared words from personal ones",
 });
 
 test("keyterms without shared words are the personal dictionary", () => {
-  assert.deepEqual(getKeytermDictionaryWords({ customDictionary: ["Piha", "Biscuit"] }), [
-    "Piha",
+  assert.deepEqual(getKeytermDictionaryWords({ customDictionary: ["Park", "Biscuit"] }), [
+    "Park",
     "Biscuit",
   ]);
 });
@@ -381,17 +381,17 @@ test("keyterms without shared words are the personal dictionary", () => {
 test("LLM prompts get every personal word and at most 200 shared ones", () => {
   assert.equal(MAX_SHARED_WORDS_IN_LLM_PROMPTS, 200);
   const settings = {
-    customDictionary: ["Piha", "Biscuit"],
+    customDictionary: ["Park", "Biscuit"],
     snippets: [{ trigger: "sig", replacement: "Regards" }],
     sharedDictionaryHints: { space: ["Kube"], workspace: teamWords("Team", 500) },
   };
 
   const withTriggers = getLlmDictionaryWords(settings, { includeTriggers: true });
-  assert.deepEqual(withTriggers.slice(0, 4), ["Piha", "Biscuit", "sig", "Kube"]);
+  assert.deepEqual(withTriggers.slice(0, 4), ["Park", "Biscuit", "sig", "Kube"]);
   assert.equal(withTriggers.length, 3 + 200);
 
   const withoutTriggers = getLlmDictionaryWords(settings, { includeTriggers: false });
-  assert.deepEqual(withoutTriggers.slice(0, 3), ["Piha", "Biscuit", "Kube"]);
+  assert.deepEqual(withoutTriggers.slice(0, 3), ["Park", "Biscuit", "Kube"]);
   assert.equal(withoutTriggers.length, 2 + 200);
 });
 
@@ -414,7 +414,7 @@ test("LLM prompts carry at most 2,000 characters of shared words, personal words
 
 test("without shared words every list is the personal one it always was", () => {
   const long = Array.from({ length: 300 }, (_, i) => `Term ${i}, with comma.`);
-  for (const customDictionary of [[], ["Piha"], long, ["x".repeat(5000), "Café", "café"]]) {
+  for (const customDictionary of [[], ["Park"], long, ["x".repeat(5000), "Café", "café"]]) {
     for (const sharedDictionaryHints of [undefined, { space: [], workspace: [] }]) {
       const settings = {
         customDictionary,
@@ -436,12 +436,12 @@ test("without shared words every list is the personal one it always was", () => 
 
 test("Cloud LLM requests carry shared words in their own field", () => {
   const settings = {
-    customDictionary: ["Piha"],
+    customDictionary: ["Park"],
     snippets: [{ trigger: "my sig", replacement: "Chad" }],
-    sharedDictionaryHints: { space: ["Kube"], workspace: ["piha", ...teamWords("Team", 300)] },
+    sharedDictionaryHints: { space: ["Kube"], workspace: ["park", ...teamWords("Team", 300)] },
   };
   const fields = getCloudLlmDictionaryFields(settings);
-  assert.deepEqual(fields.customDictionary, ["Piha", "my sig"]);
+  assert.deepEqual(fields.customDictionary, ["Park", "my sig"]);
   assert.deepEqual(fields.sharedDictionary.slice(0, 2), ["Kube", "Team0"]);
   assert.equal(fields.sharedDictionary.length, MAX_SHARED_WORDS_IN_LLM_PROMPTS);
   assert.deepEqual(Object.keys(fields), ["customDictionary", "sharedDictionary"]);
@@ -449,15 +449,15 @@ test("Cloud LLM requests carry shared words in their own field", () => {
 
 test("a personal-only Cloud request has no sharedDictionary field", () => {
   for (const settings of [
-    { customDictionary: ["Piha"], snippets: [{ trigger: "my sig", replacement: "Chad" }] },
+    { customDictionary: ["Park"], snippets: [{ trigger: "my sig", replacement: "Chad" }] },
     {
-      customDictionary: ["Piha"],
+      customDictionary: ["Park"],
       snippets: [{ trigger: "my sig", replacement: "Chad" }],
       sharedDictionaryHints: { space: [], workspace: [] },
     },
   ]) {
     const fields = getCloudLlmDictionaryFields(settings);
-    assert.deepEqual(fields, { customDictionary: ["Piha", "my sig"] });
+    assert.deepEqual(fields, { customDictionary: ["Park", "my sig"] });
     assert.equal(
       JSON.stringify({ text: "x", ...fields, customPrompt: undefined }),
       JSON.stringify({
@@ -472,12 +472,12 @@ test("a personal-only Cloud request has no sharedDictionary field", () => {
 
 test("suppressed moved words leave every personal tier, other personal words stay", () => {
   const settings = {
-    customDictionary: ["Acme", "Piha"],
+    customDictionary: ["Acme", "Park"],
     snippets: [{ trigger: "acme", replacement: "Acme Corp" }],
     sharedDictionaryHints: { space: [], workspace: ["Kube"], suppressedPersonal: ["ACME"] },
   };
-  assert.deepEqual(getDictionaryHintTiers(settings), [["Piha", "acme"], [], ["Kube"]]);
-  assert.deepEqual(getKeytermDictionaryWords(settings), ["Piha", "Kube"]);
-  assert.deepEqual(getEffectiveDictionaryWords(settings), ["Piha", "Kube"]);
-  assert.deepEqual(getLlmDictionaryWords(settings, { includeTriggers: false }), ["Piha", "Kube"]);
+  assert.deepEqual(getDictionaryHintTiers(settings), [["Park", "acme"], [], ["Kube"]]);
+  assert.deepEqual(getKeytermDictionaryWords(settings), ["Park", "Kube"]);
+  assert.deepEqual(getEffectiveDictionaryWords(settings), ["Park", "Kube"]);
+  assert.deepEqual(getLlmDictionaryWords(settings, { includeTriggers: false }), ["Park", "Kube"]);
 });

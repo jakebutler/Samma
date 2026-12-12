@@ -1,5 +1,5 @@
 // Harness and the framing, UTF-8 and Cc tests are ported from #1819's
-// gmailManager.test.js (Gabriel Stein); the expectations follow spec §5.1
+// gmailManager.test.js; the expectations follow spec §5.1
 // (CRLF bodies, folded encoded-word subjects).
 const test = require("node:test");
 const assert = require("node:assert/strict");

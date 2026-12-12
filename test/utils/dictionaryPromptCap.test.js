@@ -11,12 +11,12 @@ test("formatDictionaryPrompt personal-only is unchanged", async () => {
 test("formatDictionaryPrompt drops lowest tier first and ends with the personal tier", async () => {
   const { formatDictionaryPrompt } = await load();
   const workspace = Array.from({ length: 300 }, (_, i) => `ws${String(i).padStart(8, "0")}`);
-  const prompt = formatDictionaryPrompt([["Piha", "Biscuit"], [], workspace], 900);
-  assert.ok(prompt.endsWith("Piha, Biscuit"));
+  const prompt = formatDictionaryPrompt([["Park", "Biscuit"], [], workspace], 900);
+  assert.ok(prompt.endsWith("Park, Biscuit"));
   assert.ok(prompt.length <= 900);
   assert.ok(prompt.length > 800, "fills the budget with workspace words");
   const words = prompt.split(", ");
-  assert.ok(words.indexOf("Piha") > words.findIndex((w) => w.startsWith("ws")));
+  assert.ok(words.indexOf("Park") > words.findIndex((w) => w.startsWith("ws")));
   // Highest-priority workspace words are kept, in their own order.
   assert.equal(words[0], "ws00000000");
 });

@@ -1,5 +1,5 @@
 // Gmail login and tokens (spec §5.1). The OAuth flow is ported from #1819's
-// gmailOAuth.js (Gabriel Stein). Plan 3 adds the granted-scope and verified-
+// gmailOAuth.js. Plan 3 adds the granted-scope and verified-
 // email checks, the refresh bound to one login, and revoking the grant.
 const { createBoundLogin } = require("./boundLogin");
 

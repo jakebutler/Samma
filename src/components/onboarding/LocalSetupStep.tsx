@@ -56,7 +56,7 @@ const ROW_KIND_KEYS: Record<LocalSetupRowId, string> = {
   cleanup: "onboarding.rehaul.localSetup.rows.cleanup",
   assistant: "onboarding.rehaul.localSetup.rows.assistant",
 };
-// A row too slow for this computer reads as memory too (Josh, 2026-11-03): its line
+// A row too slow for this computer reads as memory too: its line
 // says the model exceeds what the computer can carry, with no figures to quote.
 const UNAVAILABLE_HEADING_KEYS: Record<NonNullable<LocalSetupRow["reason"]>, string> = {
   tooSlow: "onboarding.rehaul.localSetup.unavailable.notEnoughMemory",

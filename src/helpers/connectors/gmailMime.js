@@ -1,5 +1,5 @@
 // Builds the base64url `raw` message that Gmail's messages.send takes.
-// Ported from #1819's buildRawMessage (Gabriel Stein), with the spec §5.1
+// Ported from #1819's buildRawMessage, with the spec §5.1
 // fixes: a header value holding CR or LF is refused, so model text can't add
 // a header; addresses must be bare and pass isValidEmailAddress; non-ASCII
 // subjects become bounded RFC 2047 encoded words; the body is CRLF-normalised.

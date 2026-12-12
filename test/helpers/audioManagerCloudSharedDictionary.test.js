@@ -34,7 +34,7 @@ test("Cloud cleanup sends shared words in sharedDictionary on every dictation ro
     customPrompts: { cleanup: "" },
     preferredLanguage: "en",
     dataRetentionEnabled: true,
-    customDictionary: ["Piha"],
+    customDictionary: ["Park"],
     snippets: [{ trigger: "my sig", replacement: "Chad" }],
   };
   window.electronAPI.cloudTranscribe = async () => ({ success: true, text: RAW });
@@ -104,18 +104,18 @@ test("Cloud cleanup sends shared words in sharedDictionary on every dictation ro
     await t.test(route, async () => {
       useSettingsStore.setState({
         ...base,
-        sharedDictionaryHints: { space: ["Kube"], workspace: ["piha", "Acme"] },
+        sharedDictionaryHints: { space: ["Kube"], workspace: ["park", "Acme"] },
       });
       requests.length = 0;
       await runRoute(route);
       assert.equal(requests.length, 1);
-      assert.deepEqual(requests[0].customDictionary, ["Piha", "my sig"]);
+      assert.deepEqual(requests[0].customDictionary, ["Park", "my sig"]);
       assert.deepEqual(requests[0].sharedDictionary, ["Kube", "Acme"]);
 
       useSettingsStore.setState({ ...base, sharedDictionaryHints: { space: [], workspace: [] } });
       requests.length = 0;
       await runRoute(route);
-      assert.deepEqual(requests[0].customDictionary, ["Piha", "my sig"]);
+      assert.deepEqual(requests[0].customDictionary, ["Park", "my sig"]);
       assert.equal(Object.hasOwn(requests[0], "sharedDictionary"), false);
     });
   }
