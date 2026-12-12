@@ -590,7 +590,8 @@ test("a quota refusal releases the writer and retries the held note after a dele
   let full = true;
   const push = a.transport.push;
   a.transport.push = async (request) => {
-    if (full && request.items.some((item) => item.op !== "delete")) return { status: "library_full" };
+    if (full && request.items.some((item) => item.op !== "delete"))
+      return { status: "library_full" };
     full = false;
     return push(request);
   };
@@ -745,7 +746,17 @@ test("export hashes and restore preview counts, then restore into an empty bindi
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   exportLibrary({ db: a.db, directory: dir });
   const preview = previewRestore({ directory: dir });
-  assert.deepEqual(preview.counts, { items: 2, notes: 1, folders: 1, tombstones: 0, blobs: 0 });
+  assert.deepEqual(preview.counts, {
+    items: 2,
+    notes: 1,
+    folders: 1,
+    dictations: 0,
+    dictionaryWords: 0,
+    snippets: 0,
+    templates: 0,
+    tombstones: 0,
+    blobs: 0,
+  });
   const targetServer = new FakeServer({ libraryId: id("restored-library") });
   const b = mac(t, targetServer, "b");
   await restoreExport({ db: b.db, transport: b.transport, directory: dir, now: () => NOW });
@@ -2502,7 +2513,7 @@ test("v2 claim_split upgrades to durable suspension with the journal intact", as
   );
   const engine = createSyncEngine({ db: a.db, transport: a.transport });
   await assertSuspended(engine, server);
-  assert.equal(db.prepare("SELECT version FROM sync_meta").get().version, 5);
+  assert.equal(db.prepare("SELECT version FROM sync_meta").get().version, 7);
   assert.equal(engine.status().dirty, 1);
   assert.equal(engine.status().pending, 1);
   assert.equal(row(a, item.id).content, "Base body");
@@ -3023,7 +3034,7 @@ test("claim of a note in a trashed cloud folder suspends on its account_id chang
 });
 
 for (const version of [1, 2, 3]) {
-  test(`opening a populated v${version} sync schema upgrades to v5 and replays its frozen batch`, async (t) => {
+  test(`opening a populated v${version} sync schema upgrades to v7 and replays its frozen batch`, async (t) => {
     const server = new FakeServer();
     const a = mac(t, server, "migration");
     if (!a) return;
@@ -3087,7 +3098,7 @@ for (const version of [1, 2, 3]) {
     const reopened = new DatabaseManager();
     t.after(() => reopened.db.close());
     const upgraded = reopened.db;
-    assert.equal(upgraded.prepare("SELECT version FROM sync_meta").get().version, 5);
+    assert.equal(upgraded.prepare("SELECT version FROM sync_meta").get().version, 7);
     assert.deepEqual(objects(upgraded, "trigger"), triggers);
     for (const name of ["sync_membership", "sync_dirty", "sync_shadow", "sync_history", "sync_ops"])
       assert.deepEqual(upgraded.prepare(`SELECT * FROM ${name}`).all(), data[name], name);
@@ -3095,6 +3106,7 @@ for (const version of [1, 2, 3]) {
     const binding = engine.status().binding;
     assert.deepEqual(binding, {
       ...data.sync_binding[0],
+      policy_rev: null, // No revision was stored before v7. Hello supplies it.
       state: version === 2 ? "suspended" : "active",
       reason: version === 2 ? "account_change" : null,
     });
@@ -3104,6 +3116,7 @@ for (const version of [1, 2, 3]) {
       await engine.resume(binding.space_id);
     }
     assert.equal((await engine.syncUntilQuiet()).status, "quiet");
+    assert.equal(engine.status().binding.policy_rev, server.policyRev);
     assert.equal(server.items.get(item.id).fields.title, "Frozen edit");
     assert.equal(server.items.get(item.id).fields.body, "Newer unsent body");
     assert.equal(engine.status().pending, 0);
@@ -3232,4 +3245,413 @@ test("a detached folder that a new note re-enrolls takes remote edits again", as
     db.prepare("SELECT name FROM folders WHERE id=?").get(parent.localId).name,
     "Remote name"
   );
+});
+
+test("account entities converge, resaves stay quiet, and concurrent snippet bodies use scalar decisions", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "a");
+  if (!a) return;
+  const events = [];
+  const b = mac(t, server, "b", { onRemoteApply: (entity, id) => events.push([entity, id]) });
+  const dictation = a.db.saveTranscription("spoken", "raw").transcription;
+  a.db.updateTranscriptionAudio(dictation.id, {
+    hasAudio: 1,
+    audioDurationMs: 1234,
+    provider: "local",
+    model: "fixture",
+  });
+  const template = a.db.createAction("Custom", "Description", "Prompt").action;
+  for (const peer of [a, b]) {
+    peer.db.setDictionary(["École"]);
+    peer.db.setSnippets([{ trigger: "Äbc", replacement: "original" }]);
+  }
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(
+    (await b.engine.pushOnce()).results.filter((r) => r.outcome === "equivalent").length,
+    2
+  );
+  assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(server.items.size, 4);
+  const history = b.db.getTranscriptions()[0];
+  assert.equal(history.text, "spoken");
+  assert.equal(history.has_audio, 0);
+  assert.equal(history.audio_duration_ms, 1234);
+  assert.equal(b.db.getActions().find((r) => r.client_id === template.client_id).prompt, "Prompt");
+  for (const value of ["dictation", "template"])
+    assert.ok(events.some(([entity]) => entity === value));
+  for (const peer of [a, b]) {
+    peer.db.setDictionary(["École"]);
+    peer.db.setSnippets([{ trigger: "Äbc", replacement: "original" }]);
+    assert.equal(peer.engine.status().dirty, 0);
+  }
+  a.db.setSnippets([{ trigger: "Äbc", replacement: "first" }]);
+  b.db.setSnippets([{ trigger: "Äbc", replacement: "second" }]);
+  await a.engine.syncUntilQuiet();
+  await b.engine.syncUntilQuiet();
+  assert.equal(b.db.getSnippets()[0].replacement, "first");
+  assert.deepEqual(
+    b.db.db
+      .prepare("SELECT kind,json_extract(detail,'$.local') AS local FROM sync_decisions")
+      .all(),
+    [{ kind: "scalar_conflict", local: "second" }]
+  );
+});
+
+test("permanent tombstones advance folded identities including an unseen delete", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "a");
+  if (!a) return;
+  const b = mac(t, server, "b");
+  const words = (w) => a.db.setDictionary(w);
+  const trigger = (name) => a.db.setSnippets([{ trigger: name, replacement: "body" }]);
+  words(["Word"]);
+  trigger("old");
+  await a.engine.syncUntilQuiet();
+  words([]);
+  trigger("new");
+  await a.engine.syncUntilQuiet();
+  // B never pulled either of the first lives. Its frozen creates hit both tombstones.
+  b.db.setDictionary(["Word"]);
+  b.db.setSnippets([{ trigger: "old", replacement: "body" }]);
+  assert.deepEqual(
+    (await b.engine.pushOnce()).results.map((r) => r.outcome),
+    ["conflict", "conflict"]
+  );
+  words(["Word"]);
+  trigger("old");
+  for (const peer of [a, b, a]) assert.equal((await peer.engine.syncUntilQuiet()).status, "quiet");
+  for (const prefix of ["dict:word", "snippet:old"]) {
+    const old = uuidv5(server.libraryId, prefix);
+    assert.ok(server.items.get(old).deleted);
+    assert.equal(server.items.get(uuidv5(server.libraryId, "reentry:" + old)).deleted, false);
+  }
+  for (const peer of [a, b]) {
+    assert.deepEqual(peer.db.getDictionary(), ["Word"]);
+    assert.deepEqual(peer.db.getSnippets(), [{ trigger: "old", replacement: "body" }]);
+    assert.equal(peer.db.db.prepare("SELECT COUNT(*) AS n FROM sync_decisions").get().n, 0);
+  }
+});
+
+test("retention detaches dictations, a library purge keeps the local copy, and seeds stay local", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "a");
+  if (!a) return;
+  const b = mac(t, server, "b");
+  a.db.seedDictionary(["seed"]);
+  a.db.seedSnippets([{ trigger: "seed", replacement: "fixture" }]);
+  const item = a.db.saveTranscription("retain me").transcription;
+  journal.withOrigin(a.db.db, "maintenance", () =>
+    a.db.db.prepare("UPDATE transcriptions SET created_at='2001-01-01' WHERE id=?").run(item.id)
+  );
+  await a.engine.syncUntilQuiet();
+  await b.engine.syncUntilQuiet();
+  assert.equal(server.items.size, 1);
+  a.db.deleteTranscriptionsExpiredBefore(30);
+  assert.equal(a.engine.status().dirty, 0);
+  assert.equal(
+    a.db.db
+      .prepare("SELECT action FROM sync_evicted WHERE item_id=?")
+      .get(item.client_transcription_id).action,
+    "detach"
+  );
+  const remote = server.items.get(item.client_transcription_id);
+  const deletion = {
+    id: remote.id,
+    entity: "dictation",
+    op: "delete",
+    expected: { seq: remote.seq },
+    set: {},
+    clear: [],
+    origin: { reason: "library_purge" },
+  };
+  server.push({
+    epoch: 1,
+    writerId: id("purger"),
+    batchNo: 1,
+    requestHash: "fixture",
+    items: [deletion],
+  });
+  assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(b.db.getTranscriptions()[0].text, "retain me");
+  assert.equal(
+    b.db.db.prepare("SELECT action FROM sync_evicted WHERE item_id=?").get(remote.id).action,
+    "detach"
+  );
+  assert.equal(b.engine.status().dirty, 0);
+});
+
+test("v5 upgrade installs account triggers without importing, and explicit import respects ownership", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "upgrade-account");
+  if (!a) return;
+  const db = a.db.db;
+  // Remove precisely the v6 account triggers and columns from this bound fixture.
+  for (const { name } of db
+    .prepare(
+      "SELECT name FROM sqlite_master WHERE type='trigger' AND (tbl_name IN ('actions','custom_dictionary','snippets','transcriptions')) AND (name GLOB 'sync_*' OR name='actions_track_builtin_edit')"
+    )
+    .all())
+    db.exec('DROP TRIGGER "' + name + '"');
+  db.exec(
+    "ALTER TABLE actions DROP COLUMN account_id; ALTER TABLE actions DROP COLUMN builtin_edited; UPDATE sync_meta SET version=5"
+  );
+  const transcript = a.db.saveTranscription("prior").transcription;
+  a.db.setDictionary(["before"]);
+  const word = db.prepare("SELECT id FROM custom_dictionary").get();
+  db.prepare(
+    "INSERT INTO custom_dictionary(word,client_dict_id,account_id) VALUES ('foreign',?,'other')"
+  ).run(id("foreign"));
+  db.prepare(
+    "INSERT INTO custom_dictionary(word,client_dict_id,legacy_unattributed) VALUES ('unknown',?,1)"
+  ).run(id("unknown"));
+  const engine = createSyncEngine({ db: a.db, transport: a.transport });
+  assert.equal(engine.status().dirty, 0);
+  assert.equal(db.prepare("SELECT version FROM sync_meta").get().version, 7);
+  const wordId = (name) => db.prepare("SELECT id FROM custom_dictionary WHERE word=?").get(name).id;
+  assert.throws(
+    () => engine.importLocal({ dictionaryWords: [wordId("foreign")] }),
+    /outside_bound_account/
+  );
+  // Pre-attribution rows are the signed-out user's until another account uses this device.
+  db.prepare("INSERT INTO device_accounts(account_id) VALUES ('other')").run();
+  assert.throws(
+    () => engine.importLocal({ dictionaryWords: [wordId("unknown")] }),
+    /outside_bound_account/
+  );
+  db.prepare("DELETE FROM device_accounts").run();
+  engine.importLocal({
+    dictations: [transcript.id],
+    dictionaryWords: [word.id, wordId("unknown")],
+  });
+  a.db.setSnippets([{ trigger: "new", replacement: "new" }]);
+  assert.equal((await engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(server.items.size, 4);
+});
+
+test("edited built-in keeps its editor key, order and prompt through download and restart", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "builtin-a");
+  if (!a) return;
+  const b = mac(t, server, "builtin-b");
+  const builtin = a.db.getActions().find((r) => r.is_builtin && r.kind === "template");
+  a.db.updateAction(builtin.id, { prompt: "edited prompt", sort_order: 83 });
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
+  const stable = uuidv5(server.libraryId, "builtin:" + builtin.translation_key);
+  assert.equal(server.items.size, 1);
+  assert.equal(server.items.get(stable).fields.prompt, "edited prompt");
+  b.db.db.close();
+  const reopened = new DatabaseManager();
+  t.after(() => reopened.db.close());
+  const matches = reopened.getActions().filter((r) => r.client_id === builtin.client_id);
+  assert.equal(matches.length, 1);
+  assert.equal(matches[0].sort_order, 83);
+  assert.equal(matches[0].prompt, "edited prompt");
+  assert.equal(reopened.db.prepare("SELECT COUNT(*) AS n FROM sync_dirty").get().n, 0);
+});
+
+test("duplicate live folds keep the same representative across pull order and patches", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "duplicates");
+  if (!a) return;
+  const b = mac(t, server, "duplicates-reversed");
+  const ids = [id("duplicate1"), id("duplicate2")].sort();
+  let n = 0;
+  function send(index, op, set = {}) {
+    const current = server.items.get(ids[index]);
+    const result = server.push({
+      epoch: 1,
+      writerId: id("external"),
+      batchNo: ++n,
+      requestHash: String(n),
+      items: [
+        {
+          entity: "snippet",
+          id: ids[index],
+          op,
+          set,
+          clear: [],
+          expected: {
+            seq: current?.seq || 0,
+            lifecycle_rev: current?.lifecycle_rev || 0,
+            fields: current?.field_revs || {},
+          },
+        },
+      ],
+    });
+    assert.equal(result.results[0].outcome, "applied");
+  }
+  a.db.seedSnippets([{ trigger: "éx", replacement: "unbound seed" }]);
+  const localId = a.db.db.prepare("SELECT id FROM snippets").get().id;
+  send(1, "create", { trigger: "Éx", body: "second" });
+  await a.engine.syncUntilQuiet();
+  send(0, "create", { trigger: "éx", body: "first" });
+  await a.engine.syncUntilQuiet();
+  send(1, "patch", { body: "still second" });
+  for (const peer of [a, b]) {
+    await peer.engine.syncUntilQuiet();
+    assert.deepEqual(peer.db.getSnippets(), [{ trigger: "éx", replacement: "first" }]);
+    assert.equal(
+      peer.db.db.prepare("SELECT item_id FROM sync_membership WHERE entity='snippet'").get()
+        .item_id,
+      ids[0]
+    );
+  }
+  assert.equal(
+    a.db.db.prepare("SELECT id FROM snippets WHERE deleted_at IS NULL").get().id,
+    localId
+  );
+  send(0, "delete");
+  for (const peer of [a, b]) {
+    await peer.engine.syncUntilQuiet();
+    assert.deepEqual(peer.db.getSnippets(), [{ trigger: "Éx", replacement: "still second" }]);
+  }
+});
+
+test("account switch fences an in-flight personal batch and excludes other owners on resume", async (t) => {
+  const server = new FakeServer();
+  const databaseA = database(t);
+  if (!databaseA) return;
+  databaseA.setActiveAccountId("owner-a");
+  const gated = barrierTransport(server.transport());
+  const binding = {
+    library_id: server.libraryId,
+    instance_id: server.instanceId,
+    device_id: id("account-device"),
+  };
+  const engine = createSyncEngine({ db: databaseA, transport: gated.transport, binding });
+  const item = databaseA.saveTranscription("owner A").transcription;
+  databaseA.setDictionary(["Owner A"]);
+  databaseA.createAction("My template", "", "owner A");
+  const pending = engine.pushOnce();
+  await gated.started;
+  databaseA.setActiveAccountId("owner-b");
+  databaseA.saveTranscription("private B");
+  databaseA.setDictionary(["Owner B"]);
+  databaseA.setSnippets([{ trigger: "other", replacement: "private B" }]);
+  databaseA.createAction("Other template", "", "private B");
+  const builtinB = databaseA.getActions().find((r) => r.is_builtin);
+  databaseA.updateAction(builtinB.id, { prompt: "private B" });
+  gated.release();
+  await pending;
+  assert.equal(engine.status().binding.state, "suspended");
+  const db = databaseA.db;
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sync_membership").get().n, 3);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sync_shadow").get().n, 0);
+  databaseA.setActiveAccountId("owner-a");
+  await engine.resume(databaseA.getPrivateSpaceId());
+  await engine.syncUntilQuiet();
+  assert.equal(server.items.get(item.client_transcription_id).fields.text, "owner A");
+  assert.ok(
+    [...server.items.values()].every((i) => !JSON.stringify(i.fields).includes("private B"))
+  );
+  assert.ok(!databaseA.getActions().some((r) => r.prompt === "private B"));
+});
+
+test("the service downloads every account entity as a remote refresh without outbound work", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "source");
+  if (!a) return;
+  a.db.saveTranscription("remote");
+  a.db.setDictionary(["new"]);
+  a.db.setSnippets([{ trigger: "key", replacement: "replacement" }]);
+  a.db.createAction("Instructions", "", "prompt");
+  await a.engine.syncUntilQuiet();
+  const b = mac(t, server, "destination");
+  b.db.db
+    .prepare("UPDATE sync_binding SET backend=?")
+    .run(JSON.stringify({ mode: "own", migrationVersion: 9 }));
+  const notified = [];
+  const fetch = t.mock.method(globalThis, "fetch", () => {
+    throw new Error("non-sync network call");
+  });
+  const { createSyncService } = require("../../../src/helpers/sync/service");
+  const service = createSyncService({
+    database: b.db,
+    protocol: "samma",
+    notify: (channel, payload) => notified.push([channel, payload]),
+    writerIdStore: new Map(),
+    makeTransport: () => b.transport,
+    secretCrypto: { encrypt: Buffer.from, decrypt: (b) => ({ value: b.toString() }) },
+  });
+  t.after(() => service.close());
+  const before = server.calls.length;
+  const status = await service.syncNow();
+  assert.equal(status.state, "idle");
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.ok(
+    server.calls.slice(before).every((c) => ["pull", "hello", "inventory"].includes(c.method))
+  );
+  const applied = notified.filter(([ch]) => ch !== "sync-status-changed");
+  assert.deepEqual(applied.map(([ch]) => ch).sort(), [
+    "dictation-synced",
+    "dictionary_word-synced",
+    "snippet-synced",
+    "template-synced",
+  ]);
+  assert.ok(
+    applied.every(([_, data]) => data.origin === "remote" && server.items.has(data.itemId))
+  );
+  assert.equal(b.db.getTranscriptions()[0].text, "remote");
+  assert.equal(b.db.getSnippets()[0].replacement, "replacement");
+  assert.equal(b.db.db.prepare("SELECT COUNT(*) AS n FROM sync_dirty").get().n, 0);
+});
+
+test("account export restores pending fields, history, tombstones and an edited built-in into a new library", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "export");
+  if (!a) return;
+  const builtin = a.db.getActions().find((r) => r.is_builtin);
+  a.db.updateAction(builtin.id, { prompt: "Edited on A" });
+  a.db.setSnippets([{ trigger: "key", replacement: "old body" }]);
+  a.db.saveTranscription("history");
+  a.db.setDictionary(["gone"]);
+  await a.engine.syncUntilQuiet();
+  a.db.setSnippets([{ trigger: "key", replacement: "pending edit" }]);
+  a.db.setDictionary([]);
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "samma-personal-export-"));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  exportLibrary({ db: a.db, directory });
+  const archive = previewRestore({ directory });
+  assert.equal(archive.counts.tombstones, 1);
+  assert.equal(archive.counts.templates, 1);
+  assert.equal(archive.items.find((r) => r.entity === "snippet").fields.body, "pending edit");
+  const fresh = new FakeServer({ libraryId: id("new-library") });
+  const b = mac(t, fresh, "restore-account");
+  await restoreExport({ db: b.db, transport: b.transport, directory });
+  assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
+  assert.deepEqual(b.db.getSnippets(), [{ trigger: "key", replacement: "pending edit" }]);
+  assert.equal(b.db.getTranscriptions()[0].text, "history");
+  assert.equal(
+    b.db.getActions().find((r) => r.client_id === builtin.client_id).prompt,
+    "Edited on A"
+  );
+  assert.equal(fresh.items.get(uuidv5(fresh.libraryId, "snippet:key")).fields.body, "pending edit");
+  assert.equal([...fresh.items.values()].filter((r) => r.deleted).length, 1);
+});
+
+test("a successor downloaded before a stale create's receipt keeps its committed snippet body", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "committer");
+  if (!a) return;
+  const b = mac(t, server, "stale-writer");
+  b.db.setSnippets([{ trigger: "key", replacement: "offline draft" }]);
+  server.injectFault("drop_request");
+  assert.equal((await b.engine.pushOnce()).status, "network");
+  for (const list of [
+    [{ trigger: "key", replacement: "first life" }],
+    [],
+    [{ trigger: "key", replacement: "committed successor" }],
+  ]) {
+    a.db.setSnippets(list);
+    assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  }
+  assert.equal((await b.engine.pullOnce()).status, "ok");
+  assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
+  assert.deepEqual(b.db.getSnippets(), [{ trigger: "key", replacement: "committed successor" }]);
+  assert.deepEqual(
+    b.db.db.prepare("SELECT json_extract(detail,'$.local') AS losing FROM sync_decisions").all(),
+    [{ losing: "offline draft" }]
+  );
+  assert.equal([...server.items.values()].filter((row) => !row.deleted).length, 1);
 });

@@ -131,7 +131,9 @@ test("management setup IPC accepts a region, filters diagnostics and rejects ano
       turnOff: () => ({ library: null }),
     }),
   });
-  assert.equal(handlers.size, 16);
+  assert.equal(handlers.size, 18);
+  assert.ok(handlers.has("sync-set-policy"));
+  assert.ok(handlers.has("sync-purge-history"));
   assert.ok(handlers.has("sync-start-browser-setup"));
   assert.deepEqual(await handlers.get("sync-turn-off")(event), { library: null });
   await assert.rejects(handlers.get("sync-start-setup")(event, "americas"), {

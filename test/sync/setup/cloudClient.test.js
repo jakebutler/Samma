@@ -72,6 +72,15 @@ test("email code and refresh persist rotation before authenticated requests", as
     "Bearer second",
     "two",
   ]);
+  const conflict = { status: "conflict", policy: { dictation: false }, policy_rev: 3 };
+  reply = [Response.json(conflict)];
+  assert.deepEqual(await client.setPolicy({ epoch: 2, expectedRev: 1, policy: {} }), conflict);
+  assert.deepEqual(calls.at(-1), [
+    "/rest/v1/rpc/samma_set_policy",
+    { p_epoch: 2, p_expected_rev: 1, p_policy: {} },
+    "Bearer second",
+    "two",
+  ]);
   for (const [status, data, code] of [
     [403, {}, "invalid_code"],
     [429, {}, "rate_limited"],
@@ -96,6 +105,10 @@ test("Cloud enrollment persists consent, confirms local counts, binds on import,
   let enrolled = 0,
     erased = 0;
   database.saveNote("local", "");
+  database.saveTranscription("spoken");
+  database.setDictionary(["local"]);
+  database.setSnippets([{ trigger: "local", replacement: "text" }]);
+  database.createAction("Local", "", "prompt");
   const service = createSyncService({
     database,
     cloud,
@@ -134,9 +147,14 @@ test("Cloud enrollment persists consent, confirms local counts, binds on import,
   await assert.rejects(service.requestCloudCode("fixture@example.invalid"), /cooldown/);
   assert.equal((await service.verifyCloudCode("111111")).question, "cloud_consent");
   await assert.rejects(service.answer("import", "include"), /unexpected_answer/);
-  assert.equal((await service.answer("cloud_consent", true)).counts.notes, 1);
+  const consent = await service.answer("cloud_consent", true);
+  for (const type of ["notes", "dictations", "dictionaryWords", "snippets", "templates"])
+    assert.equal(consent.counts[type], 1, type);
   assert.equal(enrolled, 0);
-  assert.equal((await service.answer("cloud_confirm", true)).question, "import");
+  const preview = await service.answer("cloud_confirm", true);
+  assert.equal(preview.question, "import");
+  for (const type of ["notes", "dictations", "dictionaryWords", "snippets", "templates"])
+    assert.equal(preview.counts[type], 1, type);
   assert.equal(service.status().library, null);
   await service.answer("import", "skip");
   assert.equal(service.status().library.cloudOwner, true);

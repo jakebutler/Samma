@@ -33,6 +33,20 @@ class Reference {
         mac.name + " has a member outside its account's Private spaces"
       );
     }
+    for (const [entity, table] of Object.entries({
+      dictation: "transcriptions",
+      dictionary_word: "custom_dictionary",
+      snippet: "snippets",
+      template: "actions",
+    }))
+      assert.deepEqual(
+        mac.db
+          .prepare(
+            `SELECT m.item_id FROM sync_membership m JOIN ${table} r ON r.id=m.local_id WHERE m.entity=? AND r.account_id IS NOT ?`
+          )
+          .all(entity, binding.account_id),
+        []
+      );
     for (const [id, expected] of mac.detached) {
       const row = mac.db
         .prepare("SELECT content,space_id FROM notes WHERE client_note_id=?")

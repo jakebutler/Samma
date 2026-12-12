@@ -115,6 +115,7 @@ test("Cloud enrollment, scoped writes, removal, report and erase", async (t) => 
     await h.asOwner("update samma.instance set library_byte_limit=1");
     assert.equal((await put()).status, "library_full");
     assert.equal((await push()).status, "library_full");
+    assert.equal((await h.asOwner("select from realtime.messages")).rowCount, 0);
     assert.equal(
       (await h.asOwner("select from samma.items union all select from samma.blobs")).rowCount,
       0
@@ -126,6 +127,12 @@ test("Cloud enrollment, scoped writes, removal, report and erase", async (t) => 
     assert.equal((await put()).complete, true);
     assert.equal((await push()).status, "rate_limited");
     assert.equal((await put()).status, "rate_limited");
+    const setPolicy = () => call("public.samma_set_policy(1,0,'{}')");
+    assert.deepEqual(await setPolicy(), { status: "rate_limited" });
+    await h.asOwner("update samma.libraries set write_minute=null");
+    assert.deepEqual(await setPolicy(), { status: "ok", policy: {}, policy_rev: 1 });
+    assert.equal((await push()).status, "rate_limited");
+    assert.equal((await h.asOwner("select from realtime.messages")).rowCount, 1);
     await h.asOwner("update samma.instance set library_byte_limit=2048,library_writes_per_minute=120");
     let item = randomUUID();
     const writeItem = async (op, expected, set) => call("public.samma_push(1,$1,1,1,$2,$3)", [
@@ -187,7 +194,8 @@ test("fresh Cloud installation and retry share one migration ledger", async (t) 
   await applyCloudMigrations(h.asOwner);
   await applyCloudMigrations(h.asOwner);
   assert.deepEqual((await h.asOwner("select mode,schema_version from samma.instance")).rows, [
-    { mode: "cloud", schema_version: 9 },
+    { mode: "cloud", schema_version: 10 },
   ]);
-  assert.equal((await h.asOwner("select version from samma.schema_migrations")).rowCount, 9);
+  assert.equal((await h.asOwner("select version from samma.schema_migrations")).rowCount, 10);
+  assert.equal((await h.asOwner("select samma.samma_self_test() as ok")).rows[0].ok, true);
 });

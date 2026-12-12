@@ -17,6 +17,7 @@ const useActionStore = create<ActionState>()(() => ({
 export { useActionStore };
 
 let hasBoundIpcListeners = false;
+let loadGeneration = 0;
 
 function ensureIpcListeners() {
   if (hasBoundIpcListeners || typeof window === "undefined") return;
@@ -44,6 +45,15 @@ function ensureIpcListeners() {
     if (typeof dispose === "function") disposers.push(dispose);
   }
 
+  const refresh = () => {
+    void initializeActions().catch((error) =>
+      console.error("Failed to refresh synced template", error)
+    );
+  };
+  const disposeSync = window.electronAPI?.onTemplateSynced?.(refresh);
+  if (disposeSync) disposers.push(disposeSync);
+  const disposeScope = window.electronAPI?.onDatabaseAccountScopeChanged?.(refresh);
+  if (disposeScope) disposers.push(disposeScope);
   hasBoundIpcListeners = true;
   window.addEventListener("beforeunload", () => {
     disposers.forEach((dispose) => dispose());
@@ -52,8 +62,9 @@ function ensureIpcListeners() {
 
 export async function initializeActions(): Promise<ActionItem[]> {
   ensureIpcListeners();
+  const generation = ++loadGeneration;
   const items = (await window.electronAPI?.getActions()) ?? [];
-  useActionStore.setState({ actions: items });
+  if (generation === loadGeneration) useActionStore.setState({ actions: items });
   return items;
 }
 

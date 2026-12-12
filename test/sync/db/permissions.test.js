@@ -8,6 +8,7 @@ const hash = (value) => createHash("sha256").update(value).digest("hex");
 const emptyHash = hash("");
 const rpcArgs = {
   hello: "(1,'{}')",
+  set_policy: "(1,0,'{}')",
   push: `(1,'${randomUUID()}',1,1,'${emptyHash}','[]')`,
   pull: "(1,0)",
   inventory: "(1)",
@@ -22,12 +23,13 @@ test("sync permissions", async (t) => {
     a = await h.enrol(library);
   const second = await h.createLibrary(),
     b = await h.enrol(second);
-  async function as(role, claims, sql) {
+  async function as(role, claims, sql, topic) {
     const c = await h.pool.connect();
     try {
       await c.query("begin");
       await c.query(`set local role ${role}`);
       await c.query("select set_config('request.jwt.claims',$1,true)", [JSON.stringify(claims)]);
+      if (topic) await c.query("select set_config('realtime.topic',$1,true)", [topic]);
       return await c.query(sql);
     } finally {
       try {
@@ -143,6 +145,44 @@ test("sync permissions", async (t) => {
         erased.libraryId,
       ]);
       await expectNonDevice(jwt(erased));
+    }
+  );
+
+  await t.test(
+    "Realtime restricts both the subscription and the rows to active devices",
+    async () => {
+      const own = "samma:lib:" + library;
+      const other = "samma:lib:" + second;
+      for (const device of [a, b])
+        await device.transport.setPolicy({ epoch: 1, expectedRev: 0, policy: {} });
+      const read = async (claims, topic) =>
+        (await as("authenticated", claims, "select topic from realtime.messages", topic)).rows;
+      assert.deepEqual(await read(jwt(a), own), [{ topic: own }]);
+      assert.deepEqual(await read(jwt(b), other), [{ topic: other }]);
+      assert.deepEqual(await read(jwt(a), other), []);
+      assert.deepEqual(await read(jwt(b), own), []);
+      assert.deepEqual(await read({}, own), []);
+      assert.deepEqual(await read({ ...jwt(a), session_id: randomUUID() }, own), []);
+      const peer = await h.enrol(library);
+      assert.deepEqual(await read(jwt(peer), own), [{ topic: own }]);
+      await h.asOwner("update samma.devices set removed_at=now() where device_id=$1", [
+        peer.deviceId,
+      ]);
+      assert.deepEqual(await read(jwt(peer), own), []);
+      for (const state of ["frozen", "moved", "erased"]) {
+        await h.asOwner("update samma.libraries set state=$1 where library_id=$2", [state, second]);
+        assert.deepEqual(await read(jwt(b), other), []);
+      }
+      await h.asOwner("update samma.libraries set state='active' where library_id=$1", [second]);
+      await assert.rejects(
+        as(
+          "authenticated",
+          jwt(a),
+          "select realtime.send('{}','changed',realtime.topic(),true)",
+          own
+        ),
+        { code: "42501" }
+      );
     }
   );
 
