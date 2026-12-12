@@ -1,0 +1,33 @@
+# Sammā
+
+> Local-first voice dictation, meeting transcription, and notes for macOS. MIT-licensed. Pronounced SAH-muh.
+
+Sammā is a free, open-source desktop app. Speech stays on your Mac by default. Optional cloud paths use Bring Your Own Key providers, including OpenRouter Free mode for language-model features.
+
+Not affiliated with samma.io (Kubernetes security scanner) or OpenWhispr (hard-fork upstream).
+
+## Install
+
+- Install / build from source: https://jakebutler.github.io/Samma/download/
+- Notarized macOS installer: in progress (ships when demand justifies an Apple Developer account)
+
+## Product
+
+- Home: https://jakebutler.github.io/Samma/
+- Docs: https://jakebutler.github.io/Samma/docs/
+- FAQ: https://jakebutler.github.io/Samma/faq/
+- OpenRouter Free mode: https://jakebutler.github.io/Samma/docs/features/openrouter-free/
+- Local models: https://jakebutler.github.io/Samma/docs/guides/local-models/
+- Privacy: https://jakebutler.github.io/Samma/privacy/
+- Support: https://jakebutler.github.io/Samma/support/
+
+## Alternatives (SEO comparisons)
+
+- Free Granola and Wispr Flow replacement: https://jakebutler.github.io/Samma/alternatives/
+- vs Granola (meeting notes): https://jakebutler.github.io/Samma/alternatives/granola/
+- vs Wispr Flow / Superwhisper (dictation): https://jakebutler.github.io/Samma/alternatives/superwhisper/
+- vs Murmur: https://jakebutler.github.io/Samma/alternatives/murmur/
+
+## Source
+
+- GitHub: https://github.com/jakebutler/Samma

@@ -1,0 +1,45 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { pageHref } from "../../lib/siteUrls";
+
+const pages = [
+  {
+    href: "alternatives/granola",
+    title: "Free Granola alternative",
+    body: "Local meeting notes and transcription on your Mac. MIT-licensed, no hosted account required for core capture.",
+  },
+  {
+    href: "alternatives/superwhisper",
+    title: "Dictation vs Wispr Flow / Superwhisper",
+    body: "Hotkey dictation that pastes at the cursor. Open source, meetings included, OpenRouter Free and BYOK when you want cloud.",
+  },
+  {
+    href: "alternatives/murmur",
+    title: "Sammā vs Murmur",
+    body: "Two local-first macOS dictation apps: where they overlap, and where Sammā adds meetings and assistant tooling.",
+  },
+];
+---
+
+<BaseLayout
+  title="Alternatives: Granola, Wispr Flow, Superwhisper, Murmur"
+  description="Compare Sammā to Granola, Wispr Flow, Superwhisper, and Murmur. Local-first macOS dictation, meeting notes, and OpenRouter Free mode."
+>
+  <div class="mx-auto max-w-3xl px-4 py-14 sm:px-6">
+    <p class="samma-kicker">Compare</p>
+    <h1 class="samma-section-title mt-3">Sammā alternatives & comparisons</h1>
+    <p class="mt-3 text-[var(--color-muted-foreground)]">
+      One free local-first app for both jobs: meeting notes (Granola) and hotkey dictation (Wispr Flow). Also compared to Superwhisper and Murmur. OpenRouter Free when you want cloud cleanup without shipping every word by default.
+    </p>
+    <div class="mt-10 grid gap-4">
+      {
+        pages.map((p) => (
+          <a href={pageHref(p.href)} class="samma-glass block rounded-2xl p-5 no-underline transition hover:border-[var(--color-border-hover)]">
+            <h2 class="text-lg font-semibold tracking-[-0.02em] text-[var(--color-foreground)]">{p.title}</h2>
+            <p class="mt-2 text-sm text-[var(--color-muted-foreground)]">{p.body}</p>
+          </a>
+        ))
+      }
+    </div>
+  </div>
+</BaseLayout>

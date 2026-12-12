@@ -3,8 +3,8 @@ import DocsLayout from "../../../layouts/DocsLayout.astro";
 ---
 
 <DocsLayout
-  title="OpenRouter Free mode"
-  description="Run Sammā language-model features on free OpenRouter models with ranked failover."
+  title="OpenRouter Free mode: free LLM cleanup on Sammā"
+  description="Run Sammā cleanup, notes, chat, and assistant on ranked free OpenRouter models with automatic failover. Pair with local STT to keep dictation on-device."
 >
   <h1>OpenRouter Free mode</h1>
   <p>
@@ -19,7 +19,7 @@ import DocsLayout from "../../../layouts/DocsLayout.astro";
 
   <h2>What it covers</h2>
   <ul>
-    <li>Language-model features such as cleanup, notes, chat, and the voice assistant — each switch is independent.</li>
+    <li>Language-model features such as cleanup, notes, chat, and the voice assistant. Each switch is independent.</li>
     <li><strong>Transcription is never changed</strong> by Free mode. Pair it with a local speech-to-text model if you want dictation to stay on-device.</li>
   </ul>
 
@@ -33,7 +33,7 @@ import DocsLayout from "../../../layouts/DocsLayout.astro";
   <ul>
     <li>An OpenRouter API key saved in Settings (a free key is enough to start).</li>
     <li>
-      OpenRouter’s free-tier limits: 50 free requests per day, or 1,000 once the account has purchased 10 credits — limits set by OpenRouter.
+      OpenRouter’s free-tier limits: 50 free requests per day, or 1,000 once the account has purchased 10 credits (limits set by OpenRouter).
       When that account-wide free quota is hit, no other free model bypasses it.
     </li>
     <li>The first time you enable Free mode, Sammā asks you to acknowledge that free models may keep or train on prompts.</li>
@@ -43,6 +43,6 @@ import DocsLayout from "../../../layouts/DocsLayout.astro";
   <ul>
     <li>Not a Sammā-hosted inference service.</li>
     <li>Not a guarantee that a particular free model stays online.</li>
-    <li>Not required — you can keep using fully local LLMs or other BYOK providers.</li>
+    <li>Not required. You can keep using fully local LLMs or other BYOK providers.</li>
   </ul>
 </DocsLayout>

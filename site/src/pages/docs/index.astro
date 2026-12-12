@@ -1,10 +1,12 @@
 ---
 import DocsLayout from "../../layouts/DocsLayout.astro";
-
-const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+import { pageHref } from "../../lib/siteUrls";
 ---
 
-<DocsLayout title="Docs" description="Help for Sammā dictation, meetings, local models, and integrations.">
+<DocsLayout
+  title="Docs: dictation, meetings, local models, OpenRouter Free"
+  description="Help for Sammā local-first dictation on macOS: hotkeys, meeting notes, local models, OpenRouter Free mode, and integrations."
+>
   <h1>Documentation</h1>
   <p>
     Guides for running Sammā locally: dictation, meetings, models, and the desktop CLI bridge.
@@ -13,17 +15,19 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 
   <h2>Popular</h2>
   <ul>
-    <li><a href={`${base}docs/guides/local-models`}>Local models</a></li>
-    <li><a href={`${base}docs/help/dictation/hotkeys`}>Dictation hotkeys</a></li>
-    <li><a href={`${base}docs/help/meetings/record-a-meeting`}>Record a meeting</a></li>
-    <li><a href={`${base}docs/features/openrouter-free`}>OpenRouter Free mode</a></li>
-    <li><a href={`${base}docs/cli/install`}>CLI install</a></li>
+    <li><a href={pageHref("docs/guides/local-models")}>Local models</a></li>
+    <li><a href={pageHref("docs/help/dictation/hotkeys")}>Dictation hotkeys</a></li>
+    <li><a href={pageHref("docs/help/meetings/record-a-meeting")}>Record a meeting</a></li>
+    <li><a href={pageHref("docs/features/openrouter-free")}>OpenRouter Free mode</a></li>
+    <li><a href={pageHref("docs/cli/install")}>CLI install</a></li>
   </ul>
 
   <h2>Also see</h2>
   <ul>
-    <li><a href={`${base}download`}>Download / build from source</a></li>
-    <li><a href={`${base}support`}>Support, community, and security</a></li>
+    <li><a href={pageHref("download")}>Install / build from source</a></li>
+    <li><a href={pageHref("alternatives")}>Free Granola and Wispr Flow replacement</a></li>
+    <li><a href={pageHref("faq")}>FAQ</a></li>
+    <li><a href={pageHref("support")}>Support, community, and security</a></li>
     <li>
       <a href="https://github.com/jakebutler/Samma/blob/main/TROUBLESHOOTING.md" rel="noopener noreferrer"
         >Troubleshooting (repo)</a

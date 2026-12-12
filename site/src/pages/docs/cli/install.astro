@@ -12,13 +12,13 @@ import DocsLayout from "../../../layouts/DocsLayout.astro";
   <h2>What it can do</h2>
   <ul>
     <li>
-      <code>POST /v1/transcribe</code> — pass a file <strong>path</strong> (not raw audio bytes). Transcription uses your downloaded local model, subject to workspace local-model policy.
+      <code>POST /v1/transcribe</code>: pass a file <strong>path</strong> (not raw audio bytes). Transcription uses your downloaded local model, subject to workspace local-model policy.
     </li>
     <li>
-      <code>GET /v1/transcribe/models</code> — list local models with download state and the app default.
+      <code>GET /v1/transcribe/models</code>: list local models with download state and the app default.
     </li>
     <li>
-      <code>PATCH /v1/notes/:id</code> — update note content fields and folder placement for a note the app already knows.
+      <code>PATCH /v1/notes/:id</code>: update note content fields and folder placement for a note the app already knows.
     </li>
   </ul>
   <h2>Install / use</h2>
@@ -28,6 +28,6 @@ import DocsLayout from "../../../layouts/DocsLayout.astro";
     <li>Call the loopback API with the bearer token. Only <code>127.0.0.1</code> is accepted.</li>
   </ol>
   <p>
-    There is no separate global npm CLI package documented for this fork yet — the bridge is part of the running app.
+    There is no separate global npm CLI package documented for this fork yet. The bridge is part of the running app.
   </p>
 </DocsLayout>

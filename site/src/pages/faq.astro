@@ -1,0 +1,40 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { HOME_FAQS, NAME_DISAMBIGUATION } from "../site.config";
+import { pageHref } from "../lib/siteUrls";
+---
+
+<BaseLayout
+  title="FAQ: local dictation, Granola & Wispr Flow, OpenRouter Free"
+  description="Answers about Sammā as a free Granola and Wispr Flow replacement for macOS: local dictation, meeting notes, OpenRouter Free, privacy, and install."
+  includeFaqSchema={true}
+>
+  <div class="mx-auto max-w-3xl px-4 py-14 sm:px-6">
+    <h1 class="samma-section-title">Questions, answered short.</h1>
+    <p class="mt-4 text-[var(--color-muted-foreground)]">
+      Local dictation, Granola and Wispr Flow comparisons, OpenRouter Free, privacy, install.
+      More in
+      <a class="text-[var(--color-link)]" href={pageHref("alternatives")}>alternatives</a>
+      and
+      <a class="text-[var(--color-link)]" href={pageHref("docs")}>docs</a>.
+    </p>
+
+    <div class="mt-10 space-y-3">
+      {
+        HOME_FAQS.map((item) => (
+          <details class="samma-glass group rounded-2xl px-5 py-4" open={item.question.includes("Wispr")}>
+            <summary class="cursor-pointer list-none text-base font-semibold tracking-[-0.02em] [&::-webkit-details-marker]:hidden">
+              <span class="flex items-center justify-between gap-3">
+                {item.question}
+                <span class="text-[var(--color-muted-foreground)] transition group-open:rotate-45" aria-hidden="true">+</span>
+              </span>
+            </summary>
+            <p class="mt-3 text-sm leading-relaxed text-[var(--color-muted-foreground)]">{item.answer}</p>
+          </details>
+        ))
+      }
+    </div>
+
+    <p class="mt-8 text-xs leading-relaxed text-[var(--color-muted-foreground)]">{NAME_DISAMBIGUATION}</p>
+  </div>
+</BaseLayout>

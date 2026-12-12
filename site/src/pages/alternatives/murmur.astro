@@ -1,0 +1,55 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { pageHref } from "../../lib/siteUrls";
+
+const rows = [
+  ["Focus", "Private local dictation", "Dictation + meetings + assistant"],
+  ["License", "MIT", "MIT"],
+  ["Cloud", "None in the dictation path", "Optional BYOK / OpenRouter Free"],
+  ["Meetings", "Dictation-first", "Meeting capture with speaker labels"],
+  ["Install", "GitHub Pages project", "GitHub Pages project; notarized .dmg in progress"],
+];
+---
+
+<BaseLayout
+  title="Sammā vs Murmur: local-first macOS dictation"
+  description="Compare Sammā and Murmur for local-first macOS dictation. Both keep audio on-device; Sammā adds meeting notes, assistant tooling, and OpenRouter Free mode."
+>
+  <article class="mx-auto max-w-3xl px-4 py-14 sm:px-6">
+    <p class="samma-kicker">Alternatives</p>
+    <h1 class="samma-section-title mt-3">Sammā vs Murmur</h1>
+    <p class="mt-4 text-pretty leading-relaxed text-[var(--color-muted-foreground)]">
+      Murmur and Sammā both aim at local-first macOS dictation. Murmur keeps the path extremely small and private.
+      Sammā adds meeting transcription, calendar-linked notes, a voice assistant, and optional OpenRouter Free mode
+      when you want free LLM cleanup without changing your speech model.
+    </p>
+
+    <div class="mt-8 overflow-x-auto">
+      <table class="w-full min-w-[34rem] border-collapse text-sm">
+        <thead>
+          <tr>
+            <th class="border border-[var(--color-border)] bg-[var(--color-surface-1)] px-3 py-2 text-left">Topic</th>
+            <th class="border border-[var(--color-border)] bg-[var(--color-surface-1)] px-3 py-2 text-left">Murmur</th>
+            <th class="border border-[var(--color-border)] bg-[var(--color-surface-1)] px-3 py-2 text-left">Sammā</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            rows.map(([topic, a, b]) => (
+              <tr>
+                <td class="border border-[var(--color-border)] px-3 py-2 font-medium">{topic}</td>
+                <td class="border border-[var(--color-border)] px-3 py-2 text-[var(--color-muted-foreground)]">{a}</td>
+                <td class="border border-[var(--color-border)] px-3 py-2 text-[var(--color-muted-foreground)]">{b}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="mt-8 flex flex-wrap gap-3">
+      <a href={pageHref("download")} class="samma-cta">Install Sammā</a>
+      <a href={pageHref("alternatives")} class="samma-cta-secondary">All comparisons</a>
+    </div>
+  </article>
+</BaseLayout>

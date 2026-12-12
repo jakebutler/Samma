@@ -1,108 +1,447 @@
 ---
+/**
+ * Organic liquid tide — peaks/troughs ebb via time-phase morphing (not a
+ * sideways-sliding silhouette). Soft crest (no displacement roughness).
+ * Motion: prefers-reduced-motion: no-preference (MWG motion).
+ * Pause: data-paused / .samma-wave-paused + off-screen (WCAG 2.2.2).
+ */
 interface Props {
   variant?: "tide" | "ribbon";
   speed?: number;
   still?: boolean;
   class?: string;
   style?: string;
+  intensity?: "full" | "soft";
 }
 
-const PERIOD = 600;
-const HEIGHT = 100;
-const SAMPLES = 60;
+const WIDTH = 1200;
+const HEIGHT = 160;
+const SAMPLES = 72;
 
 interface Harmonic {
-  cycles: number;
-  amplitude: number;
-  phase: number;
+  k: number;
+  a: number;
+  w: number;
+  p: number;
+  power: number;
 }
 
-const CRESTS: Harmonic[] = [
-  { cycles: 2, amplitude: 0.52, phase: 0.4 },
-  { cycles: 3, amplitude: 0.3, phase: 2.1 },
-  { cycles: 5, amplitude: 0.18, phase: 4.4 },
-];
-const SWELL: Harmonic[] = [
-  { cycles: 1, amplitude: 0.62, phase: 1.2 },
-  { cycles: 2, amplitude: 0.38, phase: 3.3 },
+/** Integer k → seamless loop for any phase. Power >1 sharpens crests. */
+const BODY: Harmonic[] = [
+  { k: 1, a: 0.42, w: 0.465, p: 0.3, power: 1.35 },
+  { k: 2, a: 0.28, w: 0.76, p: 1.8, power: 1.55 },
+  { k: 3, a: 0.16, w: 1.065, p: 0.7, power: 1.8 },
+  { k: 5, a: 0.08, w: 1.425, p: 2.4, power: 2.1 },
 ];
 
-function edge(harmonics: Harmonic[], middle: number, reach: number): [number, number][] {
-  const points: [number, number][] = [];
-  for (let i = 0; i <= SAMPLES * 2; i++) {
-    const x = (i / SAMPLES) * PERIOD;
-    const angle = (i / SAMPLES) * Math.PI * 2;
-    const lift = harmonics.reduce(
-      (sum, h) => sum + h.amplitude * Math.sin(angle * h.cycles + h.phase),
-      0,
-    );
-    points.push([x, middle - lift * reach]);
+const DEEP: Harmonic[] = [
+  { k: 1, a: 0.5, w: 0.295, p: 1.1, power: 1.25 },
+  { k: 2, a: 0.22, w: 0.55, p: 2.6, power: 1.45 },
+];
+
+function lift(harmonics: Harmonic[], t: number, time: number): number {
+  let sum = 0;
+  for (const h of harmonics) {
+    const s = Math.sin(h.k * t * Math.PI * 2 - h.w * time + h.p);
+    sum += h.a * Math.sign(s) * Math.pow(Math.abs(s), h.power);
   }
-  return points;
+  return sum;
 }
 
-const line = (points: [number, number][]) =>
-  points.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(2)}`).join("");
+function edgePoints(
+  harmonics: Harmonic[],
+  middle: number,
+  reach: number,
+  time: number,
+): [number, number][] {
+  const pts: [number, number][] = [];
+  for (let i = 0; i <= SAMPLES; i++) {
+    const t = i / SAMPLES;
+    pts.push([t * WIDTH, middle - lift(harmonics, t, time) * reach]);
+  }
+  pts[pts.length - 1][1] = pts[0][1];
+  return pts;
+}
 
-function buildLayer(harmonics: Harmonic[], middle: number, reach: number, ribbon: boolean) {
-  const top = edge(harmonics, middle, reach);
+function smoothOpen(points: [number, number][]): string {
+  if (points.length < 2) return "";
+  const pts = [points[0], ...points, points[points.length - 1]];
+  let d = `M${points[0][0].toFixed(2)} ${points[0][1].toFixed(2)}`;
+  for (let i = 1; i < pts.length - 2; i++) {
+    const [x0, y0] = pts[i - 1];
+    const [x1, y1] = pts[i];
+    const [x2, y2] = pts[i + 1];
+    const [x3, y3] = pts[i + 2];
+    d += `C${(x1 + (x2 - x0) / 6).toFixed(2)} ${(y1 + (y2 - y0) / 6).toFixed(2)},${(
+      x2 -
+      (x3 - x1) / 6
+    ).toFixed(2)} ${(y2 - (y3 - y1) / 6).toFixed(2)},${x2.toFixed(2)} ${y2.toFixed(2)}`;
+  }
+  return d;
+}
+
+function buildAt(
+  time: number,
+  middle: number,
+  reach: number,
+  ribbon: boolean,
+  deepMiddle: number,
+  deepReach: number,
+) {
+  const topPts = edgePoints(BODY, middle, reach, time);
+  const deepPts = edgePoints(DEEP, deepMiddle, deepReach, time * 0.72);
+  const top = smoothOpen(topPts);
+  const deepTop = smoothOpen(deepPts);
+  const last = topPts[topPts.length - 1];
+  const deepLast = deepPts[deepPts.length - 1];
+  const glossPts = topPts.map(([x, y]) => [x, Math.min(HEIGHT - 2, y + 16)] as [number, number]);
+  const glossFace = `${top}${smoothOpen(glossPts.slice().reverse()).replace(/^M/, "L")}Z`;
+
+  let bodyShape: string;
+  let deepShape: string;
   if (!ribbon) {
-    return { top: line(top), shape: `${line(top)}L${PERIOD * 2} ${HEIGHT}L0 ${HEIGHT}Z` };
+    bodyShape = `${top}L${last[0].toFixed(2)} ${HEIGHT}L0 ${HEIGHT}Z`;
+    deepShape = `${deepTop}L${deepLast[0].toFixed(2)} ${HEIGHT}L0 ${HEIGHT}Z`;
+  } else {
+    const under = edgePoints(DEEP, middle + 42, 10, time * 0.8).reverse();
+    bodyShape = `${top}${smoothOpen(under).replace(/^M/, "L")}Z`;
+    deepShape = bodyShape;
   }
-  const under = edge(SWELL, middle + 34, 7).reverse();
-  return {
-    top: line(top),
-    shape: `${line(top)}${under.map(([x, y]) => `L${x.toFixed(1)} ${y.toFixed(2)}`).join("")}Z`,
-  };
-}
 
-const LAYERS = {
-  tide: { back: buildLayer(SWELL, 46, 20, false), front: buildLayer(CRESTS, 56, 26, false) },
-  ribbon: { back: buildLayer(SWELL, 44, 20, true), front: buildLayer(CRESTS, 44, 26, true) },
-};
+  return { top, bodyShape, deepShape, glossFace };
+}
 
 const {
   variant = "tide",
-  speed = 26,
+  speed = 18,
   still = false,
   class: className = "",
   style = "",
+  intensity = "full",
 } = Astro.props;
+
+const ribbon = variant === "ribbon";
+const middle = ribbon ? 70 : 88;
+const reach = ribbon ? 42 : 52;
+const deepMiddle = ribbon ? 66 : 78;
+const deepReach = ribbon ? 36 : 44;
+const initial = buildAt(0, middle, reach, ribbon, deepMiddle, deepReach);
 const id = `wave-${Math.random().toString(36).slice(2, 9)}`;
-const { back, front } = LAYERS[variant];
-const backStyle = still
-  ? "width:260%;opacity:0.42"
-  : `width:260%;opacity:0.42;animation:samma-wave-drift ${speed * 1.7}s linear infinite`;
-const frontStyle = still
-  ? "width:200%"
-  : `width:200%;animation:samma-wave-drift ${speed}s linear infinite`;
+const deepOpacity = intensity === "soft" ? 0.38 : 0.55;
+const bodyOpacity = intensity === "soft" ? 0.82 : 1;
+/** Higher speed prop → slower morph. Kept calm so phase drift isn’t a slide. */
+const timeScale = 0.3665 * (22 / Math.max(8, speed));
 ---
 
 <div
   aria-hidden="true"
-  class={`pointer-events-none overflow-hidden ${className}`}
+  class:list={["samma-wave samma-wave-organic pointer-events-none overflow-hidden", className]}
   style={style}
+  data-wave-still={still ? "true" : "false"}
+  data-paused="false"
+  data-wave-organic="true"
+  data-wave-cfg={JSON.stringify({
+    ribbon,
+    middle,
+    reach,
+    deepMiddle,
+    deepReach,
+    timeScale,
+    width: WIDTH,
+    height: HEIGHT,
+    samples: SAMPLES,
+  })}
 >
-  <svg class="samma-wave-layer" style={backStyle} viewBox={`0 0 ${PERIOD * 2} ${HEIGHT}`} preserveAspectRatio="none">
-    <path d={back.shape} fill="var(--color-wave-to)"></path>
-  </svg>
-  <svg class="samma-wave-layer" style={frontStyle} viewBox={`0 0 ${PERIOD * 2} ${HEIGHT}`} preserveAspectRatio="none">
+  <svg
+    class="samma-wave-svg"
+    viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+    preserveAspectRatio="none"
+    width="100%"
+    height="100%"
+  >
     <defs>
       <linearGradient id={`${id}-fill`} x1="0" x2="1" y1="0" y2="0">
         <stop offset="0" stop-color="var(--color-wave-from)"></stop>
-        <stop offset="0.25" stop-color="var(--color-wave-to)"></stop>
-        <stop offset="0.5" stop-color="var(--color-wave-from)"></stop>
-        <stop offset="0.75" stop-color="var(--color-wave-to)"></stop>
+        <stop offset="0.28" stop-color="#4db8ff"></stop>
+        <stop offset="0.52" stop-color="var(--color-wave-to)"></stop>
+        <stop offset="0.78" stop-color="#2aa8d4"></stop>
         <stop offset="1" stop-color="var(--color-wave-from)"></stop>
       </linearGradient>
+      <linearGradient id={`${id}-depth`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ffffff" stop-opacity="0.38"></stop>
+        <stop offset="0.28" stop-color="#ffffff" stop-opacity="0.1"></stop>
+        <stop offset="0.6" stop-color="#0a2840" stop-opacity="0.1"></stop>
+        <stop offset="1" stop-color="#061018" stop-opacity="0.42"></stop>
+      </linearGradient>
+      <linearGradient id={`${id}-deep`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="var(--color-wave-to)" stop-opacity="0.9"></stop>
+        <stop offset="1" stop-color="var(--color-wave-from)" stop-opacity="0.3"></stop>
+      </linearGradient>
+      <linearGradient id={`${id}-gloss`} x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#ffffff" stop-opacity="0"></stop>
+        <stop offset="0.35" stop-color="#ffffff" stop-opacity="0"></stop>
+        <stop offset="0.48" stop-color="#ffffff" stop-opacity="0.55"></stop>
+        <stop offset="0.62" stop-color="#ffffff" stop-opacity="0"></stop>
+        <stop offset="1" stop-color="#ffffff" stop-opacity="0"></stop>
+      </linearGradient>
+      <linearGradient id={`${id}-rim`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ffffff" stop-opacity="0.75"></stop>
+        <stop offset="1" stop-color="#ffffff" stop-opacity="0"></stop>
+      </linearGradient>
+      <filter id={`${id}-soft`} x="-2%" y="-20%" width="104%" height="140%">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="1.1"></feGaussianBlur>
+      </filter>
+      <filter id={`${id}-bloom`} x="-8%" y="-60%" width="116%" height="220%">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="1.8" result="b"></feGaussianBlur>
+        <feMerge>
+          <feMergeNode in="b"></feMergeNode>
+          <feMergeNode in="SourceGraphic"></feMergeNode>
+        </feMerge>
+      </filter>
     </defs>
-    <path d={front.shape} fill={`url(#${id}-fill)`}></path>
+
     <path
-      d={front.top}
+      data-wave-path="deep"
+      d={initial.deepShape}
+      fill={`url(#${id}-deep)`}
+      opacity={deepOpacity}
+      filter={`url(#${id}-soft)`}
+    ></path>
+    <path
+      data-wave-path="body"
+      d={initial.bodyShape}
+      fill={`url(#${id}-fill)`}
+      opacity={bodyOpacity}
+    ></path>
+    <path
+      data-wave-path="shade"
+      d={initial.bodyShape}
+      fill={`url(#${id}-depth)`}
+      style="mix-blend-mode:soft-light"
+      opacity={bodyOpacity}
+    ></path>
+    <path
+      data-wave-path="gloss"
+      d={initial.glossFace}
+      fill={`url(#${id}-gloss)`}
+      style="mix-blend-mode:screen"
+      opacity="0.85"
+    ></path>
+    <path
+      data-wave-path="crest"
+      d={initial.top}
       fill="none"
-      stroke="var(--color-wave-crest)"
-      stroke-width="1.25"
+      stroke={`url(#${id}-rim)`}
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-opacity="0.7"
+      filter={`url(#${id}-bloom)`}
       vector-effect="non-scaling-stroke"
     ></path>
   </svg>
 </div>
+
+<script>
+  type Harmonic = { k: number; a: number; w: number; p: number; power: number };
+
+  const BODY: Harmonic[] = [
+    { k: 1, a: 0.42, w: 0.465, p: 0.3, power: 1.35 },
+    { k: 2, a: 0.28, w: 0.76, p: 1.8, power: 1.55 },
+    { k: 3, a: 0.16, w: 1.065, p: 0.7, power: 1.8 },
+    { k: 5, a: 0.08, w: 1.425, p: 2.4, power: 2.1 },
+  ];
+  const DEEP: Harmonic[] = [
+    { k: 1, a: 0.5, w: 0.295, p: 1.1, power: 1.25 },
+    { k: 2, a: 0.22, w: 0.55, p: 2.6, power: 1.45 },
+  ];
+
+  function lift(harmonics: Harmonic[], t: number, time: number) {
+    let sum = 0;
+    for (const h of harmonics) {
+      const s = Math.sin(h.k * t * Math.PI * 2 - h.w * time + h.p);
+      sum += h.a * Math.sign(s) * Math.pow(Math.abs(s), h.power);
+    }
+    return sum;
+  }
+
+  function smoothOpen(points: [number, number][]) {
+    const pts = [points[0], ...points, points[points.length - 1]];
+    let d = `M${points[0][0].toFixed(2)} ${points[0][1].toFixed(2)}`;
+    for (let i = 1; i < pts.length - 2; i++) {
+      const [x0, y0] = pts[i - 1];
+      const [x1, y1] = pts[i];
+      const [x2, y2] = pts[i + 1];
+      const [x3, y3] = pts[i + 2];
+      d += `C${(x1 + (x2 - x0) / 6).toFixed(2)} ${(y1 + (y2 - y0) / 6).toFixed(2)},${(
+        x2 -
+        (x3 - x1) / 6
+      ).toFixed(2)} ${(y2 - (y3 - y1) / 6).toFixed(2)},${x2.toFixed(2)} ${y2.toFixed(2)}`;
+    }
+    return d;
+  }
+
+  function edge(
+    harmonics: Harmonic[],
+    middle: number,
+    reach: number,
+    time: number,
+    width: number,
+    samples: number,
+  ) {
+    const pts: [number, number][] = [];
+    for (let i = 0; i <= samples; i++) {
+      const t = i / samples;
+      pts.push([t * width, middle - lift(harmonics, t, time) * reach]);
+    }
+    pts[pts.length - 1][1] = pts[0][1];
+    return pts;
+  }
+
+  type Cfg = {
+    ribbon: boolean;
+    middle: number;
+    reach: number;
+    deepMiddle: number;
+    deepReach: number;
+    timeScale: number;
+    width: number;
+    height: number;
+    samples: number;
+  };
+
+  function pathsFor(cfg: Cfg, time: number) {
+    const topPts = edge(BODY, cfg.middle, cfg.reach, time, cfg.width, cfg.samples);
+    const deepPts = edge(DEEP, cfg.deepMiddle, cfg.deepReach, time * 0.72, cfg.width, cfg.samples);
+    const top = smoothOpen(topPts);
+    const deepTop = smoothOpen(deepPts);
+    const last = topPts[topPts.length - 1];
+    const deepLast = deepPts[deepPts.length - 1];
+    const glossPts = topPts.map(([x, y]) => [x, Math.min(cfg.height - 2, y + 16)] as [number, number]);
+    const glossFace = `${top}${smoothOpen(glossPts.slice().reverse()).replace(/^M/, "L")}Z`;
+
+    let bodyShape: string;
+    let deepShape: string;
+    if (!cfg.ribbon) {
+      bodyShape = `${top}L${last[0].toFixed(2)} ${cfg.height}L0 ${cfg.height}Z`;
+      deepShape = `${deepTop}L${deepLast[0].toFixed(2)} ${cfg.height}L0 ${cfg.height}Z`;
+    } else {
+      const under = edge(DEEP, cfg.middle + 42, 10, time * 0.8, cfg.width, cfg.samples).reverse();
+      bodyShape = `${top}${smoothOpen(under).replace(/^M/, "L")}Z`;
+      deepShape = bodyShape;
+    }
+    return { top, bodyShape, deepShape, glossFace };
+  }
+
+  type WaveRuntime = {
+    el: HTMLElement;
+    cfg: Cfg;
+    paths: {
+      deep: SVGPathElement | null;
+      body: SVGPathElement | null;
+      shade: SVGPathElement | null;
+      gloss: SVGPathElement | null;
+      crest: SVGPathElement | null;
+    };
+    visible: boolean;
+  };
+
+  const runtimes: WaveRuntime[] = [];
+  let raf = 0;
+  let started = 0;
+
+  function apply(rt: WaveRuntime, time: number) {
+    const p = pathsFor(rt.cfg, time);
+    if (rt.paths.deep) rt.paths.deep.setAttribute("d", p.deepShape);
+    if (rt.paths.body) rt.paths.body.setAttribute("d", p.bodyShape);
+    if (rt.paths.shade) rt.paths.shade.setAttribute("d", p.bodyShape);
+    if (rt.paths.gloss) rt.paths.gloss.setAttribute("d", p.glossFace);
+    if (rt.paths.crest) rt.paths.crest.setAttribute("d", p.top);
+  }
+
+  function frame(now: number) {
+    if (!started) started = now;
+    const t = ((now - started) / 1000) * Math.PI * 2;
+    for (const rt of runtimes) {
+      if (!rt.visible) continue;
+      if (rt.el.dataset.paused === "true" || rt.el.dataset.userPaused === "true") continue;
+      apply(rt, t * rt.cfg.timeScale);
+    }
+    raf = requestAnimationFrame(frame);
+  }
+
+  function ensureLoop() {
+    if (raf) return;
+    if (!matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
+    raf = requestAnimationFrame(frame);
+  }
+
+  function stopLoopIfIdle() {
+    if (runtimes.some((rt) => rt.visible)) return;
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    started = 0;
+  }
+
+  function bindOrganicWaves() {
+    if (!matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
+
+    const nodes = document.querySelectorAll<HTMLElement>(
+      ".samma-wave[data-wave-organic='true'][data-wave-still='false']",
+    );
+    runtimes.length = 0;
+
+    nodes.forEach((el) => {
+      let cfg: Cfg;
+      try {
+        cfg = JSON.parse(el.dataset.waveCfg || "{}");
+      } catch {
+        return;
+      }
+      const q = (name: string) => el.querySelector<SVGPathElement>(`[data-wave-path="${name}"]`);
+      const rt: WaveRuntime = {
+        el,
+        cfg,
+        paths: {
+          deep: q("deep"),
+          body: q("body"),
+          shade: q("shade"),
+          gloss: q("gloss"),
+          crest: q("crest"),
+        },
+        visible: true,
+      };
+      runtimes.push(rt);
+    });
+
+    if (!runtimes.length) return;
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const rt = runtimes.find((r) => r.el === entry.target);
+          if (!rt) continue;
+          if (rt.el.dataset.userPaused === "true") {
+            rt.visible = false;
+            continue;
+          }
+          rt.visible = entry.isIntersecting;
+          rt.el.classList.toggle("samma-wave-paused", !entry.isIntersecting);
+        }
+        if (runtimes.some((r) => r.visible)) ensureLoop();
+        else stopLoopIfIdle();
+      },
+      { rootMargin: "12% 0px", threshold: 0.01 },
+    );
+
+    runtimes.forEach((rt) => io.observe(rt.el));
+    ensureLoop();
+  }
+
+  bindOrganicWaves();
+  document.addEventListener("astro:page-load", () => {
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    started = 0;
+    bindOrganicWaves();
+  });
+</script>

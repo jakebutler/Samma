@@ -1,44 +1,287 @@
 ---
 /**
- * Hero product capture. Replaced with a real CDP screenshot when available;
- * falls back to the flow illustration.
+ * Hero product stage: meeting-in-progress tableau with live-feeling overlays
+ * (REC, waveform, speaker chips, feature callouts) + screenshot crossfade.
  */
 import SammaWave from "./brand/SammaWave.astro";
+import { pageHref } from "../lib/siteUrls";
 
-const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const base = pageHref();
+
+const shots = [
+  {
+    src: "screenshots/meeting-note.webp",
+    alt: "Meeting note with speaker transcript while recording",
+    label: "Meeting",
+  },
+  {
+    src: "screenshots/local-models.webp",
+    alt: "Local speech models in Settings",
+    label: "Local",
+  },
+  {
+    src: "screenshots/openrouter-free.webp",
+    alt: "OpenRouter Free mode in Settings",
+    label: "Free mode",
+  },
+];
 ---
 
 <figure
-  class="relative overflow-hidden rounded-[1.25rem] border border-[var(--color-border)] bg-[var(--color-surface-window)] shadow-[var(--shadow-float)]"
-  aria-label="Sammā product screenshot"
+  class="hero-stage samma-glass relative overflow-hidden rounded-[1.6rem] shadow-[var(--shadow-float)]"
+  aria-label="Sammā meeting recording demo"
+  data-hero-stage
 >
-  <div class="samma-aurora absolute inset-0 opacity-80"></div>
-  <SammaWave class="absolute inset-x-0 bottom-0 h-28 opacity-70" variant="tide" speed={28} />
-  <div class="relative p-3 sm:p-5">
-    <img
-      id="hero-product-shot"
-      src={`${base}screenshots/hero-home.webp`}
-      alt="Sammā control panel Home in dark theme, ready for the first dictation"
-      width="1200"
-      height="800"
-      class="relative z-[1] w-full rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-card)] shadow-[var(--shadow-float)]"
-      onerror="this.style.display='none'; document.getElementById('hero-product-fallback')?.removeAttribute('hidden')"
-    />
-    <div id="hero-product-fallback" hidden class="relative grid gap-4 p-2 sm:p-3">
-      <ol class="grid gap-3 sm:grid-cols-3">
-        <li class="rounded-xl border border-[var(--color-border-subtle)] bg-[color-mix(in_oklab,var(--color-card)_88%,transparent)] p-4 backdrop-blur-sm">
-          <p class="mb-1 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-accent)]">1 · Hotkey</p>
-          <p class="text-sm text-[var(--color-foreground)]">Hold or tap your shortcut.</p>
-        </li>
-        <li class="rounded-xl border border-[var(--color-border-subtle)] bg-[color-mix(in_oklab,var(--color-card)_88%,transparent)] p-4 backdrop-blur-sm">
-          <p class="mb-1 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-primary)]">2 · Transcribe</p>
-          <p class="text-sm text-[var(--color-foreground)]">Local STT on your Mac — or your keys.</p>
-        </li>
-        <li class="rounded-xl border border-[var(--color-border-subtle)] bg-[color-mix(in_oklab,var(--color-card)_88%,transparent)] p-4 backdrop-blur-sm">
-          <p class="mb-1 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-wave-to)]">3 · Paste</p>
-          <p class="text-sm text-[var(--color-foreground)]">Text lands at the cursor.</p>
-        </li>
-      </ol>
+  <div class="samma-aurora absolute inset-0 opacity-70"></div>
+  <SammaWave class="absolute inset-x-0 bottom-0 h-36 opacity-55" variant="tide" speed={24} intensity="soft" />
+
+  <div class="relative p-3 sm:p-4">
+    <!-- Window chrome -->
+    <div class="mb-2.5 flex items-center gap-2 px-1">
+      <span class="h-2.5 w-2.5 rounded-full bg-[rgb(255_90_80/0.9)] shadow-[0_0_8px_rgb(255_90_80/0.45)]" aria-hidden="true"></span>
+      <span class="h-2.5 w-2.5 rounded-full bg-[rgb(255_190_60/0.9)]" aria-hidden="true"></span>
+      <span class="h-2.5 w-2.5 rounded-full bg-[rgb(80_200_120/0.9)]" aria-hidden="true"></span>
+      <span class="ml-2 text-[0.68rem] font-semibold tracking-[0.08em] text-[var(--color-muted-foreground)]" data-stage-label>
+        Meeting
+      </span>
+      <span class="ml-auto inline-flex items-center gap-1.5 rounded-full bg-[rgb(220_40_40/0.14)] px-2.5 py-1 text-[0.65rem] font-bold tracking-[0.12em] text-[#e85a5a]">
+        <span class="hero-rec-dot h-1.5 w-1.5 rounded-full bg-[#e85a5a]" aria-hidden="true"></span>
+        REC
+      </span>
+    </div>
+
+    <!-- Screenshot stack -->
+    <div class="hero-shot-frame relative overflow-hidden rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-card)] shadow-[var(--shadow-float)]">
+      {
+        shots.map((shot, i) => (
+          <img
+            src={`${base}${shot.src}`}
+            alt={shot.alt}
+            width={1200}
+            height={800}
+            class:list={[
+              "hero-shot w-full object-cover object-top",
+              i === 0 ? "relative z-[1]" : "absolute inset-0 z-0",
+            ]}
+            data-shot-index={i}
+            data-active={i === 0 ? "true" : "false"}
+            loading={i === 0 ? "eager" : "lazy"}
+          />
+        ))
+      }
+
+      <!-- Live waveform strip -->
+      <div class="hero-wavebar pointer-events-none absolute inset-x-3 bottom-3 z-[3] flex h-9 items-end justify-center gap-[3px] rounded-xl border border-white/15 bg-[rgb(12_16_28/0.55)] px-3 py-2 backdrop-blur-md sm:inset-x-4">
+        {
+          Array.from({ length: 28 }, (_, i) => (
+            <span
+              class="hero-bar w-[3px] rounded-full bg-[color-mix(in_oklab,var(--color-wave-to)_80%,white)]"
+              style={`--bar-i:${i}`}
+              aria-hidden="true"
+            />
+          ))
+        }
+      </div>
+
+      <!-- Floating callouts -->
+      <div class="pointer-events-none absolute inset-0 z-[4]">
+        <div class="hero-callout hero-callout-a absolute left-3 top-3 max-w-[11.5rem] rounded-xl border border-white/20 bg-[rgb(16_22_36/0.72)] px-3 py-2 text-left shadow-[var(--shadow-float)] backdrop-blur-md sm:left-4 sm:top-4">
+          <p class="text-[0.65rem] font-bold uppercase tracking-[0.1em] text-[color-mix(in_oklab,var(--color-wave-to)_70%,white)]">
+            On-device
+          </p>
+          <p class="mt-0.5 text-[0.78rem] font-semibold leading-snug text-white">Audio never leaves this Mac</p>
+        </div>
+
+        <div class="hero-callout hero-callout-b absolute right-3 top-[28%] max-w-[10.5rem] rounded-xl border border-white/20 bg-[rgb(16_22_36/0.72)] px-3 py-2 text-left shadow-[var(--shadow-float)] backdrop-blur-md sm:right-4">
+          <p class="text-[0.65rem] font-bold uppercase tracking-[0.1em] text-[#7eb0ff]">Speakers</p>
+          <div class="mt-1.5 flex flex-wrap gap-1">
+            <span class="rounded-full bg-white/12 px-2 py-0.5 text-[0.68rem] font-medium text-white/90">Alex</span>
+            <span class="rounded-full bg-white/12 px-2 py-0.5 text-[0.68rem] font-medium text-white/90">Jordan</span>
+            <span class="hero-chip-late rounded-full bg-[color-mix(in_oklab,var(--color-wave-from)_35%,transparent)] px-2 py-0.5 text-[0.68rem] font-medium text-white">
+              +Sam
+            </span>
+          </div>
+        </div>
+
+        <div class="hero-callout hero-callout-c absolute bottom-[3.4rem] left-3 max-w-[12rem] rounded-xl border border-white/20 bg-[rgb(16_22_36/0.72)] px-3 py-2 text-left shadow-[var(--shadow-float)] backdrop-blur-md sm:left-4">
+          <p class="text-[0.65rem] font-bold uppercase tracking-[0.1em] text-[#f0c060]">Hotkey</p>
+          <p class="mt-0.5 text-[0.78rem] font-semibold leading-snug text-white">Hold Globe · speak · paste</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stage dots -->
+    <div class="mt-3 flex items-center justify-center gap-1.5" aria-hidden="true">
+      {
+        shots.map((_, i) => (
+          <span
+            class="hero-dot h-1.5 w-1.5 rounded-full bg-[var(--color-border-hover)]"
+            data-dot-index={i}
+            data-active={i === 0 ? "true" : "false"}
+          />
+        ))
+      }
     </div>
   </div>
 </figure>
+
+<style>
+  .hero-shot {
+    opacity: 0;
+    transition: opacity 0.7s var(--ease-out-premium, cubic-bezier(0.22, 1, 0.36, 1));
+  }
+
+  .hero-shot[data-active="true"] {
+    opacity: 1;
+    z-index: 1;
+  }
+
+  .hero-shot-frame {
+    aspect-ratio: 3 / 2;
+    min-height: 14rem;
+  }
+
+  .hero-shot-frame .hero-shot {
+    height: 100%;
+  }
+
+  .hero-dot[data-active="true"] {
+    background: var(--color-wave-to);
+    transform: scale(1.35);
+  }
+
+  .hero-rec-dot {
+    animation: hero-rec-pulse 1.1s ease-in-out infinite;
+  }
+
+  .hero-bar {
+    height: 35%;
+    transform-origin: bottom center;
+    animation: hero-bar-bounce 0.9s ease-in-out infinite;
+    animation-delay: calc(var(--bar-i) * 45ms);
+  }
+
+  .hero-callout {
+    opacity: 0;
+    translate: 0 10px;
+  }
+
+  .hero-chip-late {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-stage[data-live="true"] .hero-callout-a {
+      animation: hero-callout-in 0.7s var(--ease-out-premium, cubic-bezier(0.22, 1, 0.36, 1)) 0.35s both;
+    }
+    .hero-stage[data-live="true"] .hero-callout-b {
+      animation: hero-callout-in 0.7s var(--ease-out-premium, cubic-bezier(0.22, 1, 0.36, 1)) 1.1s both;
+    }
+    .hero-stage[data-live="true"] .hero-callout-c {
+      animation: hero-callout-in 0.7s var(--ease-out-premium, cubic-bezier(0.22, 1, 0.36, 1)) 1.9s both;
+    }
+    .hero-stage[data-live="true"] .hero-chip-late {
+      animation: hero-callout-in 0.5s var(--ease-out-premium, cubic-bezier(0.22, 1, 0.36, 1)) 2.6s both;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero-rec-dot,
+    .hero-bar {
+      animation: none;
+    }
+    .hero-callout,
+    .hero-chip-late {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+
+  @keyframes hero-rec-pulse {
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.35;
+      transform: scale(0.75);
+    }
+  }
+
+  @keyframes hero-bar-bounce {
+    0%,
+    100% {
+      transform: scaleY(0.35);
+    }
+    50% {
+      transform: scaleY(1);
+    }
+  }
+
+  @keyframes hero-callout-in {
+    from {
+      opacity: 0;
+      translate: 0 12px;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+</style>
+
+<script>
+  function bindHeroStage() {
+    const stage = document.querySelector<HTMLElement>("[data-hero-stage]");
+    if (!stage) return;
+    stage.dataset.live = "true";
+
+    const shots = [...stage.querySelectorAll<HTMLElement>("[data-shot-index]")];
+    const dots = [...stage.querySelectorAll<HTMLElement>("[data-dot-index]")];
+    const label = stage.querySelector<HTMLElement>("[data-stage-label]");
+    const labels = ["Meeting", "Home", "Dictation"];
+    if (shots.length < 2) return;
+
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    let i = 0;
+    let timer: number | undefined;
+
+    const show = (next: number) => {
+      i = next % shots.length;
+      shots.forEach((el, idx) => {
+        el.dataset.active = idx === i ? "true" : "false";
+      });
+      dots.forEach((el, idx) => {
+        el.dataset.active = idx === i ? "true" : "false";
+      });
+      if (label) label.textContent = labels[i] ?? "Meeting";
+    };
+
+    const tick = () => {
+      show(i + 1);
+      timer = window.setTimeout(tick, i === 0 ? 5200 : 4200);
+    };
+
+    timer = window.setTimeout(tick, 4800);
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting && timer) {
+            clearTimeout(timer);
+            timer = undefined;
+          } else if (entry.isIntersecting && !timer) {
+            timer = window.setTimeout(tick, 3000);
+          }
+        }
+      },
+      { threshold: 0.2 },
+    );
+    io.observe(stage);
+  }
+
+  bindHeroStage();
+  document.addEventListener("astro:page-load", bindHeroStage);
+</script>

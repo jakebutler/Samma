@@ -5,16 +5,19 @@ import { GITHUB_ISSUES, GITHUB_REPO, GITHUB_SECURITY, PUBLISHER } from "../site.
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 ---
 
-<BaseLayout title="Support" description="Get help with Sammā, report bugs, and disclose security issues.">
+<BaseLayout
+  title="Support & security: Sammā help"
+  description="Get help with Sammā local dictation for macOS, report bugs on GitHub, and disclose security issues to Corvo Labs."
+>
   <div class="mx-auto max-w-3xl px-4 py-14 sm:px-6">
-    <h1 class="text-3xl font-semibold tracking-[-0.03em]">Support, community &amp; security</h1>
+    <h1 class="samma-section-title">Support, community &amp; security</h1>
     <p class="mt-3 text-[var(--color-muted-foreground)]">
       Community support is on GitHub Issues. For private mail, write to
       <a class="text-[var(--color-link)]" href={`mailto:${PUBLISHER.contactEmail}`}>{PUBLISHER.contactEmail}</a>.
     </p>
 
     <section class="mt-10 space-y-4">
-      <h2 class="text-xl font-semibold tracking-[-0.02em]">Help</h2>
+      <h2 class="text-xl font-semibold tracking-[-0.03em]">Help</h2>
       <ul class="list-disc space-y-2 pl-5 text-[var(--color-muted-foreground)]">
         <li><a class="text-[var(--color-link)]" href={`${base}docs`}>Documentation</a></li>
         <li>

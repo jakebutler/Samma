@@ -1,0 +1,87 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { NAME_DISAMBIGUATION } from "../../site.config";
+import { pageHref } from "../../lib/siteUrls";
+
+const rows = [
+  ["Primary job", "Meeting notes with AI enhancement", "Local dictation + meeting notes + assistant"],
+  ["Where audio runs", "Hosted product (cloud)", "On your Mac by default; cloud is optional BYOK"],
+  ["Pricing", "Commercial subscription", "Free & MIT open source"],
+  ["Account required", "Yes for the product", "No for core local dictation"],
+  ["OpenRouter Free", "N/A", "Optional free LLM cleanup / notes / chat"],
+  ["Calendar linking", "Product feature", "Link notes to calendar events you connect"],
+  ["Best when", "You want a polished hosted meeting notebook", "You want local-first capture you can audit"],
+];
+---
+
+<BaseLayout
+  title="Free Granola alternative: local meeting notes for macOS"
+  description="Looking for a free Granola alternative? Sammā records meetings with consent, transcribes with speaker labels, and keeps notes on your Mac. MIT-licensed local-first dictation with optional OpenRouter Free mode."
+>
+  <article class="mx-auto max-w-3xl px-4 py-14 sm:px-6">
+    <h1 class="samma-section-title">
+      Meeting notes that never leave your Mac.
+    </h1>
+    <p class="mt-2 text-lg text-[var(--color-muted-foreground)]">
+      A free Granola alternative, local by default.
+    </p>
+    <p class="mt-5 max-w-prose text-pretty leading-relaxed text-[var(--color-muted-foreground)]">
+      Granola is a polished hosted notebook. Sammā is the other bet: consent-aware capture, speaker labels, notes beside calendar
+      events, everyday hotkey dictation, and OpenRouter Free when you want LLM cleanup. No mandatory cloud account.
+    </p>
+
+    <div class="samma-glass mt-8 rounded-2xl p-5">
+      <h2 class="text-lg font-semibold tracking-[-0.02em]">The short version</h2>
+      <p class="mt-2 text-sm leading-relaxed text-[var(--color-muted-foreground)]">
+        Want a productized cloud notebook? Stay with Granola. Want open-source capture you can audit and build from source?
+        Start with Sammā. Cloud only when you paste your own keys.
+      </p>
+    </div>
+
+    <h2 class="samma-section-title mt-12 !text-[clamp(1.5rem,1.1rem+1vw,1.85rem)]">Side-by-side</h2>
+    <div class="mt-4 overflow-x-auto">
+      <table class="w-full min-w-[36rem] border-collapse text-sm">
+        <thead>
+          <tr>
+            <th class="border border-[var(--color-border)] bg-[var(--color-surface-1)] px-3 py-2 text-left">Topic</th>
+            <th class="border border-[var(--color-border)] bg-[var(--color-surface-1)] px-3 py-2 text-left">Granola</th>
+            <th class="border border-[var(--color-border)] bg-[var(--color-surface-1)] px-3 py-2 text-left">Sammā</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            rows.map(([topic, a, b]) => (
+              <tr>
+                <td class="border border-[var(--color-border)] px-3 py-2 font-medium">{topic}</td>
+                <td class="border border-[var(--color-border)] px-3 py-2 text-[var(--color-muted-foreground)]">{a}</td>
+                <td class="border border-[var(--color-border)] px-3 py-2 text-[var(--color-muted-foreground)]">{b}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <h2 class="samma-section-title mt-12 !text-[clamp(1.5rem,1.1rem+1vw,1.85rem)]">Built for</h2>
+    <ul class="mt-4 list-disc space-y-2 pl-5 text-[var(--color-muted-foreground)]">
+      <li>Meeting notes without a mandatory cloud account</li>
+      <li>Teams that need an auditable, MIT pipeline</li>
+      <li>Writers who also want hotkey dictation everywhere</li>
+      <li>Local STT + OpenRouter Free for cleanup</li>
+    </ul>
+
+    <h2 class="samma-section-title mt-12 !text-[clamp(1.5rem,1.1rem+1vw,1.85rem)]">Honest limits</h2>
+    <p class="mt-4 text-[var(--color-muted-foreground)]">
+      Today you build from source; a notarized <code>.dmg</code> is in progress. Granola may feel more finished on day one.
+      Need turnkey hosted? Stay. Need local control? Start here.
+    </p>
+
+    <div class="mt-10 flex flex-wrap gap-3">
+      <a href={pageHref("download")} class="samma-cta">Build Sammā</a>
+      <a href={pageHref("docs/help/meetings/record-a-meeting")} class="samma-cta-secondary">Meeting docs</a>
+      <a href={pageHref("alternatives")} class="inline-flex items-center px-2 text-sm text-[var(--color-link)]">All comparisons</a>
+    </div>
+
+    <p class="mt-10 text-xs text-[var(--color-muted-foreground)]">{NAME_DISAMBIGUATION}</p>
+  </article>
+</BaseLayout>
