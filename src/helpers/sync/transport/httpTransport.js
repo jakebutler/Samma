@@ -1,3 +1,12 @@
+const { isUuid } = require("../ids");
+const { validHash, MAX_SIZE } = require("../adapters/attachment");
+const bucket = "samma-attachments";
+const tusPath = "/storage/v1/upload/resumable";
+function objectName({ libraryId, hash }) {
+  if (!isUuid(libraryId) || !validHash(hash)) throw syncError("invalid_attachment_path");
+  return libraryId + "/" + hash;
+}
+
 function syncError(code) {
   return Object.assign(new Error(code), { code });
 }
@@ -102,15 +111,19 @@ function createHttpTransport({
     return authenticated("/rest/v1/rpc/samma_" + name, args);
   }
 
-  async function authenticated(path, args) {
+  function authenticated(path, args) {
+    return withToken((token) => post(path, args, token));
+  }
+
+  async function withToken(send) {
     const token = accessToken || (await refresh());
     try {
-      return await post(path, args, token);
+      return await send(token);
     } catch (error) {
       if (error.code !== "unauthorized") throw error;
       const replacement = accessToken !== token ? accessToken : await refresh();
       try {
-        return await post(path, args, replacement);
+        return await send(replacement);
       } catch (retryError) {
         if (retryError.code === "unauthorized") throw syncError("refresh_failed");
         throw retryError;
@@ -118,6 +131,71 @@ function createHttpTransport({
     }
   }
 
+  // A Location from a TUS response is persisted across restarts. Never send
+  // the session to a redirect, a different project, or a non-upload endpoint.
+  function uploadUrl(value) {
+    if (!value) throw syncError("invalid_upload_url");
+    const url = new URL(value, origin);
+    if (
+      url.origin !== origin ||
+      url.username ||
+      url.password ||
+      !url.pathname.startsWith(tusPath + "/")
+    )
+      throw syncError("invalid_upload_url");
+    return url.href;
+  }
+  function storage(url, method, headers = {}, body, limit = MAX_SIZE) {
+    return withToken(async (token) => {
+      let response;
+      try {
+        response = await request(url, {
+          method,
+          redirect: "error",
+          signal: AbortSignal.timeout(30000),
+          headers: { apikey: publishableKey, Authorization: "Bearer " + token, ...headers },
+          body,
+        });
+      } catch {
+        throw syncError("network");
+      }
+      if (response.status === 401) throw syncError("unauthorized");
+      if (response.status === 540) throw syncError("paused");
+      if (response.status >= 500) throw syncError("network");
+      if (!response.ok) {
+        const code = {
+          404: "not_found",
+          410: "not_found",
+          409: "already_exists",
+          413: "413",
+          429: "429",
+        }[response.status];
+        return { status: code || "storage_refused" };
+      }
+      if (method === "POST")
+        return { status: "ok", url: uploadUrl(response.headers.get("location")) };
+      if (method === "PATCH" || method === "HEAD") {
+        const offset = response.headers.get("upload-offset");
+        if (!/^\d+$/.test(offset)) throw syncError("invalid_upload_offset");
+        return { status: "ok", offset: Number(offset) };
+      }
+      if (method === "DELETE") return { status: "ok" };
+      // Cap the actual stream even when Content-Length is absent or false.
+      const chunks = [];
+      let size = 0;
+      try {
+        for await (const chunk of response.body) {
+          size += chunk.length;
+          if (size > limit) return { status: "attachment_size_mismatch" };
+          chunks.push(chunk);
+        }
+      } catch {
+        throw syncError("network");
+      }
+      return { status: "ok", bytes: Buffer.concat(chunks) };
+    });
+  }
+  const tus = { "Tus-Resumable": "1.0.0", "x-upsert": "false" };
   return {
     requestCode: (email) =>
       post("/auth/v1/otp", { email, create_user: true }).then(() => undefined),
@@ -173,6 +251,49 @@ function createHttpTransport({
       }),
     inventory: ({ epoch, afterId = null, limit = 1000 }) =>
       rpc("inventory", { p_epoch: epoch, p_after_id: afterId, p_limit: limit }),
+    attachmentReserve: ({ epoch, hash, size, mime }) =>
+      rpc("attachment_reserve", { p_epoch: epoch, p_hash: hash, p_size: size, p_mime: mime }),
+    attachmentStored: ({ epoch, hash }) =>
+      rpc("attachment_stored", { p_epoch: epoch, p_hash: hash }),
+    attachmentInventory: ({ epoch, afterHash = null, limit = 1000 }) =>
+      rpc("attachment_inventory", { p_epoch: epoch, p_after_hash: afterHash, p_limit: limit }),
+    attachmentGc: ({ epoch, graceSeconds = 604800 }) =>
+      rpc("attachment_gc", { p_epoch: epoch, p_grace_seconds: graceSeconds }),
+    attachmentForget: ({ epoch, hash }) =>
+      rpc("attachment_forget", { p_epoch: epoch, p_hash: hash }),
+    attachmentPurgeMoved: ({ epoch }) => rpc("attachment_purge_moved", { p_epoch: epoch }),
+    createAttachmentUpload(args) {
+      const metadata = { bucketName: bucket, objectName: objectName(args), contentType: args.mime };
+      return storage(origin + tusPath, "POST", {
+        ...tus,
+        "Upload-Length": String(args.size),
+        "Upload-Metadata": Object.entries(metadata)
+          .map(([key, value]) => key + " " + Buffer.from(value).toString("base64"))
+          .join(","),
+      });
+    },
+    headAttachmentUpload: ({ url }) => storage(uploadUrl(url), "HEAD", tus),
+    patchAttachmentUpload: ({ url, offset, bytes }) =>
+      storage(
+        uploadUrl(url),
+        "PATCH",
+        {
+          ...tus,
+          "Upload-Offset": String(offset),
+          "Content-Type": "application/offset+octet-stream",
+        },
+        bytes
+      ),
+    getAttachment: (args) =>
+      storage(
+        origin + "/storage/v1/object/authenticated/" + bucket + "/" + objectName(args),
+        "GET",
+        {},
+        undefined,
+        args.size
+      ),
+    deleteAttachment: (args) =>
+      storage(origin + "/storage/v1/object/" + bucket + "/" + objectName(args), "DELETE"),
     putBlobChunks: ({ epoch, hash, size, chunkCount, chunks }) =>
       rpc("put_blob_chunks", {
         p_epoch: epoch,

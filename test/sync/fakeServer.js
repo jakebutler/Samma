@@ -5,6 +5,8 @@ const {
 } = require("../../src/helpers/sync/canonicalJson");
 const { isUuid } = require("../../src/helpers/sync/ids");
 const { CHUNK_SIZE, MAX_BLOB_SIZE, isBlob } = require("../../src/helpers/sync/blobs");
+const { validHash, validEntry } = require("../../src/helpers/sync/adapters/attachment");
+const GRACE = 7 * 86400;
 const copy = (value) => JSON.parse(JSON.stringify(value));
 function contentHash(item) {
   return sha256(pgJson({ entity: item.entity, deleted: item.deleted, fields: item.fields }));
@@ -53,6 +55,8 @@ class FakeServer {
     libraryId = "10000000-0000-4000-8000-000000000001",
     instanceId = "20000000-0000-4000-8000-000000000001",
     epoch = 1,
+    attachmentByteLimit = Infinity,
+    moveTargetImporting = false,
     now = () => "2026-12-10T00:00:00.000Z",
   } = {}) {
     this.libraryId = libraryId;
@@ -65,6 +69,13 @@ class FakeServer {
     this.receipts = new Map();
     this.changes = new Map();
     this.blobs = new Map();
+    this.attachments = new Map();
+    this.objects = new Map();
+    this.uploads = new Map();
+    this.removedDevices = new Set();
+    this.revokedSessions = new Set();
+    this.moveTargetImporting = moveTargetImporting;
+    this.attachmentByteLimit = attachmentByteLimit;
     this.lastSeq = 0;
     this.chainHead = "";
     this.faults = [];
@@ -73,21 +84,58 @@ class FakeServer {
   injectFault(kind, method = "push", gate) {
     this.faults.push({ kind, method, gate });
   }
-  transport({ deviceId = "30000000-0000-4000-8000-000000000001" } = {}) {
+  transport({
+    deviceId = "30000000-0000-4000-8000-000000000001",
+    libraryId = this.libraryId,
+    sessionId = deviceId,
+  } = {}) {
     return Object.fromEntries(
-      ["hello", "push", "pull", "putBlobChunks", "getBlob", "inventory"].map((method) => [
+      [
+        "hello",
+        "push",
+        "pull",
+        "putBlobChunks",
+        "getBlob",
+        "inventory",
+        "attachmentReserve",
+        "attachmentStored",
+        "attachmentInventory",
+        "attachmentGc",
+        "attachmentForget",
+        "attachmentPurgeMoved",
+        "createAttachmentUpload",
+        "headAttachmentUpload",
+        "patchAttachmentUpload",
+        "getAttachment",
+        "deleteAttachment",
+      ].map((method) => [
         method,
         async (...args) => {
           const at = this.faults.findIndex((fault) => fault.method === method);
           const fault = at < 0 ? null : this.faults.splice(at, 1)[0];
-          this.calls.push({ method, args: copy(args) });
+          this.calls.push({
+            method,
+            args: args[0]?.bytes ? [{ ...args[0], bytes: args[0].bytes.length }] : copy(args),
+          });
           const network = () =>
             Object.assign(new Error("Injected network failure"), { code: "network" });
           if (fault?.kind === "drop_request") throw network();
           if (fault?.kind === "delay") await fault.gate;
-          const result = this[method](...args, deviceId);
+          if (
+            libraryId !== this.libraryId ||
+            !deviceId ||
+            !sessionId ||
+            this.removedDevices.has(deviceId) ||
+            this.revokedSessions.has(sessionId) ||
+            this.state === "erased"
+          )
+            throw Object.assign(new Error("samma:not_a_device"), { code: "42501" });
+          const result =
+            method === "hello"
+              ? this.hello(args[0], args[1], args[2], args[3], deviceId)
+              : this[method](...args, deviceId);
           if (fault?.kind === "lose_reply") throw network();
-          return copy(result);
+          return result.bytes ? { ...result, bytes: Buffer.from(result.bytes) } : copy(result);
         },
       ])
     );
@@ -111,7 +159,7 @@ class FakeServer {
       epoch: this.epoch,
       state: this.state,
       moved_to: this.movedTo ?? null,
-      schema_version: 1,
+      schema_version: 10,
       min_writer_version: this.minWriterVersion,
       last_seq: this.lastSeq,
       chain_head: this.chainHead,
@@ -304,6 +352,11 @@ class FakeServer {
       fields = { ...copy(current.fields), ...copy(set) };
       for (const key of clear) delete fields[key];
     }
+    if (op.entity === "attachment") {
+      const row = this.attachments.get(fields.hash);
+      if (row?.state !== "stored") return rejected("attachment_missing");
+      row.unreferencedSince = null;
+    }
     const proposedName = fields.name;
     try {
       if (
@@ -458,8 +511,156 @@ class FakeServer {
       next_after_id: all.length > limit ? items.at(-1).id : null,
     };
   }
+  writableAttachment() {
+    return this.state === "active" || (this.state === "frozen" && this.moveTargetImporting);
+  }
+  attachmentReserve({ epoch, hash, size, mime }, deviceId) {
+    const denied = this.guard(epoch, !this.writableAttachment());
+    if (denied) return denied;
+    if (!validEntry({ hash, size, mime })) return { status: "invalid_request" };
+    const prior = this.attachments.get(hash);
+    if (prior)
+      return prior.size === size && prior.mime === mime
+        ? { status: "ok", state: prior.state }
+        : { status: "invalid_request" };
+    if (
+      [...this.attachments.values()].reduce((total, row) => total + row.size, size) >
+      this.attachmentByteLimit
+    )
+      return { status: "library_full" };
+    this.attachments.set(hash, {
+      hash,
+      size,
+      mime,
+      state: "reserved",
+      reservedBy: deviceId,
+      reservedAt: Date.parse(this.now()),
+    });
+    return { status: "ok", state: "reserved" };
+  }
+  attachmentStored({ epoch, hash }) {
+    const denied = this.guard(epoch, !this.writableAttachment());
+    if (denied) return denied;
+    const row = this.attachments.get(hash);
+    if (!row || this.objects.get(hash)?.length !== row.size) return { status: "not_found" };
+    row.state = "stored";
+    return { status: "ok", state: "stored" };
+  }
+  attachmentInventory({ epoch, afterHash = null, limit = 1000 }) {
+    const denied = this.guard(epoch);
+    if (denied) return denied;
+    if (!Number.isInteger(limit) || limit < 1 || (afterHash != null && !validHash(afterHash)))
+      return { status: "invalid_request" };
+    const hashes = [...this.attachments.keys()]
+      .filter((hash) => !afterHash || hash > afterHash)
+      .sort();
+    const items = hashes.slice(0, limit).map((hash) => {
+      const { size, mime, state } = this.attachments.get(hash);
+      return { hash, size, mime, state };
+    });
+    return {
+      status: "ok",
+      items,
+      next_after_hash: hashes.length > limit ? items.at(-1).hash : null,
+    };
+  }
+  referenced(hash) {
+    return [...this.items.values()].some(
+      (item) => item.entity === "attachment" && !item.deleted && item.fields.hash === hash
+    );
+  }
+  eligible(hash, graceSeconds = GRACE) {
+    const row = this.attachments.get(hash);
+    if (!row) return false;
+    if (this.state === "moved" && row.purging) return true;
+    if (this.state !== "active" || this.moveTargetImporting || this.referenced(hash)) return false;
+    const now = Date.parse(this.now());
+    return (
+      (row.unreferencedSince != null &&
+        now - row.unreferencedSince >= Math.max(GRACE, graceSeconds) * 1000) ||
+      (row.state === "reserved" && now - row.reservedAt >= GRACE * 1000)
+    );
+  }
+  attachmentGc({ epoch, graceSeconds = GRACE }) {
+    const denied = this.guard(epoch, true);
+    if (denied) return denied;
+    if (this.moveTargetImporting) return { status: "moved_or_frozen" };
+    const deletable = [];
+    for (const [hash, row] of this.attachments) {
+      if (this.referenced(hash)) row.unreferencedSince = null;
+      else row.unreferencedSince ??= Date.parse(this.now());
+      if (this.eligible(hash, graceSeconds)) deletable.push(hash);
+    }
+    return { status: "ok", deletable: deletable.sort() };
+  }
+  attachmentPurgeMoved({ epoch }) {
+    const denied = this.guard(epoch);
+    if (denied) return denied;
+    if (this.state !== "moved") return { status: "invalid_request" };
+    for (const row of this.attachments.values()) row.purging = true;
+    return { status: "ok", deletable: [...this.attachments.keys()].sort() };
+  }
+  attachmentForget({ epoch, hash }) {
+    const denied = this.guard(epoch);
+    if (denied) return denied;
+    if (this.objects.has(hash) || (this.attachments.has(hash) && !this.eligible(hash)))
+      return { status: "invalid_request" };
+    this.attachments.delete(hash);
+    return { status: "ok" };
+  }
+  attachmentAccess({ libraryId, hash, bucket = "samma-attachments" }, op) {
+    if (
+      libraryId !== this.libraryId ||
+      bucket !== "samma-attachments" ||
+      !validHash(hash) ||
+      this.state === "erased"
+    )
+      return false;
+    if (op === "select") return true;
+    if (op === "insert")
+      return this.writableAttachment() && this.attachments.get(hash)?.state === "reserved";
+    return op === "delete" && this.eligible(hash);
+  }
+  createAttachmentUpload(args, deviceId) {
+    if (!this.attachmentAccess(args, "insert") || !validEntry(args) || args.upsert)
+      return { status: "storage_refused" };
+    if (this.objects.has(args.hash)) return { status: "already_exists" };
+    const url = "/storage/v1/upload/resumable/" + (this.uploads.size + 1);
+    this.uploads.set(url, { ...args, deviceId, bytes: Buffer.alloc(0) });
+    return { status: "ok", url };
+  }
+  headAttachmentUpload({ url }, deviceId) {
+    const upload = this.uploads.get(url);
+    if (!upload) return { status: "not_found" };
+    if (upload.deviceId !== deviceId || !this.attachmentAccess(upload, "insert"))
+      return { status: "storage_refused" };
+    return { status: "ok", offset: upload.bytes.length };
+  }
+  patchAttachmentUpload({ url, offset, bytes }, deviceId) {
+    const head = this.headAttachmentUpload({ url }, deviceId);
+    if (head.status !== "ok") return head;
+    const upload = this.uploads.get(url);
+    if (this.objects.has(upload.hash) || offset !== head.offset)
+      return { status: "already_exists" };
+    if (!bytes.length || bytes.length > 6 * 1048576 || offset + bytes.length > upload.size)
+      return { status: "413" };
+    upload.bytes = Buffer.concat([upload.bytes, bytes]);
+    if (upload.bytes.length === upload.size) this.objects.set(upload.hash, upload.bytes);
+    return { status: "ok", offset: upload.bytes.length };
+  }
+  getAttachment(args) {
+    if (!this.attachmentAccess(args, "select")) return { status: "storage_refused" };
+    const bytes = this.objects.get(args.hash);
+    return bytes ? { status: "ok", bytes } : { status: "not_found" };
+  }
+  deleteAttachment(args) {
+    if (!this.attachmentAccess(args, "delete")) return { status: "storage_refused" };
+    return { status: this.objects.delete(args.hash) ? "ok" : "not_found" };
+  }
   snapshot() {
     return {
+      attachments: copy([...this.attachments]),
+      objects: [...this.objects].map(([key, bytes]) => [key, bytes.toString("base64")]),
       items: copy([...this.items]),
       receipts: copy([...this.receipts]),
       changes: copy([...this.changes]),
@@ -472,6 +673,11 @@ class FakeServer {
     };
   }
   restore(snapshot) {
+    this.attachments = new Map(copy(snapshot.attachments || []));
+    this.objects = new Map(
+      (snapshot.objects || []).map(([key, data]) => [key, Buffer.from(data, "base64")])
+    );
+    this.uploads.clear();
     this.items = new Map(copy(snapshot.items));
     this.receipts = new Map(copy(snapshot.receipts));
     this.changes = new Map(copy(snapshot.changes));
