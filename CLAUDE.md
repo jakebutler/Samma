@@ -1025,7 +1025,7 @@ UI icons come from `src/components/icons/` (vendored Nucleo core outline compone
 
 4. **Build Issues**:
    - Use `npm run pack` for unsigned builds (CSC_IDENTITY_AUTO_DISCOVERY=false)
-   - Signing requires Apple Developer account
+   - macOS release signing requires the pinned Samma identity or complete Developer ID credentials. See [macOS release signing](docs/mac-release-signing.md)
    - ASAR unpacking needed for FFmpeg
    - Run `npm run download:whisper-cpp` before packaging (current platform)
    - Use `npm run download:whisper-cpp:all` for multi-platform packaging
@@ -1052,7 +1052,7 @@ UI icons come from `src/components/icons/` (vendored Nucleo core outline compone
 - Requires accessibility permissions for clipboard (auto-paste)
 - Requires microphone permission (prompted by system)
 - Uses AppleScript for reliable pasting
-- Notarization needed for distribution
+- Self-signed public builds require Open Anyway on first launch. Keep the same leaf for permissions and ShipIt updates. Developer ID builds are notarized. Both use the public `latest-<arch>-mac.yml` feeds
 - Shows in dock with indicator dot when running (LSUIElement: false)
 - whisper.cpp bundled for both arm64 and x64
 - System settings accessible via `x-apple.systempreferences:` URL scheme
