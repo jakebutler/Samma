@@ -55,9 +55,10 @@ jobs:
             echo "::error::Release tag must already point to the tested revision"
             exit 1
           fi
+          # Integrations without a client ID ship hidden and report "not configured";
+          # set the secret to turn Outlook Calendar on in a later release.
           if [ -z "$MICROSOFT_CALENDAR_CLIENT_ID" ]; then
-            echo "::error::MICROSOFT_CALENDAR_CLIENT_ID is required for release builds"
-            exit 1
+            echo "::warning::MICROSOFT_CALENDAR_CLIENT_ID is not set; this release ships without Outlook Calendar"
           fi
       - name: Install dependencies
         run: npm ci --ignore-scripts
@@ -217,7 +218,9 @@ jobs:
         env:
           TARGET_ARCH: ${{ matrix.arch }}
           GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
-          BRAND_FONTS_REQUIRED: "1"
+          # Samma's UI uses the bundled Onest font. The licensed Yowza faces live in a private
+          # upstream repository this build can't read, so they stay optional.
+          BRAND_FONTS_REQUIRED: "0"
           VITE_AUTH_URL: ${{ vars.VITE_AUTH_URL || 'https://auth.openwhispr.com' }}
           VITE_SAMMA_API_URL: ${{ vars.VITE_SAMMA_API_URL }}
           VITE_SAMMA_OAUTH_CALLBACK_URL: ${{ vars.VITE_SAMMA_OAUTH_CALLBACK_URL }}
