@@ -37,7 +37,7 @@ test("outside probes precede SQL self-test and exercise every public RPC", async
   await verifyBackend(config);
   assert.equal(checked.at(-1), "self_test");
   assert.ok(checked.includes("/rest/v1/rpc/samma_set_policy"));
-  assert.equal(checked.filter((p) => p.includes("/rpc/")).length, 11);
+  assert.equal(checked.filter((p) => p.includes("/rpc/")).length, 28);
 });
 for (const [label, path, reply] of [
   ["exposed samma schema", "/rest/v1/instance", () => Response.json([])],
@@ -47,6 +47,8 @@ for (const [label, path, reply] of [
     "/graphql/v1",
     () => Response.json({ data: { __schema: { types: [{ name: "DevicesConnection" }] } } }),
   ],
+  ["visible move table", "/rest/v1/", () => Response.json({ paths: { "/moves": {} } })],
+  ["public move import", "/rest/v1/rpc/samma_move_import", () => Response.json({ status: "ok" })],
   ["rate-limited signup", "/auth/v1/signup", () => Response.json({}, { status: 429 })],
   ["RPC that replied successfully", "/rest/v1/rpc/samma_devices", () => Response.json([])],
 ])

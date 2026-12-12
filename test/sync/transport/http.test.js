@@ -100,3 +100,74 @@ test("Cloud returns quota refusals and preserves the erased-library enrollment c
   assert.deepEqual(await client.push({ items: [] }), { status: "library_full" });
   await assert.rejects(client.cloudEnroll("Mac"), { code: "library_erased" });
 });
+
+test("move RPCs post their named parameters and preserve refusal codes", async () => {
+  const calls = [];
+  const t = createHttpTransport({
+    url: data.url,
+    publishableKey: data.publishable_key,
+    sessions: { get: () => "fixture", set() {} },
+    fetch: async (url, options) => {
+      if (url.includes("/token?")) return Response.json({ access_token: "a", refresh_token: "r" });
+      const name = new URL(url).pathname.split("/rpc/samma_")[1];
+      calls.push([name, JSON.parse(options.body)]);
+      if (name === "move_cancel")
+        return Response.json({ message: "samma:not_owner" }, { status: 403 });
+      return Response.json({ status: name === "move_import" ? "library_full" : "ok" });
+    },
+  });
+  const moveId = "m",
+    epoch = 2;
+  const src = { moveId, epoch },
+    tag = { moveId };
+  await t.moveFreeze({ ...src, target: { mode: "cloud" } });
+  await t.moveExport({ ...src, afterSeq: 3 });
+  await t.moveReceipts(src);
+  await t.moveBlobs(src);
+  await t.moveDigest(src);
+  await t.moveFinish({ ...src, movedTo: { move_id: moveId } });
+  await t.moveAbort(src);
+  await t.movePurge({ ...tag, confirm: false });
+  await t.moveAdopt({ ...tag, libraryId: "l", source: {} });
+  assert.deepEqual(await t.moveImport({ ...tag, items: [], changes: [] }), {
+    status: "library_full",
+  });
+  await t.moveImportReceipts({ ...tag, receipts: [] });
+  await t.movePutBlobChunks({ ...tag, hash: "h", size: 1, chunkCount: 1, chunks: [] });
+  await t.moveDigestTarget(tag);
+  await t.moveCreateInvites({ ...tag, deviceIds: ["d"] });
+  await t.moveActivate({ ...src, sourceDigest: "a", cutoffSeq: 4, chainHead: "b" });
+  await t.moveStatus(tag);
+  await assert.rejects(t.moveCancel(tag), { code: "not_owner" });
+  const id = { p_move_id: moveId },
+    frozen = { ...id, p_epoch: epoch };
+  assert.deepEqual(calls, [
+    ["move_freeze", { ...frozen, p_target: { mode: "cloud" } }],
+    ["move_export", { ...frozen, p_after_seq: 3, p_limit: 500 }],
+    ["move_receipts", frozen],
+    ["move_blobs", { ...frozen, p_after_hash: null, p_limit: 500 }],
+    ["move_digest", frozen],
+    ["move_finish", { ...frozen, p_moved_to: { move_id: moveId } }],
+    ["move_abort", frozen],
+    ["move_purge", { ...id, p_confirm: false }],
+    ["move_adopt", { ...id, p_library_id: "l", p_source: {} }],
+    ["move_import", { ...id, p_items: [], p_changes: [] }],
+    ["move_import_receipts", { ...id, p_receipts: [] }],
+    ["move_put_blob_chunks", { ...id, p_hash: "h", p_size: 1, p_chunk_count: 1, p_chunks: [] }],
+    ["move_digest_target", id],
+    ["move_create_invites", { ...id, p_device_ids: ["d"] }],
+    [
+      "move_activate",
+      {
+        ...frozen,
+        p_source_digest: "a",
+        p_cutoff_seq: 4,
+        p_chain_head: "b",
+        p_policy: null,
+        p_policy_rev: null,
+      },
+    ],
+    ["move_status", id],
+    ["move_cancel", id],
+  ]);
+});

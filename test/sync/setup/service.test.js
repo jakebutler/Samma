@@ -110,7 +110,10 @@ test("pair, debounce a local change, send tagged remote row, back off offline an
   await assert.rejects(service.join(undefined, preview.previewId), /invalid_pairing_link/);
   await service.cancel();
   assert.equal(service.status().pairingAvailable, false);
-  assert.equal(database.db.prepare("SELECT title FROM notes WHERE id=?").get(note.id).title, "write");
+  assert.equal(
+    database.db.prepare("SELECT title FROM notes WHERE id=?").get(note.id).title,
+    "write"
+  );
   assert.equal(database.db.prepare("SELECT COUNT(*) AS n FROM sync_secrets").get().n, 0);
 });
 
@@ -132,10 +135,12 @@ test("management setup IPC accepts a region, filters diagnostics and rejects ano
       transcriptVariant: (id) => (id === 12 ? { name: "Other Mac" } : null),
     }),
   });
-  assert.equal(handlers.size, 19);
+  assert.equal(handlers.size, 25);
   assert.ok(handlers.has("sync-set-policy"));
   assert.ok(handlers.has("sync-purge-history"));
   assert.deepEqual(await handlers.get("sync-transcript-variant")(event, 12), { name: "Other Mac" });
+  for (const action of ["start", "answer", "resume", "cancel", "delete-source", "dismiss"])
+    assert.ok(handlers.has("sync-move-" + action));
   assert.ok(handlers.has("sync-start-browser-setup"));
   assert.deepEqual(await handlers.get("sync-turn-off")(event), { library: null });
   await assert.rejects(handlers.get("sync-start-setup")(event, "americas"), {
@@ -151,19 +156,26 @@ test("browser setup uses the encrypted grant for discovery, reports a missing sc
   if (!database) return;
   let revoked = false;
   const service = createSyncService({
-    database, protocol: "samma", notify() {},
+    database,
+    protocol: "samma",
+    notify() {},
     secretCrypto: { encrypt: (s) => Buffer.from(s), decrypt: (b) => ({ value: b.toString() }) },
     createOAuth: ({ refreshStore }) => ({
       available: true,
       authorize: async () => refreshStore.set("test-session"),
       getAccessToken: () => "test-access",
-      revoke: () => { revoked = true; refreshStore.forget(); },
+      revoke: () => {
+        revoked = true;
+        refreshStore.forget();
+      },
     }),
     management(token) {
       assert.equal(token, "test-access");
       return {
         listOrganizations: async () => [{ slug: "test" }],
-        listProjects: async () => { throw Object.assign(new Error(), { status: 403 }); },
+        listProjects: async () => {
+          throw Object.assign(new Error(), { status: 403 });
+        },
       };
     },
   });

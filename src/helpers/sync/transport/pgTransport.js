@@ -2,14 +2,20 @@ function networkError(cause) {
   return Object.assign(new Error("Sync connection failed", { cause }), { code: "network" });
 }
 
-function createPgTransport({ pool, authUserId, sessionId, timeoutMs = 30000 }) {
+function createPgTransport({ pool, authUserId, sessionId, amr, isAnonymous, timeoutMs = 30000 }) {
   // The pool also enforces the acquisition deadline when all clients are busy.
   if (pool.options) {
     pool.options.connectionTimeoutMillis = timeoutMs;
     pool.options.query_timeout = timeoutMs;
     pool.options.statement_timeout = timeoutMs;
   }
-  const claims = JSON.stringify({ sub: authUserId, session_id: sessionId, role: "authenticated" });
+  const claims = JSON.stringify({
+    sub: authUserId,
+    session_id: sessionId,
+    amr,
+    is_anonymous: isAnonymous,
+    role: "authenticated",
+  });
   let loseReply = false;
 
   async function call(name, args) {
@@ -49,6 +55,10 @@ function createPgTransport({ pool, authUserId, sessionId, timeoutMs = 30000 }) {
         discard = true;
       }
       if (!error.severity || /^08|^57P0[123]$/.test(error.code)) throw networkError(error);
+      if (error.message === "samma:not_owner")
+        throw Object.assign(new Error("not_owner"), { code: "not_owner" });
+      if (error.message === "samma:invalid_invite")
+        throw Object.assign(new Error("invalid_invite"), { code: "invalid_invite" });
       throw error;
     } finally {
       client.release(discard);
@@ -59,6 +69,8 @@ function createPgTransport({ pool, authUserId, sessionId, timeoutMs = 30000 }) {
     loseNextReplyAfterCommit() {
       loseReply = true;
     },
+    listDevices: () => call("devices", []),
+    redeem: (code, name) => call("redeem_invite", [code, name]),
     hello: (epoch, device, cursor = null, chain = null) =>
       call("hello", [epoch, JSON.stringify(device), cursor, chain]),
     setPolicy: ({ epoch, expectedRev, policy }) =>
@@ -73,6 +85,40 @@ function createPgTransport({ pool, authUserId, sessionId, timeoutMs = 30000 }) {
       call("get_blob", [epoch, hash, fromChunk, maxChunks]),
     inventory: ({ epoch, afterId = null, limit = 1000 }) =>
       call("inventory", [epoch, afterId, limit]),
+    moveFreeze: ({ epoch, moveId, target }) =>
+      call("move_freeze", [epoch, moveId, JSON.stringify(target)]),
+    moveExport: ({ epoch, moveId, afterSeq, limit = 500 }) =>
+      call("move_export", [epoch, moveId, afterSeq, limit]),
+    moveReceipts: ({ epoch, moveId }) => call("move_receipts", [epoch, moveId]),
+    moveBlobs: ({ epoch, moveId, afterHash = null, limit = 500 }) =>
+      call("move_blobs", [epoch, moveId, afterHash, limit]),
+    moveDigest: ({ epoch, moveId }) => call("move_digest", [epoch, moveId]),
+    moveFinish: ({ epoch, moveId, movedTo }) =>
+      call("move_finish", [epoch, moveId, JSON.stringify(movedTo)]),
+    moveAbort: ({ epoch, moveId }) => call("move_abort", [epoch, moveId]),
+    movePurge: ({ moveId, confirm }) => call("move_purge", [moveId, confirm]),
+    moveAdopt: ({ moveId, libraryId, source }) =>
+      call("move_adopt", [moveId, libraryId, JSON.stringify(source)]),
+    moveImport: ({ moveId, items, changes }) =>
+      call("move_import", [moveId, JSON.stringify(items), JSON.stringify(changes)]),
+    moveImportReceipts: ({ moveId, receipts }) =>
+      call("move_import_receipts", [moveId, JSON.stringify(receipts)]),
+    movePutBlobChunks: ({ moveId, hash, size, chunkCount, chunks }) =>
+      call("move_put_blob_chunks", [moveId, hash, size, chunkCount, JSON.stringify(chunks)]),
+    moveDigestTarget: ({ moveId }) => call("move_digest_target", [moveId]),
+    moveCreateInvites: ({ moveId, deviceIds }) => call("move_create_invites", [moveId, deviceIds]),
+    moveActivate: ({ moveId, sourceDigest, cutoffSeq, chainHead, epoch, policy, policyRev }) =>
+      call("move_activate", [
+        moveId,
+        sourceDigest,
+        cutoffSeq,
+        chainHead,
+        epoch,
+        policy === undefined ? null : JSON.stringify(policy),
+        policyRev ?? null,
+      ]),
+    moveCancel: ({ moveId }) => call("move_cancel", [moveId]),
+    moveStatus: ({ moveId }) => call("move_status", [moveId]),
   };
 }
 

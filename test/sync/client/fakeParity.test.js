@@ -208,4 +208,112 @@ test("fake server matches the real PostgreSQL contract on receipts, revisions, f
     assert.equal(pgJson(value), result.rows[0].text);
     assert.equal(jsonbSize(value), result.rows[0].size, JSON.stringify(value));
   }
+  await t.test("move pages, verification, retries, redirects and terminal states", async (t) => {
+    const peer = await pg.startPeer(t);
+    const destination = await peer.enrol(await peer.createLibrary());
+    const destFake = new FakeServer({ libraryId: destination.libraryId });
+    const compare =
+      (real, simulated) =>
+      async (method, args, project = (x) => x) => {
+        const expected = await real[method](args);
+        const actual = await simulated[method](args);
+        assert.deepEqual(project(actual), project(expected), method);
+        return expected;
+      };
+    const from = compare(device.transport, transport);
+    const to = compare(
+      destination.transport,
+      destFake.transport({ deviceId: destination.deviceId })
+    );
+    const target = {
+      mode: "own",
+      instance_id: (await destination.transport.hello(1, {})).instance_id,
+      url: "fixture",
+    };
+    const source = { mode: "own", instance_id: hello.instance_id, url: "fixture" };
+    const cancelled = { moveId: id("cancel") };
+    await to("moveAdopt", { ...cancelled, libraryId, source });
+    const frozen = await from("moveFreeze", { ...cancelled, target, epoch: 1 });
+    await to("moveCancel", cancelled);
+    await to("moveAdopt", { ...cancelled, libraryId, source });
+    assert.equal((await to("moveStatus", cancelled)).state, "cancelled");
+    const aborted = await from("moveAbort", { ...cancelled, epoch: frozen.epoch });
+    const tag = { moveId: id("move") };
+    await to("moveAdopt", { ...tag, libraryId, source });
+    const head = await from("moveFreeze", { ...tag, target, epoch: aborted.epoch });
+    const src = { ...tag, epoch: head.epoch };
+    await from("moveStatus", tag);
+    await from("putBlobChunks", { ...blobArgs, epoch: head.epoch });
+    const digest = await from("moveDigest", src);
+    // Compare the presence of timestamps from independent clocks. Replay
+    // the exact Postgres page on both targets, including its microseconds.
+    const pageShape = (page) => ({
+      ...page,
+      items: page.items.map(({ created_at, deleted_at, ...item }) => ({
+        ...item,
+        created_at: Number.isFinite(Date.parse(created_at)),
+        deleted_at: deleted_at != null,
+      })),
+    });
+    let afterSeq = 0;
+    do {
+      const page = await from("moveExport", { ...src, afterSeq, limit: 2 }, pageShape);
+      const args = { ...tag, items: page.items, changes: page.changes };
+      await to("moveImport", args);
+      await to("moveImport", args);
+      const changed = { ...page.changes[0], chain: sha256("different") };
+      assert.equal(
+        (await to("moveImport", { ...tag, items: [], changes: [changed] })).status,
+        "mismatch"
+      );
+      afterSeq = page.next_after_seq;
+    } while (afterSeq !== null);
+    const { receipts } = await from("moveReceipts", src);
+    await to("moveImportReceipts", { ...tag, receipts });
+    await from("moveBlobs", src);
+    const activate = {
+      ...src,
+      sourceDigest: digest.digest,
+      cutoffSeq: head.cutoff_seq,
+      chainHead: head.chain_head,
+      policy: digest.policy,
+      policyRev: digest.policy_rev,
+    };
+    assert.equal((await to("moveActivate", activate)).status, "digest_mismatch");
+    await to("movePutBlobChunks", { ...tag, ...blobArgs });
+    const { policy, policy_rev: policyRev, ...content } = digest;
+    assert.ok(policy && Number.isSafeInteger(policyRev));
+    assert.deepEqual(await to("moveDigestTarget", tag), content);
+    const ids = [id("follower"), id("other")];
+    const issue = () =>
+      to("moveCreateInvites", { ...tag, deviceIds: ids }, (reply) => ({
+        status: reply.status,
+        keys: Object.keys(reply.invites).sort(),
+      }));
+    await issue();
+    const { invites } = await issue();
+    assert.deepEqual((await to("moveStatus", tag)).pending_device_ids, [...ids].sort());
+    await to("moveActivate", activate);
+    await to("moveActivate", activate);
+    await to("moveCancel", tag);
+    await to("moveStatus", tag);
+    await to("pull", { epoch: head.epoch, cursor: 0 });
+    await to("inventory", { epoch: head.epoch });
+    const movedTo = {
+      ...target,
+      move_id: tag.moveId,
+      publishable_key: "fixture",
+      invites,
+      invites_expire_at: new Date(Date.now() + 30 * 86400000).toISOString(),
+    };
+    assert.equal(
+      (await from("moveFinish", { ...src, movedTo: { ...movedTo, invites: null } })).status,
+      "invalid_request"
+    );
+    await from("moveFinish", { ...src, movedTo });
+    const refusal = await from("putBlobChunks", { ...blobArgs, epoch: head.epoch });
+    assert.deepEqual(refusal.moved_to.invites, {});
+    await from("movePurge", { ...tag, confirm: true });
+    await from("moveStatus", tag);
+  });
 });

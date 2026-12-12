@@ -44,7 +44,7 @@ async function verifySurface({ api, ref, url, publishableKey, fetch: request = g
   }
   const listing = await probe("/rest/v1/");
   const privateObject =
-    /^(?:instance|libraries|devices|items|changes|invites|blobs|blob_?chunks|writer_?receipts|schema_?migrations)(?:collection|connection|edge|filter|insertinput|updateinput|orderBy)?$/i;
+    /^(?:instance|libraries|devices|items|changes|moves|invites|blobs|blob_?chunks|writer_?receipts|schema_?migrations)(?:collection|connection|edge|filter|insertinput|updateinput|orderBy)?$/i;
   if (listing.status === 200) {
     check(
       listing.data?.paths &&
@@ -66,6 +66,7 @@ async function verifySurface({ api, ref, url, publishableKey, fetch: request = g
       !(await api.runQuery(ref, "select 1 from pg_extension where extname='pg_graphql'")).length
     );
   const hash = "0".repeat(64);
+  const moveId = randomUUID();
   const args = {
     hello: { p_epoch: 1, p_device: {} },
     set_policy: { p_epoch: 1, p_expected_rev: 0, p_policy: {} },
@@ -85,6 +86,35 @@ async function verifySurface({ api, ref, url, publishableKey, fetch: request = g
     devices: {},
     redeem_invite: { p_code: "", p_name: "" },
     remove_device: { p_device_id: randomUUID() },
+    move_freeze: { p_epoch: 1, p_move_id: moveId, p_target: {} },
+    move_export: { p_epoch: 1, p_move_id: moveId, p_after_seq: 0, p_limit: 1 },
+    move_receipts: { p_epoch: 1, p_move_id: moveId },
+    move_blobs: { p_epoch: 1, p_move_id: moveId, p_after_hash: null, p_limit: 1 },
+    move_digest: { p_epoch: 1, p_move_id: moveId },
+    move_finish: { p_epoch: 1, p_move_id: moveId, p_moved_to: {} },
+    move_abort: { p_epoch: 1, p_move_id: moveId },
+    move_purge: { p_move_id: moveId, p_confirm: false },
+    move_adopt: { p_move_id: moveId, p_library_id: randomUUID(), p_source: {} },
+    move_import: { p_move_id: moveId, p_items: [], p_changes: [] },
+    move_import_receipts: { p_move_id: moveId, p_receipts: [] },
+    move_put_blob_chunks: {
+      p_move_id: moveId,
+      p_hash: hash,
+      p_size: 0,
+      p_chunk_count: 1,
+      p_chunks: [],
+    },
+    move_digest_target: { p_move_id: moveId },
+    move_create_invites: { p_move_id: moveId, p_device_ids: [] },
+    move_activate: {
+      p_move_id: moveId,
+      p_source_digest: hash,
+      p_cutoff_seq: 0,
+      p_chain_head: "",
+      p_epoch: 1,
+    },
+    move_cancel: { p_move_id: moveId },
+    move_status: { p_move_id: moveId },
   };
   for (const [name, body] of Object.entries(args)) {
     const rpc = await probe("/rest/v1/rpc/samma_" + name, body);

@@ -40,6 +40,13 @@ test("migration ledger with a non-superuser owner", async (t) => {
       false
     );
   });
+  await t.test("publishes the latest ledger version and verifies the own RPC surface", async () => {
+    assert.deepEqual(
+      (await h.asOwner("select schema_version,samma.samma_self_test() as ok from samma.instance"))
+        .rows,
+      [{ schema_version: migrations.at(-1).version, ok: true }]
+    );
+  });
   await t.test("re-apply preserves original ledger and instance", async () => {
     const query = "select instance_id,applied_at from samma.instance,samma.schema_migrations";
     const before = (await h.asOwner(query)).rows;

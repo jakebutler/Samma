@@ -1,3 +1,4 @@
+const { randomBytes, randomUUID } = require("node:crypto");
 const {
   canonicalJson,
   sha256,
@@ -14,6 +15,9 @@ function contentHash(item) {
       fields: item.fields,
     })
   );
+}
+function moveEndpoint({ mode, instance_id, url }) {
+  return { mode, instance_id, url };
 }
 // Size of an uncompressed JSONB datum (including the varlena header). The
 // push limit measures this representation. Stored pull fields may be compressed
@@ -57,11 +61,21 @@ function jsonbSize(value) {
 class FakeServer {
   constructor({
     libraryId = "10000000-0000-4000-8000-000000000001",
-    instanceId = "20000000-0000-4000-8000-000000000001",
+    instanceId = randomUUID(),
+    mode = "own",
+    byteLimit = 16777216,
+    writesPerMinute = 120,
     epoch = 1,
-    schemaVersion = 11,
+    schemaVersion = 12,
     now = () => "2026-12-10T00:00:00.000Z",
   } = {}) {
+    this.mode = mode;
+    this.byteLimit = byteLimit;
+    this.writesPerMinute = writesPerMinute;
+    this.devices = new Map();
+    this.moves = new Map();
+    this.invites = new Map();
+    this.timestamps = new Map();
     this.libraryId = libraryId;
     this.instanceId = instanceId;
     this.epoch = epoch;
@@ -85,24 +99,68 @@ class FakeServer {
   injectFault(kind, method = "push", gate) {
     this.faults.push({ kind, method, gate });
   }
-  transport({ deviceId = "30000000-0000-4000-8000-000000000001" } = {}) {
-    const methods = ["hello", "setPolicy", "push", "pull", "putBlobChunks", "getBlob", "inventory"];
+  transport({
+    deviceId = "30000000-0000-4000-8000-000000000001",
+    name = "Mac",
+    owner = true,
+    enrolled = true,
+  } = {}) {
+    if (enrolled && !this.devices.has(deviceId)) this.devices.set(deviceId, name);
     return Object.fromEntries(
-      methods.map((method) => [
+      [
+        "hello",
+        "setPolicy",
+        "push",
+        "pull",
+        "putBlobChunks",
+        "getBlob",
+        "inventory",
+        "listDevices",
+        "redeem",
+        "moveFreeze",
+        "moveExport",
+        "moveReceipts",
+        "moveBlobs",
+        "moveDigest",
+        "moveFinish",
+        "moveAbort",
+        "movePurge",
+        "moveAdopt",
+        "moveImport",
+        "moveImportReceipts",
+        "movePutBlobChunks",
+        "moveDigestTarget",
+        "moveCreateInvites",
+        "moveActivate",
+        "moveCancel",
+        "moveStatus",
+      ].map((method) => [
         method,
         async (...args) => {
           const at = this.faults.findIndex((fault) => fault.method === method);
           const fault = at < 0 ? null : this.faults.splice(at, 1)[0];
-          this.calls.push({ method, args: copy(args) });
+          this.calls.push({ method, args: method === "redeem" ? [] : copy(args) });
           const network = () =>
             Object.assign(new Error("Injected network failure"), { code: "network" });
           if (fault?.kind === "drop_request") throw network();
           if (fault?.kind === "delay") await fault.gate;
+          if (method.startsWith("move")) {
+            this.guard(this.epoch);
+            if (!this.devices.has(deviceId))
+              throw Object.assign(new Error("samma:not_a_device"), { code: "42501" });
+            if (this.mode === "cloud" && !owner)
+              throw Object.assign(new Error("samma:not_owner"), { code: "not_owner" });
+          }
           // Keep the device id after hello's optional cursor and chain.
           if (method === "hello") args.length = 4;
           const result = this[method](...args, deviceId);
           if (fault?.kind === "lose_reply") throw network();
-          return copy(result);
+          const reply = copy(result);
+          if (reply.moved_to?.invites) {
+            const own = reply.moved_to.invites[deviceId];
+            reply.moved_to.invites = own ? { [deviceId]: own } : {};
+          }
+          return reply;
         },
       ])
     );
@@ -142,7 +200,9 @@ class FakeServer {
         cursor == null
           ? null
           : (cursor === 0 && chain === "") ||
-            (this.changes.has(cursor) && this.changes.get(cursor).chain === chain),
+            (cursor <= this.lastSeq &&
+              this.changes.has(cursor) &&
+              this.changes.get(cursor).chain === chain),
     };
   }
   broadcast(payload) {
@@ -174,6 +234,10 @@ class FakeServer {
   commit(item) {
     const prior = this.items.get(item.id)?.seq || 0;
     item.seq = ++this.lastSeq;
+    this.timestamps.set(item.id, {
+      created_at: this.timestamps.get(item.id)?.created_at || this.now(),
+      deleted_at: item.deleted ? this.now() : null,
+    });
     this.items.set(item.id, item);
     if (!item.deleted && ["conversation", "message"].includes(item.entity)) {
       const parent =
@@ -227,7 +291,7 @@ class FakeServer {
     while (names.has(fields.name.toLowerCase())) fields.name = `${original} (${n++})`;
   }
   push({ epoch, writerId, writerVersion = 1, batchNo, requestHash, items }, deviceId) {
-    const guarded = this.guard(epoch, true);
+    const guarded = this.writeBudget() || this.guard(epoch, true);
     if (guarded) return guarded;
     if (writerVersion < this.minWriterVersion) return { status: "writer_too_old" };
     if (
@@ -480,17 +544,22 @@ class FakeServer {
     };
   }
   putBlobChunks({ epoch, hash, size, chunkCount, chunks }) {
-    const guarded = this.guard(epoch, true);
+    const guarded = this.writeBudget() || this.guard(epoch, true);
     if (guarded) return guarded;
+    return this.storeChunks({ hash, size, chunkCount, chunks });
+  }
+  storeChunks({ hash, size, chunkCount, chunks }) {
     if (size > MAX_BLOB_SIZE) return { status: "too_large" };
     if (
       !/^[0-9a-f]{64}$/.test(hash) ||
+      !Number.isSafeInteger(size) ||
       size < 0 ||
       (chunkCount !== Math.ceil(size / CHUNK_SIZE) && !(size === 0 && chunkCount === 1)) ||
       !Array.isArray(chunks) ||
       chunks.some(
         (c) =>
-          !Number.isInteger(c.n) ||
+          !Number.isInteger(c?.n) ||
+          typeof c.data !== "string" ||
           c.n < 0 ||
           c.n >= chunkCount ||
           Buffer.from(c.data, "base64").length !== Math.min(CHUNK_SIZE, size - c.n * CHUNK_SIZE)
@@ -569,10 +638,479 @@ class FakeServer {
       next_after_id: all.length > limit ? items.at(-1).id : null,
     };
   }
+  listDevices() {
+    return [...this.devices].map(([device_id, name]) => ({ device_id, name }));
+  }
+  redeem(code, name, deviceId) {
+    const invite = this.invites.get(sha256(code));
+    if (
+      !invite ||
+      (invite.redeemedBy !== deviceId &&
+        (invite.redeemedBy || invite.expires <= Date.parse(this.now())))
+    )
+      throw Object.assign(new Error("samma:invalid_invite"), { code: "invalid_invite" });
+    invite.redeemedBy = deviceId;
+    this.devices.set(deviceId, name);
+    return {
+      instance_id: this.instanceId,
+      library_id: this.libraryId,
+      epoch: this.epoch,
+      device_id: deviceId,
+    };
+  }
+  moveStatus({ moveId }) {
+    const move = this.moves.get(moveId);
+    if (!move) return { status: "not_found" };
+    const { role, state } = move;
+    const result = { status: "ok", role, state };
+    if (role === "target")
+      result.pending_device_ids = [...this.invites.values()]
+        .filter((i) => i.moveId === moveId && !i.redeemedBy)
+        .map((i) => i.deviceId)
+        .sort();
+    return result;
+  }
+  moveFreeze({ epoch, moveId, target }) {
+    const prior = this.moves.get(moveId);
+    if (["frozen", "moved"].includes(prior?.state)) return prior.reply;
+    if (this.state === "frozen" || prior) return { status: "move_conflict" };
+    if (epoch !== this.epoch) return this.guard(epoch);
+    if (!isUuid(moveId) || !target || typeof target !== "object" || Array.isArray(target))
+      return { status: "invalid_request" };
+    if (this.state !== "active") return { status: "not_active" };
+    this.state = "frozen";
+    const reply = {
+      status: "ok",
+      epoch: ++this.epoch,
+      cutoff_seq: this.lastSeq,
+      chain_head: this.chainHead,
+    };
+    this.moves.set(moveId, {
+      role: "source",
+      state: "frozen",
+      target: moveEndpoint(target),
+      reply,
+    });
+    return reply;
+  }
+  sourceGuard({ epoch, moveId }) {
+    return (
+      this.guard(epoch) || (this.moves.get(moveId)?.state !== "frozen" && { status: "not_frozen" })
+    );
+  }
+  moveExport({ epoch, moveId, afterSeq, limit = 500 }) {
+    const guard = this.sourceGuard({ epoch, moveId });
+    if (guard) return guard;
+    if (limit < 1 || afterSeq == null || afterSeq < 0) return { status: "invalid_request" };
+    const items = [],
+      changes = [];
+    let bytes = 0;
+    for (
+      let seq = afterSeq + 1;
+      seq <= this.lastSeq && changes.length < Math.min(limit, 500);
+      seq++
+    ) {
+      const { id, chain } = this.changes.get(seq);
+      const change = { seq, item_id: id, chain };
+      const current = this.items.get(id);
+      let item;
+      if (current?.seq === seq) {
+        item = { ...copy(current), ...this.timestamps.get(id), withdrawn: !!current.withdrawn };
+        delete item.deleted;
+      }
+      bytes += Buffer.byteLength(pgJson(change)) + (item ? Buffer.byteLength(pgJson(item)) : 0) + 4;
+      if (changes.length && bytes > 4 * 1048576) break;
+      changes.push(change);
+      if (item) items.push(item);
+    }
+    const end = changes.at(-1)?.seq;
+    return { status: "ok", items, changes, next_after_seq: end < this.lastSeq ? end : null };
+  }
+  moveReceipts(args) {
+    return (
+      this.sourceGuard(args) || {
+        status: "ok",
+        receipts: [...this.receipts]
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([writer_id, r]) => ({
+            writer_id,
+            last_batch_no: r.batchNo,
+            request_hash: r.requestHash,
+            outcome: copy(r.outcome),
+          })),
+      }
+    );
+  }
+  completeBlobs() {
+    return [...this.blobs]
+      .filter(([, b]) => b.complete)
+      .map(([hash, b]) => ({ hash, size: b.size, chunk_count: b.chunkCount }))
+      .sort((a, b) => a.hash.localeCompare(b.hash));
+  }
+  moveBlobs({ epoch, moveId, afterHash, limit = 500 }) {
+    const guard = this.sourceGuard({ epoch, moveId });
+    if (guard) return guard;
+    if (limit < 1) return { status: "invalid_request" };
+    const all = this.completeBlobs().filter((b) => !afterHash || b.hash > afterHash);
+    const blobs = all.slice(0, limit);
+    return { status: "ok", blobs, next_after_hash: all.length > limit ? blobs.at(-1).hash : null };
+  }
+  digest(cutoff) {
+    const items = [...this.items.values()]
+      .filter((i) => i.seq <= cutoff)
+      .sort((a, b) => a.id.localeCompare(b.id));
+    const blobs = this.completeBlobs();
+    const lines = items.map((i) =>
+      [
+        i.id,
+        i.entity,
+        i.seq,
+        i.lifecycle_rev,
+        i.deleted,
+        pgJson(i.field_revs),
+        contentHash(i),
+        Boolean(i.withdrawn),
+      ].join(":")
+    );
+    lines.push("chain:" + (this.changes.get(cutoff)?.chain || ""));
+    for (const { hash, size } of blobs) lines.push("blob:" + hash + ":" + size);
+    return {
+      status: "ok",
+      digest: sha256(lines.join("\n") + "\n"),
+      cutoff_seq: cutoff,
+      items: items.length,
+      blobs: blobs.length,
+    };
+  }
+  moveDigest(args) {
+    return (
+      this.sourceGuard(args) || {
+        ...this.digest(this.lastSeq),
+        policy: copy(this.policy),
+        policy_rev: this.policyRev,
+      }
+    );
+  }
+  moveFinish({ epoch, moveId, movedTo }) {
+    const move = this.moves.get(moveId);
+    if (move?.state === "moved") return { status: "ok" };
+    const guard = this.sourceGuard({ epoch, moveId });
+    if (guard) return guard;
+    if (
+      movedTo?.move_id !== moveId ||
+      Object.entries(move.target).some(([key, value]) => value != null && movedTo[key] !== value) ||
+      !["own", "cloud"].includes(movedTo.mode) ||
+      ["instance_id", "url", "publishable_key", "invites_expire_at"].some(
+        (key) => typeof movedTo[key] !== "string" || !movedTo[key]
+      ) ||
+      ["region", "library_name"].some(
+        (key) => movedTo[key] != null && typeof movedTo[key] !== "string"
+      ) ||
+      !movedTo.invites ||
+      typeof movedTo.invites !== "object" ||
+      Array.isArray(movedTo.invites) ||
+      Object.values(movedTo.invites).some((value) => typeof value !== "string" || !value)
+    )
+      return { status: "invalid_request" };
+    this.state = move.state = "moved";
+    this.movedTo = Object.fromEntries(
+      Object.entries(copy(movedTo)).filter(([key]) =>
+        [
+          "mode",
+          "instance_id",
+          "move_id",
+          "url",
+          "publishable_key",
+          "region",
+          "library_name",
+          "invites",
+          "invites_expire_at",
+        ].includes(key)
+      )
+    );
+    return { status: "ok" };
+  }
+  moveAbort({ epoch, moveId }) {
+    const move = this.moves.get(moveId);
+    if (move?.state === "aborted") return { status: "ok", epoch: move.abortEpoch };
+    const guard = this.sourceGuard({ epoch, moveId });
+    if (guard) return guard;
+    this.state = "active";
+    move.state = "aborted";
+    move.abortEpoch = ++this.epoch;
+    return { status: "ok", epoch: this.epoch };
+  }
+  clearContent() {
+    for (const map of [this.items, this.changes, this.receipts, this.timestamps, this.blobs])
+      map.clear();
+  }
+  movePurge({ moveId, confirm }) {
+    if (confirm !== true) return { status: "confirmation_required" };
+    if (this.state !== "moved" || this.moves.get(moveId)?.state !== "moved")
+      return { status: "not_moved" };
+    this.clearContent();
+    for (const [code, invite] of this.invites) if (!invite.redeemedBy) this.invites.delete(code);
+    return { status: "ok" };
+  }
+  moveAdopt({ moveId, libraryId, source }, deviceId) {
+    const prior = this.moves.get(moveId);
+    const reply = { status: "ok", library_id: libraryId, device_id: deviceId, epoch: this.epoch };
+    if (
+      !isUuid(moveId) ||
+      !isUuid(libraryId) ||
+      !source ||
+      typeof source !== "object" ||
+      Array.isArray(source)
+    )
+      return { status: "invalid_request" };
+    if (prior)
+      return prior.role === "target" && libraryId === this.libraryId
+        ? { ...reply, epoch: prior.adoptEpoch }
+        : { status: "library_exists" };
+    if (
+      this.state === "moved" ||
+      this.lastSeq ||
+      this.changes.size ||
+      this.items.size ||
+      this.blobs.size ||
+      this.receipts.size
+    )
+      return { status: "not_empty" };
+    if (
+      this.state === "frozen" &&
+      ([...this.moves.values()].some((m) => ["importing", "frozen"].includes(m.state)) ||
+        ![...this.moves.values()].some((m) => m.state === "cancelled"))
+    )
+      return { status: "library_exists" };
+    this.libraryId = libraryId;
+    this.state = "frozen";
+    this.moves.set(moveId, {
+      role: "target",
+      state: "importing",
+      adoptEpoch: this.epoch,
+      source: moveEndpoint(source),
+    });
+    return reply;
+  }
+  importGuard(moveId, write = false) {
+    if (this.moves.get(moveId)?.state !== "importing") return { status: "not_importing" };
+    return write ? this.writeBudget() : null;
+  }
+  writeBudget() {
+    if (this.mode === "cloud") {
+      const minute = Math.floor(Date.parse(this.now()) / 60000);
+      if (this.minute !== minute) {
+        this.minute = minute;
+        this.writes = 0;
+      }
+      if (this.writes >= this.writesPerMinute) return { status: "rate_limited" };
+      this.writes++;
+    }
+    return null;
+  }
+  overQuota(items, times = this.timestamps) {
+    if (this.mode !== "cloud") return false;
+    let used = 0;
+    const rowSize = (row) => 64 + Buffer.byteLength(pgJson({ ...row, library_id: this.libraryId }));
+    for (const { deleted, ...item } of items.values())
+      if (!deleted) used += rowSize({ ...item, ...times.get(item.id) });
+    for (const [hash, b] of this.blobs) {
+      used += rowSize({
+        hash,
+        size: b.size,
+        chunk_count: b.chunkCount,
+        complete: b.complete,
+        created_at: this.now(),
+      });
+      for (const bytes of b.chunks.values()) used += bytes.length + 128;
+    }
+    return used > this.byteLimit;
+  }
+  moveImport({ moveId, items, changes }) {
+    const guard = this.importGuard(moveId, true);
+    if (guard) return guard;
+    if (!Array.isArray(items) || !Array.isArray(changes)) return { status: "invalid_request" };
+    if (
+      items.length > 500 ||
+      Buffer.byteLength(pgJson(items)) + Buffer.byteLength(pgJson(changes)) > 4 * 1048576
+    )
+      return { status: "too_large" };
+    const next = new Map(this.items),
+      times = new Map(this.timestamps),
+      chain = new Map(this.changes);
+    const sequences = new Map([...next.values()].map((i) => [i.seq, i.id]));
+    for (const input of items) {
+      if (!input) return { status: "mismatch" };
+      const {
+        created_at,
+        deleted_at = null,
+        id,
+        entity,
+        seq,
+        lifecycle_rev,
+        fields,
+        field_revs,
+        origin = null,
+      } = input;
+      const item = { id, entity, seq, lifecycle_rev, fields, field_revs, origin };
+      if (
+        !isUuid(item.id) ||
+        !Number.isFinite(Date.parse(created_at)) ||
+        (deleted_at != null && !Number.isFinite(Date.parse(deleted_at))) ||
+        !Number.isSafeInteger(item.seq) ||
+        !Number.isSafeInteger(item.lifecycle_rev) ||
+        item.seq < 1 ||
+        !(item.lifecycle_rev >= 1 && item.lifecycle_rev <= item.seq) ||
+        typeof item.entity !== "string" ||
+        ![item.fields, item.field_revs].every(
+          (v) => v && typeof v === "object" && !Array.isArray(v)
+        ) ||
+        (sequences.has(item.seq) && sequences.get(item.seq) !== item.id)
+      )
+        return { status: "mismatch" };
+      sequences.set(item.seq, item.id);
+      const row = { ...copy(item), deleted: deleted_at != null };
+      const dates = { created_at, deleted_at };
+      if (
+        next.has(item.id) &&
+        (canonicalJson(next.get(item.id)) !== canonicalJson(row) ||
+          canonicalJson(times.get(item.id)) !== canonicalJson(dates))
+      )
+        return { status: "mismatch" };
+      next.set(item.id, row);
+      times.set(item.id, dates);
+    }
+    for (const c of changes) {
+      if (
+        !isUuid(c?.item_id) ||
+        !Number.isSafeInteger(c.seq) ||
+        c.seq < 1 ||
+        !/^[0-9a-f]{64}$/.test(c.chain)
+      )
+        return { status: "mismatch" };
+      const row = { id: c.item_id, chain: c.chain };
+      if (chain.has(c.seq) && canonicalJson(chain.get(c.seq)) !== canonicalJson(row))
+        return { status: "mismatch" };
+      chain.set(c.seq, row);
+    }
+    if (this.overQuota(next, times)) return { status: "library_full" };
+    this.items = next;
+    this.timestamps = times;
+    this.changes = chain;
+    return { status: "ok" };
+  }
+  moveImportReceipts({ moveId, receipts }) {
+    const guard = this.importGuard(moveId, true);
+    if (guard) return guard;
+    if (!Array.isArray(receipts)) return { status: "invalid_request" };
+    const next = new Map(this.receipts);
+    for (const r of receipts) {
+      if (
+        !isUuid(r?.writer_id) ||
+        !Number.isSafeInteger(r.last_batch_no) ||
+        typeof r.request_hash !== "string" ||
+        r.outcome == null
+      )
+        return { status: "mismatch" };
+      const row = {
+        batchNo: r.last_batch_no,
+        requestHash: r.request_hash,
+        outcome: copy(r.outcome),
+      };
+      if (next.has(r.writer_id) && canonicalJson(next.get(r.writer_id)) !== canonicalJson(row))
+        return { status: "mismatch" };
+      next.set(r.writer_id, row);
+    }
+    this.receipts = next;
+    return { status: "ok" };
+  }
+  movePutBlobChunks({ moveId, ...args }) {
+    const guard = this.importGuard(moveId, true);
+    if (guard) return guard;
+    const prior = this.blobs.get(args.hash);
+    if (prior) this.blobs.set(args.hash, { ...prior, chunks: new Map(prior.chunks) });
+    const reply = this.storeChunks(args);
+    if (reply.status === "ok" && this.overQuota(this.items)) {
+      if (prior) this.blobs.set(args.hash, prior);
+      else this.blobs.delete(args.hash);
+      return { status: "library_full" };
+    }
+    return reply.status === "ok" ? { status: "ok" } : reply;
+  }
+  moveDigestTarget({ moveId }) {
+    const guard = this.importGuard(moveId);
+    if (guard) return guard;
+    let cutoff = 0;
+    for (const seq of this.changes.keys()) cutoff = Math.max(cutoff, seq);
+    return this.digest(cutoff);
+  }
+  moveCreateInvites({ moveId, deviceIds }) {
+    const guard = this.importGuard(moveId);
+    if (guard) return guard;
+    if (!Array.isArray(deviceIds) || !deviceIds.every(isUuid)) return { status: "invalid_request" };
+    const invites = {};
+    for (const deviceId of new Set(deviceIds)) {
+      const prior = [...this.invites].find(
+        ([, i]) => i.moveId === moveId && i.deviceId === deviceId
+      );
+      if (prior?.[1].redeemedBy) continue;
+      if (prior) this.invites.delete(prior[0]);
+      const code = randomBytes(16).toString("hex");
+      this.invites.set(sha256(code), {
+        deviceId,
+        moveId,
+        expires: prior?.[1].expires ?? Date.parse(this.now()) + 30 * 86400000,
+      });
+      invites[deviceId] = code;
+    }
+    return { status: "ok", invites };
+  }
+  moveActivate({ moveId, sourceDigest, cutoffSeq, chainHead, epoch, policy, policyRev }) {
+    const move = this.moves.get(moveId);
+    if (move?.state === "activated") return { status: "ok", epoch: move.epoch };
+    const target = this.moveDigestTarget({ moveId });
+    if (target.status !== "ok") return target;
+    const latest = new Map();
+    for (const [seq, c] of this.changes) latest.set(c.id, Math.max(seq, latest.get(c.id) || 0));
+    if (
+      target.digest !== sourceDigest ||
+      target.cutoff_seq !== cutoffSeq ||
+      this.changes.size !== cutoffSeq ||
+      !(epoch >= 1) ||
+      [...this.blobs.values()].some((b) => !b.complete) ||
+      latest.size !== this.items.size ||
+      [...latest].some(([id, seq]) => this.items.get(id)?.seq !== seq) ||
+      (this.changes.get(cutoffSeq)?.chain || "") !== chainHead
+    )
+      return { status: "digest_mismatch" };
+    this.lastSeq = cutoffSeq;
+    this.chainHead = chainHead;
+    this.epoch = move.epoch = epoch;
+    if (policy) {
+      this.policy = copy(policy);
+      this.policyRev = policyRev;
+    }
+    this.state = "active";
+    move.state = "activated";
+    return { status: "ok", epoch };
+  }
+  moveCancel({ moveId }) {
+    const move = this.moves.get(moveId);
+    if (move?.state === "activated") return { status: "already_activated" };
+    if (move?.state === "cancelled") return { status: "ok" };
+    const guard = this.importGuard(moveId);
+    if (guard) return guard;
+    this.clearContent();
+    for (const [code, invite] of this.invites)
+      if (invite.moveId === moveId) this.invites.delete(code);
+    move.state = "cancelled";
+    return { status: "ok" };
+  }
   snapshot() {
     return {
       items: copy([...this.items]),
       parents: [...this.parents],
+      timestamps: copy([...this.timestamps]),
       receipts: copy([...this.receipts]),
       changes: copy([...this.changes]),
       lastSeq: this.lastSeq,
@@ -588,6 +1126,7 @@ class FakeServer {
   restore(snapshot) {
     this.items = new Map(copy(snapshot.items));
     this.parents = new Map(snapshot.parents);
+    this.timestamps = new Map(copy(snapshot.timestamps || []));
     this.receipts = new Map(copy(snapshot.receipts));
     this.changes = new Map(copy(snapshot.changes));
     this.lastSeq = snapshot.lastSeq;

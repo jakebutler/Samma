@@ -136,6 +136,7 @@ function createSyncEngine({
   editions.capturePending(db);
   let lastStatus = "idle";
   let canPushChats = false;
+  let movedGeneration;
   let initializedGeneration;
   let operationBinding;
   function inactiveStatus(binding) {
@@ -1408,7 +1409,7 @@ function createSyncEngine({
     for (let pass = 0; pass <= count; pass++) {
       let progress = false;
       for (const row of db.prepare("SELECT * FROM sync_inbox ORDER BY item_id").all()) {
-        if (pending.has(row.item_id)) continue;
+        if (pending.has(row.item_id) || !adapters[row.entity]) continue;
         let item = parse(row.raw);
         if (busy(item)) {
           if (row.reason !== "busy") adapters.folder.inbox(db, item, "busy");
@@ -1539,11 +1540,12 @@ function createSyncEngine({
   async function handleRefusal(op, response) {
     const code = response.status;
     lastStatus = code;
-    if (code === "stale_epoch") return hello(true);
+    if (code === "stale_epoch" || (code === "moved_or_frozen" && response.state === "moved"))
+      return hello(true);
     const key = [op.writer_id, op.batch_no];
     if (code === "writer_too_old" || code === "moved_or_frozen") {
       db.prepare("UPDATE sync_ops SET outcome=? WHERE writer_id=? AND batch_no=?").run(
-        JSON.stringify({ ...response, writerVersion }),
+        JSON.stringify({ ...response, moved_to: undefined, writerVersion }),
         ...key
       );
       return response;
@@ -1650,6 +1652,7 @@ function createSyncEngine({
       if (reply.status !== "ok") return reply;
       if (reply.library_id !== b.library_id || reply.instance_id !== b.instance_id)
         return { status: "identity_mismatch" };
+      if (reply.state === "moved") return moved(b, reply);
       if (reply.epoch !== epoch) return { status: "stale_epoch" };
       if (reply.cursor_ok) low = mid + 1;
       else high = mid;
@@ -1923,6 +1926,20 @@ function createSyncEngine({
     db.prepare("UPDATE sync_binding SET purge_history=1").run();
     return { status: "ok" };
   }
+  function moved(b, reply) {
+    // A purged source still serves the pointer, but no longer has our chain.
+    // Never treat that as a restore or put other devices' codes in the journal.
+    movedGeneration = b.generation;
+    lastStatus = "moved";
+    const target = reply.moved_to;
+    return {
+      status: "moved",
+      moved_to: target && {
+        ...target,
+        invites: { [b.device_id]: target.invites?.[b.device_id] },
+      },
+    };
+  }
   async function hello(forceReconcile = false) {
     const b = bound();
     // A verified chain authenticates its entire prefix. A push can have
@@ -1942,6 +1959,8 @@ function createSyncEngine({
     checkBinding(b);
     if (response.library_id !== b.library_id || response.instance_id !== b.instance_id)
       return { status: "identity_mismatch" };
+    if (response.state === "moved") return moved(b, response);
+    movedGeneration = undefined;
     canPushChats = response.schema_version >= 11; // 0011_chats
     const provedThrough = checkpoint?.seq ?? b.cursor;
     const witnesses = db
@@ -2129,11 +2148,14 @@ function createSyncEngine({
     );
     const inbox = Object.values(inboxReasons).reduce((total, n) => total + n, 0);
     return {
-      state: blocked
-        ? refusal.status === "writer_too_old"
-          ? "update_required"
-          : "library_frozen"
-        : binding?.state || "unbound",
+      state:
+        binding && movedGeneration === binding.generation
+          ? "moved"
+          : blocked
+            ? refusal.status === "writer_too_old"
+              ? "update_required"
+              : "library_frozen"
+            : binding?.state || "unbound",
       reason: binding?.reason,
       blocked: blocked ? parse(op.items).length : 0,
       blockedReason: blocked ? refusal.status : null,
