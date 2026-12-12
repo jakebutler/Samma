@@ -1,4 +1,5 @@
 import type { TranscriptSegment } from "../stores/meetingRecordingStore";
+import { mintSegmentId, withTranscriptSegmentIds } from "./transcriptSegmentIds";
 
 export type TranscriptSpeakerStatus = "provisional" | "confirmed" | "suggested" | "locked";
 export type TranscriptSpeakerLockSource = "user" | "diarization" | "suggestion";
@@ -230,7 +231,7 @@ export const mergeTranscriptSegments = (
       );
     } else {
       // Provider row numbers start again in each recording of a resumed note.
-      unmatchedIncoming.push(normalizeTranscriptSegment({ ...segment, id: crypto.randomUUID() }));
+      unmatchedIncoming.push(normalizeTranscriptSegment({ ...segment, id: mintSegmentId() }));
     }
   });
 
@@ -266,7 +267,8 @@ export const mergeTranscriptSegments = (
 
 export const serializeTranscriptSegments = (segments: TranscriptSegment[]) =>
   JSON.stringify(
-    segments.map((segment) => ({
+    withTranscriptSegmentIds(segments, mintSegmentId).map((segment) => ({
+      id: segment.id,
       text: segment.text,
       source: segment.source,
       timestamp: segment.timestamp,

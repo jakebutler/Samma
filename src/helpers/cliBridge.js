@@ -4,6 +4,7 @@ const os = require("os");
 const path = require("path");
 const crypto = require("crypto");
 const debugLogger = require("./debugLogger");
+const { mintSegmentId, withTranscriptSegmentIds } = require("../utils/transcriptSegmentIds");
 const { isPortAvailable } = require("../utils/serverUtils");
 const { broadcastToWindows } = require("./windowBroadcast");
 const { NOTE_TEXT_FIELDS } = require("./noteFieldSync");
@@ -165,7 +166,30 @@ function cliNoteEdit(body, note) {
   const edit = Object.fromEntries(
     CLI_NOTE_EDIT_FIELDS.filter((field) => field in body).map((field) => [field, body[field]])
   );
+  // A CLI can send back a whole legacy row. Carry its ids through speaker
+  // edits, but mint fresh ids for new rows supplied without one.
+  const rows = transcriptRows(edit.transcript);
+  if (rows) {
+    const previous = withTranscriptSegmentIds(transcriptRows(note.transcript) ?? []);
+    const repaired = withTranscriptSegmentIds(rows, (row, index) => {
+      const old = previous[index];
+      return old && old.text === row.text && old.timestamp === row.timestamp
+        ? old.id
+        : mintSegmentId();
+    });
+    if (repaired !== rows) edit.transcript = JSON.stringify(repaired);
+  }
   return withProvidedBlanksCleared(edit);
+}
+
+function transcriptRows(raw) {
+  if (typeof raw !== "string" || !raw.trimStart().startsWith("[")) return null;
+  try {
+    const rows = JSON.parse(raw);
+    return Array.isArray(rows) && rows.every((row) => typeof row?.text === "string") ? rows : null;
+  } catch {
+    return null; // Plain text can start with "[" too.
+  }
 }
 
 // The public v1 contract: a provided blank content or enhanced_content clears

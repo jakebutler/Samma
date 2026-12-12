@@ -252,3 +252,29 @@ test("PATCH refuses a folder in another workspace", (t) => {
   });
   assert.equal(db.getNote(note.id).space_id, note.space_id);
 });
+
+test("CLI edits repair legacy ids once and preserve captured ids and extra fields", (t) => {
+  const ctx = createBridge(t);
+  if (!ctx) return;
+  const { id } = ctx.db.saveNote("Meeting", "", "meeting").note;
+  const patch = (transcript) =>
+    call(ctx.bridge, "PATCH", `/v1/notes/${id}`, { transcript }).data.transcript;
+  const raw = JSON.stringify([
+    { text: "Hi", id: "original", extra: true },
+    { text: "Hello", id: "original" },
+    { text: "Again" },
+  ]);
+  ctx.db.updateNote(id, { transcript: raw });
+  const rows = JSON.parse(raw);
+  rows[2].speakerName = "Sam";
+  rows.push({ text: "New" });
+  const saved = JSON.parse(patch(JSON.stringify(rows)));
+  assert.deepEqual(saved[0], { text: "Hi", id: "original", extra: true });
+  assert.match(saved[1].id, /^legacy-/);
+  assert.match(saved[2].id, /^legacy-/);
+  assert.notEqual(saved[1].id, saved[2].id);
+  assert.match(saved[3].id, /^[a-f0-9-]{36}$/);
+  saved.reverse();
+  assert.deepEqual(JSON.parse(patch(JSON.stringify(saved))), saved);
+  assert.equal(patch("[Music] intro"), "[Music] intro");
+});

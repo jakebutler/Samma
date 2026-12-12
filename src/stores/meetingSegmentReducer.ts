@@ -25,7 +25,7 @@ export interface MeetingSegmentState {
 }
 
 export interface MeetingSegmentReducerDeps {
-  /** Renderer-side id for a new final (today `seg-${++segmentCounter}`). */
+  /** Persistent id for a new final, unique across recording sessions. */
   mintSegmentId: () => string;
   /** Applies speaker identifications, provisional speaker, index reservation, locks. Must be free of store writes — the reducer inserts into the segments snapshot it was handed. */
   decorateFinal: (segment: TranscriptSegment, event: MeetingSegmentEvent) => TranscriptSegment;

@@ -288,7 +288,9 @@ test("valid speech finalized during disconnect still reaches the saved note", as
   streaming.finishOnStop("mic", "One last thing.");
   await store.stopRecording();
   assert.equal(store.useMeetingRecordingStore.getState().transcript, "One last thing.");
-  assert.equal(writes.at(-1).patch.transcript, "One last thing.");
+  const [saved] = JSON.parse(writes.at(-1).patch.transcript);
+  assert.equal(saved.text, "One last thing.");
+  assert.ok(saved.id);
 });
 
 test("a wrong-script final arriving during disconnect is not saved", async (t) => {

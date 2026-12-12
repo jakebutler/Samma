@@ -264,6 +264,7 @@ const {
   applySuggestedSpeaker,
   canAutoRelabelSpeaker,
 } = require("./speakerAssignmentPolicy");
+const { withTranscriptSegmentIds } = require("../utils/transcriptSegmentIds");
 const { normalizeStoredSpeakerCount } = require("./speakerCount");
 const {
   buildSpeakerRenumber,
@@ -15303,7 +15304,7 @@ class IPCHandlers {
               const note = this.databaseManager.getNote(noteId);
               if (note?.transcript) {
                 try {
-                  const segments = JSON.parse(note.transcript);
+                  const segments = withTranscriptSegmentIds(JSON.parse(note.transcript));
                   let changed = false;
                   for (const seg of segments) {
                     if (seg.speaker === emb.speaker_id && !seg.speakerName) {
@@ -15361,7 +15362,9 @@ class IPCHandlers {
         const existingMappings = this.databaseManager.getSpeakerMappings(noteId);
         const mappedSpeakers = new Set(existingMappings.map((m) => m.speaker_id));
 
-        const transcript = note.transcript ? JSON.parse(note.transcript) : [];
+        const transcript = note.transcript
+          ? withTranscriptSegmentIds(JSON.parse(note.transcript))
+          : [];
         const systemSpeakers = new Set(
           transcript.filter((s) => s.source !== "mic" && s.speaker).map((s) => s.speaker)
         );
@@ -15739,9 +15742,8 @@ class IPCHandlers {
     // Raw rows, sent when there is no diarization to merge.
     const sendUndiarized = () =>
       send({
-        segments: transcriptSegments
-          .map((segment, index) => ({ ...segment, id: segment.id || `segment-${index}` }))
-          .filter((_, index) => !isEchoDuplicate(index)),
+        // The renderer matches these to captured rows and mints ids only for late finals.
+        segments: transcriptSegments.filter((_, index) => !isEchoDuplicate(index)),
       });
 
     const diarizationEnabled = (sessionConfig?.enabled ?? this.speakerDiarizationEnabled) !== false;
