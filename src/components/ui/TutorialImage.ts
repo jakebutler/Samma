@@ -21,7 +21,14 @@ function parseTutorialImages(md: MarkdownIt): void {
   };
 }
 
-export const TutorialImage = Node.create<{ noteId: number; unavailable: string }>({
+export interface TutorialImageOptions {
+  noteId: number;
+  loading: string;
+  unavailable: string;
+  missing: string;
+}
+
+export const TutorialImage = Node.create<TutorialImageOptions>({
   name: "tutorialImage",
   group: "inline",
   inline: true,
@@ -63,24 +70,25 @@ export const TutorialImage = Node.create<{ noteId: number; unavailable: string }
   },
   addNodeView() {
     return ({ node }) => {
-      const { noteId, unavailable } = this.options;
+      const { noteId, loading, unavailable, missing } = this.options;
       const { src, alt } = node.attrs;
       const dom = document.createElement("span");
       dom.contentEditable = "false";
       let version = 0;
       let url: string | null = null;
-      function clear(): void {
+      function clear(message = unavailable): void {
         version++;
-        dom.textContent = alt ? `${unavailable} (${alt})` : unavailable;
+        dom.textContent = alt ? `${message} (${alt})` : message;
         if (url) URL.revokeObjectURL(url);
         url = null;
       }
       async function load(): Promise<void> {
-        clear();
+        clear(loading);
         const current = version;
         try {
           const result = await window.electronAPI.tutorialReadImage({ noteId, fileName: src });
-          if (version !== current || !result.success) return;
+          if (version !== current) return;
+          if (!result.success) return clear(result.imageMissing ? missing : unavailable);
           const img = document.createElement("img");
           img.alt = alt;
           img.className = "max-w-full h-auto";
@@ -93,7 +101,7 @@ export const TutorialImage = Node.create<{ noteId: number; unavailable: string }
           img.src = url;
           dom.replaceChildren(img);
         } catch {
-          // The text placeholder survives a closed renderer or inaccessible package.
+          if (version === current) clear();
         }
       }
       const unsubscribe = window.electronAPI.onDatabaseAccountScopeChanged?.(() => void load());

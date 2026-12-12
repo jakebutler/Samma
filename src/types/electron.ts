@@ -3189,7 +3189,7 @@ declare global {
       tutorialReadImage: (request: {
         noteId: number;
         fileName: string;
-      }) => Promise<TutorialResult<{ bytes: Uint8Array }>>;
+      }) => Promise<TutorialResult<{ bytes: Uint8Array }> & { imageMissing?: boolean }>;
       tutorialCanRevealExport: (request: {
         noteId: number;
       }) => Promise<TutorialResult<{ canReveal: boolean }>>;
