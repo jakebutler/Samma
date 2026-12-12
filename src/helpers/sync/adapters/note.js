@@ -125,8 +125,18 @@ function applyItem({ db: database, binding, item, now }) {
       localId = Number(inserted.lastInsertRowid);
       addMembership(db, "note", localId, item.id, binding.library_id);
     }
-    editions.applyPointer(db, item.id, localId, fields.transcript_edition ?? null);
+    const waiting = editions.applyPointer(db, item.id, localId, fields.transcript_edition ?? null);
     db.prepare("DELETE FROM sync_inbox WHERE item_id=?").run(item.id);
+    if (waiting) {
+      // Other fields are already visible. Retry only the pointer against the
+      // latest shadow after the recording stops, even across a restart.
+      folder.inbox(db, {
+        id: item.id,
+        entity: item.entity,
+        seq: item.seq,
+        _recordingBase: waiting.previous,
+      }, "recording_in_progress");
+    }
     return { applied: true };
   });
 }

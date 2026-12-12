@@ -27,12 +27,25 @@ function recordingStarted(database, sessionId, noteId) {
 function live(db, noteId) {
   return [...(recordings.get(db)?.values() || [])].includes(noteId);
 }
+// If a note vanishes during capture, the renderer rescues just this
+// session's speech into a new Private note before the next autosave.
+function recordingMoved(database, from, to) {
+  const sessions = recordings.get(database.db || database);
+  if (!sessions) return;
+  for (const [sessionId, noteId] of sessions)
+    if (noteId === from) sessions.set(sessionId, to);
+}
 function recordingEnded(database, sessionId) {
   const db = database?.db || database;
   const sessions = recordings.get(db);
   const noteId = sessions?.get(sessionId);
   if (!sessions?.delete(sessionId) || !db.open || live(db, noteId)) return;
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name='sync_transcript_editions'").get()) return;
   capturePending(db, noteId);
+  // Even a cancelled session with no new words can be holding a remote pointer.
+  const pending = db.prepare(`SELECT m.item_id FROM sync_membership m JOIN sync_inbox i USING(item_id)
+    WHERE m.entity='note' AND m.local_id=? AND i.reason='recording_in_progress'`).get(noteId);
+  if (pending) markDirty(db, "note", pending.item_id);
 }
 
 // No speaker profile or embedding material, including in nested provider data.
@@ -200,7 +213,7 @@ function content(db, noteId, id) {
 function applyPointer(db, noteId, localId, id) {
   const previous = current(db, noteId);
   if (previous === id) return;
-  if (live(db, localId)) throw new Error("recording_in_progress");
+  if (live(db, localId)) return { previous };
   const transcript = id ? canonicalJson(content(db, noteId, id)) : null;
   db.prepare("UPDATE notes SET transcript=? WHERE id=?").run(transcript, localId);
   db.prepare(
@@ -286,8 +299,10 @@ module.exports = {
   copyPointer,
   retire,
   capturePending,
+  live,
   recordingStarted,
   recordingEnded,
+  recordingMoved,
   segmentsForSync,
   owned,
   cancelUnsent,

@@ -406,7 +406,7 @@ function createSyncEngine({
         .prepare(
           `SELECT d.* FROM sync_dirty d JOIN sync_membership m ON d.entity=m.entity AND d.item_id=m.item_id
         WHERE m.library_id=? AND d.held_reason IS NULL
-          AND NOT EXISTS (SELECT 1 FROM sync_inbox i WHERE i.item_id=d.item_id AND i.reason<>'awaiting_ack')
+          AND NOT EXISTS (SELECT 1 FROM sync_inbox i WHERE i.item_id=d.item_id AND i.reason NOT IN ('awaiting_ack','recording_in_progress'))
         ORDER BY CASE d.entity WHEN 'folder' THEN 0 ELSE 1 END,d.rowid`
         )
         .all(b.library_id);
@@ -516,11 +516,16 @@ function createSyncEngine({
           continue;
         } else {
           op = "patch";
-          for (const key of adapter.FIELDS)
+          for (const key of adapter.FIELDS) {
+            if (
+              key === "transcript_edition" &&
+              db.prepare("SELECT 1 FROM sync_inbox WHERE item_id=? AND reason='recording_in_progress'").get(dirty.item_id)
+            ) continue;
             if (!equal(current.fields[key], baseFields[key])) {
               if (Object.hasOwn(current.fields, key)) set[key] = current.fields[key];
               else clear.push(key);
             }
+          }
           if (releaseParent) {
             delete set.parent_id;
             clear.push("parent_id");
@@ -860,6 +865,13 @@ function createSyncEngine({
     const op = frozen();
     return new Set(op ? parse(op.items, []).map((m) => m.id) : []);
   }
+  function visibleBase(snapshot, queued) {
+    if (!Object.hasOwn(queued, "_recordingBase")) return queued._mergeBase;
+    const fields = { ...snapshot.fields };
+    if (queued._recordingBase) fields.transcript_edition = queued._recordingBase;
+    else delete fields.transcript_edition;
+    return { ...snapshot, fields, field_revs: { ...snapshot.field_revs, transcript_edition: 0 } };
+  }
   function processRemote(item, pending = pendingItems(), regressionBase) {
     const old = shadow(item.entity, item.id);
     if (!regressionBase && !old.absent && item.seq <= old.seq) return;
@@ -900,7 +912,7 @@ function createSyncEngine({
     if ((dirty || regressionBase) && adapters[item.entity]) {
       const queued = db.prepare("SELECT raw FROM sync_inbox WHERE item_id=?").get(item.id);
       const mergeBase =
-        regressionBase || item._mergeBase || (queued && parse(queued.raw)._mergeBase) || old;
+        regressionBase || item._mergeBase || (queued && visibleBase(old, parse(queued.raw))) || old;
       try {
         mergeRemote(
           item,
@@ -1183,8 +1195,10 @@ function createSyncEngine({
           continue;
         }
         const latest = shadow(item.entity, item.id);
+        if (row.reason === "recording_in_progress" && editions.live(db, editions.owned(db, item.id)?.id))
+          continue;
         if (!latest.absent && latest.seq >= item.seq)
-          item = { ...item, ...latest, _mergeBase: item._mergeBase, _identity: item._identity };
+          item = { ...item, ...latest, _mergeBase: visibleBase(latest, item) };
         if (item._mergeBase) {
           try {
             const base = item._mergeBase;

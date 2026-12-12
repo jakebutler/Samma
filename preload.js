@@ -301,7 +301,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
     folderId,
     spaceId,
     transcript,
-    writeGuard
+    writeGuard,
+    recordingCopyOf
   ) =>
     ipcRenderer.invoke(
       "db-save-note",
@@ -313,7 +314,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
       folderId,
       spaceId,
       transcript,
-      writeGuard
+      writeGuard,
+      recordingCopyOf
     ),
   getNote: (id) => ipcRenderer.invoke("db-get-note", id),
   getNotes: (noteType, limit, folderId, spaceId, spaceIds) =>

@@ -3992,9 +3992,15 @@ test("a remote edition cannot overwrite live segments and is merged after stop",
   editions.recordingStarted(b.db, "live", noteId);
   saveTranscript(b, n.id, [{ text: "live" }]);
   const primary = saveTranscript(a, n.id, [{ text: "committed" }]);
+  edit(a, n.id, "title", "Remote title");
   await a.engine.syncUntilQuiet();
   assert.equal((await b.engine.syncUntilQuiet()).status, "inbox_pending");
   assert.equal(row(b, n.id).transcript, '[{"text":"live"}]');
+  assert.equal(row(b, n.id).title, "Remote title");
+  edit(b, n.id, "content", "Notes taken while recording");
+  assert.equal((await b.engine.syncUntilQuiet()).status, "inbox_pending");
+  assert.equal(server.items.get(n.id).fields.body, "Notes taken while recording");
+  assert.equal(server.items.get(n.id).fields.transcript_edition, primary);
   assert.equal(storedEditions(server).length, 1);
   editions.recordingEnded(b.db, "live");
   assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
@@ -4043,4 +4049,25 @@ test("per-item blob rejection cannot commit a pointer even when other note field
   assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
   assert.equal(server.items.get(n.id).fields.transcript_edition, first);
   assert.equal(server.items.get(first).deleted, false);
+});
+
+test("a recording continues to suppress editions on its rescued copy until the last session stops", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "rescue");
+  if (!a) return;
+  const original = note(a);
+  editions.recordingStarted(a.db, "original", original.localId);
+  a.db.db.prepare("DELETE FROM notes WHERE id=?").run(original.localId);
+  const copy = a.db.saveNote("", "", "meeting", null, null, null, null,
+    '[{"text":"initial rescue"}]', original.localId).note;
+  editions.recordingStarted(a.db, "overlap", copy.id);
+  editions.recordingEnded(a.db, "original");
+  saveTranscript(a, copy.client_note_id, [{ text: "more speech" }]);
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.ok(server.items.has(copy.client_note_id));
+  assert.equal(storedEditions(server).length, 0);
+  editions.recordingEnded(a.db, "overlap");
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(storedEditions(server).length, 1);
+  assert.equal(storedEditions(server)[0].fields.note_id, copy.client_note_id);
 });

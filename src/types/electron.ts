@@ -2071,7 +2071,8 @@ declare global {
         folderId?: number | null,
         spaceId?: number | null,
         transcript?: string | null,
-        writeGuard?: NoteWriteGuard
+        writeGuard?: NoteWriteGuard,
+        recordingCopyOf?: number
       ) => Promise<{ success: boolean; note?: NoteItem }>;
       getNote: (id: number) => Promise<NoteItem | null>;
       getNotes: (

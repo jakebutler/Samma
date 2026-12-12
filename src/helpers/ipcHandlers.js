@@ -3229,7 +3229,8 @@ class IPCHandlers {
         folderId,
         spaceId,
         transcript,
-        writeGuard
+        writeGuard,
+        recordingCopyOf
       ) => {
         if (isStaleNoteWrite(writeGuard)) return { success: false, error: "Account changed" };
         const result = this.databaseManager.saveNote(
@@ -3240,7 +3241,8 @@ class IPCHandlers {
           audioDuration,
           folderId,
           spaceId,
-          transcript
+          transcript,
+          recordingCopyOf
         );
         if (result?.success && result?.note) {
           setImmediate(() => broadcastToWindows("note-added", result.note));

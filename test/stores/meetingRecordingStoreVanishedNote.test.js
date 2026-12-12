@@ -133,6 +133,7 @@ test("a note deleted elsewhere mid-recording goes on in a new note in its Privat
   await settle();
 
   assert.equal(saves.length, 1, "one copy");
+  assert.equal(saves[0][9], NOTE_ID, "main can follow the live recording to its copy");
   const [title, content, noteType, , , folderId, spaceId, transcript, guard] = saves[0];
   assert.deepEqual([title, content, noteType], ["", "", "meeting"], "none of the note's fields");
   assert.equal(folderId, null);
