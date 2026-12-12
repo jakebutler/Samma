@@ -530,7 +530,21 @@ export interface SyncSetupProgress {
   counts: Record<string, number> | null;
   errorCode: string | null;
 }
+interface SyncImageRow {
+  noteId: string;
+  title: string;
+  count: number;
+  originDevice: string;
+  textSynced: boolean;
+}
+
 export interface SyncStatus {
+  attachmentStatus?: {
+    pendingUpload: SyncImageRow[];
+    pendingManifest: Pick<SyncImageRow, "noteId" | "title">[];
+    missing: SyncImageRow[];
+    quota: { code: "library_full" | "rate_limited" | "too_large" } | null;
+  } | null;
   heldReasons: Record<string, number>;
   cloudAvailable?: boolean;
   oauthAvailable: boolean;
@@ -3189,7 +3203,7 @@ declare global {
       tutorialReadImage: (request: {
         noteId: number;
         fileName: string;
-      }) => Promise<TutorialResult<{ bytes: Uint8Array }>>;
+      }) => Promise<TutorialResult<{ bytes: Uint8Array }> & { imageMissing?: boolean }>;
       tutorialCanRevealExport: (request: {
         noteId: number;
       }) => Promise<TutorialResult<{ canReveal: boolean }>>;

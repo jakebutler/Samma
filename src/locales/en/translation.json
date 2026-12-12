@@ -4990,7 +4990,9 @@
       "show": "Show tutorial files",
       "description": "Open the original generated Markdown and screenshots",
       "revealFailed": "The tutorial files could not be opened.",
-      "imageUnavailable": "Screenshot unavailable"
+      "imageLoading": "Loading screenshot…",
+      "imageUnavailable": "Screenshot unavailable",
+      "imageMissing": "Screenshot unavailable · This image hasn’t downloaded to this Mac yet."
     },
     "tutorialPill": {
       "starting": "Starting tutorial…",
@@ -7685,6 +7687,21 @@
     "link": "Paste a pairing link",
     "review": "Preview library",
     "heldReason": "{{count}} items waiting · {{reason}}",
+    "images": {
+      "untitled": "Untitled tutorial",
+      "manifest": "Couldn’t sync the image list. Check the screenshots in this note and try Sync now.",
+      "here": "this Mac",
+      "other": "another Mac",
+      "synced_one": "Text synced · {{count}} image only on {{device}}",
+      "synced_other": "Text synced · {{count}} images only on {{device}}",
+      "pending_one": "Text pending · {{count}} image only on {{device}}",
+      "pending_other": "Text pending · {{count}} images only on {{device}}",
+      "failed_one": "{{count}} image not downloaded yet. Check your connection and choose Sync now.",
+      "failed_other": "{{count}} images not downloaded yet. Check your connection and choose Sync now.",
+      "library_full": "Storage is full. Image uploads are on hold. Free up space in your library or increase your storage limit.",
+      "rate_limited": "Image uploads are on hold because of a storage rate limit. Try Sync now later.",
+      "too_large": "An image is too large to upload. Replace it with a smaller image or remove it from the note."
+    },
     "notes": "Notes: {{count}}",
     "projectPurpose": "Samma will create a free project called Samma in your Supabase account, install its database and connect this Mac.",
     "confirmToken": "Use the Supabase access token on your clipboard?",

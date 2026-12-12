@@ -4,18 +4,18 @@ import { FolderOpen } from "../icons";
 
 export function TutorialFilesButton({ noteId, className }: { noteId: number; className: string }) {
   const { t } = useTranslation();
-  const [available, setAvailable] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [available, setAvailable] = useState<number | null>(null);
+  const [failed, setFailed] = useState<number | null>(null);
   useEffect(() => {
     let version = 0;
     const refresh = async () => {
       const current = ++version;
       const result = await window.electronAPI.tutorialCanRevealExport({ noteId }).catch(() => null);
-      if (current === version) setAvailable(!!result?.success && result.canReveal);
+      if (current === version) setAvailable(result?.success && result.canReveal ? noteId : null);
     };
     const scope = window.electronAPI.onDatabaseAccountScopeChanged?.(() => {
-      setAvailable(false);
-      setFailed(false);
+      setAvailable(null);
+      setFailed(null);
       void refresh();
     });
     const changed = window.electronAPI.onTutorialDraftsChanged?.(refresh);
@@ -26,7 +26,7 @@ export function TutorialFilesButton({ noteId, className }: { noteId: number; cla
       changed?.();
     };
   }, [noteId]);
-  if (!available) return null;
+  if (available !== noteId) return null;
   return (
     <>
       <button
@@ -37,13 +37,13 @@ export function TutorialFilesButton({ noteId, className }: { noteId: number; cla
           const result = await window.electronAPI
             .tutorialRevealExport({ noteId })
             .catch(() => null);
-          setFailed(!result?.success);
+          setFailed(result?.success ? null : noteId);
         }}
       >
         <FolderOpen size={14} aria-hidden="true" />
         {t("notes.tutorialFiles.show")}
       </button>
-      {failed && <span role="status">{t("notes.tutorialFiles.revealFailed")}</span>}
+      {failed === noteId && <span role="status">{t("notes.tutorialFiles.revealFailed")}</span>}
     </>
   );
 }
