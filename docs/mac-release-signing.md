@@ -5,13 +5,20 @@ Pull requests build unsigned test copies without running the signing step.
 Releases and signed CI builds require a complete set of credentials.
 
 1. With all six Apple secrets, CI uses Developer ID and notarization. A failed
-   import, signature or notarization stops the build.
-2. Otherwise CI requires both `MAC_SELF_SIGNED_CERTIFICATE_BASE64` and
+   import, signature or notarization stops the build. Some but not all six is
+   an error, never a fallback: a self-signed build would stop updates for
+   every Developer ID install.
+2. With none of them, CI requires both `MAC_SELF_SIGNED_CERTIFICATE_BASE64` and
    `MAC_SELF_SIGNED_CERTIFICATE_PASSWORD`, plus the reviewed fingerprints in
    [mac-release-signing.json](../scripts/mac-release-signing.json).
    Placeholder pins deliberately block this mode. CI signs with the original
    **Samma** leaf and skips notarization.
 3. Without a complete set, CI fails and lists the missing secret names.
+
+The signing secrets belong to the `mac-signing` environment, which only
+`main`, `develop` and `v*.*.*` tags may use, so a workflow run from any
+other branch can't read them. Store the self-signed pair (and any Apple
+secrets) there, not as repository secrets.
 
 ## Provision once
 

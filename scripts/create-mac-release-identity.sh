@@ -40,5 +40,5 @@ fingerprint() {
 echo "Paste into scripts/mac-release-signing.json:"
 printf '{ "sha1": "%s", "sha256": "%s" }\n' "$(fingerprint sha1)" "$(fingerprint sha256)"
 echo "Back up this directory securely. signing.key is unencrypted. To provision GitHub:"
-printf 'base64 < %q | gh secret set MAC_SELF_SIGNED_CERTIFICATE_BASE64 --repo jakebutler/Samma\n' "$PWD/signing.p12"
-printf 'gh secret set MAC_SELF_SIGNED_CERTIFICATE_PASSWORD --repo jakebutler/Samma < %q\n' "$PWD/password"
+printf 'base64 < %q | gh secret set MAC_SELF_SIGNED_CERTIFICATE_BASE64 --env mac-signing --repo jakebutler/Samma\n' "$PWD/signing.p12"
+printf 'gh secret set MAC_SELF_SIGNED_CERTIFICATE_PASSWORD --env mac-signing --repo jakebutler/Samma < %q\n' "$PWD/password"

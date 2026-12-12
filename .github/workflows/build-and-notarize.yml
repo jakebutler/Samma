@@ -97,6 +97,9 @@ jobs:
     needs: quality
     if: needs.quality.outputs.build == 'true'
     runs-on: macos-latest
+    # Signing secrets live in this environment, which only main, develop and release tags
+    # may use. Pull requests build unsigned and take no environment.
+    environment: ${{ github.event_name != 'pull_request' && 'mac-signing' || '' }}
     # Healthy runtime is ~6 min per arch; the cap only catches a hung
     # build/notarize step (GitHub's default is 6 hours).
     timeout-minutes: 30
@@ -241,10 +244,19 @@ jobs:
           APPLE_TEAM_ID: ${{ github.event_name != 'pull_request' && secrets.APPLE_TEAM_ID || '' }}
 
       - name: Verify packaged macOS native binaries
+        env:
+          APPLE_TEAM_ID: ${{ github.event_name != 'pull_request' && secrets.APPLE_TEAM_ID || '' }}
         run: |
           APP_PATH=$(ls -d dist/mac*/Samma.app | head -n1)
           if [[ "$MAC_SIGNING_MODE" == self-signed ]]; then
             node scripts/lib/macReleaseSigning.js verify "$APP_PATH"
+          elif [[ "$MAC_SIGNING_MODE" == developer-id ]]; then
+            # electron-builder skips signing without an error when no identity is found.
+            codesign --verify --deep --strict --verbose=2 "$APP_PATH"
+            codesign --verify -R="anchor apple generic and identifier \"com.corvolabs.samma\" and certificate leaf[subject.OU] = \"$APPLE_TEAM_ID\"" "$APP_PATH"
+          elif [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
+            echo "Signing build ran without a macOS signing mode" >&2
+            exit 1
           fi
           for bin in macos-audio-tap macos-globe-listener macos-click-listener macos-fast-paste macos-mic-listener macos-calendar-listener macos-text-monitor macos-window-bounds macos-media-remote; do
             test -x "$APP_PATH/Contents/Resources/bin/$bin" || { echo "Missing in bundle: $bin"; exit 1; }

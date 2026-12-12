@@ -30,7 +30,8 @@ test("complete Developer ID credentials take precedence over self-signed", () =>
   assert.equal(signingMode({ ...apple, ...self }), "developer-id");
   assert.equal(signingMode(self), "self-signed");
   for (const name of Object.keys(apple)) {
-    assert.equal(signingMode({ ...apple, ...self, [name]: "" }), "self-signed");
+    // A partial Developer ID set never falls back to self-signed.
+    assert.throws(() => signingMode({ ...apple, ...self, [name]: "" }), new RegExp(name));
     assert.throws(() => signingMode({ ...apple, [name]: "" }), new RegExp(name));
   }
 });

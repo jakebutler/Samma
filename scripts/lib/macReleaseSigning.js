@@ -31,6 +31,14 @@ function signingMode(env) {
   const missing = (names) => names.filter((name) => !env[name]?.trim());
   const apple = missing(developerSecrets);
   if (!apple.length) return "developer-id";
+  // A partial Developer ID set is a broken migration or an expired secret, not a choice.
+  // Falling back would ship a self-signed build to Developer ID installs, which ShipIt
+  // refuses, so those users would silently stop receiving updates.
+  if (apple.length < developerSecrets.length) {
+    throw new Error(
+      `Incomplete Developer ID credentials: missing ${apple.join(", ")}. Set all six or remove them all. Refusing to fall back to self-signed.`
+    );
+  }
   const self = missing(selfSignedSecrets);
   if (!self.length) return "self-signed";
   throw new Error(
