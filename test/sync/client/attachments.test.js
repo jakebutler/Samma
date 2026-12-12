@@ -189,6 +189,27 @@ for (const code of ["library_full", "413", "429"])
       a.open();
     }
   });
+for (const code of ["library_full", "429"])
+  test("hold " + code + " expires and the image uploads once there is room", async (t) => {
+    const server = new FakeServer({ attachmentByteLimit: code === "library_full" ? 1 : Infinity });
+    const a = mac(t, server);
+    const create = a.transport.createAttachmentUpload;
+    if (code === "429") a.transport.createAttachmentUpload = async () => ({ status: code });
+    publish(a, [images[0]]);
+    await a.engine.syncUntilQuiet();
+    assert.equal(attachmentStatus(a.db).quota.code, code);
+    // Still inside the window: no new reservation.
+    await a.engine.syncUntilQuiet();
+    assert.equal(server.calls.filter((c) => c.method === "attachmentReserve").length, 1);
+    if (code === "library_full") server.attachmentByteLimit = Infinity;
+    else a.transport.createAttachmentUpload = create;
+    a.db.db.prepare("UPDATE sync_attachments SET updated_at=datetime('now','-2 hours')").run();
+    const result = await a.engine.syncUntilQuiet();
+    assert.equal(result.status, "quiet");
+    assert.equal(attachmentStatus(a.db).quota, null);
+    assert.equal(attachmentStatus(a.db).pendingUpload.length, 0);
+  });
+
 test("409 confirms an existing object and a missing-object rejection forces a fresh upload", async (t) => {
   const server = new FakeServer();
   const a = mac(t, server);

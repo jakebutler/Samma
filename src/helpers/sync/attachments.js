@@ -158,6 +158,16 @@ async function uploadBytes({
 function quotaCode(code) {
   return QUOTA.includes(String(code)) ? String(code) : null;
 }
+// A hold pauses one file, not forever: a rate limit clears after a minute and
+// a full library or an oversized body is tried again hourly (GC or a raised
+// limit may have made room). A failed retry records the error again.
+const HOLD_MS = { 429: 60000, 413: 3600000, library_full: 3600000 };
+function held(entry, now = Date.now()) {
+  const code = quotaCode(entry?.error);
+  if (!code) return null;
+  const at = Date.parse(String(entry.updated_at || "").replace(" ", "T") + "Z");
+  return Number.isFinite(at) && now - at >= HOLD_MS[code] ? null : code;
+}
 function recordError(ctx, hash, error) {
   ctx.checkBinding();
   ctx.db
@@ -183,7 +193,7 @@ async function uploadPending(options) {
     checkBinding();
     const entry = db.prepare("SELECT * FROM sync_attachments WHERE hash=?").get(hash);
     if (["stored", "downloaded"].includes(entry?.state)) continue;
-    if (quotaCode(entry?.error)) return { status: entry.error, hash, uploaded };
+    if (held(entry)) return { status: entry.error, hash, uploaded };
     const bytes = localAttachment({ db, key: hash });
     let result;
     try {
@@ -221,7 +231,7 @@ async function uploadPending(options) {
 async function download(ctx, entry) {
   const { hash, size } = entry;
   if (!adapter.validEntry(entry)) throw new Error("invalid_attachment_fields");
-  if (quotaCode(entry.error)) return { status: entry.error };
+  if (held(entry)) return { status: entry.error };
   let reply;
   try {
     ctx.checkBinding();
@@ -272,7 +282,7 @@ async function downloadPending(options) {
     .prepare("SELECT DISTINCT t.* " + live + " AND t.state='missing' ORDER BY t.updated_at,t.hash")
     .all();
   for (const entry of entries) {
-    if (quotaCode(entry.error)) continue;
+    if (held(entry)) continue;
     if (downloaded + entry.size > maxBytes) {
       more = true;
       continue;
@@ -384,4 +394,5 @@ module.exports = {
   uploadBytes,
   cacheBytes,
   TUS_CHUNK,
+  HOLD_MS,
 };

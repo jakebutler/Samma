@@ -1817,6 +1817,12 @@ function createSyncEngine({
     db.prepare(
       "UPDATE sync_dirty SET held_reason=NULL WHERE held_reason='blob_upload_incomplete'"
     ).run();
+    // Once per run: uploadPending re-holds a file whose hold hasn't expired
+    // without contacting the server, and retries one whose hold has.
+    db.prepare(
+      `UPDATE sync_dirty SET held_reason=NULL WHERE entity='attachment'
+      AND held_reason IN ('library_full','413','429')`
+    ).run();
   }
   async function pushOnce() {
     const initialized = await ready();
