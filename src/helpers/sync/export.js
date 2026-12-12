@@ -5,7 +5,7 @@ const { isUuid, uuidv5 } = require("./ids");
 const { withOrigin, markDirty, addMembership, eligibleSpace } = require("./journal");
 const { decodeFields, isBlob } = require("./blobs");
 const { readInventory } = require("./inventory");
-const adapters = require("./adapters");
+const { adapters } = require("./adapters");
 const { entities } = require("./accountEntities");
 const { payloads } = require("./payloads");
 const FORMAT = "samma-sync-export";
@@ -144,9 +144,9 @@ function exportLibrary({ db: database, directory }) {
     }
     for (const kind of payloads) {
       // Exclude withdrawn chats' cached blobs from both the inventory and the files.
-      const entries = kind.localEntries(db).filter(({ key }) =>
-        kind.kind !== "blob" || !retired.size || referenced.has(key)
-      );
+      const entries = kind
+        .localEntries(db)
+        .filter(({ key }) => kind.kind !== "blob" || !retired.size || referenced.has(key));
       for (const { key } of entries) {
         const bytes = kind.local({ db, key });
         if (bytes) write(kind.directory + "/" + key, bytes);

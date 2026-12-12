@@ -1,7 +1,5 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const { uuidv4 } = require("../../../src/helpers/sync/ids");
 const { hashJson, sha256 } = require("../../../src/helpers/sync/canonicalJson");
 const { createHttpTransport } = require("../../../src/helpers/sync/transport/httpTransport");
@@ -102,75 +100,65 @@ test("Storage authenticates TUS, GET and DELETE, bounds streams and rejects fore
   assert.equal(calls.length, before);
 });
 
-// The client and migration are independently landable. Exercise both through
-// their real transports when the schema-10 migration is in this checkout.
-if (
-  fs
-    .readdirSync(path.join(__dirname, "../../../resources/sync/migrations"))
-    .some((file) => file.endsWith("_attachments.sql"))
-)
-  test("fake ledger, missing-object receipts, GC and moved purge match local PostgreSQL", async (t) => {
-    const pg = await startPgCluster(t);
-    if (!pg) return;
-    const libraryId = await pg.createLibrary();
-    const device = await pg.enrol(libraryId);
-    const server = new FakeServer({ libraryId });
-    const fake = server.transport({ deviceId: device.deviceId });
-    const both = async (method, args = entry) => {
-      const actual = await device.transport[method](args);
-      assert.deepEqual(await fake[method](args), actual, method);
-      return actual;
-    };
-    await both("attachmentReserve", { ...entry, epoch: 2 });
-    await both("attachmentReserve", { ...entry, mime: "text/html" });
+test("fake ledger, missing-object receipts, GC and moved purge match local PostgreSQL", async (t) => {
+  const pg = await startPgCluster(t);
+  if (!pg) return;
+  const libraryId = await pg.createLibrary();
+  const device = await pg.enrol(libraryId);
+  const server = new FakeServer({ libraryId });
+  const fake = server.transport({ deviceId: device.deviceId });
+  const both = async (method, args = entry) => {
+    const actual = await device.transport[method](args);
+    assert.deepEqual(await fake[method](args), actual, method);
+    return actual;
+  };
+  await both("attachmentReserve", { ...entry, epoch: 2 });
+  await both("attachmentReserve", { ...entry, mime: "text/html" });
+  await both("attachmentReserve");
+  await both("attachmentInventory");
+  await both("attachmentStored");
+  const id = uuidv4();
+  const items = [
+    {
+      id,
+      entity: "attachment",
+      op: "create",
+      set: { hash: entry.hash, size: entry.size, mime: entry.mime },
+      expected: { lifecycle_rev: 0 },
+    },
+  ];
+  const push = () =>
+    both("push", {
+      epoch: 1,
+      writerId: uuidv4(),
+      writerVersion: 1,
+      batchNo: 1,
+      requestHash: hashJson(items),
+      items,
+    });
+  assert.equal((await push()).results[0].code, "attachment_missing");
+  await pg.asOwner(
+    "INSERT INTO storage.objects(bucket_id,name,metadata) VALUES ('samma-attachments',$1,$2)",
+    [libraryId + "/" + entry.hash, { size: entry.size }]
+  );
+  server.objects.set(entry.hash, bytes);
+  await both("attachmentStored");
+  await both("attachmentInventory");
+  await both("attachmentGc");
+  await both("attachmentForget");
+  assert.equal((await push()).results[0].outcome, "applied");
+  await both("attachmentGc");
+  await both("attachmentPurgeMoved");
+  for (const state of ["frozen", "moved"]) {
+    await pg.asOwner("UPDATE samma.libraries SET state=$1 WHERE library_id=$2", [state, libraryId]);
+    server.state = state;
+    await both("attachmentGc");
+    await both("attachmentPurgeMoved");
     await both("attachmentReserve");
-    await both("attachmentInventory");
-    await both("attachmentStored");
-    const id = uuidv4();
-    const items = [
-      {
-        id,
-        entity: "attachment",
-        op: "create",
-        set: { hash: entry.hash, size: entry.size, mime: entry.mime },
-        expected: { lifecycle_rev: 0 },
-      },
-    ];
-    const push = () =>
-      both("push", {
-        epoch: 1,
-        writerId: uuidv4(),
-        writerVersion: 1,
-        batchNo: 1,
-        requestHash: hashJson(items),
-        items,
-      });
-    assert.equal((await push()).results[0].code, "attachment_missing");
-    await pg.asOwner(
-      "INSERT INTO storage.objects(bucket_id,name,metadata) VALUES ('samma-attachments',$1,$2)",
-      [libraryId + "/" + entry.hash, { size: entry.size }]
-    );
-    server.objects.set(entry.hash, bytes);
-    await both("attachmentStored");
-    await both("attachmentInventory");
-    await both("attachmentGc");
     await both("attachmentForget");
-    assert.equal((await push()).results[0].outcome, "applied");
-    await both("attachmentGc");
-    await both("attachmentPurgeMoved");
-    for (const state of ["frozen", "moved"]) {
-      await pg.asOwner("UPDATE samma.libraries SET state=$1 WHERE library_id=$2", [
-        state,
-        libraryId,
-      ]);
-      server.state = state;
-      await both("attachmentGc");
-      await both("attachmentPurgeMoved");
-      await both("attachmentReserve");
-      await both("attachmentForget");
-    }
-    await pg.asOwner("DELETE FROM storage.objects WHERE name=$1", [libraryId + "/" + entry.hash]);
-    await fake.deleteAttachment({ ...entry, libraryId });
-    await both("attachmentForget");
-    await both("attachmentPurgeMoved");
-  });
+  }
+  await pg.asOwner("DELETE FROM storage.objects WHERE name=$1", [libraryId + "/" + entry.hash]);
+  await fake.deleteAttachment({ ...entry, libraryId });
+  await both("attachmentForget");
+  await both("attachmentPurgeMoved");
+});

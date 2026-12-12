@@ -13,7 +13,8 @@ const { createManagementApi } = require("./setup/managementApi");
 const { verifyBackend } = require("./setup/verify");
 const { parsePairing, encodePairing } = require("./setup/pairing");
 const { isUuid } = require("./ids");
-const adapters = require("./adapters");
+const { importable: adapters } = require("./adapters");
+const { ATTACHMENTS_SCHEMA_VERSION } = require("./attachments");
 const accountEntities = require("./accountEntities");
 
 function createSyncService({
@@ -79,7 +80,7 @@ function createSyncService({
       !getTutorialAssets ||
       binding?.state !== "active" ||
       binding.account_id !== database.activeAccountId ||
-      !(backend?.migrationVersion >= 10)
+      !(backend?.migrationVersion >= ATTACHMENTS_SCHEMA_VERSION)
     )
       return null;
     return (tutorials ||= createTutorialAttachments({
@@ -216,7 +217,9 @@ function createSyncService({
       binding,
       writerIdStore,
       isConversationBusy,
-      onRemoteApply: (entity, id) => rememberApply.run(id, entity),
+      onRemoteApply: (entity, id) => {
+        if (adapters[entity]) rememberApply.run(id, entity);
+      },
     });
   }
   function flush() {
@@ -581,8 +584,6 @@ function createSyncService({
       if (refreshStore.get()) await oauth.revoke();
       db.transaction(() => {
         if (getTutorialAssets) db.exec("DELETE FROM temp.sync_tutorial_changes");
-        if (db.prepare("SELECT 1 FROM sqlite_master WHERE name='sync_attachments'").get())
-          db.exec("DELETE FROM sync_attachments");
         for (const table of [
           "binding",
           "membership",

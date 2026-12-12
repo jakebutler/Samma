@@ -272,12 +272,19 @@ end $$;
 
 grant create on schema public to samma_api;
 grant create on schema samma to samma_api,samma_admin;
+-- The installer and self-test must agree on every public signature.
+create function samma.attachment_rpcs() returns text[]
+language sql immutable security invoker set search_path = '' as $$
+  select array['samma_attachment_reserve(int,text,bigint,text)',
+    'samma_attachment_stored(int,text)','samma_attachment_inventory(int,text,int)',
+    'samma_attachment_gc(int,int)','samma_attachment_forget(int,text)','samma_attachment_purge_moved(int)']
+$$;
+revoke all on function samma.attachment_rpcs() from public,anon,authenticated,service_role;
+
 do $roles$
 declare sig text;
 begin
-  foreach sig in array array['samma_attachment_reserve(int,text,bigint,text)',
-    'samma_attachment_stored(int,text)','samma_attachment_inventory(int,text,int)',
-    'samma_attachment_gc(int,int)','samma_attachment_forget(int,text)','samma_attachment_purge_moved(int)'] loop
+  foreach sig in array samma.attachment_rpcs() loop
     execute 'alter function public.'||sig||' owner to samma_api';
     execute 'revoke all on function public.'||sig||' from public,anon,authenticated,service_role';
     execute 'grant execute on function public.'||sig||' to authenticated';
@@ -321,15 +328,98 @@ begin
   return new;
 end $$;
 
--- 0008 recreates the self-test and 0009 recreates erase on every Cloud mode
--- assignment. Install last in trigger name order, on both install and upgrade.
+-- Retire the policy-only check. 0008 and 0009 still install Cloud functions
+-- in row triggers. Finalize once per statement, after *all* row triggers,
+-- including on a later mode assignment or a schema-only upgrade.
+drop trigger install_policy_self_test on samma.instance;
+drop function samma.install_policy_self_test();
+
+create function samma.verify_sync_schema() returns boolean
+language sql stable security invoker set search_path = '' as $$
+  with expected as (
+    select unnest(samma.attachment_rpcs() || array[
+      'samma_hello(int,jsonb,bigint,text)','samma_push(int,uuid,int,bigint,text,jsonb)',
+      'samma_pull(int,bigint,int,int)','samma_inventory(int,uuid,int)',
+      'samma_get_blob(int,text,int,int)','samma_put_blob_chunks(int,text,bigint,int,jsonb)',
+      'samma_create_invite()','samma_devices()','samma_redeem_invite(text,text)','samma_remove_device(uuid)',
+      'samma_set_policy(int,bigint,jsonb)'
+    ] || case when mode='cloud' then array['samma_cloud_load()','samma_cloud_enroll(jsonb)',
+      'samma_erase_library(boolean)'] else array[]::text[] end) as sig from samma.instance
+  ), actual as (
+    select * from pg_proc where pronamespace='public'::regnamespace and starts_with(proname,'samma_')
+  ), tables as (
+    select * from pg_class where relnamespace='samma'::regnamespace and relkind in ('r','p')
+  )
+  select
+    (select array['instance','libraries','devices','writer_receipts','items','changes','blobs',
+      'blob_chunks','schema_migrations','invites','attachments'] <@ array_agg(relname::text)
+      and bool_and(relrowsecurity and relforcerowsecurity) from tables)
+    and not exists(select from tables c cross join pg_roles r
+      where r.rolname in ('anon','authenticated','service_role') and
+        (has_schema_privilege(r.oid,'samma','USAGE')
+         or has_table_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+         or has_any_column_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')))
+    and not exists(select from expected where to_regprocedure('public.'||sig) is null)
+    and (select count(*) filter (where not starts_with(proname,'samma_move_'))=(select count(*) from expected)
+      and bool_and(prosecdef and coalesce(proconfig @> array['search_path=""'],false)
+        and pg_get_userbyid(proowner)=case when proname in ('samma_create_invite','samma_devices',
+          'samma_redeem_invite','samma_remove_device') then 'samma_admin'
+          when proname in ('samma_cloud_load','samma_cloud_enroll','samma_erase_library')
+          then (select pg_get_userbyid(relowner) from pg_class where oid='samma.instance'::regclass) else 'samma_api' end
+        and has_function_privilege('authenticated',oid,'EXECUTE')=(proname<>'samma_cloud_load')
+        and not has_function_privilege('anon',oid,'EXECUTE')
+        and has_function_privilege('service_role',oid,'EXECUTE')=(proname='samma_cloud_load'))
+      from actual)
+    and has_function_privilege('supabase_auth_admin','samma.before_user_created(jsonb)','EXECUTE')
+    and not exists(select from pg_proc p cross join pg_roles r
+      where p.pronamespace='samma'::regnamespace and r.rolname in ('anon','authenticated','service_role')
+        and has_function_privilege(r.oid,p.oid,'EXECUTE')
+        and not (r.rolname='authenticated' and p.oid in (
+          to_regprocedure('samma.active_library()'),to_regprocedure('samma.attachment_access(text,text)'))))
+    and exists(select from pg_attribute where attrelid='samma.items'::regclass
+      and attname='withdrawn' and attnotnull and not attisdropped)
+    and exists(select from pg_attribute where attrelid='samma.libraries'::regclass
+      and attname='policy_rev' and attnotnull and not attisdropped)
+    and not exists(select from unnest(array['item_snapshot(samma.items)','broadcast_change()',
+      'revoke_device_session()','check_attachment_item()','active_library()','attachment_access(text,text)']) sig
+      left join pg_proc p on p.oid=to_regprocedure('samma.'||sig)
+      where p.oid is null or not p.prosecdef or not coalesce(p.proconfig @> array['search_path=""'],false)
+        or p.proowner<>case when p.proname in ('active_library','attachment_access') then 'samma_admin'::regrole
+          when p.proname='check_attachment_item' then 'samma_api'::regrole
+          else (select relowner from pg_class where oid='samma.instance'::regclass) end)
+    and (to_regclass('realtime.messages') is null or (
+      has_function_privilege('authenticated','samma.active_library()','EXECUTE')
+      and exists(select from pg_class where oid=to_regclass('realtime.messages') and relrowsecurity)
+      and exists(select from pg_policies where schemaname='realtime' and tablename='messages'
+        and policyname='samma_receive' and cmd='SELECT' and roles=array['authenticated']::name[]
+        and permissive='PERMISSIVE' and qual=$receive$((extension = 'broadcast'::text) AND (topic = ( SELECT realtime.topic() AS topic)) AND (topic = ('samma:lib:'::text || ( SELECT samma.active_library() AS active_library))))$receive$)))
+    and has_function_privilege('authenticated','samma.attachment_access(text,text)','EXECUTE')
+    and exists(select from storage.buckets b where id='samma-attachments' and name=id and public is false
+      and file_size_limit=52428800 and allowed_mime_types=array['image/png','image/jpeg','image/gif','image/webp']
+      and coalesce(to_jsonb(b)->>'versioning_status','DISABLED')='DISABLED')
+    and (select relrowsecurity from pg_class where oid='storage.objects'::regclass)
+    and (select relrowsecurity from pg_class where oid='storage.buckets'::regclass)
+    and not exists(select from pg_policy where polrelid='storage.buckets'::regclass)
+    and (select count(*)=3 and bool_and(permissive='PERMISSIVE' and roles=array['authenticated']::name[]
+      and case policyname
+        when 'samma_attachment_read' then cmd='SELECT' and with_check is null and qual is not distinct from
+          $read$((bucket_id = 'samma-attachments'::text) AND samma.attachment_access(name, 'select'::text))$read$
+        when 'samma_attachment_insert' then cmd='INSERT' and qual is null and with_check is not distinct from
+          $insert$((bucket_id = 'samma-attachments'::text) AND samma.attachment_access(name, ('insert'::text || COALESCE((':'::text || (metadata ->> 'size'::text)), ''::text))))$insert$
+        when 'samma_attachment_delete' then cmd='DELETE' and with_check is null and qual is not distinct from
+          $delete$((bucket_id = 'samma-attachments'::text) AND samma.attachment_access(name, 'delete'::text))$delete$
+        else false end)
+      from pg_policies where schemaname='storage' and tablename='objects')
+$$;
+revoke all on function samma.verify_sync_schema() from public,anon,authenticated,service_role;
+
 create function samma.upgrade_storage_rpcs() returns trigger
 language plpgsql security invoker set search_path = '' as $install$
 begin
-  if new.mode='cloud' then
+  if (select mode='cloud' from samma.instance) then
     create or replace function public.samma_erase_library(p_confirm boolean) returns jsonb
     language plpgsql security definer set search_path = '' as $$
-    declare uid uuid := auth.uid(); lib samma.libraries;
+    declare uid uuid := auth.uid(); lib samma.libraries; tbl name;
       sid uuid := (current_setting('request.jwt.claims',true)::jsonb->>'session_id')::uuid;
     begin
       if not coalesce(auth.jwt()->'amr' @> '[{"method":"otp"}]',false)
@@ -340,15 +430,20 @@ begin
         or not exists(select from samma.devices where library_id=lib.library_id and auth_session_id=sid
           and auth_user_id=uid and removed_at is null) then raise exception 'samma:not_owner'; end if;
       if lib.state<>'erased' then
-        update samma.libraries set epoch=epoch+1,state='erased',erased_at=clock_timestamp(),policy='{}',moved_to=null,
+        update samma.libraries set epoch=epoch+1,state='erased',erased_at=clock_timestamp(),policy='{}',policy_rev=0,moved_to=null,
           last_seq=0,chain_head='' where library_id=lib.library_id returning * into lib;
-        delete from samma.invites where library_id=lib.library_id;
-        delete from samma.writer_receipts where library_id=lib.library_id;
-        delete from samma.changes where library_id=lib.library_id;
-        delete from samma.items where library_id=lib.library_id;
-        delete from samma.blob_chunks where library_id=lib.library_id;
-        delete from samma.blobs where library_id=lib.library_id;
-        delete from samma.attachments where library_id=lib.library_id;
+        -- Include future library data. Delete chunks before their parent blobs.
+        -- The erased marker and owner devices are needed for a retry.
+        for tbl in
+          select c.relname from pg_catalog.pg_class c
+          join pg_catalog.pg_attribute a on a.attrelid=c.oid
+          where c.relnamespace='samma'::regnamespace and c.relkind in ('r','p')
+            and not c.relispartition and c.relname not in ('libraries','devices')
+            and a.attname='library_id' and not a.attisdropped
+          order by c.relname='blobs',c.relname
+        loop
+          execute format('delete from samma.%I where library_id=$1',tbl) using lib.library_id;
+        end loop;
         update samma.devices set removed_at=now() where library_id=lib.library_id
           and auth_user_id<>uid and removed_at is null;
         delete from samma.devices where library_id=lib.library_id and auth_user_id<>uid;
@@ -356,59 +451,21 @@ begin
       end if;
       return jsonb_build_object('status','erased','epoch',lib.epoch,'owner_id',uid,'library_id',lib.library_id);
     end $$;
+    revoke all on function public.samma_erase_library(boolean) from public,anon,authenticated,service_role;
+    grant execute on function public.samma_erase_library(boolean) to authenticated;
   end if;
 
   create or replace function samma.samma_self_test() returns boolean
-  language sql stable security invoker set search_path = '' as $$
-    select
-      (select count(*) filter (where relname<>'moves')=11 and bool_and(relrowsecurity and relforcerowsecurity)
-         from pg_class where relnamespace='samma'::regnamespace and relkind='r')
-      and not exists(select from pg_class c cross join pg_roles r
-        where c.relnamespace='samma'::regnamespace and c.relkind='r'
-          and r.rolname in ('anon','authenticated','service_role') and
-            (has_table_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
-             or has_any_column_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')))
-      and (select count(*) filter (where not starts_with(proname,'samma_move_'))=
-        case when (select mode from samma.instance)='cloud' then 19 else 16 end
-        and bool_and(prosecdef and proconfig @> array['search_path=""']
-        and pg_get_userbyid(proowner)=case when proname in ('samma_create_invite','samma_devices',
-          'samma_redeem_invite','samma_remove_device') then 'samma_admin'
-          when proname in ('samma_cloud_load','samma_cloud_enroll','samma_erase_library')
-          then (select pg_get_userbyid(relowner) from pg_class where oid='samma.instance'::regclass) else 'samma_api' end
-        and has_function_privilege('authenticated',oid,'EXECUTE')=(proname<>'samma_cloud_load')
-        and not has_function_privilege('anon',oid,'EXECUTE')
-        and has_function_privilege('service_role',oid,'EXECUTE')=(proname='samma_cloud_load'))
-        from pg_proc where pronamespace='public'::regnamespace and starts_with(proname,'samma_'))
-      and has_function_privilege('supabase_auth_admin','samma.before_user_created(jsonb)','EXECUTE')
-      and not has_schema_privilege('authenticated','samma','USAGE')
-      and exists(select from pg_proc where oid='samma.attachment_access(text,text)'::regprocedure
-        and proowner='samma_admin'::regrole and prosecdef and proconfig @> array['search_path=""']
-        and has_function_privilege('authenticated',oid,'EXECUTE')
-        and not has_function_privilege('anon',oid,'EXECUTE')
-        and not has_function_privilege('service_role',oid,'EXECUTE'))
-      and exists(select from storage.buckets b where id='samma-attachments' and name=id and public is false
-        and file_size_limit=52428800 and allowed_mime_types=array['image/png','image/jpeg','image/gif','image/webp']
-        and coalesce(to_jsonb(b)->>'versioning_status','DISABLED')='DISABLED')
-      and (select relrowsecurity from pg_class where oid='storage.objects'::regclass)
-      and (select relrowsecurity from pg_class where oid='storage.buckets'::regclass)
-      and not exists(select from pg_policy where polrelid='storage.buckets'::regclass)
-      and (select count(*)=3 and bool_and(permissive='PERMISSIVE' and roles=array['authenticated']::name[]
-        and case policyname
-          when 'samma_attachment_read' then cmd='SELECT' and with_check is null and qual is not distinct from
-            $read$((bucket_id = 'samma-attachments'::text) AND samma.attachment_access(name, 'select'::text))$read$
-          when 'samma_attachment_insert' then cmd='INSERT' and qual is null and with_check is not distinct from
-            $insert$((bucket_id = 'samma-attachments'::text) AND samma.attachment_access(name, ('insert'::text || COALESCE((':'::text || (metadata ->> 'size'::text)), ''::text))))$insert$
-          when 'samma_attachment_delete' then cmd='DELETE' and with_check is null and qual is not distinct from
-            $delete$((bucket_id = 'samma-attachments'::text) AND samma.attachment_access(name, 'delete'::text))$delete$
-          else false end)
-        from pg_policies where schemaname='storage' and tablename='objects')
-  $$;
-  return new;
+    language sql stable security invoker set search_path = '' as 'select samma.verify_sync_schema()';
+  revoke all on function samma.samma_self_test() from public,anon,authenticated,service_role;
+  return null;
 end $install$;
 revoke all on function samma.upgrade_storage_rpcs() from public,anon,authenticated,service_role;
-create trigger upgrade_storage_rpcs after update of mode on samma.instance
-  for each row execute function samma.upgrade_storage_rpcs();
-update samma.instance set mode=mode,schema_version=greatest(10,schema_version);
+create trigger upgrade_storage_rpcs after update of mode,schema_version on samma.instance
+  for each statement execute function samma.upgrade_storage_rpcs();
+
+-- The locked runner records this migration immediately after executing its body.
+update samma.instance set schema_version=greatest(schema_version,(select max(version)+1 from samma.schema_migrations));
 do $$ begin
   if samma.samma_self_test() is not true then raise exception 'samma:verification_failed'; end if;
 end $$;

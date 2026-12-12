@@ -251,7 +251,7 @@ Cloud push and chunk upload share a fixed UTC-minute request budget. `rate_limit
 
 POST `{ "confirm": true, "delete_account": false }` to `samma-cloud-delete` with the owner's enrolled email session. Erase serializes with writes, advances the epoch, retains an erased library marker, and purges content. Calls from paired anonymous users cannot erase. An erased session receives `samma:not_a_device` on sync and cannot recreate the library by enrolling. Only a session created after the erase timestamp can enroll a fresh library. When account deletion is requested, the Edge Function deletes the auth user after erase commits. Retry with the same owner session after `account_delete_pending`.
 
-### Library policy and Realtime (schema 10)
+## 7. Library policy and Realtime (schema 10)
 
 `samma.libraries` gains `policy_rev bigint not null default 0`. A successful `samma_hello(p_epoch int, p_device jsonb, p_cursor bigint default null, p_chain text default null)` adds `policy` and `policy_rev` to its existing response. **A missing key means the category is on.** The initial `{}` enables all categories, including dictation history.
 
@@ -271,7 +271,7 @@ When `realtime.messages` exists, its SELECT policy permits `authenticated` to re
 
 The server stores `origin` verbatim. When a dictation tombstone carries `origin.reason: "library_purge"`, receiving clients detach membership and keep the local history row.
 
-### Chats and messages: the privacy contract (phase 4, schema 11)
+## 8. Chats and messages: the privacy contract (phase 4, schema 11)
 
 Chats sync as two entities, `conversation` and `message` (design §6.2, §16). Both are account-scoped like the phase 2 entities: membership requires `row.account_id IS binding.account_id`. On top of that, a conversation must be **eligible**, and eligibility can only be lost, never regained.
 
@@ -311,25 +311,25 @@ A user delete of a conversation is an ordinary revision-checked delete; the Mac 
 
 **Upgrades.** The Mac adds `agent_messages.client_message_id`, `turn_client_id` and `predecessor_client_id` in a `user_version` step guarded as `>= 6` (CLAUDE.md, `database.js`), backfilling ids and the chain from current row order. The Mac pushes conversations and messages only when hello reports `schema_version >= 11` (`0011_chats.sql`). Against an older backend it holds chat items (`held_reason = "backend_too_old"`) and pushes nothing for them, so no chat content reaches a server that can't withdraw it; other entities keep syncing.
 
-## 7. Attachments in Storage (schema 10)
+## 9. Attachments in Storage
 
-Additive extension for design §11.2 and §16 phase 4. Section, migration and `user_version` numbers are renumbered on rebase if another phase lands first.
+Additive extension for design §11.2 and §16 phase 4. The Mac enables attachment transfers at [`ATTACHMENTS_SCHEMA_VERSION`](../../src/helpers/sync/attachments.js). This is the version of the [`*_attachments.sql` migration](../../resources/sync/migrations) after chats (§8). It publishes the next version in the locked migration ledger. Local sync schema 8 adds both ledgers and their journal triggers in the sync upgrade transaction. SQLite `user_version` stays at 8.
 
-### 7.1 What syncs where
+### 9.1 What syncs where
 
 - **Manifest as items.** Each attachment a note references is an ordinary item with `entity = 'attachment'`, pushed and pulled like any other: `fields = { note: <note item id>, ref: <reference as written in the note body, e.g. "tutorial-<uuid>-assets/shot-0001.png">, hash: <sha256 hex of the file>, size: <bytes>, mime: "image/png", origin_device: <device_id that added it> }`. The item id is UUIDv5 of `note item id + ":" + ref` in the namespace of `ids.js`, so the Mac that publishes a note and any later Mac agree. Deleting the note or dropping the reference deletes the item (an ordinary tombstone).
 - **Bytes in Storage.** One private bucket, `samma-attachments`, created by the migration (`public = false`, `file_size_limit = 50 MiB`, `allowed_mime_types = {image/png,image/jpeg,image/gif,image/webp}`). Object name: `<library_id>/<hash>`. Content-addressed and write-once: no upsert, no update.
 - **Server ledger.** `samma.attachments(library_id, hash, size bigint, mime text, state text check in ('reserved','stored'), reserved_by uuid, reserved_at, stored_at, unreferenced_since timestamptz null, pk (library_id, hash))`, RLS forced and fenced like every other `samma` table.
 
-The ledger also records `purge_moved boolean default false` for §7.6. Reservations belong to the library. `reserved_by` records the originating device, so another enrolled device can finish an interrupted upload even after that device is removed.
+The ledger also records `purge_moved boolean default false` for §9.6. Reservations belong to the library. `reserved_by` records the originating device, so another enrolled device can finish an interrupted upload even after that device is removed.
 
 The [Supabase Free plan](https://supabase.com/pricing) includes 1 GB of file storage, 5 GB of egress and 5 GB of cached egress. These are shared allowances. The [project-wide upload limit](https://supabase.com/docs/guides/storage/uploads/file-limits) can be lower than the bucket limit and tops out at 50 MB on Free. A reservation checks the ledger quota only. It cannot guarantee provider capacity.
 
-### 7.2 Functions
+### 9.2 Functions
 
 All follow §1 and §2 (caller, epoch, `moved_or_frozen` for writes, Cloud rate limit and quota where §Cloud applies).
 
-- `samma_attachment_reserve(p_epoch, p_hash, p_size, p_mime) → {"status":"ok","state":"reserved"|"stored"}`. Idempotent. Refuses `invalid_request` (bad hash, size ≤ 0 or > 50 MiB, mime outside the bucket list) and `library_full`: on Cloud, reserved and stored attachment bytes count toward a separate `instance.attachment_byte_limit` (default 64 MiB per library; the Free plan's whole project has 1 GB of Storage and 5 GB egress). A reservation is what lets the device upload (§7.3).
+- `samma_attachment_reserve(p_epoch, p_hash, p_size, p_mime) → {"status":"ok","state":"reserved"|"stored"}`. Idempotent. Refuses `invalid_request` (bad hash, size ≤ 0 or > 50 MiB, mime outside the bucket list) and `library_full`: on Cloud, reserved and stored attachment bytes count toward a separate `instance.attachment_byte_limit` (default 64 MiB per library; the Free plan's whole project has 1 GB of Storage and 5 GB egress). A reservation is what lets the device upload (§9.3).
 - `samma_attachment_stored(p_epoch, p_hash) → {"status":"ok","state":"stored"}` or `{"status":"not_found"}`. Marks the row `stored` only when `storage.objects` holds `<library_id>/<hash>` in the bucket with `metadata->>'size'` equal to the reserved size. The server never reads the bytes; every reader verifies the SHA-256 on download.
 - `samma_attachment_inventory(p_epoch, p_after_hash text default null, p_limit int default 1000) → {"status":"ok","items":[{"hash","size","mime","state"}],"next_after_hash"}` — keyset over the library's ledger.
 - `samma_attachment_gc(p_epoch, p_grace_seconds int default 604800) → {"status":"ok","deletable":[hash…]}`. Under the library lock: sets `unreferenced_since = now()` on rows no live `attachment` item references (clears it on rows referenced again), and returns rows unreferenced for longer than the grace period (minimum 7 days, server-enforced) plus `reserved` rows older than 7 days. Never returns a hash a live item references.
@@ -338,12 +338,12 @@ All follow §1 and §2 (caller, epoch, `moved_or_frozen` for writes, Cloud rate 
 
 #### Write and retry rules
 
-- The six attachment calls (including §7.6) require a live, unexpired Auth session matching the device. Inventory stays readable across moves. Reserve and stored accept the importing destination in §7.6. Each permitted write RPC shares Cloud's UTC-minute budget with push and chunk uploads. Storage requests and TUS chunks have their own provider limits.
+- The six attachment calls (including §9.6) require a live, unexpired Auth session matching the device. Inventory stays readable across moves. Reserve and stored accept the importing destination in §9.6. Each permitted write RPC shares Cloud's UTC-minute budget with push and chunk uploads. Storage requests and TUS chunks have their own provider limits.
 - Reserve rejects a different size or MIME for an existing hash as `invalid_request`. Matching retries consume no extra bytes. If GC removed an object but stopped before forget, reserve returns the missing file to `reserved` so a device can upload it again. Stored returns `not_found` for missing or mismatched object metadata.
 - Push checks the merged fields for a live attachment under the library lock. It checks that the stored object still exists at the reserved size, and immediately clears the grace clock on a new reference. Tombstones need no object. A frozen move import may copy manifests before copying and verifying the bytes.
-- GC returns `{"status":"ok","deletable":[]}` outside an active, non-importing library. Storage delete and forget recheck eligibility at the seven-day floor, including live references, under the same library lock. Forget is idempotent for an absent row and object. It returns `invalid_request` if bytes remain or the row is ineligible. Moved-source purge is a separate explicit step (§7.6), returning `not_moved` on any other state.
+- GC returns `{"status":"ok","deletable":[]}` outside an active, non-importing library. Storage delete and forget recheck eligibility at the seven-day floor, including live references, under the same library lock. Forget is idempotent for an absent row and object. It returns `invalid_request` if bytes remain or the row is ineligible. Moved-source purge is a separate explicit step (§9.6), returning `not_moved` on any other state.
 
-### 7.3 Storage policies
+### 9.3 Storage policies
 
 Policies on `storage.objects` for `authenticated`, bucket `samma-attachments` only, each calling one `samma_admin`-owned definer function `samma.attachment_access(p_name text, p_op text) → bool` that never raises:
 
@@ -356,13 +356,13 @@ Policies on `storage.objects` for `authenticated`, bucket `samma-attachments` on
 
 A removed device, a revoked session or another library's device gets nothing. Moves copy objects through the same API with the destination device's own session.
 
-The exceptions for an importing destination and explicit moved-source purge are in §7.6. The path has **exactly** two segments. A Storage permission probe may omit the file size. When available, the insert policy passes `insert:<metadata.size>` to the same helper and requires a match. Stored independently checks the final size. The policies grant no update operation. The sole private-function ACL exception to §4 is `EXECUTE` for `authenticated` on `samma.attachment_access(text,text)` so PostgreSQL can evaluate the policies. Schema usage stays revoked. Setup requires exactly the three installed policies on this dedicated project's `storage.objects`, RLS enabled, and a private, unversioned bucket with the specified limits.
+The exceptions for an importing destination and explicit moved-source purge are in §9.6. The path has **exactly** two segments. A Storage permission probe may omit the file size. When available, the insert policy passes `insert:<metadata.size>` to the same helper and requires a match. Stored independently checks the final size. The policies grant no update operation. As with `samma.active_library()` in §7, PostgreSQL needs `EXECUTE` for `authenticated` on `samma.attachment_access(text,text)` to evaluate the policies. Schema usage stays revoked. Setup requires exactly the three installed policies on this dedicated project's `storage.objects`, RLS enabled, and a private, unversioned bucket with the specified limits.
 
 **Device removal.** Session revocation and the device check take effect even when the device uploaded shared files. An anonymous Auth user that [still owns Storage objects](https://supabase.com/docs/guides/auth/managing-user-data#deleting-users) is retained without that session. Removing a device leaves the library's images available to its other devices.
 
 **Cloud erase.** The owner RPC `samma_erase_library` also returns `library_id` and purges the attachment ledger in the erase transaction. The erased marker immediately denies device access. Then `samma-cloud-delete` uses the service role to list and [remove objects through the Storage API](https://supabase.com/docs/guides/storage/management/delete-objects) under only the returned `<library_id>/` prefix. It repeats from page zero until empty, before optional Auth account deletion. A failed Storage step returns HTTP 502 (`storage_delete_pending` for a refused or incomplete cleanup). Retry with the same owner session before enrolling a fresh library. SQL alone never deletes Storage metadata.
 
-### 7.4 Transfers
+### 9.4 Transfers
 
 - **Upload**: TUS resumable upload at `/storage/v1/upload/resumable` (6 MiB chunks, `x-upsert: false`), with the upload URL stored locally so an interrupted upload resumes after a restart; then `samma_attachment_stored`. A 409 (already exists) counts as uploaded and is confirmed by `samma_attachment_stored`.
 - **Download**: `GET /storage/v1/object/authenticated/samma-attachments/<library_id>/<hash>` on demand (when a note shows the image) and in a background loop bounded in bytes; the file is kept only if its SHA-256 and size match.
@@ -370,7 +370,7 @@ The exceptions for an importing destination and explicit moved-source purge are 
 - **Recovery.** The Mac checkpoints the upload URL and acknowledged offset in SQLite. After interruption it uses the offset from TUS HEAD, restarts an expired upload, and confirms the object before sending its manifest. A push rejection of `attachment_missing` invalidates the cached confirmation and allows one re-upload per dirty generation. An ambiguous push replays its original bytes first.
 - **Collection.** The service schedules GC separately from push and only for an active library. The client excludes local manifests, live shadows, parked snapshots and unsent or unacknowledged changes before Storage deletion. It forgets an eligible ledger row only after Storage reports success or absence. Moved-library purge is a separate, explicit operation.
 
-### 7.5 Mac side
+### 9.5 Mac side
 
 - SQLite `sync_attachments(hash pk, size, mime, local_path, state check in ('local','uploading','stored','missing','downloaded'), upload_url, upload_offset, error, updated_at)`; downloaded files live under `userData/sync-attachments/<library_id>/<hash>` (mode 0600, written to a temp file and renamed).
 - The local manifest is `sync_note_attachments(note_id, ref, hash, size, mime, origin_device, item_id)`, keyed by `(note_id, ref)`. Both `note_id` and the `noteId` returned by `attachmentStatus` are the note item UUID. The first item ID is `uuidv5(library_id, note_id + ":" + ref)`. Reintroducing a ref after its delete was frozen or acknowledged uses `uuidv5(library_id, "reentry:" + prior_item_id)` because a tombstone is permanent.
@@ -380,7 +380,7 @@ The exceptions for an importing destination and explicit moved-source purge are 
 - Version 1 exports include `attachments.json` and `blobs.json` plus available files under `attachments/<hash>` and `blobs/<hash>`. Preview counts missing attachment files. Restore queues available bytes for upload before item push. An absent file holds its manifest independently of the note text. A deleted attachment with no file retains a local tombstone because the server requires a stored object for any live placeholder. Earlier version 1 exports without a blob index remain readable.
 - **Honest UI**: the safety view counts attachments whose bytes aren't in Storage yet: "Text synced · 3 images only on MacBook Pro" (the `origin_device` name), and on another Mac "3 images not downloaded yet" only when a download failed.
 
-### 7.6 Moves (agreed with the moves session)
+### 9.6 Moves (agreed with the moves session)
 
 - Attachment writes (`samma_attachment_reserve`, `_stored`, Storage insert) are allowed when the library is `active`, or `frozen` with a `samma.moves` row `role = 'target'`, `state = 'importing'`, decided in one helper `samma.attachment_writable(library_id)`. Reads (`_inventory`, Storage select) stay open while `frozen` or `moved`.
 - GC returns nothing and Storage delete is refused unless the library is `active` and not an importing move target.

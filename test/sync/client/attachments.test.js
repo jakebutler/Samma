@@ -20,6 +20,7 @@ const { uuidv4, uuidv5 } = require("../../../src/helpers/sync/ids");
 const { sha256 } = require("../../../src/helpers/sync/canonicalJson");
 const { FakeServer } = require("../fakeServer");
 const {
+  ATTACHMENTS_SCHEMA_VERSION,
   recordNoteAttachments,
   readAttachment,
   attachmentStatus,
@@ -81,6 +82,55 @@ function publish(a, attachments = images) {
 }
 const quiet = async (a) => assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
 const read = (a, noteId, image = images[0]) => readAttachment({ ...a, noteId, ref: image.ref });
+
+test("opening a bound sync v7 installs both ledgers without changing user_version or losing chat edits", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server);
+  const chat = a.db.createAgentConversation("Before upgrade");
+  const message = a.db.addAgentMessage(chat.id, "user", "Pending");
+  a.sql.exec(`
+    DROP TRIGGER sync_note_files_INSERT;
+    DROP TRIGGER sync_note_files_UPDATE;
+    DROP TRIGGER sync_detach_note_files;
+    DROP TRIGGER sync_attachment_move;
+    DROP TRIGGER sync_attachment_unbind;
+    DROP TRIGGER sync_attachment_rebind;
+    DROP TABLE sync_note_attachments;
+    DROP TABLE sync_attachments;
+  `);
+  a.sql
+    .prepare("UPDATE sync_meta SET version=7,schema_cookie=?")
+    .run(a.sql.pragma("schema_version", { simple: true }));
+  const userVersion = a.sql.pragma("user_version", { simple: true });
+  a.open();
+  assert.equal(a.sql.prepare("SELECT version FROM sync_meta").get().version, 8);
+  assert.equal(a.sql.pragma("user_version", { simple: true }), userVersion);
+  const { noteId } = publish(a, [images[0]]);
+  await quiet(a);
+  assert.equal(server.items.get(message.client_message_id).fields.content, "Pending");
+  assert.equal(server.objects.size, 1);
+  a.db.deleteNote(noteId);
+  await quiet(a);
+  assert.equal(
+    [...server.items.values()].find((item) => item.entity === "attachment").deleted,
+    true
+  );
+});
+
+test("attachment transfer waits for the advertised schema and resumes the frozen request", async (t) => {
+  const server = new FakeServer({ schemaVersion: ATTACHMENTS_SCHEMA_VERSION - 1 });
+  const a = mac(t, server);
+  publish(a, [images[0]]);
+  assert.equal((await a.engine.pushOnce()).status, "upgrade_needed");
+  assert.deepEqual(
+    server.calls.map((c) => c.method),
+    ["hello"]
+  );
+  server.schemaVersion = ATTACHMENTS_SCHEMA_VERSION;
+  await quiet(a);
+  assert.equal(server.objects.size, 1);
+  assert.equal(server.items.size, 2);
+});
 
 test("A stores all three images before push, B pulls with paging and reads by ref on demand", async (t) => {
   const server = new FakeServer();

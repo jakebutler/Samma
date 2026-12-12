@@ -6,6 +6,7 @@ const {
 const { isUuid } = require("../../src/helpers/sync/ids");
 const { CHUNK_SIZE, MAX_BLOB_SIZE, isBlob } = require("../../src/helpers/sync/blobs");
 const { validHash, validEntry } = require("../../src/helpers/sync/adapters/attachment");
+const { ATTACHMENTS_SCHEMA_VERSION } = require("../../src/helpers/sync/attachments");
 const GRACE = 7 * 86400;
 const copy = (value) => JSON.parse(JSON.stringify(value));
 function contentHash(item) {
@@ -61,7 +62,7 @@ class FakeServer {
     libraryId = "10000000-0000-4000-8000-000000000001",
     instanceId = "20000000-0000-4000-8000-000000000001",
     epoch = 1,
-    schemaVersion = 11,
+    schemaVersion = ATTACHMENTS_SCHEMA_VERSION,
     attachmentByteLimit = Infinity,
     moveTargetImporting = false,
     now = () => "2026-12-10T00:00:00.000Z",
@@ -106,7 +107,8 @@ class FakeServer {
       this.sessions.set(deviceId, sessionId);
     return Object.fromEntries(
       [
-        "hello", "setPolicy",
+        "hello",
+        "setPolicy",
         "push",
         "pull",
         "putBlobChunks",

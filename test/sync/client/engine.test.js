@@ -2515,7 +2515,7 @@ test("v2 claim_split upgrades to durable suspension with the journal intact", as
   );
   const engine = createSyncEngine({ db: a.db, transport: a.transport });
   await assertSuspended(engine, server);
-  assert.equal(db.prepare("SELECT version FROM sync_meta").get().version, 7);
+  assert.equal(db.prepare("SELECT version FROM sync_meta").get().version, 8);
   assert.equal(engine.status().dirty, 1);
   assert.equal(engine.status().pending, 1);
   assert.equal(row(a, item.id).content, "Base body");
@@ -3036,7 +3036,7 @@ test("claim of a note in a trashed cloud folder suspends on its account_id chang
 });
 
 for (const version of [1, 2, 3]) {
-  test(`opening a populated v${version} sync schema upgrades to v7 and replays its frozen batch`, async (t) => {
+  test(`opening a populated v${version} sync schema upgrades to v8 and replays its frozen batch`, async (t) => {
     const server = new FakeServer();
     const a = mac(t, server, "migration");
     if (!a) return;
@@ -3100,7 +3100,7 @@ for (const version of [1, 2, 3]) {
     const reopened = new DatabaseManager();
     t.after(() => reopened.db.close());
     const upgraded = reopened.db;
-    assert.equal(upgraded.prepare("SELECT version FROM sync_meta").get().version, 7);
+    assert.equal(upgraded.prepare("SELECT version FROM sync_meta").get().version, 8);
     assert.deepEqual(objects(upgraded, "trigger"), triggers);
     for (const name of ["sync_membership", "sync_dirty", "sync_shadow", "sync_history", "sync_ops"])
       assert.deepEqual(upgraded.prepare(`SELECT * FROM ${name}`).all(), data[name], name);
@@ -3406,7 +3406,7 @@ test("v5 upgrade installs account triggers without importing, and explicit impor
   ).run(id("unknown"));
   const engine = createSyncEngine({ db: a.db, transport: a.transport });
   assert.equal(engine.status().dirty, 0);
-  assert.equal(db.prepare("SELECT version FROM sync_meta").get().version, 7);
+  assert.equal(db.prepare("SELECT version FROM sync_meta").get().version, 8);
   const wordId = (name) => db.prepare("SELECT id FROM custom_dictionary WHERE word=?").get(name).id;
   assert.throws(
     () => engine.importLocal({ dictionaryWords: [wordId("foreign")] }),

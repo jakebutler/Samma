@@ -16,7 +16,7 @@ const variants = require("./merge/variants");
 const blobs = require("./blobs");
 const inventory = require("./inventory");
 const { rememberSnapshot } = require("./history");
-const adapters = require("./adapters");
+const { adapters, importable } = require("./adapters");
 const account = require("./accountEntities");
 const chat = require("./chatEntities");
 const attachments = require("./attachments");
@@ -148,6 +148,7 @@ function createSyncEngine({
   const bound = () => db.prepare("SELECT * FROM sync_binding").get();
   let lastStatus = "idle";
   let canPushChats = false;
+  let canSyncAttachments = false;
   let initializedGeneration;
   let operationBinding;
   function inactiveStatus(binding) {
@@ -1316,7 +1317,6 @@ function createSyncEngine({
     }
     adapters.folder.resolveDeferred(database, bound());
   }
-  let schemaVersion;
   async function sendFrozen(op) {
     const b = bound();
     const refusal = parse(op.outcome);
@@ -1348,7 +1348,7 @@ function createSyncEngine({
         const hashes = parse(op.items)
           .filter((m) => m.entity === "attachment" && !m.intendedDeleted)
           .map((m) => m.local.hash);
-        if (schemaVersion < 10) return { status: "upgrade_needed" };
+        if (!canSyncAttachments) return { status: "upgrade_needed" };
         const transfer = await attachments.uploadPending({
           db,
           transport,
@@ -1775,7 +1775,7 @@ function createSyncEngine({
     if (response.library_id !== b.library_id || response.instance_id !== b.instance_id)
       return { status: "identity_mismatch" };
     canPushChats = response.schema_version >= 11; // 0011_chats
-    schemaVersion = response.schema_version;
+    canSyncAttachments = response.schema_version >= attachments.ATTACHMENTS_SCHEMA_VERSION;
     const provedThrough = checkpoint?.seq ?? b.cursor;
     const witnesses = db
       .prepare(
@@ -1924,7 +1924,7 @@ function createSyncEngine({
         if (!s.inbox && s.dirty === s.held) {
           // The service schedules background transfers and GC. Standalone
           // engines can opt into one bounded download pass per invocation.
-          if (schemaVersion >= 10 && maxAttachmentBytes > 0) {
+          if (canSyncAttachments && maxAttachmentBytes > 0) {
             const b = bound();
             await attachments.downloadPending({
               db,
@@ -2006,7 +2006,7 @@ function createSyncEngine({
       const binding = bound();
       if (binding.state !== "active") throw new Error("active_binding_required");
       let count = 0;
-      for (const [entity, adapter] of Object.entries(adapters))
+      for (const [entity, adapter] of Object.entries(importable))
         for (const id of imports[adapter.plural] || []) {
           const { column } = adapter;
           const table = chat.entities[entity] ? `(${chat.chatRows(entity)})` : adapter.table;

@@ -7,7 +7,11 @@ const { FakeServer } = require("../fakeServer");
 const { createSyncEngine } = require("../../../src/helpers/sync/engine");
 const { importRows } = require("../../../src/helpers/sync/accountEntities");
 const { chatMetadata } = require("../../../src/helpers/sync/chatMetadata");
-const { exportLibrary, restoreExport } = require("../../../src/helpers/sync/export");
+const {
+  exportLibrary,
+  previewRestore,
+  restoreExport,
+} = require("../../../src/helpers/sync/export");
 
 function connect(manager, server, options = {}) {
   const binding = {
@@ -430,10 +434,14 @@ test("export and restore carry live chats, chain and forks to a new library", as
 test("a delayed withdrawal cannot expose the last synced shadows in an export", async (t) => {
   const { left, root, msg } = pair(t);
   if (!left) return;
+  left.manager.updateAgentMessage(msg.id, "Large message".repeat(6000));
   left.manager.forkAgentConversation(root.id, msg.id);
   await sync(left);
+  assert.ok(left.db.prepare("SELECT 1 FROM sync_blobs WHERE data IS NOT NULL").get());
   left.manager.protectConversation(root.id, [], true, null);
   const preview = exportLibrary({ db: left.manager, directory: left.db.name + ".archive" });
+  assert.equal(preview.blobs, 0);
+  assert.deepEqual(previewRestore(preview).inventories.blob, []);
   assert.equal(preview.messages, 0);
   assert.equal(preview.conversations, 0);
   assert.equal(preview.tombstones, 4);

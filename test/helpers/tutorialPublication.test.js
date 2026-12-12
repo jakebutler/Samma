@@ -783,6 +783,7 @@ function syncFixture(t, h, include = []) {
   const { createSyncEngine } = require("../../src/helpers/sync/engine");
   const { createSyncService } = require("../../src/helpers/sync/service");
   const { createSyncSchema } = require("../../src/helpers/sync/localSchema");
+  const { ATTACHMENTS_SCHEMA_VERSION } = require("../../src/helpers/sync/attachments");
   const database = h.db;
   const db = database.db;
   const binding = {
@@ -790,7 +791,7 @@ function syncFixture(t, h, include = []) {
     library_id: randomUUID(),
     instance_id: randomUUID(),
     epoch: 1,
-    backend: { migrationVersion: 10 },
+    backend: { migrationVersion: ATTACHMENTS_SCHEMA_VERSION },
   };
   createSyncSchema(database);
   const transport = {};
@@ -850,6 +851,18 @@ function syncFixture(t, h, include = []) {
   h.service.readAttachment = service.readTutorialAttachment;
   return { service, status, calls, reads, manifests, attachments, binding, transport, cacheDir };
 }
+
+test("a chats-only library syncs text without scheduling Storage transfers", async (t) => {
+  const h = fixture(t);
+  if (!h) return;
+  const { noteId } = await h.run(h.prepare());
+  const { service, calls, binding } = syncFixture(t, h, [noteId]);
+  h.db.db
+    .prepare("UPDATE sync_binding SET backend=?")
+    .run(JSON.stringify({ migrationVersion: binding.backend.migrationVersion - 1 }));
+  assert.equal((await service.syncNow()).attachmentStatus, null);
+  assert.deepEqual(calls, ["sync"]);
+});
 
 test("sync backfills enrolled publications once, records verified edits and removes deleted images", async (t) => {
   const h = fixture(t);

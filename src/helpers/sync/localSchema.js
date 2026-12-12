@@ -1,4 +1,4 @@
-const SYNC_SCHEMA_VERSION = 7;
+const SYNC_SCHEMA_VERSION = 8;
 function repairMemberAccounts(db) {
   for (const entity of ["folder", "note"]) {
     db.exec(`UPDATE ${entity}s AS r SET account_id=(SELECT account_id FROM sync_binding)
@@ -18,7 +18,6 @@ function createSyncSchema(database) {
     if (
       version === SYNC_SCHEMA_VERSION &&
       schema_cookie === db.pragma("schema_version", { simple: true }) &&
-      db.prepare("SELECT 1 FROM sqlite_master WHERE name='sync_note_attachments'").get() &&
       db.pragma("table_info(sync_membership)").some((column) => column.name === "restored_from")
     )
       return;
@@ -88,6 +87,7 @@ function createSyncSchema(database) {
       CREATE TABLE IF NOT EXISTS sync_blob_chunks (
         hash TEXT NOT NULL, n INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY(hash, n)
       );
+      -- v8: keep existing files and in-flight uploads when upgrading an earlier preview.
       CREATE TABLE IF NOT EXISTS sync_attachments (
         hash TEXT PRIMARY KEY, size INTEGER NOT NULL, mime TEXT NOT NULL, local_path TEXT,
         state TEXT NOT NULL CHECK(state IN ('local','uploading','stored','missing','downloaded')),

@@ -5,6 +5,7 @@ const { sha256 } = require("./canonicalJson");
 const { isUuid } = require("./ids");
 const adapter = require("./adapters/attachment");
 const { rawDb } = require("./adapters/folder");
+const ATTACHMENTS_SCHEMA_VERSION = 12;
 const TUS_CHUNK = 6 * 1048576;
 const QUOTA = ["library_full", "413", "429"];
 const directories = new WeakMap();
@@ -382,6 +383,7 @@ async function purgeMovedAttachments({ transport, epoch, checkBinding = () => {}
 }
 
 module.exports = {
+  ATTACHMENTS_SCHEMA_VERSION,
   recordNoteAttachments,
   readAttachment,
   uploadPending,

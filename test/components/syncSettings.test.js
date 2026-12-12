@@ -36,8 +36,9 @@ async function mount(t, status, actions = {}, english = false) {
     cachePrefix: "samma-sync-settings-",
     noExternal: ["react-i18next"],
     mockModules: {
-      "react-i18next": english ? ENGLISH_I18N_MOCK :
-        "export const useTranslation = () => ({ t: (key, options) => key + (options?.name || options?.host || (options?.count ?? '')) });",
+      "react-i18next": english
+        ? ENGLISH_I18N_MOCK
+        : "export const useTranslation = () => ({ t: (key, options) => key + (options?.name || options?.host || (options?.count ?? '')) });",
     },
   });
   const { default: Settings } = await vite.ssrLoadModule("/components/SyncSettings.tsx");

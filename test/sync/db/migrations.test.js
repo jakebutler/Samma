@@ -2,6 +2,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createHash, randomUUID } = require("node:crypto");
 const { verifyStorage } = require("../../../src/helpers/sync/setup/verify");
+const { ATTACHMENTS_SCHEMA_VERSION } = require("../../../src/helpers/sync/attachments");
+const { hashJson } = require("../../../src/helpers/sync/canonicalJson");
 const { startPgCluster } = require("../harness/pgCluster");
 const {
   loadMigrations,
@@ -12,6 +14,10 @@ test("migration ledger with a non-superuser owner", async (t) => {
   const h = await startPgCluster(t, { migrate: false });
   if (!h) return;
   const migrations = loadMigrations(h.migrationsDir);
+  assert.equal(
+    migrations.find((m) => m.name.endsWith("_attachments.sql")).version,
+    ATTACHMENTS_SCHEMA_VERSION
+  );
   assert.deepEqual(
     migrations.map(({ version }) => version),
     migrations.map((_, index) => index + 1)
@@ -23,6 +29,9 @@ test("migration ledger with a non-superuser owner", async (t) => {
   });
   await t.test("two racing fresh installs apply exactly once", async () => {
     await Promise.all([apply(), apply()]);
+    assert.deepEqual((await h.asOwner("select mode,schema_version from samma.instance")).rows, [
+      { mode: "own", schema_version: migrations.at(-1).version },
+    ]);
     const { rows } = await h.asOwner(
       "select version,name,checksum,applied_by from samma.schema_migrations order by version"
     );
@@ -120,6 +129,95 @@ test("migration ledger with a non-superuser owner", async (t) => {
     );
   });
 });
+
+for (const mode of ["own", "cloud"]) {
+  test(`${mode} upgrades a populated chats library and keeps every phase after reactivation`, async (t) => {
+    const h = await startPgCluster(t, { migrate: false });
+    if (!h) return;
+    const migrations = loadMigrations(h.migrationsDir);
+    const apply = (list) =>
+      applyMigrations({ query: h.asOwner, migrations: list, appliedBy: "test" });
+    await apply(migrations.slice(0, ATTACHMENTS_SCHEMA_VERSION - 1));
+    if (mode === "cloud") await h.asOwner("update samma.instance set mode='cloud'");
+    const { transport } = await h.enrol(await h.createLibrary());
+    const push = (items) =>
+      transport.push({
+        epoch: 1,
+        writerId: randomUUID(),
+        writerVersion: 1,
+        batchNo: 1,
+        requestHash: hashJson(items),
+        items,
+      });
+    const id = randomUUID();
+    const policy = { dictation: false };
+    assert.equal((await transport.hello(1, {})).schema_version, ATTACHMENTS_SCHEMA_VERSION - 1);
+    await transport.setPolicy({ epoch: 1, expectedRev: 0, policy });
+    const created = await push([
+      {
+        id,
+        entity: "conversation",
+        op: "create",
+        expected: { lifecycle_rev: 0 },
+        set: { title: "Chat" },
+      },
+    ]);
+    assert.equal(created.results[0].outcome, "applied");
+    await apply(migrations);
+    const check = async () => {
+      const { rows } = await h.asOwner(
+        "select mode,schema_version,samma.samma_self_test() ok from samma.instance"
+      );
+      assert.deepEqual(rows, [{ mode, schema_version: migrations.at(-1).version, ok: true }]);
+    };
+    await check();
+    // A finalizer relying on alphabetical row-trigger order would run too early.
+    await h.asOwner("alter trigger upgrade_storage_rpcs on samma.instance rename to aaa_finalize");
+    await h.asOwner("update samma.instance set mode=mode");
+    await check();
+    await h.asOwner("update samma.instance set schema_version=schema_version");
+    await check();
+    const hello = await transport.hello(1, {});
+    assert.deepEqual(hello.policy, policy);
+    assert.equal(hello.policy_rev, 1);
+    const result = await push([{ id, entity: "conversation", op: "withdraw" }]);
+    assert.deepEqual(result.results[0].withdrawn, [id]);
+    assert.equal((await transport.pull({ epoch: 1, cursor: 0 })).items[0].withdrawn, true);
+    assert.equal((await transport.attachmentInventory({ epoch: 1 })).status, "ok");
+    assert.equal((await h.asOwner("select from realtime.messages")).rowCount, 3);
+
+    const client = await h.pool.connect();
+    try {
+      for (const sql of [
+        "alter table samma.items no force row level security",
+        "alter table samma.attachments disable row level security",
+        "grant select(policy_rev) on samma.libraries to anon",
+        "alter function public.samma_set_policy(int,bigint,jsonb) reset search_path",
+        "alter function samma.item_snapshot(samma.items) security invoker",
+        "alter function public.samma_attachment_gc(int,int) rename to samma_wrong_rpc",
+        "alter policy samma_receive on realtime.messages using (true)",
+        "drop policy samma_attachment_delete on storage.objects",
+        "update storage.buckets set public=true",
+        ...(mode === "cloud"
+          ? ["grant execute on function public.samma_erase_library(boolean) to service_role"]
+          : []),
+      ]) {
+        await client.query("begin");
+        await client.query("set local role " + h.owner);
+        await client.query(sql);
+        assert.equal(
+          (await client.query("select samma.samma_self_test() ok")).rows[0].ok,
+          false,
+          sql
+        );
+        await client.query("rollback");
+      }
+    } finally {
+      client.release(true);
+    }
+    await check();
+  });
+}
 
 test("schema 9 upgrades without Realtime and existing devices can still write", async (t) => {
   const h = await startPgCluster(t, { migrate: false });
