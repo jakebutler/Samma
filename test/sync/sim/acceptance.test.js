@@ -6,6 +6,49 @@ const { hashJson } = require("../../../src/helpers/sync/canonicalJson");
 const { contentHash, readInventory } = require("../../../src/helpers/sync/inventory");
 
 schedule(
+  "immutable transcript editions cross Postgres with a lost receipt and a branch",
+  1903,
+  async (s, a, b) => {
+    const id = s.create(a, "note", { note_type: "meeting" });
+    const record = (mac, name) => {
+      const before = s.row(mac, id).fields;
+      const note = mac.db.prepare("SELECT id FROM notes WHERE client_note_id=?").get(id);
+      mac.manager.updateNote(note.id, {
+        transcript: JSON.stringify([
+          {
+            text: "Hello",
+            speaker: "one",
+            speakerName: name,
+            suggestedProfileId: 56,
+          },
+        ]),
+      });
+      const after = s.row(mac, id).fields;
+      s.model.author(mac.name, id, "edit", before, {
+        transcript_edition: after.transcript_edition,
+      });
+      const edition = s.row(mac, after.transcript_edition);
+      s.model.author(mac.name, edition.id, "create", {}, edition.fields);
+      return edition.id;
+    };
+    const seed = record(a, "Original");
+    assert.equal((await s.push(a, "lose")).status, "network");
+    await s.crash(a);
+    await s.quiet();
+    const winner = record(a, "First"),
+      other = record(b, "Other");
+    await s.push(a);
+    await s.push(b);
+    await s.quiet();
+    assert.equal(s.row(b, id).fields.transcript_edition, winner);
+    assert.equal(s.row(a, other).fields.parent_edition, seed);
+    const inventory = await readInventory({ transport: a.transport, epoch: 1, limit: 1 });
+    for (const key of [seed, winner, other])
+      assert.equal(inventory.items.get(key).content_hash, contentHash(s.row(a, key)));
+  }
+);
+
+schedule(
   "lost create receipt, typing, remote rename, crash, retry, clear and Undo",
   1701,
   async (s, a, b) => {

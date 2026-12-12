@@ -13,6 +13,7 @@ const actions = {
   "sync-preview-pairing-link": "preview",
   "sync-join-pairing-link": "join",
   "sync-list-devices": "listDevices",
+  "sync-transcript-variant": "transcriptVariant",
   "sync-remove-device": "removeDevice",
   "sync-resume": "resume",
   "sync-turn-off": "turnOff",

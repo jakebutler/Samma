@@ -11,21 +11,21 @@ function isBlob(value) {
     value.size >= 0
   );
 }
+function storeBlob(db, bytes, hash = sha256(bytes)) {
+  if (bytes.length > MAX_BLOB_SIZE) throw new Error("blob_too_large");
+  db.prepare(
+    `INSERT INTO sync_blobs(hash,state,size,data) VALUES (?,'local',?,?)
+     ON CONFLICT(hash) DO UPDATE SET data=excluded.data,size=excluded.size`
+  ).run(hash, bytes.length, bytes);
+  return { $blob: hash, size: bytes.length };
+}
 function encodeFields(database, fields) {
   const db = database.db || database;
   const encoded = {};
   for (const [key, value] of Object.entries(fields)) {
     const bytes = Buffer.from(canonicalJson(value));
     if (Buffer.byteLength(postgresJsonText(value)) <= FIELD_LIMIT) encoded[key] = value;
-    else {
-      if (bytes.length > MAX_BLOB_SIZE) throw new Error("blob_too_large");
-      const hash = sha256(bytes);
-      db.prepare(
-        `INSERT INTO sync_blobs(hash,state,size,data) VALUES (?,'local',?,?)
-        ON CONFLICT(hash) DO UPDATE SET data=excluded.data`
-      ).run(hash, bytes.length, bytes);
-      encoded[key] = { $blob: hash, size: bytes.length };
-    }
+    else encoded[key] = storeBlob(db, bytes);
   }
   return encoded;
 }
@@ -160,6 +160,7 @@ module.exports = {
   FIELD_LIMIT,
   MAX_BLOB_SIZE,
   isBlob,
+  storeBlob,
   encodeFields,
   decodeFields,
   rememberMissing,

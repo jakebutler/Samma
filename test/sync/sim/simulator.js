@@ -55,6 +55,15 @@ function projection(mac) {
       for (const key of ["calendar_event_id", "meeting_type", "audio_duration_seconds"])
         if (n[key] != null) fields[key] = n[key];
       if (n.participants != null) fields.participants = JSON.parse(n.participants);
+      if (n.transcript) {
+        const segments = JSON.parse(n.transcript, (key, value) =>
+          key === "suggestedProfileId" ? undefined : value
+        );
+        fields.transcript_edition = uuidv5(
+          mac.binding.library_id,
+          n.client_note_id + ":" + hashJson(segments)
+        );
+      }
       if (n.parent != null) fields.folder_id = n.parent;
       if (summaryKeys.some((key) => n[key] != null))
         fields.summary = Object.fromEntries(summaryKeys.map((key) => [key, n[key]]));
@@ -114,7 +123,19 @@ function projection(mac) {
       accountRows.push({ id: row.item_id, entity, deleted, fields });
     }
   }
-  return [...notes, ...folders, ...accountRows]
+  const editions = mac.db
+    .prepare(
+      `SELECT m.item_id,e.fields FROM sync_membership m
+    LEFT JOIN sync_transcript_editions e ON e.id=m.local_id WHERE m.entity='transcript_edition'`
+    )
+    .all()
+    .map((r) => ({
+      id: r.item_id,
+      entity: "transcript_edition",
+      deleted: !r.fields,
+      fields: JSON.parse(r.fields || "{}"),
+    }));
+  return [...notes, ...folders, ...accountRows, ...editions]
     .filter((row) => !mac.privateIds.has(row.id) && !mac.detached.has(row.id))
     .sort(byId);
 }

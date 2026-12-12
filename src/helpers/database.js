@@ -4276,6 +4276,7 @@ class DatabaseManager {
       const fetchStmt = this.db.prepare("SELECT * FROM notes WHERE id = ?");
       const note = fetchStmt.get(result.lastInsertRowid);
 
+      if (transcript) require("./sync/adapters/transcriptEdition").capturePending(this, note.id);
       return { success: true, note, ...(folderFallback && { folderFallback }) };
     } catch (error) {
       debugLogger.error("Error saving note", { error: error.message }, "notes");
@@ -4912,6 +4913,8 @@ class DatabaseManager {
       if (result.changes === 0) return { success: false, error: "Note not found" };
       const fetchStmt = this.db.prepare("SELECT * FROM notes WHERE id = ?");
       const note = fetchStmt.get(id);
+      if (updates.transcript !== undefined)
+        require("./sync/adapters/transcriptEdition").capturePending(this, id);
       this._notifyChangedMeetingInvite(previous, note);
       return { success: true, note };
     } catch (error) {

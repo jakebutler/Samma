@@ -746,15 +746,15 @@ test("export hashes and restore preview counts, then restore into an empty bindi
   exportLibrary({ db: a.db, directory: dir });
   const preview = previewRestore({ directory: dir });
   assert.deepEqual(preview.counts, {
-    items: 2, notes: 1, folders: 1, dictations: 0, dictionaryWords: 0,
-    snippets: 0, templates: 0, tombstones: 0, blobs: 0,
+    items: 3, notes: 1, folders: 1, transcriptEditions: 1, dictations: 0, dictionaryWords: 0,
+    snippets: 0, templates: 0, tombstones: 0, blobs: 1,
   });
   const targetServer = new FakeServer({ libraryId: id("restored-library") });
   const b = mac(t, targetServer, "b");
   await restoreExport({ db: b.db, transport: b.transport, directory: dir, now: () => NOW });
   await b.engine.syncUntilQuiet({});
   assert.equal(row(b, n.id).content, "Unsynced latest body");
-  assert.equal(targetServer.items.size, 2);
+  assert.equal(targetServer.items.size, 3);
   assert.equal(row(b, n.id).transcript, '[{"text":"Saved transcript"}]');
   await assert.rejects(
     restoreExport({ db: b.db, transport: b.transport, directory: dir }),
@@ -2505,7 +2505,7 @@ test("v2 claim_split upgrades to durable suspension with the journal intact", as
   );
   const engine = createSyncEngine({ db: a.db, transport: a.transport });
   await assertSuspended(engine, server);
-  assert.equal(db.prepare("SELECT version FROM sync_meta").get().version, 6);
+  assert.equal(db.prepare("SELECT version FROM sync_meta").get().version, 7);
   assert.equal(engine.status().dirty, 1);
   assert.equal(engine.status().pending, 1);
   assert.equal(row(a, item.id).content, "Base body");
@@ -3026,7 +3026,7 @@ test("claim of a note in a trashed cloud folder suspends on its account_id chang
 });
 
 for (const version of [1, 2, 3]) {
-  test(`opening a populated v${version} sync schema upgrades to v6 and replays its frozen batch`, async (t) => {
+  test(`opening a populated v${version} sync schema upgrades to v7 and replays its frozen batch`, async (t) => {
     const server = new FakeServer();
     const a = mac(t, server, "migration");
     if (!a) return;
@@ -3090,7 +3090,7 @@ for (const version of [1, 2, 3]) {
     const reopened = new DatabaseManager();
     t.after(() => reopened.db.close());
     const upgraded = reopened.db;
-    assert.equal(upgraded.prepare("SELECT version FROM sync_meta").get().version, 6);
+    assert.equal(upgraded.prepare("SELECT version FROM sync_meta").get().version, 7);
     assert.deepEqual(objects(upgraded, "trigger"), triggers);
     for (const name of ["sync_membership", "sync_dirty", "sync_shadow", "sync_history", "sync_ops"])
       assert.deepEqual(upgraded.prepare(`SELECT * FROM ${name}`).all(), data[name], name);
@@ -3396,7 +3396,7 @@ test("v5 upgrade installs account triggers without importing, and explicit impor
   ).run(id("unknown"));
   const engine = createSyncEngine({ db: a.db, transport: a.transport });
   assert.equal(engine.status().dirty, 0);
-  assert.equal(db.prepare("SELECT version FROM sync_meta").get().version, 6);
+  assert.equal(db.prepare("SELECT version FROM sync_meta").get().version, 7);
   for (const name of ["foreign", "unknown"])
     assert.throws(
       () =>
@@ -3639,4 +3639,381 @@ test("a successor downloaded before a stale create's receipt keeps its committed
     [{ losing: "offline draft" }]
   );
   assert.equal([...server.items.values()].filter((row) => !row.deleted).length, 1);
+});
+
+const editions = require("../../../src/helpers/sync/adapters/transcriptEdition");
+const { canonicalJson } = require("../../../src/helpers/sync/canonicalJson");
+const { readInventory, contentHash } = require("../../../src/helpers/sync/inventory");
+const { CHUNK_SIZE } = require("../../../src/helpers/sync/blobs");
+const lifecycle = require("../../../src/helpers/meetingTranscriptionLifecycle");
+
+function storedEditions(server) {
+  return [...server.items.values()].filter((item) => item.entity === "transcript_edition");
+}
+function saveTranscript(mac, noteId, segments) {
+  const local = row(mac, noteId);
+  assert.ok(mac.db.updateNote(local.id, { transcript: JSON.stringify(segments) }).success);
+  return editions.current(mac.db.db, noteId);
+}
+function archive(t, mac) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "samma-editions-"));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  exportLibrary({ db: mac.db, directory });
+  return { ...previewRestore({ directory }), directory };
+}
+
+test("transcript editions wait for main stop, omit private data and preserve ids through corrections", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "record");
+  if (!a) return;
+  const n = note(a);
+  const segments = [
+    { id: "stable", text: "hi", speaker: "spk0", speakerName: "Lee" },
+    { text: "legacy" },
+  ];
+  const local = segments.map((segment, i) => ({
+    ...segment,
+    suggestedProfileId: 41 + i,
+    speakerEmbedding: [11, 12],
+    profile_id: 44,
+  }));
+  const meeting = lifecycle({
+    start: async () => ({ success: true }),
+    stop: async () => {
+      assert.equal(saveTranscript(a, n.id, local), null);
+      return { success: true };
+    },
+    onRemoved: (session) => editions.recordingEnded(a.db, session),
+  });
+  await meeting.startSession({
+    sessionId: "active",
+    onQueued: () => editions.recordingStarted(a.db, "active", n.localId),
+  });
+  a.db.db
+    .prepare("INSERT INTO note_speaker_embeddings(note_id,speaker_id,embedding) VALUES (?,?,?)")
+    .run(n.localId, "spk0", Buffer.from("private voice"));
+  assert.equal(saveTranscript(a, n.id, [{ text: "partial" }]), null);
+  edit(a, n.id, "title", "Sync while live");
+  await meeting.stopSession("stale");
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(server.items.get(n.id).fields.title, "Sync while live");
+  assert.equal(storedEditions(server).length, 0);
+  assert.equal(archive(t, a).counts.blobs, 0);
+  await meeting.stopSession("active", "policy");
+  const hash = sha256(canonicalJson(segments));
+  const first = id(n.id + ":" + hash);
+  assert.equal(editions.current(a.db.db, n.id), first);
+  await a.engine.syncUntilQuiet();
+  assert.equal(server.items.get(n.id).fields.transcript_edition, first);
+  const initial = structuredClone(server.items.get(first));
+  assert.deepEqual(initial.fields, {
+    note_id: n.id,
+    blob: { $blob: hash, size: Buffer.byteLength(canonicalJson(segments)) },
+    format_version: 1,
+    speaker_labels: { spk0: "Lee" },
+    parent_edition: null,
+    created_by_device: a.binding.device_id,
+  });
+  assert.equal(server.blobs.get(hash).chunks.get(0).toString(), canonicalJson(segments));
+  assert.equal(JSON.parse(row(a, n.id).transcript)[0].suggestedProfileId, 41);
+  const seq = server.lastSeq;
+  saveTranscript(a, n.id, [
+    { speakerName: "Lee", speaker: "spk0", text: "hi", id: "stable", suggestedProfileId: 99 },
+    segments[1],
+  ]);
+  await a.engine.syncUntilQuiet();
+  assert.equal(server.lastSeq, seq);
+  const next = saveTranscript(a, n.id, [{ ...segments[0], speakerName: "Kai" }, segments[1]]);
+  await a.engine.syncUntilQuiet();
+  assert.equal(server.items.get(next).fields.parent_edition, first);
+  assert.equal(server.items.get(n.id).fields.transcript_edition, next);
+  assert.deepEqual(server.items.get(first), initial);
+  assert.equal(saveTranscript(a, n.id, segments), first);
+  await a.engine.syncUntilQuiet();
+  assert.equal(storedEditions(server).length, 2);
+  assert.deepEqual(server.items.get(first), initial);
+});
+
+test("transcript edition survives an interrupted recording with an already acknowledged note", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "interrupted");
+  if (!a) return;
+  const n = note(a);
+  const parent = saveTranscript(a, n.id, [{ text: "seed" }]);
+  await a.engine.syncUntilQuiet();
+  editions.recordingStarted(a.db, "crash", n.localId);
+  saveTranscript(a, n.id, [{ text: "recovered" }]);
+  await a.engine.syncUntilQuiet();
+  assert.equal(a.engine.status().dirty, 0);
+  assert.equal(server.items.get(n.id).fields.transcript_edition, parent);
+  a.db.db.close();
+  const db = new DatabaseManager();
+  t.after(() => db.db.close());
+  const engine = createSyncEngine({ db, transport: a.transport });
+  assert.equal((await engine.syncUntilQuiet()).status, "quiet");
+  const current = server.items.get(n.id).fields.transcript_edition;
+  assert.equal(server.items.get(current).fields.parent_edition, parent);
+  assert.equal(storedEditions(server).length, 2);
+});
+
+test("transcript editions branch without changing the committed pointer and notify both Macs and a new reader", async (t) => {
+  const { a, b, server, item: n } = await shared(t);
+  if (!a) return;
+  const parent = saveTranscript(a, n.id, [{ text: "base" }]);
+  await a.engine.syncUntilQuiet();
+  await b.engine.syncUntilQuiet();
+  const winner = saveTranscript(a, n.id, [{ text: "first" }]);
+  const sibling = saveTranscript(b, n.id, [{ text: "second" }]);
+  await a.engine.syncUntilQuiet();
+  assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
+  await a.engine.syncUntilQuiet();
+  assert.equal(server.items.get(n.id).fields.transcript_edition, winner);
+  for (const eid of [winner, sibling])
+    assert.equal(server.items.get(eid).fields.parent_edition, parent);
+  assert.equal(storedEditions(server).length, 3);
+  const decision = b.db.db
+    .prepare("SELECT detail FROM sync_decisions WHERE item_id=? AND kind='scalar_conflict'")
+    .get(n.id);
+  assert.deepEqual(JSON.parse(decision.detail), {
+    field: "transcript_edition",
+    base: parent,
+    local: sibling,
+    remote: winner,
+  });
+  const c = mac(t, server, "new", { maxPullItems: 1 });
+  assert.equal((await c.engine.syncUntilQuiet()).status, "quiet");
+  for (const other of [a, b, c]) {
+    const noteRow = row(other, n.id);
+    assert.equal(noteRow.transcript, '[{"text":"first"}]');
+    assert.equal(editions.variantDevice(other.db.db, noteRow.id), b.binding.device_id);
+  }
+  const { createSyncService } = require("../../../src/helpers/sync/service");
+  const service = createSyncService({
+    database: c.db,
+    protocol: "samma",
+    notify: () => {},
+    writerIdStore: new Map(),
+    makeTransport: () => ({
+      ...c.transport,
+      listDevices: async () => [{ device_id: b.binding.device_id, name: "Other Mac" }],
+    }),
+    secretCrypto: { encrypt: Buffer.from, decrypt: (b) => ({ value: b.toString() }) },
+  });
+  t.after(() => service.close());
+  assert.deepEqual(await service.transcriptVariant(row(c, n.id).id), { name: "Other Mac" });
+});
+
+test("transcript edition blob fetch waits, resumes by chunk and preserves edits made in the inbox", async (t) => {
+  const { a, b, server, item: n } = await shared(t, { maxBlobBytes: CHUNK_SIZE });
+  if (!a) return;
+  saveTranscript(a, n.id, [{ text: "old" }]);
+  await a.engine.syncUntilQuiet();
+  await b.engine.syncUntilQuiet();
+  const large = [{ text: "🎙".repeat(300000), id: "audio" }];
+  const eid = saveTranscript(a, n.id, large);
+  await a.engine.syncUntilQuiet();
+  const ref = server.items.get(eid).fields.blob;
+  const blob = server.blobs.get(ref.$blob);
+  assert.equal(blob.chunks.size, 2);
+  assert.equal(blob.chunks.get(0).length, CHUNK_SIZE);
+  server.blobs.delete(ref.$blob);
+  const page = await b.engine.pullOnce();
+  assert.ok(Buffer.byteLength(JSON.stringify(page.items)) < 4096);
+  assert.equal(page.blobs.status, "not_found");
+  assert.equal(b.engine.status().inboxReasons.blob_missing, 1);
+  assert.equal(row(b, n.id).transcript, '[{"text":"old"}]');
+  edit(b, n.id, "title", "Still editing");
+  server.blobs.set(ref.$blob, blob);
+  const first = await b.engine.pullOnce();
+  assert.equal(first.blobs.downloaded, CHUNK_SIZE);
+  assert.equal(first.blobs.more, true);
+  assert.equal(row(b, n.id).transcript, '[{"text":"old"}]');
+  const resumed = createSyncEngine({ db: b.db, transport: b.transport, maxBlobBytes: CHUNK_SIZE });
+  assert.equal((await resumed.syncUntilQuiet()).status, "quiet");
+  assert.deepEqual(JSON.parse(row(b, n.id).transcript), large);
+  assert.equal(server.items.get(n.id).fields.title, "Still editing");
+  assert.equal(server.calls.filter((c) => c.method === "getBlob").at(-1).args[0].fromChunk, 1);
+});
+
+test("transcript editions coalesce concurrent identical creates with different device ids", async (t) => {
+  const { a, b, server, item: n } = await shared(t);
+  if (!a) return;
+  const key = saveTranscript(a, n.id, [{ text: "same" }]);
+  assert.equal(saveTranscript(b, n.id, [{ text: "same" }]), key);
+  await a.engine.syncUntilQuiet();
+  assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(storedEditions(server).length, 1);
+  assert.equal(
+    editions.toFields(b.db.db, editions.readRow(b.db, key)).created_by_device,
+    a.binding.device_id
+  );
+  assert.equal(editions.variantDevice(b.db.db, row(b, n.id).id), null);
+  assert.equal(b.engine.status().decisions, 0);
+});
+
+test("transcript editions import legacy rows, inventory and restore the whole chain in a new library", async (t) => {
+  const db = database(t);
+  if (!db) return;
+  const n = note({ db });
+  edit({ db }, n.id, "transcript", '[{"text":"legacy","suggestedProfileId":123}]');
+  const server = new FakeServer();
+  const transport = server.transport();
+  const engine = createSyncEngine({
+    db,
+    transport,
+    binding: { library_id: LIBRARY, instance_id: server.instanceId, device_id: id("owner") },
+  });
+  assert.equal(engine.status().dirty, 0);
+  engine.importLocal({ notes: [n.localId] });
+  const p = editions.current(db.db, n.id);
+  assert.ok(p);
+  const next = saveTranscript({ db }, n.id, [{ text: "correction", suggestedProfileId: 9 }]);
+  await engine.syncUntilQuiet();
+  const inv = await readInventory({ transport, epoch: 1, limit: 1 });
+  for (const eid of [p, next])
+    assert.equal(inv.items.get(eid).content_hash, contentHash(server.items.get(eid)));
+  const out = archive(t, { db });
+  assert.equal(out.counts.transcriptEditions, 2);
+  assert.equal(out.counts.blobs, 2);
+  for (const filename of Object.keys(out.manifest.files))
+    assert.ok(
+      !fs.readFileSync(path.join(out.directory, filename), "utf8").includes("suggestedProfileId")
+    );
+  const fresh = new FakeServer({ libraryId: id("destination") });
+  const b = mac(t, fresh, "restore");
+  await restoreExport({ db: b.db, directory: out.directory, transport: b.transport });
+  assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
+  const mapped = (eid) =>
+    uuidv5(fresh.libraryId, n.id + ":" + server.items.get(eid).fields.blob.$blob);
+  assert.equal(fresh.items.get(n.id).fields.transcript_edition, mapped(next));
+  assert.equal(fresh.items.get(mapped(next)).fields.parent_edition, mapped(p));
+  assert.equal(row(b, n.id).transcript, '[{"text":"correction"}]');
+});
+
+for (const mode of ["trash", "purge", "team", "account"]) {
+  test("transcript editions respect note membership on " + mode, async (t) => {
+    const server = new FakeServer(),
+      a = mac(t, server, mode);
+    if (!a) return;
+    const n = note(a);
+    saveTranscript(a, n.id, [{ text: "original private speech" }]);
+    saveTranscript(a, n.id, [{ text: "private speech" }]);
+    await a.engine.syncUntilQuiet();
+    if (mode === "trash") edit(a, n.id, "deleted_at", NOW);
+    if (mode === "purge") a.db.db.prepare("DELETE FROM notes WHERE id=?").run(n.localId);
+    if (mode === "team" || mode === "account") {
+      const target = mode === "team" ? otherSpace(a, "team") : otherSpace(a, "private", "foreign");
+      edit(a, n.id, "space_id", target);
+      edit(a, n.id, "transcript", '[{"text":"outside"}]');
+      assert.throws(
+        () => a.engine.importLocal({ notes: [n.localId] }),
+        /outside_bound_space|active_binding_required/
+      );
+    }
+    const out = archive(t, a);
+    assert.equal(out.counts.transcriptEditions, 0);
+    assert.equal(out.counts.blobs, 0);
+    assert.deepEqual(out.manifest.transcripts, {});
+    assert.equal(
+      (await a.engine.syncUntilQuiet()).status,
+      mode === "account" ? "suspended" : "quiet"
+    );
+    if (mode !== "account") {
+      assert.equal(server.items.get(n.id).deleted, true);
+      assert.ok(storedEditions(server).every((e) => e.deleted));
+      assert.equal(archive(t, a).counts.blobs, 0);
+    }
+  });
+}
+
+test("v6 upgrades recover unknown edition pointers and preserve unsent note edits", async (t) => {
+  const { a, b, server, item: n } = await shared(t);
+  if (!a) return;
+  const key = saveTranscript(a, n.id, [{ text: "older reader" }]);
+  await a.engine.syncUntilQuiet();
+  await b.engine.syncUntilQuiet();
+  const db = b.db.db;
+  // Recreate the v6 reader's view. It retained the wire snapshots, applied
+  // only known note fields and put the new entity in the unknown inbox.
+  journal.withOrigin(db, "maintenance", () => {
+    db.exec(`DROP TRIGGER sync_transcript_enroll;
+      DROP TRIGGER sync_transcript_edit;
+      DROP TRIGGER sync_transcript_detach;
+      DROP INDEX sync_transcript_pending;
+      DROP TABLE sync_transcript_editions;
+      ALTER TABLE sync_membership DROP COLUMN transcript_dirty;
+      ALTER TABLE sync_membership DROP COLUMN transcript_edition;
+      DELETE FROM sync_membership WHERE entity='transcript_edition';
+      DELETE FROM sync_blobs;
+      UPDATE notes SET transcript=NULL;
+      UPDATE sync_meta SET version=6`);
+    db.prepare(
+      "INSERT INTO sync_inbox(item_id,entity,raw,reason) VALUES (?,'transcript_edition',?,'unknown_entity')"
+    ).run(key, JSON.stringify(server.items.get(key)));
+  });
+  edit(b, n.id, "title", "Edited offline");
+  const engine = createSyncEngine({ db: b.db, transport: b.transport });
+  assert.equal((await engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(row(b, n.id).transcript, '[{"text":"older reader"}]');
+  assert.equal(server.items.get(n.id).fields.title, "Edited offline");
+  assert.equal(server.items.get(n.id).fields.transcript_edition, key);
+});
+
+test("an edition racing a note delete is recovered under the new note's identity", async (t) => {
+  const { a, b, server, item: n } = await shared(t);
+  if (!a) return;
+  saveTranscript(a, n.id, [{ text: "seed" }]);
+  await a.engine.syncUntilQuiet();
+  await b.engine.syncUntilQuiet();
+  const changed = saveTranscript(a, n.id, [{ text: "preserved" }]);
+  await a.engine.syncUntilQuiet();
+  edit(b, n.id, "deleted_at", NOW);
+  assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
+  const recovered = [...server.items.values()].find(
+    (item) => item.entity === "note" && !item.deleted
+  );
+  assert.ok(recovered.fields.title.startsWith("Recovered: "));
+  const child = server.items.get(recovered.fields.transcript_edition);
+  assert.equal(child.fields.note_id, recovered.id);
+  assert.equal(child.fields.parent_edition, null);
+  assert.equal(server.items.get(changed).deleted, true);
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(row(a, recovered.id).transcript, '[{"text":"preserved"}]');
+});
+
+test("a remote edition cannot overwrite live segments and is merged after stop", async (t) => {
+  const { a, b, server, item: n } = await shared(t);
+  if (!a) return;
+  const noteId = row(b, n.id).id;
+  editions.recordingStarted(b.db, "live", noteId);
+  saveTranscript(b, n.id, [{ text: "live" }]);
+  const primary = saveTranscript(a, n.id, [{ text: "committed" }]);
+  await a.engine.syncUntilQuiet();
+  assert.equal((await b.engine.syncUntilQuiet()).status, "inbox_pending");
+  assert.equal(row(b, n.id).transcript, '[{"text":"live"}]');
+  assert.equal(storedEditions(server).length, 1);
+  editions.recordingEnded(b.db, "live");
+  assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(server.items.get(n.id).fields.transcript_edition, primary);
+  assert.equal(row(b, n.id).transcript, '[{"text":"committed"}]');
+  assert.equal(storedEditions(server).length, 2);
+});
+
+test("a held transcript upload never publishes a dangling pointer", async (t) => {
+  const server = new FakeServer();
+  const transport = server.transport();
+  const upload = transport.putBlobChunks;
+  let interrupted = true;
+  transport.putBlobChunks = async (args) =>
+    interrupted ? { status: "ok", complete: false } : upload(args);
+  const a = mac(t, server, "held", { transport });
+  if (!a) return;
+  const n = note(a);
+  const eid = saveTranscript(a, n.id, [{ text: "complete only" }]);
+  assert.equal((await a.engine.syncUntilQuiet()).status, "outbound_held");
+  assert.equal(server.items.size, 0);
+  interrupted = false;
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(server.items.get(n.id).fields.transcript_edition, eid);
+  assert.ok(server.items.has(eid));
 });

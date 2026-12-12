@@ -249,3 +249,32 @@ After email OTP verification, call `samma_cloud_enroll(p_device)` with the user'
 Cloud push and chunk upload share a fixed UTC-minute request budget. `rate_limited` permits retry in the next minute. `library_full` rolls back the entire write and leaves the batch number available. The quota counts live items and blobs, including incomplete uploads. Clients hold refused non-delete generations, send pending deletes, and retry held changes after a deletion. Reads and export remain available.
 
 POST `{ "confirm": true, "delete_account": false }` to `samma-cloud-delete` with the owner's enrolled email session. Erase serializes with writes, advances the epoch, retains an erased library marker, and purges content. Calls from paired anonymous users cannot erase. An erased session receives `samma:not_a_device` on sync and cannot recreate the library by enrolling. Only a session created after the erase timestamp can enroll a fresh library. When account deletion is requested, the Edge Function deletes the auth user after erase commits. Retry with the same owner session after `account_delete_pending`.
+
+## 7. Transcript editions (phase 3, SQLite sync schema v7)
+
+### 7.1 Identity and content
+
+A note's optional scalar `transcript_edition` names its current immutable `transcript_edition` item. For format 1, parse the stored JSON array in segment order, remove `suggestedProfileId` and all profile ID and embedding fields (including nested ones), and retain every other field, including any segment `id`. A legacy segment without an ID stays that way. A plain-text stop fallback becomes a single segment with a `text` field. The exact blob bytes are the UTF-8 canonical JSON of this array under §1. With `content_hash = sha256_hex(bytes)`, the item ID is `uuidv5(library_id, note_id + ":" + content_hash)`.
+
+| Field | Format 1 |
+|---|---|
+| `note_id` | Library note UUID |
+| `blob` | `{"$blob": content_hash, "size": byte_length}` even for short transcripts |
+| `format_version` | Integer 1 |
+| `speaker_labels` | Speaker key to last nonempty speaker name in segment order. Individual corrections remain in the segments. |
+| `parent_edition` | Previous current edition UUID, or JSON null on first capture |
+| `created_by_device` | Creator's enrolled device UUID |
+
+The first committed create determines provenance when different Macs submit identical content. Writers never patch an edition. Reverting to known bytes reuses the existing item. The §5 chunk RPCs, size limits, hash verification and resumable download budget apply unchanged. The edition and note travel through the ordinary item, receipt, inventory and reconcile paths. A missing edition or blob parks the incoming snapshot in the inbox. The previous transcript stays visible until the complete validated edition and pointer can be applied together on the owning note.
+
+### 7.2 Recording, edits and conflicts
+
+The main process tracks queued, starting, recording and draining sessions by note and session ID. While any such session owns the note, ordinary note fields continue syncing and the transcript stays local. SQLite records a pending transcript edit independently of acknowledgements of other note fields. Final session cleanup captures the saved segments. A later stop fallback, diarization result or speaker correction goes through the same note write path. Launch recovers pending edits without a live owner. Import and first enrolment capture existing transcripts. An unchanged hash creates nothing.
+
+The pointer uses §6.5 scalar conflict rules. When two Macs branch from the same parent, the committed pointer stays current. Both edition items survive. The losing Mac records the scalar decision. Each Mac can identify a sibling of the current edition and show the other creator's device name. A body variant or recovered note gets its own edition identity for the copied content.
+
+### 7.3 Membership and recovery
+
+Edition ownership follows the note's library membership and Private space. A committed note tombstone retires its known editions through ordinary revision-checked deletes, including late arrivals. Waiting for the committed delete preserves undo before the delete freezes. An unsent creation can be cancelled locally. Account detachment removes the local association without publishing a delete. Blob storage retains the existing library-wide deduplication and retention rules.
+
+Exports include the edition items and their referenced blobs, with a readable copy of the current sanitized transcript. Unrelated cached blobs are excluded. Restore into a different library recomputes live edition IDs and translates both note pointers and parent links. A move retaining the library UUID carries these ordinary items and blobs unchanged.

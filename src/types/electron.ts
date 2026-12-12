@@ -2437,6 +2437,7 @@ declare global {
           last_seen_at: string | null;
         }[]
       >;
+      syncTranscriptVariant?: (noteId: number) => Promise<{ name: string | null } | null>;
       syncRemoveDevice?: (id: string) => Promise<{ status: string }>;
       syncResume?: () => Promise<SyncStatus>;
       syncCloudCode?: (email: string) => Promise<void>;
