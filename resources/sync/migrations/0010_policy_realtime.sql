@@ -20,7 +20,12 @@ begin
   if to_regclass('realtime.messages') is not null then
     -- The policy references the helper by OID. Clients still have no schema usage.
     grant execute on function samma.active_library() to authenticated;
-    alter table realtime.messages enable row level security;
+    -- Supabase owns this table (supabase_realtime_admin) and enables RLS on it.
+    -- Only a table without RLS needs the ALTER, which then fails rather than
+    -- installing a policy that would not apply.
+    if not (select relrowsecurity from pg_class where oid='realtime.messages'::regclass) then
+      alter table realtime.messages enable row level security;
+    end if;
     create policy samma_receive on realtime.messages for select to authenticated using (
       extension='broadcast' and topic=(select realtime.topic())
       and topic='samma:lib:' || (select samma.active_library())
