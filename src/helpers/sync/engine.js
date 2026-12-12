@@ -353,11 +353,7 @@ function createSyncEngine({
       )
       .all()) {
       // A privacy withdrawal never waits for a running turn.
-      const reason = !canPushChats
-        ? "backend_too_old"
-        : !row.withdraw && busy(row)
-          ? "busy"
-          : null;
+      const reason = !canPushChats ? "backend_too_old" : !row.withdraw && busy(row) ? "busy" : null;
       if (row.held_reason !== reason) hold.run(reason, row.entity, row.id);
     }
   }
