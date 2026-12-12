@@ -354,7 +354,8 @@ class FakeServer {
     }
     if (op.entity === "attachment") {
       const row = this.attachments.get(fields.hash);
-      if (row?.state !== "stored") return rejected("attachment_missing");
+      if (row?.state !== "stored" || this.objects.get(fields.hash)?.length !== row.size)
+        return rejected("attachment_missing");
       row.unreferencedSince = null;
     }
     const proposedName = fields.name;
@@ -519,6 +520,19 @@ class FakeServer {
     if (denied) return denied;
     if (!validEntry({ hash, size, mime })) return { status: "invalid_request" };
     const prior = this.attachments.get(hash);
+    if (
+      prior?.state === "stored" &&
+      !this.objects.has(hash) &&
+      prior.size === size &&
+      prior.mime === mime
+    ) {
+      Object.assign(prior, {
+        state: "reserved",
+        reservedAt: Date.parse(this.now()),
+        reservedBy: deviceId,
+        unreferencedSince: null,
+      });
+    }
     if (prior)
       return prior.size === size && prior.mime === mime
         ? { status: "ok", state: prior.state }
@@ -543,6 +557,7 @@ class FakeServer {
     if (denied) return denied;
     const row = this.attachments.get(hash);
     if (!row || this.objects.get(hash)?.length !== row.size) return { status: "not_found" };
+    if (row.state === "reserved") row.unreferencedSince = null;
     row.state = "stored";
     return { status: "ok", state: "stored" };
   }
@@ -577,14 +592,14 @@ class FakeServer {
     const now = Date.parse(this.now());
     return (
       (row.unreferencedSince != null &&
-        now - row.unreferencedSince >= Math.max(GRACE, graceSeconds) * 1000) ||
-      (row.state === "reserved" && now - row.reservedAt >= GRACE * 1000)
+        now - row.unreferencedSince > Math.max(GRACE, graceSeconds) * 1000) ||
+      (row.state === "reserved" && now - row.reservedAt > GRACE * 1000)
     );
   }
   attachmentGc({ epoch, graceSeconds = GRACE }) {
-    const denied = this.guard(epoch, true);
+    const denied = this.guard(epoch);
     if (denied) return denied;
-    if (this.moveTargetImporting) return { status: "moved_or_frozen" };
+    if (this.state !== "active" || this.moveTargetImporting) return { status: "ok", deletable: [] };
     const deletable = [];
     for (const [hash, row] of this.attachments) {
       if (this.referenced(hash)) row.unreferencedSince = null;
@@ -596,14 +611,20 @@ class FakeServer {
   attachmentPurgeMoved({ epoch }) {
     const denied = this.guard(epoch);
     if (denied) return denied;
-    if (this.state !== "moved") return { status: "invalid_request" };
+    if (this.state !== "moved") return { status: "not_moved" };
     for (const row of this.attachments.values()) row.purging = true;
     return { status: "ok", deletable: [...this.attachments.keys()].sort() };
   }
   attachmentForget({ epoch, hash }) {
     const denied = this.guard(epoch);
     if (denied) return denied;
-    if (this.objects.has(hash) || (this.attachments.has(hash) && !this.eligible(hash)))
+    if (this.state === "frozen" || this.moveTargetImporting)
+      return { status: "moved_or_frozen", state: this.state, moved_to: this.movedTo ?? null };
+    if (
+      !validHash(hash) ||
+      this.objects.has(hash) ||
+      (this.attachments.has(hash) && !this.eligible(hash))
+    )
       return { status: "invalid_request" };
     this.attachments.delete(hash);
     return { status: "ok" };
@@ -622,7 +643,12 @@ class FakeServer {
     return op === "delete" && this.eligible(hash);
   }
   createAttachmentUpload(args, deviceId) {
-    if (!this.attachmentAccess(args, "insert") || !validEntry(args) || args.upsert)
+    if (
+      !this.attachmentAccess(args, "insert") ||
+      !validEntry(args) ||
+      args.size !== this.attachments.get(args.hash)?.size ||
+      args.upsert
+    )
       return { status: "storage_refused" };
     if (this.objects.has(args.hash)) return { status: "already_exists" };
     const url = "/storage/v1/upload/resumable/" + (this.uploads.size + 1);
