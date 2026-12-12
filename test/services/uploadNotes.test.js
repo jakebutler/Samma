@@ -4,6 +4,14 @@ const assert = require("node:assert/strict");
 const load = () => import("../../src/services/uploadNotes.ts");
 const { MAX_SPEAKER_COUNT } = require("../../src/constants/speakerDetection.json");
 
+function uploadRows(transcript) {
+  const rows = JSON.parse(transcript);
+  const ids = rows.map((row) => row.id);
+  assert.ok(ids.every((id) => typeof id === "string" && id.length));
+  assert.equal(new Set(ids).size, rows.length);
+  return rows.map(({ id: _id, ...row }) => row);
+}
+
 test("maps the diarization settings onto the note columns", async () => {
   const { buildUploadNoteMetadata } = await load();
 
@@ -74,7 +82,7 @@ test("provider segments serialize into the meeting-path transcript shape", async
   // off the minimum (guarded by min > 1e9), and live segments appended by a
   // later meeting recording on the same note share the base instead of mixing
   // relative seconds with Date.now() values.
-  assert.deepEqual(JSON.parse(transcript), [
+  assert.deepEqual(uploadRows(transcript), [
     { text: "Hello world.", timestamp: anchorMs, endTimestamp: anchorMs + 4200 },
     {
       text: "Named part.",
@@ -122,6 +130,10 @@ test("upload cue ends survive a note edit and a later live meeting append", asyn
   const appended = { text: "Live follow-up.", source: "mic", timestamp: anchorMs + 60_000 };
 
   const resaved = JSON.parse(serializeTranscriptSegments([...seeded, appended]));
+  assert.deepEqual(
+    resaved.slice(0, 2).map((row) => row.id),
+    seeded.map((row) => row.id)
+  );
   const output = formatSrt(resaved, {});
   assert.match(output, /^1\n00:00:00,000 --> 00:00:03,000\nUnknown Speaker: Uploaded intro\./);
   assert.match(output, /\n2\n00:00:30,000 --> 00:00:33,000\nUnknown Speaker: Uploaded detail\./);
@@ -187,10 +199,9 @@ test("segments persist the transcript even when diarization is off", async () =>
     anchorMs
   );
 
-  assert.equal(
-    transcript,
-    JSON.stringify([{ text: "Hello.", timestamp: anchorMs, endTimestamp: anchorMs + 2000 }])
-  );
+  assert.deepEqual(uploadRows(transcript), [
+    { text: "Hello.", timestamp: anchorMs, endTimestamp: anchorMs + 2000 },
+  ]);
   // The transcript must not drag the diarization columns along: a null
   // diarization_enabled still defers to the global speaker setting.
   assert.equal(noteUpdates, null);
@@ -207,17 +218,14 @@ test("diarization metadata follows the insert separately from the transcript", a
     anchorMs
   );
 
-  assert.equal(
-    transcript,
-    JSON.stringify([
-      {
-        text: "Hi.",
-        timestamp: anchorMs + 1000,
-        recordingStartTimestamp: anchorMs,
-        speaker: "speaker_0",
-      },
-    ])
-  );
+  assert.deepEqual(uploadRows(transcript), [
+    {
+      text: "Hi.",
+      timestamp: anchorMs + 1000,
+      recordingStartTimestamp: anchorMs,
+      speaker: "speaker_0",
+    },
+  ]);
   assert.deepEqual(noteUpdates, { diarization_enabled: 1 });
 });
 

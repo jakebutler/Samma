@@ -1,3 +1,4 @@
+import { mintSegmentId } from "../utils/transcriptSegmentIds";
 import type { DiarizationSettings } from "./fileTranscription";
 
 export interface UploadSegment {
@@ -34,6 +35,7 @@ export function buildUploadTranscript(
       speakerIds.set(seg.speaker, `speaker_${speakerIds.size}`);
     }
     return {
+      id: mintSegmentId(),
       text: seg.text.trim(),
       timestamp: anchorMs + seg.start * 1000,
       ...(index === 0 && seg.start > 0 ? { recordingStartTimestamp: anchorMs } : {}),
@@ -109,7 +111,7 @@ export async function saveUploadNote({
     audioDurationSeconds,
     folderId,
     null,
-    transcript ?? JSON.stringify([{ text }])
+    transcript ?? JSON.stringify([{ id: mintSegmentId(), text }])
   );
   if (res.success && res.note && noteUpdates) {
     // Best-effort: a failed metadata write must not error a saved note.

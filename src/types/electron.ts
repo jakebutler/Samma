@@ -3994,7 +3994,7 @@ declare global {
           sessionId?: string;
           noteId?: number | null;
           segments: Array<{
-            id: string;
+            id?: string;
             text: string;
             source: "mic" | "system";
             timestamp?: number;
