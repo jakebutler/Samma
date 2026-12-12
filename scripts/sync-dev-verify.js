@@ -52,10 +52,8 @@ async function verify() {
   let verificationError;
   try {
     const rows = await sql(`select
-      (select count(*)=10 and bool_and(relrowsecurity and relforcerowsecurity) from pg_class where relnamespace='samma'::regnamespace and relkind='r') as rls,
+      samma.samma_self_test() as schema,
       (select bool_and(not has_table_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') and not has_any_column_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')) from pg_class c cross join pg_roles r where c.relnamespace='samma'::regnamespace and c.relkind='r' and r.rolname in ('anon','authenticated','service_role')) as table_grants,
-      (select count(*)=11 and bool_and(pg_get_userbyid(proowner)=case when proname in ('samma_devices','samma_remove_device','samma_create_invite','samma_redeem_invite') then 'samma_admin' else 'samma_api' end and prosecdef and proconfig @> array['search_path=""'] and has_function_privilege('authenticated',p.oid,'execute') and not has_function_privilege('anon',p.oid,'execute') and not has_function_privilege('service_role',p.oid,'execute')) from pg_proc p where pronamespace='public'::regnamespace and proname like 'samma\\_%' escape '\\') as rpc_security,
-      (select count(*)=14 and bool_and(prosecdef=(proname not in ('before_user_created','samma_self_test','install_cloud_rpcs','upgrade_cloud_rpcs','install_policy_self_test')) and proconfig @> array['search_path=""'] and pg_get_userbyid(proowner)=case when proname in ('caller','caller_library','dev_enrol','active_library') then 'samma_admin' else current_user end) from pg_proc where pronamespace='samma'::regnamespace) as internal_security,
       (select count(*)=2 and bool_and(not rolcanlogin and not rolbypassrls and not rolsuper) from pg_roles where rolname in ('samma_api','samma_admin')) as roles`);
     for (const [name, value] of Object.entries(rows[0])) { assert.equal(value, true, `SQL ${name}`); check(`SQL ${name}`); }
     // Authoritative exposure checks: what PostgREST serves, what the full API listing
@@ -71,7 +69,9 @@ async function verify() {
     assert.equal(listing.ok, true, `secret-key API listing failed HTTP ${listing.status}`);
     assert.equal(Object.keys(listing.data?.definitions || {}).some((x) => /samma/i.test(x)), false, "samma tables in API listing");
     const rpcPaths = Object.keys(listing.data?.paths || {}).filter((x) => /samma/i.test(x)).sort();
-    assert.deepEqual(rpcPaths, ["/rpc/samma_create_invite","/rpc/samma_devices","/rpc/samma_get_blob", "/rpc/samma_hello", "/rpc/samma_inventory", "/rpc/samma_pull", "/rpc/samma_push", "/rpc/samma_put_blob_chunks","/rpc/samma_redeem_invite","/rpc/samma_remove_device","/rpc/samma_set_policy"]);
+    // samma_self_test() pins the exact RPC set; the Data API must serve exactly those, nothing else named samma.
+    const defined = (await sql("select distinct '/rpc/' || proname as path from pg_proc where pronamespace='public'::regnamespace and proname like 'samma\\_%' escape '\\' order by 1")).map((x) => x.path);
+    assert.deepEqual(rpcPaths, defined);
     check("API listing shows only the installed samma_* RPCs and no samma tables");
     const graphqlInstalled = (await sql("select 1 from pg_extension where extname = 'pg_graphql'")).length > 0;
     if (graphqlInstalled) {
