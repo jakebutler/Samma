@@ -123,5 +123,4 @@ Both are Apache-2.0. The current desktop build and runtime do not fetch or packa
   `src/components/icons/nucleo/`. Samma's MIT licence does not grant reuse of those
   icons. Nucleo's standard terms allow up to 100 icons in publicly accessible source.
   The [extended licence](https://nucleoapp.com/extended-license) retains that limit.
-  The 123 generated components exceed it. Obtain specific permission or reduce the
-  public set to a permitted number under a valid licence.
+  Samma includes 95 unique Nucleo icons. Multiple UI names can share a single icon.
