@@ -1,6 +1,7 @@
 const { withOrigin, addMembership } = require("../journal");
 const folder = require("./folder");
 const editions = require("./transcriptEdition");
+const { hashJson } = require("../canonicalJson");
 const SUMMARY = [
   "enhanced_content",
   "enhancement_prompt",
@@ -20,11 +21,27 @@ const FIELDS = [...DIRECT, "body", "folder_id", "summary", "transcript_edition"]
 function readRow(database, id) {
   return folder.rawDb(database).prepare("SELECT * FROM notes WHERE client_note_id=?").get(id);
 }
-function toFields(database, row) {
+function toFields(database, row, previewLibrary) {
   if (!row) return {};
   const fields = { body: row.content };
   const edition = editions.current(folder.rawDb(database), row.client_note_id);
   if (edition) fields.transcript_edition = edition;
+  else if (previewLibrary && row.transcript && !editions.live(folder.rawDb(database), row.id)) {
+    // Before import there is no membership yet. Compare the future pointer
+    // without enrolling the note or storing any bytes during the preview.
+    try {
+      const segments = editions.segmentsForSync(row.transcript);
+      if (segments.length)
+        fields.transcript_edition = editions.editionId(
+          previewLibrary,
+          row.client_note_id,
+          hashJson(segments)
+        );
+    } catch (error) {
+      // Capture will hold this note for repair. Don't block setup for the library.
+      if (!(error instanceof SyntaxError)) throw error;
+    }
+  }
   for (const key of DIRECT)
     if (row[key] != null) fields[key] = key === "participants" ? JSON.parse(row[key]) : row[key];
   if (row.folder_id != null) {
@@ -130,12 +147,16 @@ function applyItem({ db: database, binding, item, now }) {
     if (waiting) {
       // Other fields are already visible. Retry only the pointer against the
       // latest shadow after the recording stops, even across a restart.
-      folder.inbox(db, {
-        id: item.id,
-        entity: item.entity,
-        seq: item.seq,
-        _recordingBase: waiting.previous,
-      }, "recording_in_progress");
+      folder.inbox(
+        db,
+        {
+          id: item.id,
+          entity: item.entity,
+          seq: item.seq,
+          _recordingBase: waiting.previous,
+        },
+        "recording_in_progress"
+      );
     }
     return { applied: true };
   });

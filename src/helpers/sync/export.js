@@ -46,7 +46,10 @@ function exportLibrary({ db: database, directory }) {
       const dirtyDelete = db
         .prepare("SELECT 1 FROM sync_dirty WHERE entity=? AND item_id=? AND deleted")
         .get(member.entity, member.item_id);
-      if (dirtyDelete && (member.entity === "note" || entities[member.entity] || adapter?.immutable)) {
+      if (
+        dirtyDelete &&
+        (member.entity === "note" || entities[member.entity] || adapter?.immutable)
+      ) {
         items.set(member.item_id, {
           ...items.get(member.item_id),
           id: member.item_id,
@@ -165,15 +168,23 @@ function previewRestore({ directory }) {
     if (item.entity === "transcript_edition") {
       const { note_id, blob, parent_edition } = item.fields;
       const owner = byId.get(note_id);
-      if (owner?.entity !== "note" || owner.deleted || !isBlob(blob) ||
-          editions.editionId(manifest.library_id, note_id, blob.$blob) !== item.id ||
-          manifest.files[`blobs/${blob.$blob}`]?.sha256 !== blob.$blob ||
-          (parent_edition && byId.get(parent_edition)?.fields.note_id !== note_id))
+      if (
+        owner?.entity !== "note" ||
+        owner.deleted ||
+        !isBlob(blob) ||
+        editions.editionId(manifest.library_id, note_id, blob.$blob) !== item.id ||
+        manifest.files[`blobs/${blob.$blob}`]?.sha256 !== blob.$blob ||
+        (parent_edition && byId.get(parent_edition)?.fields.note_id !== note_id)
+      )
         throw new Error("invalid_export_edition");
     }
     if (item.entity === "note" && item.fields.transcript_edition) {
       const target = byId.get(item.fields.transcript_edition);
-      if (target?.entity !== "transcript_edition" || target.deleted || target.fields.note_id !== item.id)
+      if (
+        target?.entity !== "transcript_edition" ||
+        target.deleted ||
+        target.fields.note_id !== item.id
+      )
         throw new Error("invalid_export_edition");
     }
   }
@@ -366,7 +377,8 @@ async function restoreExport({
           // Older archives stored raw editor JSON, including Mac-local hints.
           const raw = fs.readFileSync(path.join(directory, transcript), "utf8");
           db.prepare("UPDATE notes SET transcript=? WHERE id=?").run(
-            canonicalJson(editions.segmentsForSync(raw)), row.id
+            canonicalJson(editions.segmentsForSync(raw)),
+            row.id
           );
           db.prepare(
             "UPDATE sync_membership SET transcript_dirty=1 WHERE entity='note' AND item_id=?"

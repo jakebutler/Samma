@@ -751,7 +751,9 @@ class Simulation {
         if (childFolderIds.has(filed.get(itemId)?.parent))
           mac.detached.set(itemId, { ...entry, deletedByEditor: true });
     }
-    const removedNotes = new Set(note ? [id] : children.filter((r) => r.entity === "note").map((r) => r.id));
+    const removedNotes = new Set(
+      note ? [id] : children.filter((r) => r.entity === "note").map((r) => r.id)
+    );
     for (const edition of this.rows(mac))
       if (edition.entity === "transcript_edition" && removedNotes.has(edition.fields.note_id))
         this.model.author(mac.name, edition.id, "delete", edition.fields, {});

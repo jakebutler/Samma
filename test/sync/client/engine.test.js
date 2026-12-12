@@ -747,8 +747,16 @@ test("export hashes and restore preview counts, then restore into an empty bindi
   exportLibrary({ db: a.db, directory: dir });
   const preview = previewRestore({ directory: dir });
   assert.deepEqual(preview.counts, {
-    items: 3, notes: 1, folders: 1, transcriptEditions: 1, dictations: 0, dictionaryWords: 0,
-    snippets: 0, templates: 0, tombstones: 0, blobs: 1,
+    items: 3,
+    notes: 1,
+    folders: 1,
+    transcriptEditions: 1,
+    dictations: 0,
+    dictionaryWords: 0,
+    snippets: 0,
+    templates: 0,
+    tombstones: 0,
+    blobs: 1,
   });
   const targetServer = new FakeServer({ libraryId: id("restored-library") });
   const b = mac(t, targetServer, "b");
@@ -756,7 +764,10 @@ test("export hashes and restore preview counts, then restore into an empty bindi
   await b.engine.syncUntilQuiet({});
   assert.equal(row(b, n.id).content, "Unsynced latest body");
   assert.equal(targetServer.items.size, 3);
-  assert.deepEqual(JSON.parse(row(b, n.id).transcript), withTranscriptSegmentIds([{ text: "Saved transcript" }]));
+  assert.deepEqual(
+    JSON.parse(row(b, n.id).transcript),
+    withTranscriptSegmentIds([{ text: "Saved transcript" }])
+  );
   await assert.rejects(
     restoreExport({ db: b.db, transport: b.transport, directory: dir }),
     /empty_binding/
@@ -3827,13 +3838,19 @@ test("transcript edition blob fetch waits, resumes by chunk and preserves edits 
   assert.ok(Buffer.byteLength(JSON.stringify(page.items)) < 4096);
   assert.equal(page.blobs.status, "not_found");
   assert.equal(b.engine.status().inboxReasons.blob_missing, 1);
-  assert.deepEqual(JSON.parse(row(b, n.id).transcript), withTranscriptSegmentIds([{ text: "old" }]));
+  assert.deepEqual(
+    JSON.parse(row(b, n.id).transcript),
+    withTranscriptSegmentIds([{ text: "old" }])
+  );
   edit(b, n.id, "title", "Still editing");
   server.blobs.set(ref.$blob, blob);
   const first = await b.engine.pullOnce();
   assert.equal(first.blobs.downloaded, CHUNK_SIZE);
   assert.equal(first.blobs.more, true);
-  assert.deepEqual(JSON.parse(row(b, n.id).transcript), withTranscriptSegmentIds([{ text: "old" }]));
+  assert.deepEqual(
+    JSON.parse(row(b, n.id).transcript),
+    withTranscriptSegmentIds([{ text: "old" }])
+  );
   const resumed = createSyncEngine({ db: b.db, transport: b.transport, maxBlobBytes: CHUNK_SIZE });
   assert.equal((await resumed.syncUntilQuiet()).status, "quiet");
   assert.deepEqual(JSON.parse(row(b, n.id).transcript), large);
@@ -3869,9 +3886,15 @@ test("transcript editions import legacy rows, inventory and restore the whole ch
     transport,
     binding: { library_id: LIBRARY, instance_id: server.instanceId, device_id: id("owner") },
   });
+  const { toFields } = require("../../../src/helpers/sync/adapters/note");
+  const local = row({ db }, n.id);
+  const preview = toFields(db, local, LIBRARY);
+  assert.equal(toFields(db, { ...local, transcript: "[" }, LIBRARY).transcript_edition, undefined);
   assert.equal(engine.status().dirty, 0);
+  assert.equal(db.db.prepare("SELECT count(*) AS n FROM sync_blobs").get().n, 0);
   engine.importLocal({ notes: [n.localId] });
   const p = editions.current(db.db, n.id);
+  assert.equal(preview.transcript_edition, p);
   const [segment] = withTranscriptSegmentIds([{ text: "legacy" }]);
   assert.match(segment.id, /^legacy-0-[a-f0-9]{8}$/);
   assert.equal(p, id(n.id + ":" + sha256(canonicalJson([segment]))));
@@ -3968,7 +3991,10 @@ test("v6 upgrades recover unknown edition pointers and preserve unsent note edit
   edit(b, n.id, "title", "Edited offline");
   const engine = createSyncEngine({ db: b.db, transport: b.transport });
   assert.equal((await engine.syncUntilQuiet()).status, "quiet");
-  assert.deepEqual(JSON.parse(row(b, n.id).transcript), withTranscriptSegmentIds([{ text: "older reader" }]));
+  assert.deepEqual(
+    JSON.parse(row(b, n.id).transcript),
+    withTranscriptSegmentIds([{ text: "older reader" }])
+  );
   assert.equal(server.items.get(n.id).fields.title, "Edited offline");
   assert.equal(server.items.get(n.id).fields.transcript_edition, key);
 });
@@ -3992,7 +4018,10 @@ test("an edition racing a note delete is recovered under the new note's identity
   assert.equal(child.fields.parent_edition, null);
   assert.equal(server.items.get(changed).deleted, true);
   assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
-  assert.deepEqual(JSON.parse(row(a, recovered.id).transcript), withTranscriptSegmentIds([{ text: "preserved" }]));
+  assert.deepEqual(
+    JSON.parse(row(a, recovered.id).transcript),
+    withTranscriptSegmentIds([{ text: "preserved" }])
+  );
 });
 
 test("a remote edition cannot overwrite live segments and is merged after stop", async (t) => {
@@ -4015,7 +4044,10 @@ test("a remote edition cannot overwrite live segments and is merged after stop",
   editions.recordingEnded(b.db, "live");
   assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
   assert.equal(server.items.get(n.id).fields.transcript_edition, primary);
-  assert.deepEqual(JSON.parse(row(b, n.id).transcript), withTranscriptSegmentIds([{ text: "committed" }]));
+  assert.deepEqual(
+    JSON.parse(row(b, n.id).transcript),
+    withTranscriptSegmentIds([{ text: "committed" }])
+  );
   assert.equal(storedEditions(server).length, 2);
 });
 
@@ -4068,8 +4100,17 @@ test("a recording continues to suppress editions on its rescued copy until the l
   const original = note(a);
   editions.recordingStarted(a.db, "original", original.localId);
   a.db.db.prepare("DELETE FROM notes WHERE id=?").run(original.localId);
-  const copy = a.db.saveNote("", "", "meeting", null, null, null, null,
-    '[{"text":"initial rescue"}]', original.localId).note;
+  const copy = a.db.saveNote(
+    "",
+    "",
+    "meeting",
+    null,
+    null,
+    null,
+    null,
+    '[{"text":"initial rescue"}]',
+    original.localId
+  ).note;
   editions.recordingStarted(a.db, "overlap", copy.id);
   editions.recordingEnded(a.db, "original");
   saveTranscript(a, copy.client_note_id, [{ text: "more speech" }]);
@@ -4104,7 +4145,10 @@ test("a patched edition is quarantined even on first download and cannot supply 
     assert.equal(result.inboxReasons.immutable_transcript_edition, 1);
     assert.ok(!row(peer, other.id)?.transcript);
   }
-  assert.equal(editions.toFields(b.db.db, editions.readRow(b.db, eid)).created_by_device, a.binding.device_id);
+  assert.equal(
+    editions.toFields(b.db.db, editions.readRow(b.db, eid)).created_by_device,
+    a.binding.device_id
+  );
   assert.ok(!row(c, n.id)?.transcript);
 });
 
@@ -4120,7 +4164,16 @@ test("resuming in another account detaches frozen editions without deleting the 
   assert.equal((await a.engine.pushOnce()).status, "network");
   a.db.setActiveAccountId("different-owner");
   const space = a.db.getPrivateSpaceId();
-  const other = a.db.saveNote("", "", "meeting", null, null, null, space, '[{"text":"other account"}]').note;
+  const other = a.db.saveNote(
+    "",
+    "",
+    "meeting",
+    null,
+    null,
+    null,
+    space,
+    '[{"text":"other account"}]'
+  ).note;
   assert.equal((await a.engine.syncUntilQuiet()).status, "suspended");
   assert.equal(editions.current(a.db.db, other.client_note_id), null);
   await a.engine.resume(space);
@@ -4162,4 +4215,21 @@ test("an acknowledged note delete retires every edition and restores content-fre
     assert.deepEqual(target.items.get(key).fields, {});
   }
   assert.equal(target.blobs.size, 0);
+});
+
+test("a revert fetches a missing cached blob even when the edition metadata is already known", async (t) => {
+  const { a, b, server, item: n } = await shared(t);
+  if (!a) return;
+  const first = [{ id: "stable", text: "first" }];
+  const previous = saveTranscript(a, n.id, first);
+  saveTranscript(a, n.id, [{ id: "stable", text: "second" }]);
+  await a.engine.syncUntilQuiet();
+  await b.engine.syncUntilQuiet();
+  const hash = server.items.get(previous).fields.blob.$blob;
+  b.db.db.prepare("DELETE FROM sync_blobs WHERE hash=?").run(hash);
+  assert.equal(saveTranscript(a, n.id, first), previous);
+  await a.engine.syncUntilQuiet();
+  assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
+  assert.deepEqual(JSON.parse(row(b, n.id).transcript), first);
+  assert.equal(storedEditions(server).length, 2);
 });

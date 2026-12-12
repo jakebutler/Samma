@@ -1549,19 +1549,27 @@ test("a remote transcript variant refreshes the open note's device notice", asyn
   const ui = await loadNoteEditor(t);
   let listener;
   let variant = null;
-  globalThis.window.requestAnimationFrame = (callback) => { callback(); return 1; };
+  globalThis.window.requestAnimationFrame = (callback) => {
+    callback();
+    return 1;
+  };
   globalThis.window.cancelAnimationFrame = () => {};
   Object.assign(globalThis.window.electronAPI, {
     onNoteSynced: (callback) => {
       listener = callback;
-      return () => { listener = null; };
+      return () => {
+        listener = null;
+      };
     },
-    syncTranscriptVariant: async (id) => id === NOTE.id ? variant : null,
+    syncTranscriptVariant: async (id) => (id === NOTE.id ? variant : null),
   });
   const notice = () => {
     let value;
     walk(ui.latest(), (node) => {
-      if (node.props.role === "status" && String(node.props.children).startsWith("notes.editor.transcriptVariant"))
+      if (
+        node.props.role === "status" &&
+        String(node.props.children).startsWith("notes.editor.transcriptVariant")
+      )
         value = node.props.children;
     });
     return value;

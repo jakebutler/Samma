@@ -321,6 +321,16 @@ function createSyncEngine({
       return result.applied;
     } catch (error) {
       blobs.rememberMissing(db, item.fields);
+      // A revert may reuse an edition whose cached bytes have gone away.
+      // Its reference is on the edition, not on this incoming note.
+      if (
+        item.entity === "note" &&
+        error.message === "blob_missing" &&
+        typeof item.fields.transcript_edition === "string"
+      ) {
+        const edition = editions.readRow(db, item.fields.transcript_edition);
+        if (edition?.note_id === item.id) blobs.rememberMissing(db, editions.toFields(db, edition));
+      }
       adapters.folder.inbox(db, item, error.message);
       return false;
     }
@@ -519,8 +529,13 @@ function createSyncEngine({
           for (const key of adapter.FIELDS) {
             if (
               key === "transcript_edition" &&
-              db.prepare("SELECT 1 FROM sync_inbox WHERE item_id=? AND reason='recording_in_progress'").get(dirty.item_id)
-            ) continue;
+              db
+                .prepare(
+                  "SELECT 1 FROM sync_inbox WHERE item_id=? AND reason='recording_in_progress'"
+                )
+                .get(dirty.item_id)
+            )
+              continue;
             if (!equal(current.fields[key], baseFields[key])) {
               if (Object.hasOwn(current.fields, key)) set[key] = current.fields[key];
               else clear.push(key);
@@ -742,7 +757,8 @@ function createSyncEngine({
         if (
           item.entity === "note" &&
           remoteFields.transcript_edition &&
-          !editions.readRow(db, remoteFields.transcript_edition)
+          (typeof remoteFields.transcript_edition !== "string" ||
+            editions.readRow(db, remoteFields.transcript_edition)?.note_id !== item.id)
         ) {
           adapters.folder.inbox(
             db,
@@ -1195,7 +1211,10 @@ function createSyncEngine({
           continue;
         }
         const latest = shadow(item.entity, item.id);
-        if (row.reason === "recording_in_progress" && editions.live(db, editions.owned(db, item.id)?.id))
+        if (
+          row.reason === "recording_in_progress" &&
+          editions.live(db, editions.owned(db, item.id)?.id)
+        )
           continue;
         if (!latest.absent && latest.seq >= item.seq)
           item = { ...item, ...latest, _mergeBase: visibleBase(latest, item) };

@@ -32,19 +32,21 @@ function live(db, noteId) {
 function recordingMoved(database, from, to) {
   const sessions = recordings.get(database.db || database);
   if (!sessions) return;
-  for (const [sessionId, noteId] of sessions)
-    if (noteId === from) sessions.set(sessionId, to);
+  for (const [sessionId, noteId] of sessions) if (noteId === from) sessions.set(sessionId, to);
 }
 function recordingEnded(database, sessionId) {
   const db = database?.db || database;
   const sessions = recordings.get(db);
   const noteId = sessions?.get(sessionId);
   if (!sessions?.delete(sessionId) || !db.open || live(db, noteId)) return;
-  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name='sync_transcript_editions'").get()) return;
-  capturePending(db, noteId);
+  if (!capturePending(db, noteId)) return;
   // Even a cancelled session with no new words can be holding a remote pointer.
-  const pending = db.prepare(`SELECT m.item_id FROM sync_membership m JOIN sync_inbox i USING(item_id)
-    WHERE m.entity='note' AND m.local_id=? AND i.reason='recording_in_progress'`).get(noteId);
+  const pending = db
+    .prepare(
+      `SELECT m.item_id FROM sync_membership m JOIN sync_inbox i USING(item_id)
+    WHERE m.entity='note' AND m.local_id=? AND i.reason='recording_in_progress'`
+    )
+    .get(noteId);
   if (pending) markDirty(db, "note", pending.item_id);
 }
 
@@ -150,6 +152,7 @@ function capturePending(database, localId = null) {
       if (id !== row.transcript_edition) markDirty(db, "note", row.item_id);
     }
   })();
+  return true;
 }
 
 function current(db, noteId) {
@@ -250,7 +253,8 @@ function applyItem({ db: database, binding, item, wireFields }) {
       db.prepare("DELETE FROM sync_transcript_editions WHERE item_id=?").run(item.id);
       // New readers may only ever see the tombstone. Keep the negative
       // membership for inventory and restore without recreating its contents.
-      db.prepare(`INSERT INTO sync_membership(entity,item_id,library_id,local_id)
+      db.prepare(
+        `INSERT INTO sync_membership(entity,item_id,library_id,local_id)
         VALUES (?,?,?,-(SELECT coalesce(max(rowid),0)+1 FROM sync_membership))
         ON CONFLICT(entity,item_id,library_id) DO UPDATE SET local_id=-rowid`
       ).run(ENTITY, item.id, binding.library_id);

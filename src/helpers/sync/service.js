@@ -384,7 +384,10 @@ function createSyncService({
         else if (
           contentHash({
             entity,
-            fields: require("./blobs").encodeFields(db, adapters[entity].toFields(db, row)),
+            fields: require("./blobs").encodeFields(
+              db,
+              adapters[entity].toFields(db, row, s.binding.library_id)
+            ),
           }) === remote.content_hash
         )
           tally.identical++;
@@ -788,7 +791,10 @@ function createSyncService({
       const id = adapters.transcript_edition.variantDevice(db, localId);
       if (!id) return null;
       const devices = await device.listDevices().catch(() => []);
-      if (current()?.generation !== binding.generation || adapters.transcript_edition.variantDevice(db, localId) !== id)
+      if (
+        current()?.generation !== binding.generation ||
+        adapters.transcript_edition.variantDevice(db, localId) !== id
+      )
         return null;
       return { name: devices.find((d) => d.device_id === id)?.name || null };
     },

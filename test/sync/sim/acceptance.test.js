@@ -51,8 +51,7 @@ schedule(
     await s.quiet();
     const late = await s.addMac("After deletion");
     await s.quiet();
-    for (const key of [id, seed, winner, other])
-      assert.equal(s.row(late, key).deleted, true);
+    for (const key of [id, seed, winner, other]) assert.equal(s.row(late, key).deleted, true);
   }
 );
 
