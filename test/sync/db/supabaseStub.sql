@@ -23,3 +23,24 @@ alter table auth.sessions add column created_at timestamptz not null default clo
 create function auth.jwt() returns jsonb language sql stable set search_path = '' as $$
   select nullif(current_setting('request.jwt.claims',true),'')::jsonb
 $$;
+alter table auth.sessions add column not_after timestamptz;
+
+-- The installer can inspect metadata. Requests run under the JWT role, with
+-- actual row policies on objects. Model older projects' owner FK as well.
+create schema storage;
+create table storage.buckets (
+  id text primary key, name text unique not null, public boolean default false,
+  file_size_limit bigint, allowed_mime_types text[], versioning_status text default 'DISABLED'
+);
+create table storage.objects (
+  id uuid primary key default gen_random_uuid(),
+  bucket_id text references storage.buckets, name text, owner uuid references auth.users,
+  owner_id text, metadata jsonb, unique(bucket_id,name)
+);
+alter table storage.buckets enable row level security;
+alter table storage.objects enable row level security;
+grant usage on schema storage to anon,authenticated,service_role;
+grant select,insert,update,delete on storage.objects,storage.buckets to anon,authenticated,service_role;
+create function storage.foldername(name text) returns text[] language sql immutable set search_path = '' as $$
+  select parts[1:cardinality(parts)-1] from string_to_array(name,'/') as parts
+$$;
