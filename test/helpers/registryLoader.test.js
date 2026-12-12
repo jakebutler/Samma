@@ -14,7 +14,11 @@ const CLIENT = "c".repeat(64);
 const openaiIds = (data) =>
   data.cloudProviders.find((p) => p.id === "openai").models.map((m) => m.id);
 
-function signed(version, data = seed, { tested = [CLIENT], extra = {} } = {}) {
+function signed(
+  version,
+  data = seed,
+  { tested = [CLIENT], extra = {}, keyId = "fixture", signer = pair } = {}
+) {
   return JSON.stringify(
     signEnvelope(
       Buffer.from(
@@ -33,8 +37,8 @@ function signed(version, data = seed, { tested = [CLIENT], extra = {} } = {}) {
           ...extra,
         })
       ),
-      "fixture",
-      pair.privateKey
+      keyId,
+      signer.privateKey
     )
   );
 }
@@ -81,6 +85,39 @@ test("startup applies the bundle, then verified updates apply and persist with a
   version = 2;
   await x.loader.refresh();
   assert.equal(x.loader.getSnapshot().manifestVersion, 3, "older versions never overwrite");
+});
+
+test("upstream caches cannot set a version floor for the first Samma fetch or restart", async (t) => {
+  const upstream = generateKeyPairSync("ed25519");
+  const first = signed(18);
+  for (const bundledVersion of [0, 18]) {
+    const x = setup(t, {
+      bundledSnapshot: { data: seed, manifestVersion: bundledVersion },
+      fetch: async (url) => {
+        assert.equal(
+          url,
+          "https://raw.githubusercontent.com/jakebutler/Samma/model-registry-published/v2/manifest.json"
+        );
+        return new Response(first);
+      },
+    });
+    fs.writeFileSync(x.config.cachePath, signed(17, seed, { keyId: "upstream", signer: upstream }));
+    fs.writeFileSync(`${x.config.cachePath}.backup`, signed(99, seed, { signer: upstream }));
+    await x.loader.start();
+    assert.equal(x.loader.getSnapshot().manifestVersion, bundledVersion);
+    assert.equal(x.applied.at(-1).pending, true);
+    await x.loader.refresh();
+    x.loader.stop();
+    assert.equal(x.applied.at(-1).pending, false);
+    assert.equal(x.loader.getSnapshot().manifestVersion, 18);
+    assert.equal(fs.readFileSync(x.config.cachePath, "utf8"), first);
+
+    const restarted = createRegistryLoader(x.config);
+    t.after(() => restarted.stop());
+    await restarted.start();
+    assert.equal(restarted.getSnapshot().manifestVersion, 18);
+    assert.equal(x.applied.at(-1).pending, false);
+  }
 });
 
 test("a catalog with fields or entries this app cannot read still applies", async (t) => {
@@ -406,6 +443,40 @@ test("opting out keeps a saved model from a newer cached catalog, without using 
   const none = setup(t, { isEnabled: () => false });
   await none.loader.start();
   assert.equal(none.applied[0].pending, false, "nothing cached, nothing to wait for");
+});
+
+test("opting out ignores copies signed by a key this build no longer trusts", async (t) => {
+  const retired = generateKeyPairSync("ed25519");
+  const upstream = (version) => signed(version, seed, { keyId: "retired", signer: retired });
+
+  // A catalog cached from the previous publisher, newer than the bundle.
+  const migrated = setup(t, {
+    isEnabled: () => false,
+    bundledSnapshot: { data: seed, manifestVersion: 18 },
+  });
+  fs.writeFileSync(migrated.config.cachePath, upstream(17));
+  fs.writeFileSync(`${migrated.config.cachePath}.backup`, upstream(99));
+  await migrated.loader.start();
+  assert.equal(migrated.applied[0].pending, false, "an untrusted copy holds nothing to wait for");
+
+  // A verified copy in use, with the previous publisher's catalog left as its backup.
+  const healed = setup(t, {
+    isEnabled: () => false,
+    bundledSnapshot: { data: seed, manifestVersion: 18 },
+  });
+  fs.writeFileSync(healed.config.cachePath, signed(18));
+  fs.writeFileSync(`${healed.config.cachePath}.backup`, upstream(17));
+  await healed.loader.start();
+  assert.equal(healed.applied[0].pending, false, "the verified copy settles it");
+
+  // A damaged copy still keeps it pending: it may have held additions.
+  const damaged = setup(t, {
+    isEnabled: () => false,
+    bundledSnapshot: { data: seed, manifestVersion: 18 },
+  });
+  fs.writeFileSync(damaged.config.cachePath, signed(19).slice(0, -20));
+  await damaged.loader.start();
+  assert.equal(damaged.applied[0].pending, true);
 });
 
 test("a refused publication is not downloaded again until it changes", async (t) => {
