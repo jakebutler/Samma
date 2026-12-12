@@ -79,6 +79,13 @@ const sensitive = {
     },
   ],
 };
+test("image stripping leaves ordinary prose alone", () => {
+  const { withoutImages } = require("../../../src/helpers/sync/chatMetadata");
+  for (const text of ["the data: apples,oranges", "metadata:x,y", "see /9j/ and iVBORw0KGgo"])
+    assert.equal(withoutImages(text), text);
+  assert.equal(withoutImages("a data:image/png;base64,AAAA b"), "a  b");
+  assert.equal(withoutImages(`x /9j/${"A".repeat(64)} y`), "x  y");
+});
 test("metadata is rebuilt from the saved view, without skill drafts, untrusted results or images", () => {
   const saved = chatMetadata(sensitive);
   assert.deepEqual(saved.turn, { status: "complete", startedAt: 1 });
