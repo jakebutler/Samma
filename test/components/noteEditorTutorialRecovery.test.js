@@ -192,9 +192,7 @@ test("NoteEditor read view loads owned tutorial screenshots through RichTextEdit
     await new Promise((done) => setImmediate(done));
   });
   assert.ok(
-    ui.imageReads.some(
-      (request) => request.noteId === 42 && request.fileName === PACKAGE_REF
-    ),
+    ui.imageReads.some((request) => request.noteId === 42 && request.fileName === PACKAGE_REF),
     "production TutorialImage path requests scoped tutorial image bytes"
   );
   const img = ui.host.querySelector(`img[alt="Step one"]`);

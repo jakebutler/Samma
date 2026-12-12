@@ -7,18 +7,19 @@ function observeTutorials(db) {
     CREATE TEMP TABLE IF NOT EXISTS sync_tutorial_changes (item_id TEXT PRIMARY KEY);
     CREATE TEMP TRIGGER IF NOT EXISTS sync_tutorial_publish AFTER INSERT ON tutorial_publications
     BEGIN
-      INSERT OR IGNORE INTO sync_tutorial_changes
-        SELECT client_note_id FROM notes WHERE id=NEW.note_id AND client_note_id IS NOT NULL;
+      INSERT INTO sync_tutorial_changes
+        SELECT client_note_id FROM notes WHERE id=NEW.note_id AND client_note_id IS NOT NULL
+        ON CONFLICT(item_id) DO NOTHING;
     END;
     CREATE TEMP TRIGGER IF NOT EXISTS sync_tutorial_delete BEFORE DELETE ON notes
     WHEN OLD.note_type='tutorial' AND OLD.client_note_id IS NOT NULL AND sync_origin()='user'
-    BEGIN INSERT OR IGNORE INTO sync_tutorial_changes VALUES(OLD.client_note_id); END;
+    BEGIN INSERT INTO sync_tutorial_changes VALUES(OLD.client_note_id) ON CONFLICT(item_id) DO NOTHING; END;
   `);
   for (const event of ["INSERT", "UPDATE"])
     db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS sync_tutorial_dirty_${event} AFTER ${event} ON sync_dirty
       WHEN NEW.entity='note' AND sync_origin()<>'remote' AND EXISTS
         (SELECT 1 FROM notes WHERE client_note_id=NEW.item_id AND note_type='tutorial')
-      BEGIN INSERT OR IGNORE INTO sync_tutorial_changes VALUES(NEW.item_id); END`);
+      BEGIN INSERT INTO sync_tutorial_changes VALUES(NEW.item_id) ON CONFLICT(item_id) DO NOTHING; END`);
 
   // Recover outstanding writes after a restart, including a deleted note
   // whose publication receipt has already been cleaned up.
@@ -28,7 +29,13 @@ function observeTutorials(db) {
     WHERE d.entity='note' AND (n.note_type='tutorial' OR json_extract(s.fields,'$.note_type')='tutorial')`);
 }
 
-function createTutorialAttachments({ database, attachments, getTutorialAssets, cacheDir, current }) {
+function createTutorialAttachments({
+  database,
+  attachments,
+  getTutorialAssets,
+  cacheDir,
+  current,
+}) {
   const db = database.db;
   const member = db.prepare(`
     SELECT n.*, m.item_id, d.deleted AS deleting,
@@ -51,8 +58,15 @@ function createTutorialAttachments({ database, attachments, getTutorialAssets, c
       if (
         b?.state !== "active" ||
         b.account_id !== database.activeAccountId ||
-        ["library_id", "instance_id", "device_id", "epoch", "writer_id", "generation", "account_id"]
-          .some((key) => b[key] !== binding[key])
+        [
+          "library_id",
+          "instance_id",
+          "device_id",
+          "epoch",
+          "writer_id",
+          "generation",
+          "account_id",
+        ].some((key) => b[key] !== binding[key])
       )
         throw Object.assign(new Error("binding_changed"), { code: "binding_changed" });
     }
@@ -73,7 +87,7 @@ function createTutorialAttachments({ database, attachments, getTutorialAssets, c
     return bytes;
   }
 
-  async function record(ctx, note) {
+  async function record(ctx, note, online) {
     const noteId = note.item_id;
     const images = [];
     if (!note.deleting && !note.deleted_at) {
@@ -82,22 +96,34 @@ function createTutorialAttachments({ database, attachments, getTutorialAssets, c
 
       // An edit on a second Mac has no local publication. Keep the surviving
       // references from that note's own manifest, never another package.
-      const remote = db.prepare(`SELECT json_extract(fields,'$.ref') AS ref FROM sync_shadow
-        WHERE entity='attachment' AND deleted=0 AND json_extract(fields,'$.note')=?`).all(noteId);
+      const remote = db
+        .prepare(
+          `SELECT json_extract(fields,'$.ref') AS ref FROM sync_shadow
+        WHERE entity='attachment' AND deleted=0 AND json_extract(fields,'$.note')=?`
+        )
+        .all(noteId);
       if (remote.length) {
-        const refs = new Set(imageRefs(note.enhanced_content || note.content || "").filter(parseRef));
+        const refs = new Set(
+          imageRefs(note.enhanced_content || note.content || "").filter(parseRef)
+        );
         const kept = remote.filter(({ ref }) => refs.has(ref));
         if (!images.length && kept.length === remote.length) return;
         for (const { ref } of kept) {
           if (images.some((image) => image.ref === ref)) continue;
+          if (!online) return false;
           const bytes = await attachments.readAttachment({ ...ctx, noteId, ref });
           ctx.checkBinding();
           if (!bytes) return false; // Never replace the set with a partial inventory.
           images.push({ ref, bytes, mime: "image/png" });
         }
         const latest = lookup(noteId);
-        if (!latest || latest.deleting || latest.deleted_at ||
-          latest.content !== note.content || latest.enhanced_content !== note.enhanced_content)
+        if (
+          !latest ||
+          latest.deleting ||
+          latest.deleted_at ||
+          latest.content !== note.content ||
+          latest.enhanced_content !== note.enhanced_content
+        )
           return false;
       }
     }
@@ -105,7 +131,7 @@ function createTutorialAttachments({ database, attachments, getTutorialAssets, c
     attachments.recordNoteAttachments(db, { noteId, attachments: images, cacheDir });
   }
 
-  async function beforePush(ctx) {
+  async function beforePush(ctx, online = true) {
     if (!JSON.parse(current().backend).tutorialBackfilled) {
       db.exec(`INSERT OR IGNORE INTO sync_tutorial_changes
         SELECT n.client_note_id FROM notes n JOIN tutorial_publications p ON p.note_id=n.id
@@ -114,16 +140,19 @@ function createTutorialAttachments({ database, attachments, getTutorialAssets, c
     for (const { item_id: id } of db.prepare("SELECT * FROM sync_tutorial_changes").all()) {
       ctx.checkBinding();
       const note = lookup(id);
-      if (note && (await record(ctx, note)) === false) continue;
+      if (note && (await record(ctx, note, online)) === false) continue;
       db.prepare("DELETE FROM sync_tutorial_changes WHERE item_id=?").run(id);
     }
     ctx.checkBinding();
-    db.prepare(`UPDATE sync_binding SET backend=json_set(backend,'$.tutorialBackfilled',1)
-      WHERE json_extract(backend,'$.tutorialBackfilled') IS NULL`).run();
+    db.prepare(
+      `UPDATE sync_binding SET backend=json_set(backend,'$.tutorialBackfilled',1)
+      WHERE json_extract(backend,'$.tutorialBackfilled') IS NULL`
+    ).run();
   }
 
   async function upload(ctx) {
     // Quota holds the image independently of the note text.
+    ctx.checkBinding();
     const result = await attachments.uploadPending(ctx);
     ctx.checkBinding();
     if (["network", "refused_device", "paused", "upgrade_needed"].includes(result.status))
@@ -131,17 +160,30 @@ function createTutorialAttachments({ database, attachments, getTutorialAssets, c
   }
 
   async function afterPull(ctx) {
+    ctx.checkBinding();
     await attachments.downloadPending({ ...ctx, maxBytes: 8 * 1024 * 1024 });
     ctx.checkBinding();
     const now = Date.now();
-    if (db.prepare(`UPDATE sync_binding SET backend=json_set(backend,'$.attachmentGcAt',?)
-      WHERE coalesce(json_extract(backend,'$.attachmentGcAt'),0)<=?`).run(now, now - 86400000).changes)
+    if (
+      db
+        .prepare(
+          `UPDATE sync_binding SET backend=json_set(backend,'$.attachmentGcAt',?)
+      WHERE coalesce(json_extract(backend,'$.attachmentGcAt'),0)<=?`
+        )
+        .run(now, now - 86400000).changes
+    )
       await attachments.collectGarbage(ctx);
     ctx.checkBinding();
   }
 
   function status() {
     const { pendingUpload, missing, quota } = attachments.attachmentStatus(db);
+    const code = String(quota?.code);
+    const hold = ["rate_limited", "429", "storage_429"].includes(code)
+      ? "rate_limited"
+      : ["too_large", "413", "storage_413"].includes(code)
+        ? "too_large"
+        : "library_full";
     function rows(items) {
       return items.flatMap(({ noteId, count, originDevice }) => {
         const note = lookup(noteId);
@@ -152,7 +194,7 @@ function createTutorialAttachments({ database, attachments, getTutorialAssets, c
     return {
       pendingUpload: rows(pendingUpload),
       missing: rows(missing.filter((row) => row.error)),
-      quota: quota ? { code: ["rate_limited", "429"].includes(String(quota.code)) ? "rate_limited" : "library_full" } : null,
+      quota: quota ? { code: hold } : null,
     };
   }
   return { context, beforePush, upload, afterPull, read, status };

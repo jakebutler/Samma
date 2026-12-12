@@ -117,7 +117,11 @@ test("clicked pairing link opens preview; joining requires confirmation", async 
     t,
     { ...unbound, pairingAvailable: true },
     {
-      syncPreviewPairingLink: async () => ({ libraryName: "Library", url: "https://example.test", previewId: "fixture" }),
+      syncPreviewPairingLink: async () => ({
+        libraryName: "Library",
+        url: "https://example.test",
+        previewId: "fixture",
+      }),
       syncJoinPairingLink: async () => {
         joined++;
       },
@@ -189,9 +193,16 @@ test("remove and turn off each require their own confirmation", async (t) => {
 
 test("configured browser setup discloses Corvo's role and surfaces a denial", async (t) => {
   let calls = 0;
-  const ui = await mount(t, { ...unbound, oauthAvailable: true }, {
-    syncStartBrowserSetup: async () => { calls++; throw new Error("oauth_denied"); },
-  });
+  const ui = await mount(
+    t,
+    { ...unbound, oauthAvailable: true },
+    {
+      syncStartBrowserSetup: async () => {
+        calls++;
+        throw new Error("oauth_denied");
+      },
+    }
+  );
   try {
     await ui.click("sync.own");
     assert.match(ui.container.textContent, /sync.oauthDisclosure/);
@@ -203,41 +214,71 @@ test("configured browser setup discloses Corvo's role and surfaces a denial", as
     assert.equal(calls, 0);
     await ui.click("sync.consent.continue");
     assert.equal(calls, 1);
-    assert.match(ui.container.querySelector('[role="alert"]').textContent, /sync.oauthErrors.oauth_denied/);
+    assert.match(
+      ui.container.querySelector('[role="alert"]').textContent,
+      /sync.oauthErrors.oauth_denied/
+    );
   } finally {
     await ui.close();
   }
 });
 
-test("Cloud choice, code entry, consent and confirmation", async t => {
+test("Cloud choice, code entry, consent and confirmation", async (t) => {
   let requested = false;
-  const ui = await mount(t, {...unbound,cloudAvailable:true}, {syncCloudCode:async()=>{requested=true;},syncCloudVerify:async()=>{}});
+  const ui = await mount(
+    t,
+    { ...unbound, cloudAvailable: true },
+    {
+      syncCloudCode: async () => {
+        requested = true;
+      },
+      syncCloudVerify: async () => {},
+    }
+  );
   try {
     await ui.click("sync.cloud.continue");
-    ui.container.querySelector("input").value="fixture@example.invalid";
+    ui.container.querySelector("input").value = "fixture@example.invalid";
     await ui.click("sync.cloud.send");
-    assert.equal(requested,true);
-    assert.equal(ui.container.querySelector("input").getAttribute("autocomplete"),"one-time-code");
-    for (const question of ["cloud_consent","cloud_confirm"]) {
-      await ui.update({...unbound,setup:{cloud:true,step:"confirm",status:"waiting",question,choices:[true],counts:{notes:1,folders:0}}});
-      assert.match(ui.container.textContent,new RegExp("sync.cloud."+question));
+    assert.equal(requested, true);
+    assert.equal(ui.container.querySelector("input").getAttribute("autocomplete"), "one-time-code");
+    for (const question of ["cloud_consent", "cloud_confirm"]) {
+      await ui.update({
+        ...unbound,
+        setup: {
+          cloud: true,
+          step: "confirm",
+          status: "waiting",
+          question,
+          choices: [true],
+          counts: { notes: 1, folders: 0 },
+        },
+      });
+      assert.match(ui.container.textContent, new RegExp("sync.cloud." + question));
     }
-  } finally {await ui.close();}
+  } finally {
+    await ui.close();
+  }
 });
 
-test("unconfigured Cloud explains the disabled choice and paired Macs cannot delete the library", async t => {
-  const ui = await mount(t, unbound, {syncListDevices: async () => []});
+test("unconfigured Cloud explains the disabled choice and paired Macs cannot delete the library", async (t) => {
+  const ui = await mount(t, unbound, { syncListDevices: async () => [] });
   try {
-    assert.ok([...ui.container.querySelectorAll("button")].find(b => b.textContent === "sync.cloud.continue").disabled);
-    assert.match(ui.container.textContent,/sync.cloud.unconfigured/);
-    await ui.update({...bound,library:{...bound.library,cloud:true}});
-    assert.doesNotMatch(ui.container.textContent,/sync.cloud.delete/);
-    await ui.update({...bound,library:{...bound.library,cloud:true,cloudOwner:true}});
+    assert.ok(
+      [...ui.container.querySelectorAll("button")].find(
+        (b) => b.textContent === "sync.cloud.continue"
+      ).disabled
+    );
+    assert.match(ui.container.textContent, /sync.cloud.unconfigured/);
+    await ui.update({ ...bound, library: { ...bound.library, cloud: true } });
+    assert.doesNotMatch(ui.container.textContent, /sync.cloud.delete/);
+    await ui.update({ ...bound, library: { ...bound.library, cloud: true, cloudOwner: true } });
     await ui.click("sync.cloud.delete");
     const dialog = ui.container.querySelector('[role="alertdialog"]');
     assert.ok(dialog.querySelector('input[type="checkbox"]'));
     assert.ok([...dialog.querySelectorAll("button")].at(-1).disabled);
-  } finally {await ui.close();}
+  } finally {
+    await ui.close();
+  }
 });
 
 test("safety identifies the note and origin Mac, held storage and failed downloads", async (t) => {
@@ -250,15 +291,23 @@ test("safety identifies the note and origin Mac, held storage and failed downloa
     quota: { code: "library_full" },
   };
   const status = { ...bound, attachmentStatus };
-  const ui = await mount(t, status, {
-    syncListDevices: async () => [{ device_id: "other", name: "MacBook Pro" }],
-  }, true);
+  const ui = await mount(
+    t,
+    status,
+    {
+      syncListDevices: async () => [{ device_id: "other", name: "MacBook Pro" }],
+    },
+    true
+  );
   try {
     const text = ui.container.textContent;
     assert.match(text, /Setup · Text synced · 3 images only on MacBook Pro/);
     assert.match(text, /Edit · Text pending · 1 image only on this Mac/);
     assert.match(text, /Review · 2 images not downloaded yet/);
-    assert.match(ui.container.querySelector('[role="alert"]').textContent, /Storage is full.*Free up space/);
+    assert.match(
+      ui.container.querySelector('[role="alert"]').textContent,
+      /Storage is full.*Free up space/
+    );
     const { syncIndicator } = await import("../../src/stores/syncStore.ts");
     assert.equal(syncIndicator(status), "needs_action");
     await ui.update(bound);

@@ -307,7 +307,8 @@ export default function SyncSettings() {
               msg(originDevice === library.deviceId ? "images.here" : "images.other");
             return (
               <p key={`upload-${noteId}-${originDevice}`}>
-                <strong>{title || msg("images.untitled")}</strong>{" · "}
+                <strong>{title || msg("images.untitled")}</strong>
+                {" · "}
                 {msg(textSynced ? "images.synced" : "images.pending", { count, device })}
               </p>
             );
@@ -315,7 +316,8 @@ export default function SyncSettings() {
           {images?.quota && <p role="alert">{msg("images." + images.quota.code)}</p>}
           {images?.missing.map(({ noteId, title, count, originDevice }) => (
             <p key={`download-${noteId}-${originDevice}`}>
-              <strong>{title || msg("images.untitled")}</strong>{" · "}
+              <strong>{title || msg("images.untitled")}</strong>
+              {" · "}
               {msg("images.failed", { count })}
             </p>
           ))}

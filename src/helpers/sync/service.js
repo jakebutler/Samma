@@ -75,12 +75,19 @@ function createSyncService({
   const current = () => db.prepare("SELECT * FROM sync_binding").get();
   let tutorials;
   function tutorialSync(binding, backend = JSON.parse(binding?.backend || "{}")) {
-    if (!getTutorialAssets || binding?.state !== "active" ||
-      binding.account_id !== database.activeAccountId || !(backend?.migrationVersion >= 10))
+    if (
+      !getTutorialAssets ||
+      binding?.state !== "active" ||
+      binding.account_id !== database.activeAccountId ||
+      !(backend?.migrationVersion >= 10)
+    )
       return null;
     return (tutorials ||= createTutorialAttachments({
-      database, attachments: attachments || require("./attachments"), getTutorialAssets, cacheDir,
-      current: () => leaving || stopped ? null : current(),
+      database,
+      attachments: attachments || require("./attachments"),
+      getTutorialAssets,
+      cacheDir,
+      current: () => (leaving || stopped ? null : current()),
     }));
   }
   let sessionGeneration = 0;
@@ -266,9 +273,11 @@ function createSyncService({
     reason = null;
     changed();
     try {
-      let images = tutorialSync(b, backend);
-      if (images) await images.beforePush(images.context(b, device));
-      if (!online()) throw Object.assign(new Error(), { code: "network" });
+      if (!online()) {
+        const images = tutorialSync(b, backend);
+        if (images) await images.beforePush(images.context(b, device), false);
+        throw Object.assign(new Error(), { code: "network" });
+      }
       const pendingUpgrade = (backend.migrationVersion || 0) < migrations.at(-1).version;
       if ((backend.migrationVersion || 0) < requiredSchema && !backend.care)
         throw Object.assign(new Error(), { code: "upgrade_needed" });
@@ -278,18 +287,22 @@ function createSyncService({
         await maintain(b, backend, false);
         if (pendingUpgrade)
           db.prepare("UPDATE sync_binding SET backend=? WHERE device_id=?").run(
-            JSON.stringify({ ...JSON.parse(current().backend), migrationVersion: migrations.at(-1).version }),
+            JSON.stringify({ ...backend, migrationVersion: migrations.at(-1).version }),
             b.device_id
           );
       }
-      if (!images && pendingUpgrade && backend.care) {
-        images = tutorialSync(current());
-        if (images) await images.beforePush(images.context(b, device));
+      const images = tutorialSync(current());
+      const transfers = images?.context(b, device);
+      if (images) {
+        await images.beforePush(transfers);
+        await images.upload(transfers);
       }
-      if (images) await images.upload(images.context(b, device));
       const result = await engine.syncUntilQuiet();
-      if (images && ["quiet", "ok", "outbound_held", "inbox_pending", "library_full"].includes(result.status))
-        await images.afterPull(images.context(current(), device));
+      if (
+        images &&
+        ["quiet", "ok", "outbound_held", "inbox_pending", "library_full"].includes(result.status)
+      )
+        await images.afterPull(transfers);
       if (!["quiet", "ok"].includes(result.status))
         throw Object.assign(new Error(), { code: result.status });
       lastSynced = Date.now();

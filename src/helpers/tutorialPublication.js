@@ -118,7 +118,10 @@ class TutorialPublication {
       const owner = this.drafts.getOwner();
       const note = this.scopedNote(request.noteId, owner);
       const { id, file } = parseRef(request.fileName);
-      if (!note || !imageRefs(note.enhanced_content || note.content || "").includes(request.fileName))
+      if (
+        !note ||
+        !imageRefs(note.enhanced_content || note.content || "").includes(request.fileName)
+      )
         return { success: false, code: "not_found" };
       if (this.db.tutorialPackageIds(note.id, owner).includes(id)) {
         try {
