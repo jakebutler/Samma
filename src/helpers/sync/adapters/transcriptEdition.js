@@ -181,8 +181,9 @@ function cancelUnsent(db, row) {
   ).run(row.note_id, row.item_id);
 }
 
-// Compute siblings on every Mac, including a third Mac which never merged
-// the original conflict. Only committed editions qualify for the notice.
+// A third Mac may first see the note several corrections after the fork.
+// Walk the current ancestry so that a later rename cannot hide the other branch.
+// UNION also bounds the walk if a malformed library contains a cycle.
 function variantDevice(db, localId) {
   const member = db
     .prepare(
@@ -194,11 +195,18 @@ function variantDevice(db, localId) {
   return (
     db
       .prepare(
-        `SELECT json_extract(other.fields,'$.created_by_device') AS device
-    FROM sync_transcript_editions head JOIN sync_transcript_editions other USING(note_id)
+        `WITH RECURSIVE lineage(item_id,note_id,parent,device) AS (
+      SELECT item_id,note_id,json_extract(fields,'$.parent_edition'),json_extract(fields,'$.created_by_device')
+        FROM sync_transcript_editions WHERE item_id=?
+      UNION
+      SELECT e.item_id,e.note_id,json_extract(e.fields,'$.parent_edition'),json_extract(e.fields,'$.created_by_device')
+        FROM sync_transcript_editions e JOIN lineage l ON e.item_id=l.parent AND e.note_id=l.note_id
+    )
+    SELECT json_extract(other.fields,'$.created_by_device') AS device
+    FROM lineage l JOIN sync_transcript_editions other USING(note_id)
     JOIN sync_shadow s ON s.item_id=other.item_id AND s.entity='transcript_edition' AND NOT s.deleted
-    WHERE head.item_id=? AND other.item_id<>head.item_id
-      AND json_extract(other.fields,'$.parent_edition') IS json_extract(head.fields,'$.parent_edition')
+    WHERE other.item_id<>l.item_id AND json_extract(other.fields,'$.parent_edition') IS l.parent
+      AND json_extract(other.fields,'$.created_by_device')<>l.device
     ORDER BY s.seq DESC LIMIT 1`
       )
       .get(member.transcript_edition)?.device ?? null
@@ -211,6 +219,7 @@ function content(db, noteId, id) {
   return decodeFields(db, { blob }).blob;
 }
 function applyPointer(db, noteId, localId, id) {
+  if (id !== null && !isUuid(id)) throw new Error("invalid_transcript_pointer");
   const previous = current(db, noteId);
   if (previous === id) return;
   if (live(db, localId)) return { previous };
@@ -239,19 +248,24 @@ function applyItem({ db: database, binding, item, wireFields }) {
     const existing = readRow(db, item.id);
     if (item.deleted) {
       db.prepare("DELETE FROM sync_transcript_editions WHERE item_id=?").run(item.id);
-      db.prepare("UPDATE sync_membership SET local_id=-rowid WHERE entity=? AND item_id=?").run(
-        ENTITY,
-        item.id
-      );
+      // New readers may only ever see the tombstone. Keep the negative
+      // membership for inventory and restore without recreating its contents.
+      db.prepare(`INSERT INTO sync_membership(entity,item_id,library_id,local_id)
+        VALUES (?,?,?,-(SELECT coalesce(max(rowid),0)+1 FROM sync_membership))
+        ON CONFLICT(entity,item_id,library_id) DO UPDATE SET local_id=-rowid`
+      ).run(ENTITY, item.id, binding.library_id);
     } else {
       const fields = item.fields;
       const ref = wireFields?.blob;
+      if (FIELDS.some((field) => item.field_revs?.[field] > item.lifecycle_rev))
+        throw new Error("immutable_transcript_edition");
       if (
         fields.format_version !== 1 ||
         !isBlob(ref) ||
         !isUuid(fields.note_id) ||
         !isUuid(fields.created_by_device) ||
         !(fields.parent_edition === null || isUuid(fields.parent_edition)) ||
+        fields.parent_edition === item.id ||
         editionId(binding.library_id, fields.note_id, ref.$blob) !== item.id ||
         !Array.isArray(fields.blob) ||
         sha256(canonicalJson(segmentsForSync(JSON.stringify(fields.blob)))) !== ref.$blob ||

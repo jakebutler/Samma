@@ -46,6 +46,13 @@ schedule(
     const inventory = await readInventory({ transport: a.transport, epoch: 1, limit: 1 });
     for (const key of [seed, winner, other])
       assert.equal(inventory.items.get(key).content_hash, contentHash(s.row(a, key)));
+    await s.verify();
+    s.remove(a, id);
+    await s.quiet();
+    const late = await s.addMac("After deletion");
+    await s.quiet();
+    for (const key of [id, seed, winner, other])
+      assert.equal(s.row(late, key).deleted, true);
   }
 );
 

@@ -3802,6 +3802,11 @@ test("transcript editions branch without changing the committed pointer and noti
   });
   t.after(() => service.close());
   assert.deepEqual(await service.transcriptVariant(row(c, n.id).id), { name: "Other Mac" });
+  saveTranscript(a, n.id, [{ id: "utterance", text: "another correction" }]);
+  await a.engine.syncUntilQuiet();
+  const late = mac(t, server, "late");
+  assert.equal((await late.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(editions.variantDevice(late.db.db, row(late, n.id).id), b.binding.device_id);
 });
 
 test("transcript edition blob fetch waits, resumes by chunk and preserves edits made in the inbox", async (t) => {
@@ -4070,4 +4075,30 @@ test("a recording continues to suppress editions on its rescued copy until the l
   assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
   assert.equal(storedEditions(server).length, 1);
   assert.equal(storedEditions(server)[0].fields.note_id, copy.client_note_id);
+});
+
+test("a patched edition is quarantined even on first download and cannot supply another note", async (t) => {
+  const { a, b, server, item: n } = await shared(t);
+  if (!a) return;
+  const other = note(a, "another");
+  const eid = saveTranscript(a, n.id, [{ id: "known", text: "private to one meeting" }]);
+  await a.engine.syncUntilQuiet();
+  await b.engine.syncUntilQuiet();
+  const revised = structuredClone(server.items.get(eid));
+  revised.fields.created_by_device = id("replacement");
+  revised.field_revs.created_by_device = server.lastSeq + 1;
+  server.commit(revised);
+  const wrong = structuredClone(server.items.get(other.id));
+  wrong.fields.transcript_edition = eid;
+  wrong.field_revs.transcript_edition = server.lastSeq + 1;
+  server.commit(wrong);
+  const c = mac(t, server, "first-read");
+  for (const peer of [b, c]) {
+    const result = await peer.engine.syncUntilQuiet();
+    assert.equal(result.status, "inbox_pending");
+    assert.equal(result.inboxReasons.immutable_transcript_edition, 1);
+    assert.ok(!row(peer, other.id)?.transcript);
+  }
+  assert.equal(editions.toFields(b.db.db, editions.readRow(b.db, eid)).created_by_device, a.binding.device_id);
+  assert.ok(!row(c, n.id)?.transcript);
 });
