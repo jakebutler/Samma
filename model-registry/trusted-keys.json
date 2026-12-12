@@ -1,4 +1,4 @@
 {
-  "samma-primary": "PLACEHOLDER: replace with the Samma primary Ed25519 public key (SPKI PEM)",
-  "samma-recovery": "PLACEHOLDER: replace with the offline Samma recovery Ed25519 public key (SPKI PEM)"
+  "samma-primary": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA9x+Ah2KQhG6O1Q0XKljADaK4WyfW2THm9N9Cw8Qrnpw=\n-----END PUBLIC KEY-----\n",
+  "samma-recovery": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAwTuTujyeQ/ygFsYesbF4szQ2fPy2/8uQBScInndUJrE=\n-----END PUBLIC KEY-----\n"
 }
