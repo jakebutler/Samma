@@ -293,7 +293,12 @@ function createHttpTransport({
         args.size
       ),
     deleteAttachment: (args) =>
-      storage(origin + "/storage/v1/object/" + bucket + "/" + objectName(args), "DELETE"),
+      storage(
+        origin + "/storage/v1/object/" + bucket,
+        "DELETE",
+        { "Content-Type": "application/json" },
+        JSON.stringify({ prefixes: [objectName(args)] })
+      ),
     putBlobChunks: ({ epoch, hash, size, chunkCount, chunks }) =>
       rpc("put_blob_chunks", {
         p_epoch: epoch,

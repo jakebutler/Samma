@@ -24,7 +24,7 @@ async function readInventory({ transport, epoch, limit = 1000, checkBinding }) {
 async function readAllItems({ transport, epoch, maxItems = 500, maxBytes = 4000000 }) {
   const items = new Map();
   let cursor = 0;
-  let chain = "";
+  let chain;
   let more;
   do {
     const page = await transport.pull({ epoch, cursor, maxItems, maxBytes });

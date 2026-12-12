@@ -168,7 +168,7 @@ const live = `FROM sync_note_attachments a JOIN notes n ON n.client_note_id=a.no
   JOIN sync_attachments t ON t.hash=a.hash
   JOIN sync_binding b JOIN sync_membership m ON m.entity='note' AND m.local_id=n.id AND m.item_id=a.note_id AND m.library_id=b.library_id
   JOIN spaces p ON p.id=n.space_id AND p.account_id IS b.account_id AND p.kind='private' AND p.deleted_at IS NULL
-  WHERE b.state='active' AND n.deleted_at IS NULL`;
+  WHERE b.state='active' AND (n.account_id IS NULL OR n.account_id IS b.account_id) AND n.deleted_at IS NULL`;
 async function uploadPending(options) {
   const ctx = context(options);
   const { db, checkBinding } = ctx;
@@ -297,8 +297,13 @@ function attachmentStatus(database) {
     .all()) {
     const { pending, error, ...group } = row;
     if (quotaCode(error)) result.quota = { code: error };
-    if (pending) result.pendingUpload.push(group);
-    else result.missing.push({ ...group, error });
+    if (pending) {
+      const same = result.pendingUpload.find(
+        (item) => item.noteId === group.noteId && item.originDevice === group.originDevice
+      );
+      if (same) same.count += group.count;
+      else result.pendingUpload.push(group);
+    } else result.missing.push({ ...group, error });
   }
   return result;
 }
@@ -331,7 +336,15 @@ async function removeObjects({ db, transport, epoch, libraryId, checkBinding }, 
     const forgotten = await transport.attachmentForget({ epoch, hash });
     checkBinding();
     if (forgotten.status !== "ok") return { ...forgotten, deleted };
-    if (db) db.prepare("DELETE FROM sync_attachments WHERE hash=?").run(hash);
+    if (db) {
+      // A user can add this hash during the forget RPC. Keep the new
+      // manifest and bytes, but require a fresh reservation before push.
+      if (locallyReferenced(db, hash))
+        db.prepare(
+          "UPDATE sync_attachments SET state='local',upload_url=NULL,upload_offset=0 WHERE hash=?"
+        ).run(hash);
+      else db.prepare("DELETE FROM sync_attachments WHERE hash=?").run(hash);
+    }
     deleted++;
   }
   return { status: "ok", deleted };
