@@ -23,3 +23,21 @@ alter table auth.sessions add column created_at timestamptz not null default clo
 create function auth.jwt() returns jsonb language sql stable set search_path = '' as $$
   select nullif(current_setting('request.jwt.claims',true),'')::jsonb
 $$;
+
+-- Realtime tests use a real RLS check, including for an attempted client send.
+create schema realtime;
+create table realtime.messages (
+  topic text, event text, payload jsonb, private bool, extension text,
+  inserted_at timestamptz default clock_timestamp()
+);
+alter table realtime.messages enable row level security;
+grant usage on schema realtime to authenticated;
+grant select,insert on realtime.messages to authenticated;
+create function realtime.topic() returns text language sql stable set search_path = '' as $$
+  select current_setting('realtime.topic',true)
+$$;
+create function realtime.send(payload jsonb,event text,topic text,private boolean) returns void
+language sql set search_path = '' as $$
+  insert into realtime.messages(topic,event,payload,private,extension)
+    values($3,$2,$1,$4,'broadcast')
+$$;

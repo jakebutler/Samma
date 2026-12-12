@@ -68,6 +68,7 @@ async function verifySurface({ api, ref, url, publishableKey, fetch: request = g
   const hash = "0".repeat(64);
   const args = {
     hello: { p_epoch: 1, p_device: {} },
+    set_policy: { p_epoch: 1, p_expected_rev: 0, p_policy: {} },
     push: {
       p_epoch: 1,
       p_writer_id: randomUUID(),

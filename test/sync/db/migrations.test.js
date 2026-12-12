@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createHash } = require("node:crypto");
+const { createHash, randomUUID } = require("node:crypto");
 const { startPgCluster } = require("../harness/pgCluster");
 const {
   loadMigrations,
@@ -11,6 +11,10 @@ test("migration ledger with a non-superuser owner", async (t) => {
   const h = await startPgCluster(t, { migrate: false });
   if (!h) return;
   const migrations = loadMigrations(h.migrationsDir);
+  assert.deepEqual(
+    migrations.map(({ version }) => version),
+    migrations.map((_, index) => index + 1)
+  );
   const apply = (list = migrations, query = h.asOwner) =>
     applyMigrations({ query, migrations: list, appliedBy: "test' $samma$ installer $samma_" });
   await t.test("a later migration cannot bootstrap a missing ledger", async () => {
@@ -82,4 +86,31 @@ test("migration ledger with a non-superuser owner", async (t) => {
       list.map(({ version }) => ({ version }))
     );
   });
+});
+
+test("schema 9 upgrades without Realtime and existing devices can still write", async (t) => {
+  const h = await startPgCluster(t, { migrate: false });
+  if (!h) return;
+  await h.asOwner("drop schema realtime cascade");
+  const migrations = loadMigrations(h.migrationsDir);
+  const apply = (list) =>
+    applyMigrations({ query: h.asOwner, migrations: list, appliedBy: "test" });
+  await apply(migrations.slice(0, 9));
+  const library = await h.createLibrary();
+  const { transport } = await h.enrol(library);
+  await apply(migrations.slice(9));
+  assert.equal((await transport.hello(1, {})).policy_rev, 0);
+  assert.equal((await transport.setPolicy({ epoch: 1, expectedRev: 0, policy: {} })).status, "ok");
+  const items = [
+    { id: randomUUID(), entity: "note", op: "create", expected: { lifecycle_rev: 0 } },
+  ];
+  const reply = await transport.push({
+    epoch: 1,
+    writerId: randomUUID(),
+    writerVersion: 1,
+    batchNo: 1,
+    requestHash: createHash("sha256").update(JSON.stringify(items)).digest("hex"),
+    items,
+  });
+  assert.equal(reply.last_seq, 1);
 });

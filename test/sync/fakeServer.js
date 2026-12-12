@@ -66,6 +66,9 @@ class FakeServer {
     this.changes = new Map();
     this.blobs = new Map();
     this.lastSeq = 0;
+    this.policy = {};
+    this.policyRev = 0;
+    this.broadcasts = [];
     this.chainHead = "";
     this.faults = [];
     this.calls = [];
@@ -74,8 +77,9 @@ class FakeServer {
     this.faults.push({ kind, method, gate });
   }
   transport({ deviceId = "30000000-0000-4000-8000-000000000001" } = {}) {
+    const methods = ["hello", "setPolicy", "push", "pull", "putBlobChunks", "getBlob", "inventory"];
     return Object.fromEntries(
-      ["hello", "push", "pull", "putBlobChunks", "getBlob", "inventory"].map((method) => [
+      methods.map((method) => [
         method,
         async (...args) => {
           const at = this.faults.findIndex((fault) => fault.method === method);
@@ -85,6 +89,8 @@ class FakeServer {
             Object.assign(new Error("Injected network failure"), { code: "network" });
           if (fault?.kind === "drop_request") throw network();
           if (fault?.kind === "delay") await fault.gate;
+          // Keep the device id after hello's optional cursor and chain.
+          if (method === "hello") args.length = 4;
           const result = this[method](...args, deviceId);
           if (fault?.kind === "lose_reply") throw network();
           return copy(result);
@@ -111,7 +117,9 @@ class FakeServer {
       epoch: this.epoch,
       state: this.state,
       moved_to: this.movedTo ?? null,
-      schema_version: 1,
+      schema_version: 10,
+      policy: copy(this.policy),
+      policy_rev: this.policyRev,
       min_writer_version: this.minWriterVersion,
       last_seq: this.lastSeq,
       chain_head: this.chainHead,
@@ -127,6 +135,32 @@ class FakeServer {
           : (cursor === 0 && chain === "") ||
             (this.changes.has(cursor) && this.changes.get(cursor).chain === chain),
     };
+  }
+  broadcast(payload) {
+    this.broadcasts.push({
+      topic: "samma:lib:" + this.libraryId,
+      event: "changed",
+      private: true,
+      payload,
+    });
+  }
+  setPolicy({ epoch, expectedRev, policy }, deviceId) {
+    const guarded = this.guard(epoch, true);
+    if (guarded) return guarded;
+    if (
+      !policy ||
+      typeof policy !== "object" ||
+      Array.isArray(policy) ||
+      Object.values(policy).some((value) => typeof value !== "boolean") ||
+      Buffer.byteLength(pgJson(policy)) > 4096
+    )
+      return { status: "invalid_request", code: "invalid_policy" };
+    if (this.policyRev !== expectedRev)
+      return { status: "conflict", policy: copy(this.policy), policy_rev: this.policyRev };
+    this.policy = copy(policy);
+    this.policyRev++;
+    this.broadcast({ policy_rev: this.policyRev, device_id: deviceId });
+    return { status: "ok", policy: copy(this.policy), policy_rev: this.policyRev };
   }
   commit(item) {
     const prior = this.items.get(item.id)?.seq || 0;
@@ -178,7 +212,7 @@ class FakeServer {
     let n = 2;
     while (names.has(fields.name.toLowerCase())) fields.name = `${original} (${n++})`;
   }
-  push({ epoch, writerId, writerVersion = 1, batchNo, requestHash, items }) {
+  push({ epoch, writerId, writerVersion = 1, batchNo, requestHash, items }, deviceId) {
     const guarded = this.guard(epoch, true);
     if (guarded) return guarded;
     if (writerVersion < this.minWriterVersion) return { status: "writer_too_old" };
@@ -210,6 +244,8 @@ class FakeServer {
     const results = items.map((op) => this.apply(op));
     const outcome = { status: "ok", batch_no: batchNo, results, last_seq: this.lastSeq };
     this.receipts.set(writerId, { batchNo, requestHash, outcome: copy(outcome) });
+    if (results.some((result) => result.outcome === "applied"))
+      this.broadcast({ seq: this.lastSeq, device_id: deviceId });
     return outcome;
   }
   apply(op) {
@@ -464,6 +500,8 @@ class FakeServer {
       receipts: copy([...this.receipts]),
       changes: copy([...this.changes]),
       lastSeq: this.lastSeq,
+      policy: copy(this.policy),
+      policyRev: this.policyRev,
       chainHead: this.chainHead,
       blobs: [...this.blobs].map(([hash, blob]) => [
         hash,
@@ -476,6 +514,8 @@ class FakeServer {
     this.receipts = new Map(copy(snapshot.receipts));
     this.changes = new Map(copy(snapshot.changes));
     this.lastSeq = snapshot.lastSeq;
+    this.policy = copy(snapshot.policy ?? {});
+    this.policyRev = snapshot.policyRev ?? 0;
     this.chainHead = snapshot.chainHead;
     this.blobs = new Map(
       snapshot.blobs.map(([hash, blob]) => [

@@ -13,6 +13,21 @@ test("fake server matches the real PostgreSQL contract on receipts, revisions, f
   const hello = await device.transport.hello(1, {}, 0, "");
   const fake = new FakeServer({ libraryId, instanceId: hello.instance_id });
   const transport = fake.transport({ deviceId: device.deviceId });
+  assert.deepEqual(await transport.hello(1, {}, 0, ""), hello);
+  const boundary = { ["é".repeat(2043)]: true };
+  assert.equal(Buffer.byteLength(pgJson(boundary)), 4096);
+  for (const args of [
+    { epoch: 0, expectedRev: 0, policy: {} },
+    { epoch: 1, expectedRev: 0, policy: [] },
+    { epoch: 1, expectedRev: 0, policy: { dictation: 1 } },
+    { epoch: 1, expectedRev: 0, policy: { ...boundary, a: true } },
+    { epoch: 1, expectedRev: 0, policy: boundary },
+    { epoch: 1, expectedRev: 0, policy: {} },
+    { epoch: 1, expectedRev: 1, policy: { dictation: false } },
+  ]) {
+    assert.deepEqual(await transport.setPolicy(args), await device.transport.setPolicy(args));
+  }
+  assert.deepEqual(await transport.hello(1, {}), await device.transport.hello(1, {}));
   const id = (key) => uuidv5(libraryId, key);
   let batchNo = 0;
   async function push(items) {
@@ -146,6 +161,14 @@ test("fake server matches the real PostgreSQL contract on receipts, revisions, f
   assert.equal(
     (await push([{ ...builtin, id: id("noncanonical-default") }])).results[0].code,
     "default_key_mismatch"
+  );
+  assert.deepEqual(
+    fake.broadcasts,
+    (
+      await pg.asOwner(
+        "select topic,event,private,payload from realtime.messages order by inserted_at"
+      )
+    ).rows
   );
   let cursor = 0;
   do {

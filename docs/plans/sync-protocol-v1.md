@@ -191,6 +191,7 @@ An incoming edited built-in updates its account’s built-in row by stable key a
 ```js
 /** @typedef {object} SyncTransport
  * hello(epoch, device, cursor, chain) → Promise<object>
+ * setPolicy({ epoch, expectedRev, policy }) → Promise<object>
  * push({ epoch, writerId, writerVersion, batchNo, requestHash, items }) → Promise<object>
  * pull({ epoch, cursor, maxItems, maxBytes }) → Promise<object>
  * putBlobChunks({ epoch, hash, size, chunkCount, chunks }) → Promise<object>
@@ -249,3 +250,23 @@ After email OTP verification, call `samma_cloud_enroll(p_device)` with the user'
 Cloud push and chunk upload share a fixed UTC-minute request budget. `rate_limited` permits retry in the next minute. `library_full` rolls back the entire write and leaves the batch number available. The quota counts live items and blobs, including incomplete uploads. Clients hold refused non-delete generations, send pending deletes, and retry held changes after a deletion. Reads and export remain available.
 
 POST `{ "confirm": true, "delete_account": false }` to `samma-cloud-delete` with the owner's enrolled email session. Erase serializes with writes, advances the epoch, retains an erased library marker, and purges content. Calls from paired anonymous users cannot erase. An erased session receives `samma:not_a_device` on sync and cannot recreate the library by enrolling. Only a session created after the erase timestamp can enroll a fresh library. When account deletion is requested, the Edge Function deletes the auth user after erase commits. Retry with the same owner session after `account_delete_pending`.
+
+### Library policy and Realtime (schema 10)
+
+`samma.libraries` gains `policy_rev bigint not null default 0`. A successful `samma_hello(p_epoch int, p_device jsonb, p_cursor bigint default null, p_chain text default null)` adds `policy` and `policy_rev` to its existing response. **A missing key means the category is on.** The initial `{}` enables all categories, including dictation history.
+
+`public.samma_set_policy(p_epoch int, p_expected_rev bigint, p_policy jsonb) → jsonb` replaces the entire library policy. Only `authenticated` can call this `samma_api`-owned definer RPC. It resolves the device with `samma.caller()` (§2). On Cloud, each request then consumes the same per-library minute budget as push and chunk upload. An exhausted budget returns `{"status":"rate_limited"}`. The HTTP transport maps this to a `rate_limited` error as for push.
+
+The server holds the library row lock throughout these steps.
+
+1. A different epoch returns `{"status":"stale_epoch","epoch":<current>}`.
+2. A frozen or moved library returns `{"status":"moved_or_frozen","state","moved_to"}`.
+3. The policy must be a JSON object containing only boolean values. Its PostgreSQL `jsonb::text` representation must be at most 4,096 UTF-8 bytes. Otherwise the server returns `{"status":"invalid_request","code":"invalid_policy"}`.
+4. A revision mismatch (including a null expected revision) returns `{"status":"conflict","policy","policy_rev"}` with the current pair.
+5. A match stores the replacement and increments `policy_rev` even for an identical policy. It returns `{"status":"ok","policy","policy_rev"}` with the new pair. Policy changes allocate no item sequence.
+
+Each new push batch with at least one applied item sends one private `changed` event on `samma:lib:<library_id>` with `{"seq":<last_seq>,"device_id":<caller device>}`. A receipt replay or a batch that allocates no sequence sends nothing. Each successful policy replacement sends one event on the same topic with `{"policy_rev":<new revision>,"device_id":<caller device>}`. Each `realtime.send(payload, 'changed', topic, true)` runs in its own exception block when available. Missing Realtime or a failed send leaves the write intact. Clients use these hints to pull items or refresh policy through hello. Polling still works without them.
+
+When `realtime.messages` exists, its SELECT policy permits `authenticated` to read broadcasts only when both the row topic and `realtime.topic()` match the caller's library topic. The `samma_admin`-owned definer helper `samma.active_library()` returns NULL for a non-device, removed device or inactive library. The policy can call it without granting clients usage of schema `samma`. There is no client INSERT policy.
+
+The server stores `origin` verbatim. When a dictation tombstone carries `origin.reason: "library_purge"`, receiving clients detach membership and keep the local history row.
