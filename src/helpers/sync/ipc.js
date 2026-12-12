@@ -90,6 +90,7 @@ function mainSync(handlers, ipcMain, notify) {
         return require("./setup/cloudConfig").cloudConfig(process.env, development, local);
       })(),
       database: handlers.databaseManager,
+      isConversationBusy: (id) => handlers.isConversationBusy?.(id),
       protocol: handlers.oauthProtocol,
       notify,
       online: () => net.isOnline(),
@@ -114,6 +115,7 @@ function mainSync(handlers, ipcMain, notify) {
         return clipboard.readText().trim();
       },
     }));
+  service.conversationReleased = () => instance?.conversationReleased();
   registerSyncIpc({
     ipcMain,
     service,

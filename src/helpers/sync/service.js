@@ -43,6 +43,7 @@ function createSyncService({
     },
   },
   makeEngine = createSyncEngine,
+  isConversationBusy,
   verify = verifyBackend,
 }) {
   const db = database.db;
@@ -192,6 +193,7 @@ function createSyncService({
       transport: device,
       binding,
       writerIdStore,
+      isConversationBusy,
       onRemoteApply: (entity, id) => rememberApply.run(id, entity),
     });
   }
@@ -591,6 +593,11 @@ function createSyncService({
   return {
     status,
     syncNow,
+    conversationReleased() {
+      if (reason === "held_items") retryAt = 0;
+      if (worker) worker.finally(() => schedule(0));
+      else schedule(0);
+    },
     requestCloudCode: (email) =>
       guarded(async () => {
         if (!cloud) throw new Error("cloud_unconfigured");

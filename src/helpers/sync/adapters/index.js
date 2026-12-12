@@ -7,4 +7,5 @@ module.exports = {
   },
   note: { ...require("./note"), table: "notes", column: "client_note_id", plural: "notes" },
   ...require("./account"),
+  ...require("./chat"),
 };

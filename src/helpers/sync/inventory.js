@@ -46,7 +46,12 @@ function missingAcknowledged(database, inventory) {
 }
 function contentHash(item) {
   return sha256(
-    postgresJsonText({ entity: item.entity, deleted: !!item.deleted, fields: item.fields })
+    postgresJsonText({
+      entity: item.entity,
+      deleted: !!item.deleted,
+      fields: item.fields,
+      ...(item.withdrawn && { withdrawn: true }),
+    })
   );
 }
 module.exports = { readInventory, readAllItems, missingAcknowledged, contentHash };

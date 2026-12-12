@@ -1,5 +1,6 @@
 // These editor tables belong to an account directly. A word/trigger's editor
 // UUID stays local; membership maps its integer row to the library identity.
+const chat = require("./chatEntities");
 const entities = {
   dictation: {
     table: "transcriptions",
@@ -50,9 +51,11 @@ const entities = {
     },
     required: ["name", "prompt"],
   },
+  ...chat.entities,
 };
 
 function importRows(db, entity, accountId) {
+  if (chat.entities[entity]) return chat.importRows(db, entity, accountId);
   const { table } = entities[entity];
   const eligible =
     entity === "template"
@@ -100,7 +103,9 @@ function itemIdentity(db, entity, localId, library) {
 }
 
 function installAccountTriggers(db) {
+  chat.installChatTriggers(db);
   for (const [entity, spec] of Object.entries(entities)) {
+    if (chat.entities[entity]) continue;
     const { table, key } = spec;
     const template = entity === "template";
     const eligible = template ? "1" : "(NEW.account_id IS NOT NULL OR NEW.legacy_unattributed=0)";

@@ -10,6 +10,7 @@ const {
 const path = require("path");
 const fs = require("fs");
 const { randomUUID } = require("crypto");
+const { nextMessage, orderedMessages } = require("./sync/chatOrder");
 const { isDeepStrictEqual } = require("util");
 const noteUndo = require("./noteUndo");
 const { isId: isTutorialId, fail: tutorialFail } = require("./tutorialDraftStorage");
@@ -1087,8 +1088,14 @@ class DatabaseManager {
       this.db = new Database(dbPath);
       require("./sync/journal").setDefaultOrigin(this.db, "maintenance");
       this._registerKeyFolding();
-      if (this.db.pragma("user_version", { simple: true }) === 7)
+      // Install bound triggers only after both chat migrations are present.
+      const hasPrivacy = this.db
+        .pragma("table_info(agent_conversations)")
+        .some((c) => c.name === "device_only");
+      if (this.db.pragma("user_version", { simple: true }) >= 7 && hasPrivacy) {
+        this._upgradeChatMessages();
         require("./sync/localSchema").createSyncSchema(this);
+      }
       this.db.pragma("journal_mode = WAL");
 
       this.db.exec(`
@@ -2846,6 +2853,8 @@ class DatabaseManager {
           this.db.pragma("user_version = 7");
         })();
       }
+      this._upgradeChatMessages();
+      if (schemaVersion >= 7 && !hasPrivacy) require("./sync/localSchema").createSyncSchema(this);
       this.hasDefaultFolderKeys = this.db
         .pragma("table_info(folders)")
         .some((c) => c.name === "default_key");
@@ -7313,6 +7322,70 @@ class DatabaseManager {
     }
   }
 
+  _upgradeChatMessages() {
+    const version = this.db.pragma("user_version", { simple: true });
+    if (version >= 6 && version < 8) {
+      this.db.transaction(() => {
+        const columns = this.db.pragma("table_info(agent_messages)");
+        for (const name of ["client_message_id", "turn_client_id", "predecessor_client_id"])
+          if (!columns.some((column) => column.name === name))
+            this.db.exec(`ALTER TABLE agent_messages ADD COLUMN ${name} TEXT`);
+        const update = this.db.prepare(
+          `UPDATE agent_messages SET client_message_id=@client_message_id,turn_client_id=@turn_client_id,
+           predecessor_client_id=@predecessor_client_id WHERE id=@id`
+        );
+        let previous;
+        for (const row of this.db
+          .prepare(
+            "SELECT id,conversation_id,role,client_message_id,turn_client_id FROM agent_messages ORDER BY conversation_id,id"
+          )
+          .all()) {
+          if (previous?.conversation_id !== row.conversation_id) previous = null;
+          if (!row.client_message_id) {
+            Object.assign(row, nextMessage(row.role, previous));
+            update.run(row);
+          }
+          previous = row;
+        }
+        this.db.exec(
+          "CREATE UNIQUE INDEX IF NOT EXISTS idx_agent_messages_client ON agent_messages(client_message_id)"
+        );
+        this.db.pragma("user_version = 8");
+      })();
+    }
+    this.hasMessageIds = version >= 6;
+  }
+
+  _orderedMessages(id, columns = "*") {
+    return orderedMessages(
+      this.db
+        .prepare(
+          `SELECT ${this.hasMessageIds ? columns : "*"} FROM agent_messages WHERE conversation_id = ? ORDER BY id`
+        )
+        .all(id)
+    );
+  }
+
+  _insertAgentMessage(conversationId, { role, content, metadata, created_at }, previous) {
+    // Keep chats usable while a failed Private split waits for the next launch.
+    const ids = this.hasMessageIds ? nextMessage(role, previous) : null;
+    const result = this.db
+      .prepare(
+        `INSERT INTO agent_messages (conversation_id,role,content,metadata,created_at
+        ${ids ? ",client_message_id,turn_client_id,predecessor_client_id" : ""})
+       VALUES (?,?,?,?,coalesce(?,CURRENT_TIMESTAMP)${ids ? ",?,?,?" : ""})`
+      )
+      .run(
+        conversationId,
+        role,
+        content,
+        metadata,
+        created_at ?? null,
+        ...Object.values(ids || {})
+      );
+    return { ...ids, id: result.lastInsertRowid };
+  }
+
   _getOwnedConversation(id) {
     const scope = this._ownedRowScope("agent_conversations");
     return (
@@ -7472,12 +7545,7 @@ class DatabaseManager {
         )
         .get(...parentScope.params, ...noteScope.params, id, ...scope.params);
       if (!conversation) return null;
-      // In the order they were saved. Their times can't order them: a pulled
-      // message's is ISO ("…T…Z") and a local one's SQLite's ("… …"), so as text
-      // a local message sorts before every pulled one of its day.
-      const messages = this.db
-        .prepare("SELECT * FROM agent_messages WHERE conversation_id = ? ORDER BY id ASC")
-        .all(id);
+      const messages = this._orderedMessages(id);
       return { ...conversation, messages };
     } catch (error) {
       debugLogger.error("Error getting agent conversation", { error: error.message }, "database");
@@ -7588,21 +7656,26 @@ class DatabaseManager {
         const conversation = this._getOwnedConversation(conversationId);
         if (!conversation) return null;
 
-        const metadataStr = metadata ? JSON.stringify(metadata) : null;
-        const result = this.db
-          .prepare(
-            "INSERT INTO agent_messages (conversation_id, role, content, metadata) VALUES (?, ?, ?, ?)"
-          )
-          .run(conversationId, role, content, metadataStr);
+        const previous = this._orderedMessages(
+          conversationId,
+          "client_message_id,turn_client_id,predecessor_client_id,created_at"
+        ).at(-1);
+        const result = this._insertAgentMessage(
+          conversationId,
+          {
+            role,
+            content,
+            metadata: metadata ? JSON.stringify(metadata) : null,
+          },
+          previous
+        );
         // A local message marks the conversation pending.
         this.db
           .prepare(
             "UPDATE agent_conversations SET updated_at = CURRENT_TIMESTAMP, sync_status = 'pending' WHERE id = ? AND deleted_at IS NULL"
           )
           .run(conversationId);
-        return this.db
-          .prepare("SELECT * FROM agent_messages WHERE id = ?")
-          .get(result.lastInsertRowid);
+        return this.db.prepare("SELECT * FROM agent_messages WHERE id = ?").get(result.id);
       })();
     } catch (error) {
       debugLogger.error("Error adding agent message", { error: error.message }, "database");
@@ -7650,14 +7723,10 @@ class DatabaseManager {
       if (!this.db) throw new Error("Database not initialized");
       const forkId = this.db.transaction(() => {
         const source = this._getOwnedConversation(conversationId);
-        const through = this.db
-          .prepare(
-            `SELECT (SELECT COUNT(*) FROM agent_messages
-                      WHERE conversation_id = m.conversation_id AND id <= m.id) AS position
-             FROM agent_messages m WHERE m.id = ? AND m.conversation_id = ?`
-          )
-          .get(throughMessageId, conversationId);
-        if (!source || !through) return null;
+        if (!source) return null;
+        const messages = this._orderedMessages(conversationId);
+        const count = messages.findIndex((row) => row.id === throughMessageId) + 1;
+        if (!count) return null;
 
         const result = this.db
           .prepare(
@@ -7675,7 +7744,7 @@ class DatabaseManager {
             randomUUID(),
             conversationId,
             source.client_conversation_id,
-            through.position,
+            count,
             forkContext || null,
             // A fork copies its source's messages, so it stays with the source's
             // account: signed out, an unattributed copy would show them to the
@@ -7683,13 +7752,9 @@ class DatabaseManager {
             source.account_id ?? this.activeAccountId,
             source.device_only
           );
-        this.db
-          .prepare(
-            `INSERT INTO agent_messages (conversation_id, role, content, metadata, created_at)
-             SELECT ?, role, content, metadata, created_at FROM agent_messages
-             WHERE conversation_id = ? AND id <= ? ORDER BY id`
-          )
-          .run(result.lastInsertRowid, conversationId, throughMessageId);
+        let previous;
+        for (const row of messages.slice(0, count))
+          previous = this._insertAgentMessage(result.lastInsertRowid, row, previous);
         return result.lastInsertRowid;
       })();
       return forkId == null ? null : this.getAgentConversation(forkId);
@@ -7844,9 +7909,7 @@ class DatabaseManager {
         .prepare(`SELECT 1 FROM agent_conversations WHERE id = ? AND ${scope.sql}`)
         .get(conversationId, ...scope.params);
       if (!owned) return [];
-      return this.db
-        .prepare("SELECT * FROM agent_messages WHERE conversation_id = ? ORDER BY id ASC")
-        .all(conversationId);
+      return this._orderedMessages(conversationId);
     } catch (error) {
       debugLogger.error("Error getting agent messages", { error: error.message }, "database");
       throw error;
@@ -8947,9 +9010,7 @@ class DatabaseManager {
             c.parent_conversation_id,
             c.note_id, n.title AS note_title, n.deleted_at AS note_deleted_at,
             n.space_id AS note_space_id,
-            COUNT(m.id) AS message_count,
-            (SELECT content FROM agent_messages WHERE conversation_id = c.id ORDER BY id DESC LIMIT 1) AS last_message,
-            (SELECT role FROM agent_messages WHERE conversation_id = c.id ORDER BY id DESC LIMIT 1) AS last_message_role
+            COUNT(DISTINCT m.id) AS message_count
           FROM agent_conversations c
           LEFT JOIN agent_messages m ON m.conversation_id = c.id
           LEFT JOIN notes n ON n.id = c.note_id AND ${noteScope.sql}
@@ -8958,7 +9019,8 @@ class DatabaseManager {
           ORDER BY datetime(c.updated_at) DESC
           LIMIT ? OFFSET ?`
         )
-        .all(...noteScope.params, ...scope.params, ...list.params, limit, offset);
+        .all(...noteScope.params, ...scope.params, ...list.params, limit, offset)
+        .map((chat) => this._chatPreview(chat));
     } catch (error) {
       debugLogger.error(
         "Error getting agent conversations with preview",
@@ -8967,6 +9029,16 @@ class DatabaseManager {
       );
       throw error;
     }
+  }
+
+  _chatPreview(chat) {
+    const last = this._orderedMessages(
+      chat.id,
+      "id,client_message_id,predecessor_client_id,created_at"
+    ).at(-1);
+    const row =
+      last && this.db.prepare("SELECT content,role FROM agent_messages WHERE id=?").get(last.id);
+    return { ...chat, last_message: row?.content ?? null, last_message_role: row?.role ?? null };
   }
 
   searchAgentConversations(query, limit = 20, spaceIds = null) {
@@ -8982,9 +9054,7 @@ class DatabaseManager {
             c.parent_conversation_id,
             c.note_id, n.title AS note_title, n.deleted_at AS note_deleted_at,
             n.space_id AS note_space_id,
-            COUNT(m.id) AS message_count,
-            (SELECT content FROM agent_messages WHERE conversation_id = c.id ORDER BY id DESC LIMIT 1) AS last_message,
-            (SELECT role FROM agent_messages WHERE conversation_id = c.id ORDER BY id DESC LIMIT 1) AS last_message_role
+            COUNT(DISTINCT m.id) AS message_count
           FROM agent_conversations c
           LEFT JOIN agent_messages m ON m.conversation_id = c.id
           LEFT JOIN agent_messages ms ON ms.conversation_id = c.id
@@ -8997,7 +9067,8 @@ class DatabaseManager {
           ORDER BY datetime(c.updated_at) DESC
           LIMIT ?`
         )
-        .all(...noteScope.params, ...scope.params, ...list.params, pattern, pattern, limit);
+        .all(...noteScope.params, ...scope.params, ...list.params, pattern, pattern, limit)
+        .map((chat) => this._chatPreview(chat));
     } catch (error) {
       debugLogger.error(
         "Error searching agent conversations",

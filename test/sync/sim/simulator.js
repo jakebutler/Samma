@@ -89,6 +89,24 @@ function projection(mac) {
       "transcriptions",
       ["text", "raw_text", "provider", "model", "audio_duration_ms", "status", "created_at"],
     ],
+    [
+      "conversation",
+      "(SELECT c.*,n.client_note_id AS source_note_id,c.parent_client_conversation_id AS fork_parent_id FROM agent_conversations c LEFT JOIN notes n ON n.id=c.note_id)",
+      [
+        "title",
+        "archived_at",
+        "source_note_id",
+        "fork_parent_id",
+        "fork_message_count",
+        "fork_context",
+        "created_at",
+      ],
+    ],
+    [
+      "message",
+      "(SELECT a.id,c.client_conversation_id AS conversation_id,a.role,a.content,a.metadata,a.turn_client_id AS turn_id,a.predecessor_client_id AS predecessor_id,a.created_at FROM agent_messages a JOIN agent_conversations c ON c.id=a.conversation_id)",
+      ["conversation_id", "role", "content", "metadata", "turn_id", "predecessor_id", "created_at"],
+    ],
     ["dictionary_word", "custom_dictionary", ["word", "source"]],
     ["snippet", "snippets", ["trigger", "replacement"]],
     [
@@ -108,8 +126,9 @@ function projection(mac) {
       if (!deleted)
         for (const name of columns) {
           if (row[name] != null)
-            fields[name === "replacement" ? "body" : name] =
-              name === "sections" ? JSON.parse(row[name]) : row[name];
+            fields[name === "replacement" ? "body" : name] = ["sections", "metadata"].includes(name)
+              ? JSON.parse(row[name])
+              : row[name];
         }
       accountRows.push({ id: row.item_id, entity, deleted, fields });
     }
