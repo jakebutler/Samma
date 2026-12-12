@@ -175,12 +175,12 @@ Binding requires `getPrivateSpaceId()` to identify a live Private space. Reopeni
 
 SQLite sync schema v6 adds four account-scoped entities. Membership requires `row.account_id IS binding.account_id`. A NULL owner matches a signed-out binding. History, words and snippets marked `legacy_unattributed` need a proven account before import. New bindings and v5 upgrades leave existing rows for explicit import.
 
-| Entity | Library identity | Fields from the editor |
-|---|---|---|
-| `dictation` | `transcriptions.client_transcription_id` | `text`, `raw_text`, `provider`, `model`, `audio_duration_ms`, `status`, `created_at`. Local SQLite has no language column. Audio, its local metadata flag and file paths stay on the Mac. |
-| `dictionary_word` | First life `uuidv5(library_id, "dict:" + fold_key(word))` | `custom_dictionary.word`, `source` |
-| `snippet` | First life `uuidv5(library_id, "snippet:" + fold_key(trigger))` | `snippets.trigger`, `body` ← `replacement` |
-| `template` | Custom `actions.client_id`, edited built-in `uuidv5(library_id, "builtin:" + translation_key)` | `kind`, `name`, `description`, `prompt`, `sections` (parsed JSON), `icon`, `sort_order`, `output` |
+| Entity            | Library identity                                                                               | Fields from the editor                                                                                                                                                                    |
+| ----------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dictation`       | `transcriptions.client_transcription_id`                                                       | `text`, `raw_text`, `provider`, `model`, `audio_duration_ms`, `status`, `created_at`. Local SQLite has no language column. Audio, its local metadata flag and file paths stay on the Mac. |
+| `dictionary_word` | First life `uuidv5(library_id, "dict:" + fold_key(word))`                                      | `custom_dictionary.word`, `source`                                                                                                                                                        |
+| `snippet`         | First life `uuidv5(library_id, "snippet:" + fold_key(trigger))`                                | `snippets.trigger`, `body` ← `replacement`                                                                                                                                                |
+| `template`        | Custom `actions.client_id`, edited built-in `uuidv5(library_id, "builtin:" + translation_key)` | `kind`, `name`, `description`, `prompt`, `sections` (parsed JSON), `icon`, `sort_order`, `output`                                                                                         |
 
 `fold_key` uses the editor’s Unicode lowercase conversion. A deleted word or trigger takes its next life at `uuidv5(library_id, "reentry:" + previous_id)`. Walk past each known tombstone or pending local delete. A create that encounters a previously unseen tombstone repeats the walk and retries under the new identity. Renaming a trigger across folds deletes the old identity and creates the new one. A live pull attaches to the existing row for that account and fold. If several live identities share the fold, the lexicographically lowest UUID represents it locally. The other snapshots remain in the shadow and export.
 
@@ -214,14 +214,14 @@ Hello verifies the later of the pull cursor and the newest retained chain checkp
 
 A refused push consumes no server batch number. The Mac keeps the abandoned request for audit and starts replacement batches at number 1 under a fresh writer. It replays parked snapshots before freezing replacements against current local edits.
 
-| Push status | Mac behavior |
-|---|---|
-| `too_large` | Split the original items in halves. A refused singleton gets an item decision and stays dirty and held. |
-| `invalid_request` | Record the batch decision and isolate its items into singletons. Hold a refused singleton and record its decision. |
-| `batch_hash_mismatch`, `batch_too_old`, `batch_out_of_order` | Abandon the conflicting writer sequence, rotate the writer and freeze outstanding edits again. |
-| `writer_too_old` | Keep the request queued. State becomes `update_required`. A newer writer version can retry. |
-| `moved_or_frozen` | Keep the exact request queued and report `library_frozen`. Retry when the library accepts writes again. |
-| `stale_epoch` | Repeat hello, verify the instance and library, and reconcile against the reported epoch before writing again. |
+| Push status                                                  | Mac behavior                                                                                                       |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `too_large`                                                  | Split the original items in halves. A refused singleton gets an item decision and stays dirty and held.            |
+| `invalid_request`                                            | Record the batch decision and isolate its items into singletons. Hold a refused singleton and record its decision. |
+| `batch_hash_mismatch`, `batch_too_old`, `batch_out_of_order` | Abandon the conflicting writer sequence, rotate the writer and freeze outstanding edits again.                     |
+| `writer_too_old`                                             | Keep the request queued. State becomes `update_required`. A newer writer version can retry.                        |
+| `moved_or_frozen`                                            | Keep the exact request queued and report `library_frozen`. Retry when the library accepts writes again.            |
+| `stale_epoch`                                                | Repeat hello, verify the instance and library, and reconcile against the reported epoch before writing again.      |
 
 Both write-blocked states allow pulls. Split groups and item holds survive restart. An item-level rejection holds the frozen generation with its server code and records one decision per item and code. A later local generation stays eligible. A `folder_graph` rejection holds the parent delete while repair queues eligible surviving children. A child leaving the parent on the server releases the hold. A child already moved elsewhere keeps its new placement. A `blob_missing` rejection reuploads and retries once per generation, including across restart. A missing local blob or incomplete upload holds affected items before push and releases the other items for a replacement batch. An incomplete upload is eligible for retry at the next `pushOnce` or `syncUntilQuiet` invocation. Internal rounds of the same invocation leave it held. A sent request with an ambiguous reply replays its exact bytes to retrieve its receipt. Editing a held generation releases it for another attempt. Other items continue syncing. `status()` includes `state`, the total dirty count, `held` and counts by reason in `heldReasons`, and the queued blocked item count and reason in `blocked` and `blockedReason`. It also reports inbox counts by reason in `inboxReasons`. After all available pages, blobs and acknowledgements are processed, unresolved inbox work returns `inbox_pending`. When only held outbound items remain, `syncUntilQuiet()` returns `outbound_held` with their counts by reason.
 
@@ -271,11 +271,12 @@ When `realtime.messages` exists, its SELECT policy permits `authenticated` to re
 
 The server stores `origin` verbatim. When a dictation tombstone carries `origin.reason: "library_purge"`, receiving clients detach membership and keep the local history row.
 
-### Chats and messages: the privacy contract (phase 4)
+### Chats and messages: the privacy contract (phase 4, schema 11)
 
 Chats sync as two entities, `conversation` and `message` (design §6.2, §16). Both are account-scoped like the phase 2 entities: membership requires `row.account_id IS binding.account_id`. On top of that, a conversation must be **eligible**, and eligibility can only be lost, never regained.
 
 **Eligibility (Mac side).** A conversation is eligible while all of these hold:
+
 - `agent_conversations.device_only = 0`. The existing rules set this flag and never clear it (`docs/private-note-conversations.md`): Private note content or Private folder names read by any turn, a source note, container or folder in a Private space, every root conversation that predates privacy tracking, and every conversation first restored from Cloud Backup.
 - It is not a container chat (`space_id` and `folder_id` are NULL).
 - It is not deleted.
@@ -298,6 +299,7 @@ A message is eligible only while its conversation is an eligible member. An exis
 Pull and inventory report a withdrawn tombstone with `"withdrawn": true` (an additive key). A peer applying one removes its synced copy of the conversation or message. If it holds unacknowledged local changes to that conversation or its messages, it keeps the conversation as a local chat, sets `device_only = 1`, and detaches it from the library instead of deleting it, so nothing typed on that Mac is lost.
 
 **What the server refuses** (outcome `rejected`):
+
 - `conversation_withdrawn`: any create, patch or delete of a withdrawn id, and a message or fork that names a withdrawn conversation. Withdrawn ids are retired for good.
 - `conversation_missing`: a message create or patch whose `conversation_id` is not a live conversation in the library, and a conversation create whose `fork_parent_id` is not one. A conversation and its messages may arrive in one batch, conversation first.
 - `conversation_immutable`: a patch that changes a message's `conversation_id` or a conversation's `fork_parent_id`.
@@ -307,4 +309,4 @@ A user delete of a conversation is an ordinary revision-checked delete; the Mac 
 
 **Between windows.** A conversation claimed by a window (`claim-agent-conversation`) for a running turn holds its dirty items unfrozen (`held_reason = "busy"`) until the claim is released, so partial answers never sync. Remote changes to a claimed conversation, including a withdrawal or delete, wait in `sync_inbox` with reason `busy` and apply after release; the owning window then reloads as it does on `agent-conversation-released`. Applying remote chats never starts a turn, a model call or a connector action (design §8.9).
 
-**Upgrades.** The Mac adds `agent_messages.client_message_id`, `turn_client_id` and `predecessor_client_id` in a `user_version` step guarded as `>= 6` (CLAUDE.md, `database.js`), backfilling ids and the chain from current row order. The Mac pushes conversations and messages only when hello reports a `schema_version` that includes this section (the chat migration). Against an older backend it holds chat items (`held_reason = "backend_too_old"`) and pushes nothing for them, so no chat content reaches a server that can't withdraw it; other entities keep syncing.
+**Upgrades.** The Mac adds `agent_messages.client_message_id`, `turn_client_id` and `predecessor_client_id` in a `user_version` step guarded as `>= 6` (CLAUDE.md, `database.js`), backfilling ids and the chain from current row order. The Mac pushes conversations and messages only when hello reports `schema_version >= 11` (`0011_chats.sql`). Against an older backend it holds chat items (`held_reason = "backend_too_old"`) and pushes nothing for them, so no chat content reaches a server that can't withdraw it; other entities keep syncing.

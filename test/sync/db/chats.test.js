@@ -258,7 +258,7 @@ test("upgrading active Cloud preserves push permissions, quota and rate guard", 
   const migrations = loadMigrations(h.migrationsDir);
   const apply = (list) =>
     applyMigrations({ query: h.asOwner, migrations: list, appliedBy: "test" });
-  await apply(migrations.filter((m) => m.version < 10));
+  await apply(migrations.filter((m) => m.version < 11));
   await h.asOwner("update samma.instance set mode='cloud'");
   const library = await h.createLibrary();
   const { transport: a } = await h.enrol(library);
@@ -272,7 +272,7 @@ test("upgrading active Cloud preserves push permissions, quota and rate guard", 
   `)
     ).rows;
   const before = await grants();
-  await apply(migrations.filter((m) => m.version === 10));
+  await apply(migrations.filter((m) => m.version === 11));
   assert.deepEqual(await grants(), before);
   assert.equal((await a.hello(1, {})).schema_version, 11);
   assert.equal((await h.asOwner("select samma.samma_self_test() as ok")).rows[0].ok, true);
