@@ -530,7 +530,20 @@ export interface SyncSetupProgress {
   counts: Record<string, number> | null;
   errorCode: string | null;
 }
+interface SyncImageRow {
+  noteId: string;
+  title: string;
+  count: number;
+  originDevice: string;
+  textSynced: boolean;
+}
+
 export interface SyncStatus {
+  attachmentStatus?: {
+    pendingUpload: SyncImageRow[];
+    missing: SyncImageRow[];
+    quota: { code: "library_full" | "rate_limited" | "too_large" } | null;
+  } | null;
   heldReasons: Record<string, number>;
   cloudAvailable?: boolean;
   oauthAvailable: boolean;

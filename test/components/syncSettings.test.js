@@ -4,6 +4,8 @@ const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { createRendererServer, installHappyDom } = require("../lib/rendererTestHarness");
 
+const { ENGLISH_I18N_MOCK } = require("../lib/happyDomDialog");
+
 const unbound = { state: "idle", library: null, pending: 0, held: 0 };
 const bound = {
   ...unbound,
@@ -19,7 +21,7 @@ test("dot maps the binding and engine status", async () => {
   assert.equal(syncIndicator({ ...bound, held: 1 }), "needs_action");
 });
 
-async function mount(t, status, actions = {}) {
+async function mount(t, status, actions = {}, english = false) {
   const win = await installHappyDom(t);
   let emit;
   win.electronAPI = {
@@ -34,7 +36,7 @@ async function mount(t, status, actions = {}) {
     cachePrefix: "samma-sync-settings-",
     noExternal: ["react-i18next"],
     mockModules: {
-      "react-i18next":
+      "react-i18next": english ? ENGLISH_I18N_MOCK :
         "export const useTranslation = () => ({ t: (key, options) => key + (options?.name || options?.host || (options?.count ?? '')) });",
     },
   });
@@ -236,4 +238,32 @@ test("unconfigured Cloud explains the disabled choice and paired Macs cannot del
     assert.ok(dialog.querySelector('input[type="checkbox"]'));
     assert.ok([...dialog.querySelectorAll("button")].at(-1).disabled);
   } finally {await ui.close();}
+});
+
+test("safety identifies the note and origin Mac, held storage and failed downloads", async (t) => {
+  const attachmentStatus = {
+    pendingUpload: [
+      { noteId: "one", title: "Setup", count: 3, originDevice: "other", textSynced: true },
+      { noteId: "two", title: "Edit", count: 1, originDevice: "this", textSynced: false },
+    ],
+    missing: [{ noteId: "three", title: "Review", count: 2, originDevice: "other" }],
+    quota: { code: "library_full" },
+  };
+  const status = { ...bound, attachmentStatus };
+  const ui = await mount(t, status, {
+    syncListDevices: async () => [{ device_id: "other", name: "MacBook Pro" }],
+  }, true);
+  try {
+    const text = ui.container.textContent;
+    assert.match(text, /Setup · Text synced · 3 images only on MacBook Pro/);
+    assert.match(text, /Edit · Text pending · 1 image only on this Mac/);
+    assert.match(text, /Review · 2 images not downloaded yet/);
+    assert.match(ui.container.querySelector('[role="alert"]').textContent, /Storage is full.*Free up space/);
+    const { syncIndicator } = await import("../../src/stores/syncStore.ts");
+    assert.equal(syncIndicator(status), "needs_action");
+    await ui.update(bound);
+    assert.doesNotMatch(ui.container.textContent, /only on|not downloaded|Storage is full/);
+  } finally {
+    await ui.close();
+  }
 });
