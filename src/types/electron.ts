@@ -541,6 +541,7 @@ interface SyncImageRow {
 export interface SyncStatus {
   attachmentStatus?: {
     pendingUpload: SyncImageRow[];
+    pendingManifest: Pick<SyncImageRow, "noteId" | "title">[];
     missing: SyncImageRow[];
     quota: { code: "library_full" | "rate_limited" | "too_large" } | null;
   } | null;

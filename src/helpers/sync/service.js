@@ -187,7 +187,7 @@ function createSyncService({
       lastSynced: lastSynced || null,
       pairingAvailable: !!db.prepare("SELECT 1 FROM sync_secrets WHERE name='pair-link'").get(),
       safety: safety || null,
-      attachmentStatus: tutorialSync(binding, backend)?.status() ?? null,
+      attachmentStatus: tutorialSync(binding, backend)?.status(backend) ?? null,
       state: suspended || denied ? "needs_action" : state,
       reason: suspended ? "suspended" : denied ? "verification_failed" : reason,
       pending: info

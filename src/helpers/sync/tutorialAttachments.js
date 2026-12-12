@@ -38,7 +38,8 @@ function createTutorialAttachments({
 }) {
   const db = database.db;
   const member = db.prepare(`
-    SELECT n.*, m.item_id, d.deleted AS deleting,
+    SELECT n.id, n.title, n.note_type, n.deleted_at, n.content, n.enhanced_content,
+      m.item_id, (d.deleted OR (n.id IS NULL AND s.deleted)) AS deleting,
       coalesce(s.seq>0 AND NOT s.deleted AND d.item_id IS NULL AND i.item_id IS NULL
         AND NOT EXISTS (SELECT 1 FROM sync_ops o,json_each(o.items) j WHERE o.state<>'done'
           AND json_extract(j.value,'$.id')=m.item_id),0) AS saved
@@ -49,7 +50,7 @@ function createTutorialAttachments({
     LEFT JOIN notes n ON n.id=m.local_id AND n.client_note_id=m.item_id
     LEFT JOIN spaces p ON p.id=n.space_id
     WHERE m.entity='note' AND m.item_id=? AND b.state='active' AND b.account_id IS ?
-      AND (d.deleted OR (p.kind='private' AND p.deleted_at IS NULL AND p.account_id IS b.account_id
+      AND (d.deleted OR (n.id IS NULL AND s.deleted) OR (p.kind='private' AND p.deleted_at IS NULL AND p.account_id IS b.account_id
         AND (n.account_id IS NULL OR n.account_id IS b.account_id) AND n.note_type='tutorial'))`);
   const lookup = (id) => member.get(id, database.activeAccountId);
   function context(binding, transport) {
@@ -128,26 +129,39 @@ function createTutorialAttachments({
       }
     }
     ctx.checkBinding();
-    attachments.recordNoteAttachments(db, { noteId, attachments: images, cacheDir });
+    await attachments.recordNoteAttachments(db, { noteId, attachments: images, cacheDir });
   }
 
   async function beforePush(ctx, online = true) {
-    if (!JSON.parse(current().backend).tutorialBackfilled) {
+    const { tutorialBackfilled, tutorialRetry = [] } = JSON.parse(current().backend);
+    if (!tutorialBackfilled) {
       db.exec(`INSERT OR IGNORE INTO sync_tutorial_changes
         SELECT n.client_note_id FROM notes n JOIN tutorial_publications p ON p.note_id=n.id
         WHERE n.note_type='tutorial' AND n.client_note_id IS NOT NULL`);
     }
-    for (const { item_id: id } of db.prepare("SELECT * FROM sync_tutorial_changes").all()) {
+    // A damaged package must not block text sync or retire good images.
+    // Remember just the retries across launches, even if text is acknowledged.
+    const changed = db.prepare("SELECT item_id FROM sync_tutorial_changes").pluck().all();
+    const retry = [];
+    for (const id of new Set([...tutorialRetry, ...changed])) {
       ctx.checkBinding();
-      const note = lookup(id);
-      if (note && (await record(ctx, note, online)) === false) continue;
+      // An edit arriving while the read awaits bytes needs its own next turn.
       db.prepare("DELETE FROM sync_tutorial_changes WHERE item_id=?").run(id);
+      const note = lookup(id);
+      if (note) {
+        try {
+          if ((await record(ctx, note, online)) === false) retry.push(id);
+        } catch {
+          ctx.checkBinding();
+          retry.push(id);
+        }
+      }
     }
     ctx.checkBinding();
-    db.prepare(
-      `UPDATE sync_binding SET backend=json_set(backend,'$.tutorialBackfilled',1)
-      WHERE json_extract(backend,'$.tutorialBackfilled') IS NULL`
-    ).run();
+    if (!tutorialBackfilled || JSON.stringify(retry) !== JSON.stringify(tutorialRetry))
+      db.prepare(
+        `UPDATE sync_binding SET backend=json_set(backend,'$.tutorialBackfilled',1,'$.tutorialRetry',json(?))`
+      ).run(JSON.stringify(retry));
   }
 
   async function upload(ctx) {
@@ -176,7 +190,7 @@ function createTutorialAttachments({
     ctx.checkBinding();
   }
 
-  function status() {
+  function status({ tutorialRetry = [] }) {
     const { pendingUpload, missing, quota } = attachments.attachmentStatus(db);
     const code = String(quota?.code);
     const hold = ["rate_limited", "429", "storage_429"].includes(code)
@@ -193,6 +207,10 @@ function createTutorialAttachments({
     }
     return {
       pendingUpload: rows(pendingUpload),
+      pendingManifest: tutorialRetry.flatMap((noteId) => {
+        const note = lookup(noteId);
+        return note && !note.deleting && !note.deleted_at ? [{ noteId, title: note.title }] : [];
+      }),
       missing: rows(missing.filter((row) => row.error)),
       quota: quota ? { code: hold } : null,
     };
