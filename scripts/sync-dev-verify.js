@@ -33,6 +33,7 @@ async function verify() {
   }
   const args = {
     hello: { p_epoch: 1, p_device: {} },
+    set_policy: { p_epoch: 1, p_expected_rev: 0, p_policy: {} },
     push: { p_epoch: 1, p_writer_id: randomUUID(), p_writer_version: 1, p_batch_no: 1, p_request_hash: "0".repeat(64), p_items: [] },
     pull: { p_epoch: 1, p_cursor: 0 }, inventory: { p_epoch: 1 },
     put_blob_chunks: { p_epoch: 1, p_hash: "0".repeat(64), p_size: 0, p_chunk_count: 1, p_chunks: [] },
@@ -53,8 +54,8 @@ async function verify() {
     const rows = await sql(`select
       (select count(*)=10 and bool_and(relrowsecurity and relforcerowsecurity) from pg_class where relnamespace='samma'::regnamespace and relkind='r') as rls,
       (select bool_and(not has_table_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') and not has_any_column_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')) from pg_class c cross join pg_roles r where c.relnamespace='samma'::regnamespace and c.relkind='r' and r.rolname in ('anon','authenticated','service_role')) as table_grants,
-      (select count(*)=10 and bool_and(pg_get_userbyid(proowner)=case when proname in ('samma_devices','samma_remove_device','samma_create_invite','samma_redeem_invite') then 'samma_admin' else 'samma_api' end and prosecdef and proconfig @> array['search_path=""'] and has_function_privilege('authenticated',p.oid,'execute') and not has_function_privilege('anon',p.oid,'execute') and not has_function_privilege('service_role',p.oid,'execute')) from pg_proc p where pronamespace='public'::regnamespace and proname like 'samma\\_%' escape '\\') as rpc_security,
-      (select count(*)=8 and bool_and(prosecdef=(proname not in ('before_user_created','samma_self_test')) and proconfig @> array['search_path=""'] and pg_get_userbyid(proowner)=case when proname in ('caller','caller_library','dev_enrol') then 'samma_admin' else current_user end) from pg_proc where pronamespace='samma'::regnamespace) as internal_security,
+      (select count(*)=11 and bool_and(pg_get_userbyid(proowner)=case when proname in ('samma_devices','samma_remove_device','samma_create_invite','samma_redeem_invite') then 'samma_admin' else 'samma_api' end and prosecdef and proconfig @> array['search_path=""'] and has_function_privilege('authenticated',p.oid,'execute') and not has_function_privilege('anon',p.oid,'execute') and not has_function_privilege('service_role',p.oid,'execute')) from pg_proc p where pronamespace='public'::regnamespace and proname like 'samma\\_%' escape '\\') as rpc_security,
+      (select count(*)=14 and bool_and(prosecdef=(proname not in ('before_user_created','samma_self_test','install_cloud_rpcs','upgrade_cloud_rpcs','install_policy_self_test')) and proconfig @> array['search_path=""'] and pg_get_userbyid(proowner)=case when proname in ('caller','caller_library','dev_enrol','active_library') then 'samma_admin' else current_user end) from pg_proc where pronamespace='samma'::regnamespace) as internal_security,
       (select count(*)=2 and bool_and(not rolcanlogin and not rolbypassrls and not rolsuper) from pg_roles where rolname in ('samma_api','samma_admin')) as roles`);
     for (const [name, value] of Object.entries(rows[0])) { assert.equal(value, true, `SQL ${name}`); check(`SQL ${name}`); }
     // Authoritative exposure checks: what PostgREST serves, what the full API listing
@@ -70,7 +71,7 @@ async function verify() {
     assert.equal(listing.ok, true, `secret-key API listing failed HTTP ${listing.status}`);
     assert.equal(Object.keys(listing.data?.definitions || {}).some((x) => /samma/i.test(x)), false, "samma tables in API listing");
     const rpcPaths = Object.keys(listing.data?.paths || {}).filter((x) => /samma/i.test(x)).sort();
-    assert.deepEqual(rpcPaths, ["/rpc/samma_create_invite","/rpc/samma_devices","/rpc/samma_get_blob", "/rpc/samma_hello", "/rpc/samma_inventory", "/rpc/samma_pull", "/rpc/samma_push", "/rpc/samma_put_blob_chunks","/rpc/samma_redeem_invite","/rpc/samma_remove_device"]);
+    assert.deepEqual(rpcPaths, ["/rpc/samma_create_invite","/rpc/samma_devices","/rpc/samma_get_blob", "/rpc/samma_hello", "/rpc/samma_inventory", "/rpc/samma_pull", "/rpc/samma_push", "/rpc/samma_put_blob_chunks","/rpc/samma_redeem_invite","/rpc/samma_remove_device","/rpc/samma_set_policy"]);
     check("API listing shows only the installed samma_* RPCs and no samma tables");
     const graphqlInstalled = (await sql("select 1 from pg_extension where extname = 'pg_graphql'")).length > 0;
     if (graphqlInstalled) {
@@ -114,7 +115,7 @@ async function verify() {
       const result = await rpc(name, body);
       assert.ok(!result.ok, `anon ${name} permitted`);
     }
-    check("anon refused by all six RPCs");
+    check("anon refused by all sync RPCs");
     await sql(`insert into samma.libraries(library_id) values ('${inviteLibrary}')`);
     libraries.push(inviteLibrary);
     const a = await createUser();
@@ -122,7 +123,7 @@ async function verify() {
       const result = await rpc(name, body, a.token);
       assert.ok(!result.ok && result.data?.message === "samma:not_a_device", `non-device ${name} not refused correctly (HTTP ${result.status}, code ${/^[A-Z0-9]+$/.test(result.data?.code || "") ? result.data.code : "unknown"})`);
     }
-    check("authenticated non-device refused by all six RPCs");
+    check("authenticated non-device refused by all sync RPCs");
     const b = await createUser();
     for (const user of [a,b]) {
       user.library = randomUUID(); libraries.push(user.library);

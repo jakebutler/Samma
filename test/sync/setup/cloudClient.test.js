@@ -72,6 +72,15 @@ test("email code and refresh persist rotation before authenticated requests", as
     "Bearer second",
     "two",
   ]);
+  const conflict = { status: "conflict", policy: { dictation: false }, policy_rev: 3 };
+  reply = [Response.json(conflict)];
+  assert.deepEqual(await client.setPolicy({ epoch: 2, expectedRev: 1, policy: {} }), conflict);
+  assert.deepEqual(calls.at(-1), [
+    "/rest/v1/rpc/samma_set_policy",
+    { p_epoch: 2, p_expected_rev: 1, p_policy: {} },
+    "Bearer second",
+    "two",
+  ]);
   for (const [status, data, code] of [
     [403, {}, "invalid_code"],
     [429, {}, "rate_limited"],

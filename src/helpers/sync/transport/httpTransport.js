@@ -155,6 +155,8 @@ function createHttpTransport({
         return { status: "upgrade_needed" };
       return response;
     },
+    setPolicy: ({ epoch, expectedRev, policy }) =>
+      rpc("set_policy", { p_epoch: epoch, p_expected_rev: expectedRev, p_policy: policy }),
     push: ({ epoch, writerId, writerVersion, batchNo, requestHash, items }) =>
       rpc("push", {
         p_epoch: epoch,

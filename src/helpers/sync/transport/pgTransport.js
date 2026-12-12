@@ -61,6 +61,8 @@ function createPgTransport({ pool, authUserId, sessionId, timeoutMs = 30000 }) {
     },
     hello: (epoch, device, cursor = null, chain = null) =>
       call("hello", [epoch, JSON.stringify(device), cursor, chain]),
+    setPolicy: ({ epoch, expectedRev, policy }) =>
+      call("set_policy", [epoch, expectedRev, JSON.stringify(policy)]),
     push: ({ epoch, writerId, writerVersion, batchNo, requestHash, items }) =>
       call("push", [epoch, writerId, writerVersion, batchNo, requestHash, JSON.stringify(items)]),
     pull: ({ epoch, cursor, maxItems = 500, maxBytes = 4000000 }) =>
