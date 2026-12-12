@@ -715,7 +715,7 @@ class FakeServer {
       const current = this.items.get(id);
       let item;
       if (current?.seq === seq) {
-        item = { ...copy(current), ...this.timestamps.get(id) };
+        item = { ...copy(current), ...this.timestamps.get(id), withdrawn: !!current.withdrawn };
         delete item.deleted;
       }
       bytes += Buffer.byteLength(pgJson(change)) + (item ? Buffer.byteLength(pgJson(item)) : 0) + 4;

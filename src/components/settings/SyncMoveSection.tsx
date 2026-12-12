@@ -76,11 +76,9 @@ export function SyncMoveSection({
             value={region}
             onChange={(event) => setRegion(event.target.value as SyncRegion)}
           >
-            {(["americas", "emea", "apac"] as const).map((value) => (
-              <option key={value} value={value}>
-                {t("sync.region." + value)}
-              </option>
-            ))}
+            <option value="americas">{t("sync.region.americas")}</option>
+            <option value="emea">{t("sync.region.emea")}</option>
+            <option value="apac">{t("sync.region.apac")}</option>
           </select>
         </label>
         <p>{t("sync.move.access")}</p>

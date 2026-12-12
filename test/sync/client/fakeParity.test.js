@@ -276,10 +276,14 @@ test("fake server matches the real PostgreSQL contract on receipts, revisions, f
       sourceDigest: digest.digest,
       cutoffSeq: head.cutoff_seq,
       chainHead: head.chain_head,
+      policy: digest.policy,
+      policyRev: digest.policy_rev,
     };
     assert.equal((await to("moveActivate", activate)).status, "digest_mismatch");
     await to("movePutBlobChunks", { ...tag, ...blobArgs });
-    assert.deepEqual(await to("moveDigestTarget", tag), digest);
+    const { policy, policy_rev: policyRev, ...content } = digest;
+    assert.ok(policy && Number.isSafeInteger(policyRev));
+    assert.deepEqual(await to("moveDigestTarget", tag), content);
     const ids = [id("follower"), id("other")];
     const issue = () =>
       to("moveCreateInvites", { ...tag, deviceIds: ids }, (reply) => ({

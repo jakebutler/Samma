@@ -60,6 +60,8 @@ const EXPECTED_SHARED_FIELD_DIRECTIONS = {
   "src/components/EnterpriseProviderConfig.tsx": ["ltr", "ltr", "ltr", "ltr", "ltr", "ltr"],
   "src/components/SnippetsView.tsx": ["auto", "auto", "auto", "auto"],
   "src/components/SyncSettings.tsx": ["ltr", "ltr", "ltr", "ltr"],
+  // The delete-source confirmation is a fixed word typed back.
+  "src/components/settings/SyncMoveSection.tsx": ["ltr"],
   // A typed answer in any script; an API key, always LTR.
   // A Salesforce sign-in host is always written left to right.
   "src/components/connectors/ConnectorLoginRow.tsx": ["ltr"],

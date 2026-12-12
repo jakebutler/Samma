@@ -156,7 +156,17 @@ test("move RPCs post their named parameters and preserve refusal codes", async (
     ["move_put_blob_chunks", { ...id, p_hash: "h", p_size: 1, p_chunk_count: 1, p_chunks: [] }],
     ["move_digest_target", id],
     ["move_create_invites", { ...id, p_device_ids: ["d"] }],
-    ["move_activate", { ...frozen, p_source_digest: "a", p_cutoff_seq: 4, p_chain_head: "b" }],
+    [
+      "move_activate",
+      {
+        ...frozen,
+        p_source_digest: "a",
+        p_cutoff_seq: 4,
+        p_chain_head: "b",
+        p_policy: null,
+        p_policy_rev: null,
+      },
+    ],
     ["move_status", id],
     ["move_cancel", id],
   ]);
