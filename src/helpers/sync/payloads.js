@@ -111,9 +111,9 @@ const attachment = kind({
     return db
       .prepare(
         `SELECT DISTINCT a.hash AS key,a.hash,a.size,a.mime FROM sync_note_attachments a
-      JOIN sync_membership m ON m.entity='note' AND m.local_id=a.note_id AND m.item_id=a.note
+      JOIN sync_membership m ON m.entity='note' AND m.item_id=a.note_id
       JOIN sync_binding b USING(library_id)
-      JOIN notes n ON n.id=a.note_id AND n.client_note_id=a.note
+      JOIN notes n ON n.id=m.local_id AND n.client_note_id=a.note_id
       JOIN spaces p ON p.id=n.space_id AND p.account_id IS b.account_id
       WHERE p.kind='private' AND p.deleted_at IS NULL AND n.deleted_at IS NULL ORDER BY a.hash`
       )

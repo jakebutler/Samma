@@ -32,7 +32,7 @@ function context(options) {
   checkBinding();
   setAttachmentDirectory(
     db,
-    options.directory || options.attachmentDir || options.attachmentDirectory
+    options.cacheDir || options.directory || options.attachmentDir || options.attachmentDirectory
   );
   return { db, epoch, transport: options.transport, libraryId: binding.library_id, checkBinding };
 }
@@ -164,9 +164,9 @@ function recordError(ctx, hash, error) {
     .prepare("UPDATE sync_attachments SET error=?,updated_at=CURRENT_TIMESTAMP WHERE hash=?")
     .run(error, hash);
 }
-const live = `FROM sync_note_attachments a JOIN notes n ON n.id=a.note_id AND n.client_note_id=a.note
+const live = `FROM sync_note_attachments a JOIN notes n ON n.client_note_id=a.note_id
   JOIN sync_attachments t ON t.hash=a.hash
-  JOIN sync_binding b JOIN sync_membership m ON m.entity='note' AND m.local_id=n.id AND m.item_id=a.note AND m.library_id=b.library_id
+  JOIN sync_binding b JOIN sync_membership m ON m.entity='note' AND m.local_id=n.id AND m.item_id=a.note_id AND m.library_id=b.library_id
   JOIN spaces p ON p.id=n.space_id AND p.account_id IS b.account_id AND p.kind='private' AND p.deleted_at IS NULL
   WHERE b.state='active' AND n.deleted_at IS NULL`;
 async function uploadPending(options) {
@@ -252,7 +252,7 @@ async function readAttachment(options) {
   if (!note || note.deleted_at) return null;
   const lookup = () =>
     db
-      .prepare("SELECT t.* " + live + " AND a.note=? AND a.ref=?")
+      .prepare("SELECT t.* " + live + " AND a.note_id=? AND a.ref=?")
       .get(note.client_note_id, options.ref);
   const entry = lookup();
   if (!entry) return null;

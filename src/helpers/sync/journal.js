@@ -223,17 +223,17 @@ function installTriggers(database) {
       AFTER ${event} ON sync_dirty WHEN NEW.entity='note' AND
         ${event === "INSERT" ? "NEW.deleted=1" : "OLD.deleted<>NEW.deleted"} BEGIN
         INSERT INTO sync_dirty(entity,item_id,deleted)
-          SELECT 'attachment',item_id,NEW.deleted FROM sync_note_attachments WHERE note=NEW.item_id
+          SELECT 'attachment',item_id,NEW.deleted FROM sync_note_attachments WHERE note_id=NEW.item_id
           ON CONFLICT(entity,item_id) DO UPDATE SET generation=generation+1,deleted=excluded.deleted;
       END`);
   }
   db.exec(`CREATE TRIGGER IF NOT EXISTS sync_detach_note_files AFTER INSERT ON sync_evicted
     WHEN NEW.entity='note' AND NEW.action='detach' BEGIN
       DELETE FROM sync_dirty WHERE entity='attachment' AND item_id IN
-        (SELECT item_id FROM sync_note_attachments WHERE note=NEW.item_id);
+        (SELECT item_id FROM sync_note_attachments WHERE note_id=NEW.item_id);
       DELETE FROM sync_membership WHERE entity='attachment' AND item_id IN
-        (SELECT item_id FROM sync_note_attachments WHERE note=NEW.item_id);
-      DELETE FROM sync_note_attachments WHERE note=NEW.item_id;
+        (SELECT item_id FROM sync_note_attachments WHERE note_id=NEW.item_id);
+      DELETE FROM sync_note_attachments WHERE note_id=NEW.item_id;
     END`);
   db.exec(`CREATE TRIGGER IF NOT EXISTS sync_detach_local AFTER INSERT ON sync_evicted WHEN NEW.action='detach' BEGIN
     DELETE FROM sync_dirty WHERE entity=NEW.entity AND item_id=NEW.item_id;
