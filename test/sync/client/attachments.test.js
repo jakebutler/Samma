@@ -390,3 +390,63 @@ test("move payloads copy to frozen importing targets and purge resumes after del
   assert.equal(server.attachments.size, 0);
   assert.equal(server.objects.size, 0);
 });
+
+test("file paths are local inputs only, and user deletion during an unacknowledged upload survives restart", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server);
+  const source = path.join(a.home, "input.png");
+  fs.writeFileSync(source, images[0].bytes);
+  const image = { ref: images[0].ref, path: source, mime: "image/png" };
+  const { id } = publish(a, [image]);
+  const cacheDir = a.directory;
+  recordNoteAttachments(a.sql, { noteId: id, cacheDir, attachments: [image] });
+  fs.unlinkSync(source);
+  assert.deepEqual(await read(a, id), images[0].bytes);
+  server.injectFault("lose_reply", "push");
+  assert.equal((await a.engine.pushOnce()).status, "network");
+  assert.ok(!JSON.stringify([...server.items]).includes(source));
+  a.sql.prepare("UPDATE notes SET deleted_at=CURRENT_TIMESTAMP WHERE client_note_id=?").run(id);
+  a.open();
+  await quiet(a);
+  assert.ok([...server.items.values()].every((item) => item.deleted));
+});
+
+test("an account switch after TUS creation prevents checkpointing and sending file bytes", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server);
+  publish(a, [images[0]]);
+  const create = a.transport.createAttachmentUpload;
+  a.transport.createAttachmentUpload = async (args) => {
+    const created = await create(args);
+    a.sql.exec("UPDATE sync_binding SET state='suspended'");
+    return created;
+  };
+  assert.equal((await a.engine.pushOnce()).status, "suspended");
+  assert.equal(a.sql.prepare("SELECT upload_url FROM sync_attachments").get().upload_url, null);
+  assert.equal(
+    server.calls.some((c) => c.method === "patchAttachmentUpload"),
+    false
+  );
+  assert.equal(server.items.size, 0);
+});
+
+test("a missing export file holds just its manifest until the original bytes are supplied", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server),
+    b = mac(t, server);
+  const { id } = publish(a, [images[0]]);
+  await quiet(a);
+  await quiet(b);
+  const directory = path.join(b.home, "partial");
+  exportLibrary({ db: b.db, directory });
+  const target = new FakeServer({ libraryId: uuidv4() });
+  const c = mac(t, target);
+  await restoreExport({ db: c.db, transport: c.transport, directory });
+  assert.equal((await c.engine.syncUntilQuiet()).status, "outbound_held");
+  assert.equal(target.items.size, 1);
+  assert.equal(target.objects.size, 0);
+  recordNoteAttachments(c.sql, { noteId: id, cacheDir: c.directory, attachments: [images[0]] });
+  await quiet(c);
+  assert.equal(target.items.size, 2);
+  assert.equal(target.objects.size, 1);
+});

@@ -57,7 +57,7 @@ function ownedNote(db, noteId) {
     FROM notes n JOIN sync_binding b JOIN sync_membership m ON m.entity='note'
     AND m.item_id=n.client_note_id AND m.local_id=n.id AND m.library_id=b.library_id
     JOIN spaces p ON p.id=n.space_id AND p.kind='private' AND p.deleted_at IS NULL AND p.account_id IS b.account_id
-    WHERE b.state='active' AND ${typeof noteId === "number" ? "n.id" : "n.client_note_id"}=?`
+    WHERE b.state='active' AND (n.account_id IS NULL OR n.account_id IS b.account_id) AND ${typeof noteId === "number" ? "n.id" : "n.client_note_id"}=?`
     )
     .get(noteId);
 }
@@ -80,7 +80,16 @@ function record(db, note, entries) {
   for (const entry of entries) {
     const old = previous.get(entry.ref);
     previous.delete(entry.ref);
-    if (old?.hash === entry.hash && old.mime === entry.mime) continue;
+    if (old?.hash === entry.hash && old.mime === entry.mime) {
+      // A package rediscovered after a partial export can supply the file
+      // that was missing at restore, without editing an acknowledged ref.
+      db.prepare(
+        `UPDATE sync_dirty SET held_reason=NULL WHERE entity='attachment' AND item_id=?
+        AND held_reason='attachment_missing' AND EXISTS (SELECT 1 FROM sync_attachments
+          WHERE hash=? AND local_path IS NOT NULL AND error IS NULL)`
+      ).run(old.item_id, entry.hash);
+      continue;
+    }
     let id = old?.item_id || uuidv5(note.library_id, note.client_note_id + ":" + entry.ref);
     // A committed or ambiguous delete permanently owns its id (§6.2).
     while (
