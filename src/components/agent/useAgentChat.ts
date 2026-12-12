@@ -18,11 +18,14 @@ const conversationTitle = (text: string) => (text.length > 50 ? `${text.slice(0,
  */
 export function useAgentChat({
   onRegenerateFailed,
+  onDeleted,
 }: {
   /** A regenerate failed before anything new; the old reply is back. */
   onRegenerateFailed: () => void;
+  onDeleted: () => void;
 }) {
-  const persistence = useChatPersistence();
+  const [submissionInFlight, setSubmissionInFlight] = useState(false);
+  const persistence = useChatPersistence({ sync: { busy: submissionInFlight, onDeleted } });
   const [pickedSkill, setPickedSkill] = useState<{ name: string; displayName: string } | null>(
     null
   );
@@ -61,7 +64,6 @@ export function useAgentChat({
     onTurnCheckpoint: persistence.saveAssistantMessage,
   });
   const { cancelStream, sendToAI } = streaming;
-  const [submissionInFlight, setSubmissionInFlight] = useState(false);
   const { createConversation: createPersisted, forkOrigin } = persistence;
   const createConversation = useCallback(
     (text: string) => createPersisted(conversationTitle(text)),

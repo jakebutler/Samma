@@ -35,7 +35,7 @@ async function mount(t, status, actions = {}) {
     noExternal: ["react-i18next"],
     mockModules: {
       "react-i18next":
-        "export const useTranslation = () => ({ t: (key, options) => key + (options?.name || options?.host || '') });",
+        "export const useTranslation = () => ({ t: (key, options) => key + (options?.name || options?.host || (options?.count ?? '')) });",
     },
   });
   const { default: Settings } = await vite.ssrLoadModule("/components/SyncSettings.tsx");
@@ -80,6 +80,30 @@ test("setup follows the persisted question and checklist after authorization", a
     await ui.update(progress("release", "backend_care", [true, false]));
     await ui.click("sync.careNo");
     assert.deepEqual(answers.at(-1), ["backend_care", false]);
+  } finally {
+    await ui.close();
+  }
+});
+
+test("import and confirmation show eligible chat and message counts, including zero", async (t) => {
+  const ui = await mount(t, unbound);
+  try {
+    const counts = {
+      notes: 1, folders: 2, dictations: 3, dictionaryWords: 4, snippets: 5, templates: 6,
+      conversations: 7, messages: 123,
+    };
+    for (const question of ["confirm_create", "cloud_confirm", "import"]) {
+      await ui.update({ ...unbound, setup: { question, status: "waiting", counts } });
+      for (const key of ["dictations", "dictionaryWords", "snippets", "templates", "conversations", "messages"]) {
+        assert.ok(ui.container.textContent.includes("sync.items." + key + counts[key]), key);
+      }
+    }
+    await ui.update({
+      ...unbound,
+      setup: { question: "import", status: "waiting", counts: { ...counts, conversations: 0, messages: 0 } },
+    });
+    assert.match(ui.container.textContent, /sync.items.conversations0/);
+    assert.match(ui.container.textContent, /sync.items.messages0/);
   } finally {
     await ui.close();
   }

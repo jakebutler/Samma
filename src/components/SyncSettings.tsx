@@ -181,14 +181,23 @@ export default function SyncSettings() {
           (question === "import" ||
             question === "confirm_create" ||
             question === "cloud_confirm") && (
-            <p>{msg("counts", { notes: setup.counts.notes, folders: setup.counts.folders })}</p>
+            <>
+              <p>{msg("counts", { notes: setup.counts.notes, folders: setup.counts.folders })}</p>
+              {[
+                "dictations",
+                "dictionaryWords",
+                "snippets",
+                "templates",
+                "conversations",
+                "messages",
+              ]
+                .filter((key) => setup.counts[key] != null)
+                .map((key) => (
+                  <p key={key}>{msg("items." + key, { count: setup.counts[key] })}</p>
+                ))}
+            </>
           )}
-        {question === "cloud_confirm" && (
-          <>
-            <p>{msg("cloud.dictations", { count: setup.counts?.dictations || 0 })}</p>
-            <p>{msg("cloud.history")}</p>
-          </>
-        )}
+        {question === "cloud_confirm" && <p>{msg("cloud.history")}</p>}
         {question &&
           setup.choices?.map((choice) => {
             const value = typeof choice === "object" ? choice.library : choice;

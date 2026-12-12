@@ -1616,6 +1616,7 @@ export interface ConversationPreview {
 }
 
 export interface AgentMessageRow {
+  client_message_id?: string | null;
   id: number;
   conversation_id: number;
   role: "user" | "assistant" | "system";
@@ -2456,6 +2457,12 @@ declare global {
         callback: (change: { itemId: string; origin: "remote" }) => void
       ) => () => void;
       onTemplateSynced?: (
+        callback: (change: { itemId: string; origin: "remote" }) => void
+      ) => () => void;
+      onConversationSynced?: (
+        callback: (change: { itemId: string; origin: "remote" }) => void
+      ) => () => void;
+      onMessageSynced?: (
         callback: (change: { itemId: string; origin: "remote" }) => void
       ) => () => void;
       onNoteSynced?: (callback: (note: NoteItem) => void) => () => void;

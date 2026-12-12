@@ -103,6 +103,15 @@ export function decodeChatMessages(row: StoredChatConversation, recover = true):
   return row.messages.map((message) => messageFromRow(message, recover));
 }
 
+// A saved conversation, keeping the ids of the messages already shown (a card's state is keyed by them).
+export function withShownIds(row: StoredChatConversation, shown: Message[], recover = true): Message[] {
+  const ids = new Map(shown.map((message) => [message.dbId, message.id]));
+  return decodeChatMessages(row, recover).map((message) => {
+    const id = ids.get(message.dbId);
+    return id ? { ...message, id } : message;
+  });
+}
+
 /** What a saved reply carries besides its text. */
 export function replyMetadata(
   toolCalls: ToolCallInfo[] | undefined,

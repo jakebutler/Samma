@@ -7525,14 +7525,13 @@
       "resend": "Resend code",
       "sameEmail": "Sign in with the same email",
       "cloud_consent": "Your library on Samma Cloud",
-      "consent": "Today Samma syncs notes and folders. As more categories become available, sync can include summaries, dictation history, dictionary, snippets, templates and later transcripts and chats. Audio, API keys and your calendar stay out of sync. You can read your library. Corvo Labs staff can access it when you ask for help or to keep the service running. Supabase hosts it in US East. We use it only to sync between your Macs. No analytics, training, selling or sharing. You can delete your Cloud library in Settings → Sync and keep your local copies. Export and moves to your own Supabase are planned.",
+      "consent": "Samma can sync notes, folders, dictation history, dictionary words, snippets, templates and eligible chats with their messages. Device-only chats stay on this Mac. Audio, API keys and your calendar stay out of sync. You can read your library. Corvo Labs staff can access it when you ask for help or to keep the service running. Supabase hosts it in US East. We use it only to sync between your Macs. No analytics, training, selling or sharing. You can delete your Cloud library in Settings → Sync and keep your local copies. Export and moves to your own Supabase are planned.",
       "agree": "Agree and continue",
       "cloud_confirm": "Connect this Mac to your Cloud library?",
       "history": "Dictation history will be included by default when history sync becomes available.",
       "delete": "Delete Cloud library",
       "name": "Samma Cloud",
       "account_delete_pending": "Your library was erased. Retry to finish deleting your Cloud account.",
-      "dictations": "Dictations on this Mac: {{count}}",
       "deleteAccount": "Also delete my Cloud sign-in account",
       "deleteConfirm": "Type DELETE to erase your Cloud library. Every Mac keeps its local copy.",
       "invalid_email": "Enter a valid email address.",
@@ -7607,7 +7606,7 @@
       "dictation_history": "Include dictation history when history sync becomes available?",
       "library": "Choose a library",
       "paused_projects": "Check a paused project for your library?",
-      "import": "Add this Mac’s notes and folders?",
+      "import": "Add these items from this Mac to your library?",
       "backend_care": "Keep this Mac able to look after your project?"
     },
     "care": "This Mac can wake a paused project and update its database.",
@@ -7628,6 +7627,14 @@
       "usEast": "US East"
     },
     "counts": "This Mac has {{notes}} notes and {{folders}} folders.",
+    "items": {
+      "dictations": "Dictations on this Mac: {{count}}",
+      "dictionaryWords": "Dictionary words: {{count}}",
+      "snippets": "Snippets: {{count}}",
+      "templates": "Templates: {{count}}",
+      "conversations": "Chats eligible for sync: {{count}}",
+      "messages": "Messages in those chats: {{count}}"
+    },
     "connect": "Connect to {{name}}",
     "permission": "Your token needs the {{scope}} permission. Copy a new token and resume.",
     "free_project_limit": "Your free plan already has two active projects. Pause one in Supabase.",
@@ -7684,6 +7691,8 @@
     "tokenPurpose": "Samma will use it to set up your sync project.",
     "hold": {
       "review": "Needs review",
+      "busy": "Waiting for a chat to finish",
+      "backend_too_old": "Chat sync needs a library database update",
       "size": "Too large to sync",
       "attachment": "Waiting for content to finish uploading",
       "dependency": "Waiting for related changes",

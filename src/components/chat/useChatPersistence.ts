@@ -1,10 +1,12 @@
 import { useState, useRef, useCallback, useEffect } from "react";
+import { useSyncedConversation } from "./useChatSync";
 import type { Message, ToolCallInfo } from "./types";
 import type { TurnDetails } from "./useChatStreaming";
 import type { ContainerScope } from "../../types/chat";
 import { getAuthRequestContextSnapshot, subscribeAuthBoundary } from "../../lib/authRequestContext";
 import {
   decodeChatMessages,
+  withShownIds,
   forkOriginOf,
   replyMetadata,
   saveReplyRow,
@@ -15,6 +17,7 @@ import {
 export type { ForkOrigin } from "./chatPersistence";
 
 interface UseChatPersistenceOptions {
+  sync?: { busy: boolean; onDeleted: () => void };
   conversationId?: number | null;
   onConversationCreated?: (id: number, title: string) => void;
 }
@@ -91,6 +94,7 @@ export function useChatPersistence(options: UseChatPersistenceOptions = {}): Cha
   const navigationVersionRef = useRef(0);
   const accountVersionRef = useRef(0);
   const ownerIdRef = useRef(crypto.randomUUID());
+  const [claimHeld, setClaimHeld] = useState(false);
   const ownedConversationRef = useRef<number | null>(null);
   const blockedConversationRef = useRef<number | null>(null);
   const releasingRef = useRef(Promise.resolve());
@@ -99,6 +103,7 @@ export function useChatPersistence(options: UseChatPersistenceOptions = {}): Cha
       if (ownedConversationRef.current !== id || expectedOwner !== ownerIdRef.current)
         return releasingRef.current;
       ownedConversationRef.current = null;
+      setClaimHeld(false);
       const ownerId = ownerIdRef.current;
       releasingRef.current = (async () => {
         await Promise.allSettled([...savedRowsRef.current.values()]);
@@ -122,14 +127,12 @@ export function useChatPersistence(options: UseChatPersistenceOptions = {}): Cha
       if (claim && !claim.owned) return false;
       let messages: Message[] | undefined;
       if (claim?.conversation && ownedConversationRef.current !== id) {
-        messages = decodeChatMessages(claim.conversation).map((message) => {
-          const existing = messagesRef.current.find((shown) => shown.dbId === message.dbId);
-          return existing ? { ...message, id: existing.id } : message;
-        });
+        messages = withShownIds(claim.conversation, messagesRef.current);
         messagesRef.current = messages;
         setMessages(messages);
       }
       ownedConversationRef.current = id;
+      setClaimHeld(true);
       return { release: () => releaseConversation(id, ownerId), ...(messages ? { messages } : {}) };
     },
     [releaseConversation]
@@ -195,7 +198,8 @@ export function useChatPersistence(options: UseChatPersistenceOptions = {}): Cha
     async (
       id: number,
       beforeOpen?: () => void,
-      canOpen?: (conversation: StoredChatConversation) => Promise<boolean>
+      canOpen?: (conversation: StoredChatConversation) => Promise<boolean>,
+      snapshot?: StoredChatConversation | null
     ): Promise<boolean | null> => {
       const navigationVersion = ++navigationVersionRef.current;
       if (beforeOpen || canOpen) {
@@ -232,7 +236,9 @@ export function useChatPersistence(options: UseChatPersistenceOptions = {}): Cha
       const claim = await window.electronAPI?.claimAgentConversation?.(id, ownerId);
       const conv = claim
         ? claim.conversation
-        : await window.electronAPI?.getAgentConversation?.(id);
+        : snapshot !== undefined
+          ? snapshot
+          : await window.electronAPI?.getAgentConversation?.(id);
       if (claim?.owned) {
         if (
           version !== sessionVersionRef.current ||
@@ -261,7 +267,10 @@ export function useChatPersistence(options: UseChatPersistenceOptions = {}): Cha
       }
       const recover = !claim || claim.owned;
       if (!recover) blockedConversationRef.current = id;
-      const messages = decodeChatMessages(conv, recover);
+      const messages =
+        snapshot === undefined
+          ? decodeChatMessages(conv, recover)
+          : withShownIds(conv, messagesRef.current, recover);
       showConversation(conv, messages);
       const hasRecovery = messages
         .at(-1)
@@ -270,9 +279,22 @@ export function useChatPersistence(options: UseChatPersistenceOptions = {}): Cha
             call.interaction?.state === "pending" || call.interaction?.state === "interrupted"
         );
       if (recover && !hasRecovery) void releaseConversation(id);
+      else if (claim?.owned) setClaimHeld(true);
       return true;
     },
     [releaseConversation, showConversation]
+  );
+
+  useSyncedConversation(
+    options.sync ? conversationId : null,
+    options.sync?.busy || claimHeld || noteId === undefined,
+    messages,
+    async (snapshot) => {
+      if (conversationIdRef.current !== conversationId || ownedConversationRef.current != null)
+        return;
+      const loaded = await loadConversation(conversationId, undefined, undefined, snapshot);
+      if (loaded === null) options.sync?.onDeleted();
+    }
   );
 
   useEffect(
