@@ -193,7 +193,11 @@ test("upload transcript crosses the actual preload and save IPC handler before b
   });
   const stored = db.getNote(saved.note.id);
   assert.equal(stored.content, "");
-  assert.deepEqual(JSON.parse(stored.transcript), [{ text: "Public fixture words" }]);
+  const [untimed] = JSON.parse(stored.transcript);
+  assert.ok(untimed.id);
+  assert.deepEqual(JSON.parse(stored.transcript), [
+    { id: untimed.id, text: "Public fixture words" },
+  ]);
   assert.equal(broadcasts[0][0], "note-added");
   assert.equal(broadcasts[0][1].transcript, stored.transcript);
   assert.equal(mirrored[0].transcript, stored.transcript);
@@ -269,7 +273,9 @@ test("a segment without a start keeps the complete uploaded text without invente
     diarization: { enabled: false, localModelsReady: false, numSpeakers: null },
   });
   assert.equal(saved.note.content, "");
-  assert.deepEqual(JSON.parse(db.getNote(saved.note.id).transcript), [{ text }]);
+  const rows = JSON.parse(db.getNote(saved.note.id).transcript);
+  assert.ok(rows[0].id);
+  assert.deepEqual(rows, [{ id: rows[0].id, text }]);
 });
 
 // The provider's text is formatted for reading (speaker headers) or joined

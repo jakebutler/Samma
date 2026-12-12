@@ -181,13 +181,20 @@ test("normalizeDate returns null for garbage or empty input", async () => {
 // parseTranscriptToSegments — "Speaker: text" lines → native segments
 // ---------------------------------------------------------------------------
 
+function importedRows(segments) {
+  const ids = segments.map((row) => row.id);
+  assert.ok(ids.every((id) => typeof id === "string" && id.length));
+  assert.equal(new Set(ids).size, segments.length);
+  return segments.map(({ id: _id, ...row }) => row);
+}
+
 test("parseTranscriptToSegments splits speaker-labeled lines into locked segments", async () => {
   const { parseTranscriptToSegments } = await load();
   const segments = parseTranscriptToSegments(
     "Alice: Hello there\nBob: Hi Alice\nAlice: How are you?",
     1000
   );
-  assert.deepEqual(segments, [
+  assert.deepEqual(importedRows(segments), [
     {
       text: "Hello there",
       source: "system",
@@ -218,7 +225,7 @@ test("parseTranscriptToSegments splits speaker-labeled lines into locked segment
 test("parseTranscriptToSegments falls back to one segment per paragraph for free text", async () => {
   const { parseTranscriptToSegments } = await load();
   const segments = parseTranscriptToSegments("Just a flowing paragraph.\nNo speakers here.", 500);
-  assert.deepEqual(segments, [
+  assert.deepEqual(importedRows(segments), [
     { text: "Just a flowing paragraph.", source: "system", timestamp: 500 },
     { text: "No speakers here.", source: "system", timestamp: 501 },
   ]);

@@ -808,6 +808,14 @@ test("retroactive labeling names only the speakers its profile matches best", as
     embedding: voice(values),
   });
   const alice = profile(1, "Alice", [1, 0]);
+  const note = {
+    transcript: JSON.stringify([
+      { id: "captured", source: "system", speaker: "speaker_0", text: "Hi" },
+      { source: "system", speaker: "speaker_0", text: "Again" },
+    ]),
+  };
+  const { parseTranscriptSegments } = require("../../src/utils/parseTranscriptSegments.ts");
+  const ids = parseTranscriptSegments(note.transcript).map((row) => row.id);
   const noteSpeakers = {
     10: [{ speaker_id: "speaker_0", embedding: voice([0.95, 0.31]) }],
     11: [{ speaker_id: "speaker_0", embedding: voice([0.9, -0.44]) }],
@@ -820,7 +828,8 @@ test("retroactive labeling names only the speakers its profile matches best", as
       getNoteSpeakerEmbeddings: (noteId) => noteSpeakers[noteId],
       getSpeakerMappings: () => [],
       setSpeakerMapping: (...args) => mappings.push(args),
-      getNote: () => null,
+      getNote: () => note,
+      updateNote: (_id, patch) => Object.assign(note, patch),
     },
   });
 
@@ -828,4 +837,10 @@ test("retroactive labeling names only the speakers its profile matches best", as
   await new Promise((resolve) => setImmediate(resolve));
 
   assert.deepEqual(mappings, [[11, "speaker_0", 1, "Alice"]]);
+  const saved = JSON.parse(note.transcript);
+  assert.deepEqual(
+    saved.map((row) => row.id),
+    ids
+  );
+  assert.ok(saved.every((row) => row.speakerName === "Alice"));
 });

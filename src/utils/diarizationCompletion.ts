@@ -111,15 +111,19 @@ export function mergeSessionDiarization(params: {
   );
   const sessionRows = existing.slice(seededCount, sessionEnd);
   const laterRows = existing.slice(sessionEnd);
-  const incoming = segments.map((segment, index) => ({
+  const incoming = segments.map((segment) => ({
     ...segment,
-    id: segment.id || `diarized-${index}`,
+    id: segment.id ?? "",
   }));
   if (fallbackTranscript && sessionRows[0]?.text === fallbackTranscript) {
+    // A single matching final enriches the stop-only row (even if main
+    // now knows its source). A split creates genuinely new rows.
+    const sameRow = incoming.length === 1 && incoming[0].text.trim() === fallbackTranscript;
+    if (sameRow) incoming[0].id = sessionRows[0].id;
     return {
       segments: [
         ...existing.slice(0, seededCount),
-        ...mergeTranscriptSegments([], incoming),
+        ...mergeTranscriptSegments(sameRow ? [sessionRows[0]] : [], incoming),
         ...sessionRows.slice(1),
         ...laterRows,
       ],
