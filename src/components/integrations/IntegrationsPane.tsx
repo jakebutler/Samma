@@ -76,12 +76,9 @@ interface UpsellBarProps {
 /** Shown under a section's header when the user's plan doesn't include it. */
 export function UpsellBar({ message, icon }: UpsellBarProps): ReactElement {
   return (
-    <div
-      className="flex items-center gap-3 rounded-lg border border-primary/20 dark:border-primary/30 bg-primary/5 dark:bg-primary/10 px-3.5 py-2"
-    >
+    <div className="flex items-center gap-3 rounded-lg border border-primary/20 dark:border-primary/30 bg-primary/5 dark:bg-primary/10 px-3.5 py-2">
       {icon ?? <Sparkles size={15} className="shrink-0 text-primary" />}
       <p className="flex-1 min-w-0 text-xs text-foreground/85 leading-relaxed">{message}</p>
-
     </div>
   );
 }

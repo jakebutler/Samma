@@ -1,9 +1,5 @@
 import i18n from "../i18n";
-import {
-  describeEngine,
-  describeOs,
-  type FeedbackDiagnostics,
-} from "../lib/support";
+import { describeEngine, describeOs, type FeedbackDiagnostics } from "../lib/support";
 import { getLocalTranscriptionModel } from "../stores/policyRules";
 import { selectResolvedLLMConfig, useSettingsStore } from "../stores/settingsStore";
 

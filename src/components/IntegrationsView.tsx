@@ -22,8 +22,6 @@ import {
   type SectionMeta,
 } from "./integrations/integrationsSections";
 
-
-
 interface IntegrationsViewProps {
   isPaid: boolean;
   onUpgrade: () => void;

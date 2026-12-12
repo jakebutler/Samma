@@ -382,7 +382,8 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
   const byokMaxFileSize = byokFileSizeLimit(cloudTranscriptionProvider);
   const byokMaxFileSizeMb = Math.floor(byokMaxFileSize / (1024 * 1024));
   // Custom endpoints set their own caps. Local and chunked uploads have no whole-file cap.
-  const cappedUpload = isByok && !isSelfHosted && cloudTranscriptionProvider !== "custom" && !uploadInPieces;
+  const cappedUpload =
+    isByok && !isSelfHosted && cloudTranscriptionProvider !== "custom" && !uploadInPieces;
   const byokTooLarge = Boolean(file && cappedUpload && file.sizeBytes > byokMaxFileSize);
 
   useEffect(() => {
@@ -537,7 +538,8 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
   ]);
 
   const getActiveModelLabel = (): string => {
-    if (!useLocalWhisper && cloudTranscriptionProvider === "needs-setup") return t("notes.upload.noProviderAction");
+    if (!useLocalWhisper && cloudTranscriptionProvider === "needs-setup")
+      return t("notes.upload.noProviderAction");
     if (useLocalWhisper) {
       if (uploadChoiceRefusal) return t("models.policy.chooseModel");
       if (localTranscriptionProvider === "nvidia")
@@ -1053,7 +1055,6 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
     }
   };
 
-
   const getTranscribingLabel = (): string => {
     if (useLocalWhisper) return t("notes.upload.transcribingLocal");
     if (isSelfHosted) {
@@ -1385,7 +1386,6 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
                       {t("notes.upload.downloadingModels")}
                     </p>
                   )}
-
                 </div>
               </div>
               <Toggle

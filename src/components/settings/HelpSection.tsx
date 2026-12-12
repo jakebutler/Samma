@@ -102,21 +102,21 @@ export default function HelpSection(): ReactElement {
 
       <BillingBlock title={t("help.feedback.title")}>
         <BillingBox>
-            <div className="flex flex-col gap-4 p-5">
-              <div className="flex flex-col gap-1">
-                <p dir="auto" className="text-sm font-medium text-foreground">
-                  {t("help.feedback.email.title")}
-                </p>
-                <p dir="auto" className="text-xs leading-relaxed text-muted-foreground">
-                  {t("help.feedback.email.localOnlyDescription")}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <PillButton variant="primary" icon={Mail} onClick={() => void emailSupport()}>
-                  {t("help.feedback.email.send")}
-                </PillButton>
-              </div>
+          <div className="flex flex-col gap-4 p-5">
+            <div className="flex flex-col gap-1">
+              <p dir="auto" className="text-sm font-medium text-foreground">
+                {t("help.feedback.email.title")}
+              </p>
+              <p dir="auto" className="text-xs leading-relaxed text-muted-foreground">
+                {t("help.feedback.email.localOnlyDescription")}
+              </p>
             </div>
+            <div className="flex items-center gap-2">
+              <PillButton variant="primary" icon={Mail} onClick={() => void emailSupport()}>
+                {t("help.feedback.email.send")}
+              </PillButton>
+            </div>
+          </div>
         </BillingBox>
       </BillingBlock>
 

@@ -391,7 +391,14 @@ function createSetup({
     progress,
     advance,
     startCloud(s) {
-      save({ ...s, step: "confirm", question: "cloud_consent", choices: [true], status: "waiting", care: false });
+      save({
+        ...s,
+        step: "confirm",
+        question: "cloud_consent",
+        choices: [true],
+        status: "waiting",
+        care: false,
+      });
       return progress();
     },
     async adoptPair(s) {

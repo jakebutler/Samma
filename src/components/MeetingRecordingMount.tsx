@@ -150,7 +150,8 @@ export default function MeetingRecordingMount(): ReactElement | null {
       description: isBusyNotice ? undefined : message,
       variant: isBusyNotice ? "default" : "destructive",
       duration: needsSignIn || sentinel === "signInExpired" ? 8000 : undefined,
-      actions: needsSignIn || isLocalChoiceRefusal(sentinel)
+      actions:
+        needsSignIn || isLocalChoiceRefusal(sentinel)
           ? providerErrorActions({ settingsTarget: "noteRecording" }, t)
           : undefined,
     });

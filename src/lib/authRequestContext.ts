@@ -3,19 +3,23 @@ import type { ActiveAccountScope } from "../types/electron";
 // In-flight renderer operations still observe scope changes. The local profile
 // does not acquire credentials or validate hosted sessions.
 let snapshot: { observedGeneration: number | null; hasToken: boolean } = {
-  observedGeneration: null, hasToken: false,
+  observedGeneration: null,
+  hasToken: false,
 };
 const subscribers = new Set<() => void>();
 
 export function observeAuthTokenStateEvent(event: { generation: number; hasToken: boolean }) {
-  if (event.generation === snapshot.observedGeneration && event.hasToken === snapshot.hasToken) return;
+  if (event.generation === snapshot.observedGeneration && event.hasToken === snapshot.hasToken)
+    return;
   snapshot = { observedGeneration: event.generation, hasToken: event.hasToken };
   subscribers.forEach((notify) => notify());
 }
 
 export function subscribeAuthRequestContext(notify: () => void) {
   subscribers.add(notify);
-  return () => { subscribers.delete(notify); };
+  return () => {
+    subscribers.delete(notify);
+  };
 }
 
 export const getAuthRequestContextSnapshot = () => snapshot;

@@ -7027,8 +7027,8 @@
       "pasteFailed": "Couldn't paste. The text is on your clipboard."
     },
     "sync": {
-    "destination": "Destination: {{host}}",
-    "externalPairWarning": "Only join using a link you created yourself.",
+      "destination": "Destination: {{host}}",
+      "externalPairWarning": "Only join using a link you created yourself.",
       "tooLarge": "Too large to back up"
     }
   },

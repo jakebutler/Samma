@@ -1760,7 +1760,9 @@ export default function TranscriptionModelPicker({
           )}
 
           {needsSetup && !browsedCloudProvider && (
-            <p role="status" className="text-xs text-muted-foreground">{t("notes.upload.noProviderDescription")}</p>
+            <p role="status" className="text-xs text-muted-foreground">
+              {t("notes.upload.noProviderDescription")}
+            </p>
           )}
           {!needsSetup && unavailableProvider && (
             <p role="status" className="text-xs text-muted-foreground">

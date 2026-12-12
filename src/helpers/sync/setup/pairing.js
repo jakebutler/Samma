@@ -1,8 +1,10 @@
 const { projectOrigin } = require("../transport/httpTransport");
 
 function validRegion(region) {
-  return typeof region === "string" && (["americas", "apac", "emea"].includes(region) ||
-    /^[a-z]{2}-[a-z]+-[1-9]$/.test(region));
+  return (
+    typeof region === "string" &&
+    (["americas", "apac", "emea"].includes(region) || /^[a-z]{2}-[a-z]+-[1-9]$/.test(region))
+  );
 }
 
 function validate(data) {
@@ -21,7 +23,10 @@ function validate(data) {
   )
     throw new Error("invalid_pairing_link");
   return {
-    url, publishable_key, code, library_name,
+    url,
+    publishable_key,
+    code,
+    library_name,
     ...(data.mode === "cloud" && { mode: "cloud" }),
     ...(Number.isSafeInteger(data.notes) && data.notes >= 0 && { notes: data.notes }),
     ...(validRegion(data.region) && { region: data.region }),

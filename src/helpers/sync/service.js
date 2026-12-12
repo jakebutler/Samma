@@ -738,7 +738,11 @@ function createSyncService({
         if (!old) secret("joining").set(encodePairing(protocol, p));
         if (backend.mode === "cloud") {
           setup.startCloud({
-            ...scope, backend, paired: true, region: p.region, libraryName: p.library_name,
+            ...scope,
+            backend,
+            paired: true,
+            region: p.region,
+            libraryName: p.library_name,
           });
           return status();
         }

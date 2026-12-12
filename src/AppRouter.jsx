@@ -4,10 +4,7 @@ import App from "./App.jsx";
 import MeetingNotificationOverlay from "./components/MeetingNotificationOverlay.tsx";
 import { PermissionGuideOverlay } from "./components/onboarding/PermissionGuideOverlay";
 import BackgroundModelDownloadTray from "./components/onboarding/BackgroundModelDownloadTray.tsx";
-import {
-  LEGACY_ONBOARDING_STEP_KEY,
-  ONBOARDING_SESSION_KEY,
-} from "./components/onboarding/flow";
+import { LEGACY_ONBOARDING_STEP_KEY, ONBOARDING_SESSION_KEY } from "./components/onboarding/flow";
 import { useControlPanelWindowDrag } from "./hooks/useControlPanelWindowDrag";
 import { useTheme } from "./hooks/useTheme";
 import { usePolicyStore } from "./stores/policyStore";
@@ -42,7 +39,9 @@ export default function AppRouter() {
     if (
       deviceReady &&
       isControlPanelWindow() &&
-      (requireSignIn || policyCode === "DEVICE_POLICY_INVALID" || (localOnly && policyStatus === "error"))
+      (requireSignIn ||
+        policyCode === "DEVICE_POLICY_INVALID" ||
+        (localOnly && policyStatus === "error"))
     )
       void window.electronAPI?.setOnboardingWindowMode?.("restore");
   }, [deviceReady, requireSignIn, policyCode, localOnly, policyStatus]);
@@ -124,7 +123,11 @@ function MainApp() {
   }, [isControlPanel, isDictationPanel]);
 
   useEffect(() => {
-    if (isControlPanel && localStorage.getItem("onboardingCompleted") === "true" && !isOnboardingInProgress())
+    if (
+      isControlPanel &&
+      localStorage.getItem("onboardingCompleted") === "true" &&
+      !isOnboardingInProgress()
+    )
       void window.electronAPI?.setOnboardingWindowMode?.("restore");
   }, [isControlPanel]);
 
@@ -148,8 +151,7 @@ function MainApp() {
     if (isLoading) return;
 
     const onboardingCompleted = localStorage.getItem("onboardingCompleted") === "true";
-    const normalAppVisible =
-      onboardingCompleted && (!isControlPanel || !showOnboarding);
+    const normalAppVisible = onboardingCompleted && (!isControlPanel || !showOnboarding);
     // Main starts fail-closed. Only a renderer that has resolved the route and
     // actually committed the normal app may release global hotkeys and popup
     // surfaces; fresh installs and onboarding reloads keep them suppressed.

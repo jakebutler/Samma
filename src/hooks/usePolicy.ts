@@ -197,6 +197,7 @@ export function usePolicyModeOptions<T extends { id: InferenceMode; disabled?: b
       preservesRawSelection || selectionIsVisible
         ? selectedMode
         : reconcilePolicyModeSelection(available, scope, snapshot, selectedMode, providerCatalog),
-    isModeAllowed: (mode: InferenceMode) => mode !== "samma" && isModeAllowedByPolicy(snapshot, scope, mode),
+    isModeAllowed: (mode: InferenceMode) =>
+      mode !== "samma" && isModeAllowedByPolicy(snapshot, scope, mode),
   };
 }

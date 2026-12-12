@@ -96,10 +96,23 @@ export function createSearchNotesTool(options: SearchToolOptions): ToolDefinitio
       const folderId = fixedScope?.folderId ?? null;
 
       try {
-        return await executeLocalSearch(query, limit, space, spaces, searchSpaceIds, folderId, isCurrent, options.protectNotes);
+        return await executeLocalSearch(
+          query,
+          limit,
+          space,
+          spaces,
+          searchSpaceIds,
+          folderId,
+          isCurrent,
+          options.protectNotes
+        );
       } catch (error) {
         if (!isCurrent()) return CANCELLED_SEARCH;
-        return { success: false, data: null, displayText: `Failed to search notes: ${(error as Error).message}` };
+        return {
+          success: false,
+          data: null,
+          displayText: `Failed to search notes: ${(error as Error).message}`,
+        };
       }
     },
   };

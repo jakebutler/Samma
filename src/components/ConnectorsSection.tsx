@@ -113,11 +113,7 @@ export function ConnectorsSection(_props: ConnectorsSectionProps): ReactElement 
           </div>
         </SettingsPanelRow>
         {CONNECTOR_ROWS.map((row) => (
-          <ConnectorLoginRow
-            key={row.id}
-            row={row}
-            blockedByOrg={blockedByOrg}
-          />
+          <ConnectorLoginRow key={row.id} row={row} blockedByOrg={blockedByOrg} />
         ))}
       </SettingsPanel>
     </div>

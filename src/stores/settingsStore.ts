@@ -748,26 +748,42 @@ function migrateProviderSettings() {
 // Remember explicit hosted choices before older migrations derive defaults for empty profiles.
 const speechSetupScopes = [
   ["transcriptionMode", "cloudTranscriptionMode", "cloudTranscriptionProvider", "useLocalWhisper"],
-  ["meetingTranscriptionMode", "meetingCloudTranscriptionMode", "meetingCloudTranscriptionProvider", "meetingUseLocalWhisper"],
-  ["uploadTranscriptionMode", "uploadCloudTranscriptionMode", "uploadCloudTranscriptionProvider", "uploadUseLocalWhisper"],
+  [
+    "meetingTranscriptionMode",
+    "meetingCloudTranscriptionMode",
+    "meetingCloudTranscriptionProvider",
+    "meetingUseLocalWhisper",
+  ],
+  [
+    "uploadTranscriptionMode",
+    "uploadCloudTranscriptionMode",
+    "uploadCloudTranscriptionProvider",
+    "uploadUseLocalWhisper",
+  ],
 ] as const;
 const retiredSpeechModes = new Set<string>(
   isBrowser
-    ? speechSetupScopes.filter(([mode, cloud, provider, local]) => {
-        if (localStorage.getItem(local) === "true") return false;
-        const saved = localStorage.getItem(mode);
-        return saved === "samma" ||
-          ((!saved || saved === "providers") && localStorage.getItem(provider) === "samma") ||
-          ((!saved || saved === "providers") && localStorage.getItem(cloud) === "samma");
-      }).map(([mode]) => mode)
+    ? speechSetupScopes
+        .filter(([mode, cloud, provider, local]) => {
+          if (localStorage.getItem(local) === "true") return false;
+          const saved = localStorage.getItem(mode);
+          return (
+            saved === "samma" ||
+            ((!saved || saved === "providers") && localStorage.getItem(provider) === "samma") ||
+            ((!saved || saved === "providers") && localStorage.getItem(cloud) === "samma")
+          );
+        })
+        .map(([mode]) => mode)
     : []
 );
 
 if (isBrowser && retiredSpeechModes.has("transcriptionMode")) {
   // Older meeting profiles inherited dictation when the follow flag was unset or true.
-  if (localStorage.getItem("meetingFollowsTranscription") !== "false" &&
-      !localStorage.getItem("meetingTranscriptionMode") &&
-      !localStorage.getItem("meetingUseLocalWhisper")) {
+  if (
+    localStorage.getItem("meetingFollowsTranscription") !== "false" &&
+    !localStorage.getItem("meetingTranscriptionMode") &&
+    !localStorage.getItem("meetingUseLocalWhisper")
+  ) {
     retiredSpeechModes.add("meetingTranscriptionMode");
   }
 }
@@ -776,8 +792,12 @@ const legacyReasoningProviders = new Map<string, string>();
 if (isBrowser) {
   for (const { storeKeys } of Object.values(INFERENCE_SCOPES)) {
     const provider = localStorage.getItem(storeKeys.provider);
-    if (!localStorage.getItem(storeKeys.mode) && provider && provider !== "samma" &&
-        localStorage.getItem(storeKeys.cloudMode) === "byok") {
+    if (
+      !localStorage.getItem(storeKeys.mode) &&
+      provider &&
+      provider !== "samma" &&
+      localStorage.getItem(storeKeys.cloudMode) === "byok"
+    ) {
       legacyReasoningProviders.set(storeKeys.mode, provider);
     }
   }
@@ -1277,7 +1297,6 @@ if (isBrowser) {
     localStorage.setItem(storeKeys.cloudMode, "byok");
   }
 }
-
 
 export type SelfHostedSttHeader = { name: string; value: string };
 // Dictation and uploads post to different self-hosted servers (#2049).
@@ -2608,7 +2627,10 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     }
     set({ sharedDictionaryHints: hints });
     try {
-      localStorage.setItem(SHARED_HINTS_KEY, JSON.stringify({ workspaceId, ...hints, accountId: null }));
+      localStorage.setItem(
+        SHARED_HINTS_KEY,
+        JSON.stringify({ workspaceId, ...hints, accountId: null })
+      );
     } catch (err) {
       // Quota: this window and main have the hints. Drop the stored copy so
       // other windows and the next launch don't apply outdated words.
@@ -3111,7 +3133,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   setKeepTranscriptionInClipboard: createBooleanSetter("keepTranscriptionInClipboard"),
   setNoteFilesEnabled: createBooleanSetter("noteFilesEnabled"),
   setNoteFilesPath: createStringSetter("noteFilesPath"),
-
 
   setChatAgentModel: createStringSetter("chatAgentModel"),
   setChatAgentProvider: createStringSetter("chatAgentProvider"),

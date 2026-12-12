@@ -48,7 +48,6 @@ export function CliPane({ title }: CliPaneProps): ReactElement {
             <CopyableCommand command={LOCAL_EXAMPLE} />
           </SettingsPanelRow>
         </SettingsPanel>
-
       </div>
     </IntegrationsPane>
   );

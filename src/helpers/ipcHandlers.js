@@ -8,15 +8,7 @@ const {
 const { isLocalModelPolicyRefusal } = require("./localModelPolicyGate");
 const { OrukeetStreaming, MANAGED_STREAM_OPTIONS } = require("./orukeetStreaming");
 const { WARM_IDLE_TIMEOUT_MS } = require("./warmConnectionIdleTimer");
-const {
-  ipcMain,
-  app,
-  shell,
-  BrowserWindow,
-  systemPreferences,
-  net,
-  session,
-} = require("electron");
+const { ipcMain, app, shell, BrowserWindow, systemPreferences, net, session } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
@@ -3520,7 +3512,9 @@ class IPCHandlers {
       }
     );
 
-    ipcMain.handle("set-active-account-scope", (_event, accountId) => ({ success: accountId === null }));
+    ipcMain.handle("set-active-account-scope", (_event, accountId) => ({
+      success: accountId === null,
+    }));
     ipcMain.handle("get-active-account-scope", () => null);
 
     // A tool can wait on folder lookup or a lock before writing; keep its original account.
@@ -3612,8 +3606,7 @@ class IPCHandlers {
     // One renderer owns a running turn or a recoverable question. Process lifecycle
     // events release it even when the renderer cannot run its effect cleanup.
     const conversationOwners = new Map();
-    const conversationScope = () =>
-      `${this.databaseManager.activeAccountId ?? ""}:${0}`;
+    const conversationScope = () => `${this.databaseManager.activeAccountId ?? ""}:${0}`;
     ipcMain.handle("claim-agent-conversation", (event, id, ownerId) => {
       if (
         !Number.isSafeInteger(id) ||
@@ -11957,15 +11950,10 @@ class IPCHandlers {
     ipcMain.handle("meeting-transcription-stop", async (event, expectedSessionId, reason) => {
       const stopped = policyMeetingStop;
       if (stopped?.promise && stopped.sessionId === expectedSessionId) {
-        if (
-          stopped.ownerWebContents !== event.sender ||
-          stopped.authGeneration !== 0
-        )
+        if (stopped.ownerWebContents !== event.sender || stopped.authGeneration !== 0)
           return { success: false, reason: "stale-session" };
         const result = await stopped.promise;
-        return stopped.authGeneration === 0
-          ? result
-          : { success: false, reason: "stale-session" };
+        return stopped.authGeneration === 0 ? result : { success: false, reason: "stale-session" };
       }
       // "window-lost" and "app-quit" are main's own findings, never the renderer's.
       const rendererReason = ["window-lost", "app-quit"].includes(reason) ? null : reason;

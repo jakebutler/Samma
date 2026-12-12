@@ -3,7 +3,6 @@ const { isSkillFolderName, writeErrorCode } = require("./skillLibrary");
 
 const INVALID = { ok: false, error: "invalid" };
 
-
 function isUploadItem(item) {
   return Boolean(item) && typeof item.fileName === "string" && item.data instanceof Uint8Array;
 }
@@ -260,7 +259,6 @@ function registerSkillsIpc({ ipcMain, library, shell, broadcast }) {
       debugLogger.warn("Could not stamp a skill's last use", { error: error.message }, "skills");
     }
   });
-
 }
 
 module.exports = { registerSkillsIpc };

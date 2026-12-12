@@ -1130,8 +1130,7 @@ function createSyncEngine({
           "UPDATE sync_dirty SET held_reason=? WHERE entity=? AND item_id=? AND generation=?"
         );
         metadata.forEach((item, i) => {
-          if (requests[i].op !== "delete")
-            hold.run(code, item.entity, item.id, item.generation);
+          if (requests[i].op !== "delete") hold.run(code, item.entity, item.id, item.generation);
         });
         retryInbox();
         resetWriter();

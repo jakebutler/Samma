@@ -534,7 +534,14 @@ export interface SyncStatus {
   heldReasons: Record<string, number>;
   cloudAvailable?: boolean;
   oauthAvailable: boolean;
-  library: { name: string; cloud?: boolean; cloudOwner?: boolean; projectRef?: string; deviceId: string; region: string | null } | null;
+  library: {
+    name: string;
+    cloud?: boolean;
+    cloudOwner?: boolean;
+    projectRef?: string;
+    deviceId: string;
+    region: string | null;
+  } | null;
   lastSynced: number | null;
   pairingAvailable: boolean;
   safety: { saved: number; total: number } | null;
@@ -1848,9 +1855,7 @@ declare global {
       hideWindow: () => Promise<void>;
       showDictationPanel: () => Promise<void>;
       openSettingsSection?: (
-        section:
-          | SettingsTarget
-          | ProviderSettingsTarget
+        section: SettingsTarget | ProviderSettingsTarget
       ) => Promise<{ success: boolean }>;
       captureDictationTarget?: () => Promise<{ success: boolean; pid: number | null }>;
       captureDictationAppCategory?: () => Promise<ToneAppCategory>;
@@ -2415,9 +2420,7 @@ declare global {
       syncAnswerSetup?: (question: string, answer: string | boolean) => Promise<SyncSetupProgress>;
       syncCancelSetup?: () => Promise<SyncSetupProgress | null>;
       syncCreatePairingLink?: () => Promise<string>;
-      syncPreviewPairingLink?: (
-        link?: string
-      ) => Promise<{
+      syncPreviewPairingLink?: (link?: string) => Promise<{
         libraryName: string;
         url: string;
         cloud?: boolean;

@@ -2,7 +2,9 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { RefreshCw } from "./icons";
 
-export default function ProfileMenu({ onOpenSettings }: {
+export default function ProfileMenu({
+  onOpenSettings,
+}: {
   onOpenSettings: (section: string) => void;
 }): React.ReactElement {
   const { t } = useTranslation();

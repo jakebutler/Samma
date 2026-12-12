@@ -756,8 +756,7 @@ export function createChatTurnEngine(
       // Policy rules already gate hosted web search (including Anthropic-only
       // workspaces via keepsTextOffHostedProcessing) and connectors.
       const webSearchEnabled = isWebSearchAllowed(policy);
-      const connectorsAvailable =
-        allowConnectors && isConnectorsAllowed(policy);
+      const connectorsAvailable = allowConnectors && isConnectorsAllowed(policy);
       let registry: ToolRegistry | null = null;
       let connectorsOffered = false;
       let interactions: InteractionToolOptions | undefined;

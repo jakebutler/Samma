@@ -227,9 +227,14 @@ export default function SyncSettings() {
         {errorCode && (
           <p role="alert">
             {setup.cloud &&
-            ["network", "paused", "library_erased", "enrollment_closed", "device_limit", "rate_limited"].includes(
-              errorCode
-            )
+            [
+              "network",
+              "paused",
+              "library_erased",
+              "enrollment_closed",
+              "device_limit",
+              "rate_limited",
+            ].includes(errorCode)
               ? msg(
                   "cloud." +
                     (["network", "paused"].includes(errorCode) ? "cloud_unavailable" : errorCode)
@@ -552,7 +557,11 @@ export default function SyncSettings() {
               {preview.notes !== undefined && " · " + msg("notes", { count: preview.notes })}
               {preview.region && " · " + regionName(preview.region)}
             </p>
-            <p>{msg("destination", { host: preview.cloud ? msg("cloud.name") : new URL(preview.url).host })}</p>
+            <p>
+              {msg("destination", {
+                host: preview.cloud ? msg("cloud.name") : new URL(preview.url).host,
+              })}
+            </p>
             {preview.previewId && <p role="alert">{msg("externalPairWarning")}</p>}
             {button(msg("join"), () =>
               api.syncJoinPairingLink?.(link || undefined, preview.previewId)

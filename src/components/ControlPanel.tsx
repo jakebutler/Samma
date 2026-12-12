@@ -178,10 +178,16 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
       received = true;
       openPairing();
     });
-    void window.electronAPI?.syncGetStatus?.().then((status) => {
-      if (active && !received && status.pairingAvailable && !status.library) openPairing();
-    }).catch(() => {});
-    return () => { active = false; unsubscribe?.(); };
+    void window.electronAPI
+      ?.syncGetStatus?.()
+      .then((status) => {
+        if (active && !received && status.pairingAvailable && !status.library) openPairing();
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
   }, []);
   const [aiCTADismissed, setAiCTADismissed] = useState(
     () => localStorage.getItem("aiCTADismissed") === "true"

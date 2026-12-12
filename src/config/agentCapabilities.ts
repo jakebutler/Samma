@@ -10,11 +10,7 @@ import { getCachedPlatform } from "../utils/platform";
  */
 
 export type UnavailableReason =
-  | "policyOff"
-  | "policyLoading"
-  | "notConnected"
-  | "needsReconnect"
-  | "modelTooSmall";
+  "policyOff" | "policyLoading" | "notConnected" | "needsReconnect" | "modelTooSmall";
 
 export interface UnavailableCapability {
   name: string;

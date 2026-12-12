@@ -54,7 +54,8 @@ export default function SettingsModal({
         id,
         label: id === "account" ? t("sync.title") : t(`settingsModal.sections.${id}.label`),
         icon: SECTION_ICONS[id],
-        description: id === "account" ? t("sync.welcome") : t(`settingsModal.sections.${id}.description`),
+        description:
+          id === "account" ? t("sync.welcome") : t(`settingsModal.sections.${id}.description`),
         group: t(`settingsModal.groups.${group}`),
       })),
     [nav, t]
