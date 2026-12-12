@@ -14467,6 +14467,7 @@ class IPCHandlers {
       } catch (error) {
         if (controller.signal.aborted)
           return { success: false, error: "oauth_cancelled", reason: "cancelled" };
+        if (error.code === "calendar_not_configured") return { success: false, error: error.code };
         debugLogger.error("Calendar authorization failed", { error: error.message }, "calendar");
         return { success: false, error: error.message };
       } finally {

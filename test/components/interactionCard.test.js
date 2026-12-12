@@ -495,6 +495,18 @@ test("a card for a calendar names the connection", async (t) => {
   assert.match(card.host.textContent, /calendar/i);
 });
 
+test("a calendar card explains missing OAuth configuration instead of asking to retry", async (t) => {
+  const card = await mountCard(
+    t,
+    { kind: "connection", target: "google" },
+    { gcalStartOAuth: async () => ({ success: false, error: "calendar_not_configured" }) }
+  );
+  // Calendar sign-in lazily imports the provider module. Await the actual
+  // request so the assertion cannot race the browser-waiting state.
+  await React.act(async () => card.store.connectInteraction("m1::c1"));
+  assert.match(card.host.textContent, /Google Calendar sign-in isn’t configured in this build/);
+});
+
 test("a question waiting under the key of a settled answer card shows instead of it", async (t) => {
   // After Retry, the Slack picker asks where to send under the same key.
   const card = await mountCard(t, {

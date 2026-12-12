@@ -72,11 +72,13 @@ export function ConnectRow({
   const connectorError = `connectors.${target}.errors.${error}`;
   const errorText = !error
     ? null
-    : error === "permission_denied"
-      ? t("agentMode.interactions.connection.permissionDenied")
-      : i18n.exists(connectorError)
-        ? t(connectorError)
-        : t("agentMode.interactions.connection.failed");
+    : error === "calendar_not_configured"
+      ? t("integrations.calendarNotConfigured", { name: CONNECTION_TARGET_NAMES[target] })
+      : error === "permission_denied"
+        ? t("agentMode.interactions.connection.permissionDenied")
+        : i18n.exists(connectorError)
+          ? t(connectorError)
+          : t("agentMode.interactions.connection.failed");
   return (
     <div>
       <div className="flex items-center gap-3">
