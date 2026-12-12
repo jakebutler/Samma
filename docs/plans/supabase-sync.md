@@ -1,6 +1,6 @@
 # Samma Sync: multi-device sync on Supabase
 
-Status: **draft v2, revised after an independent review** (`docs/plans/supabase-sync-review-astra.md`; §20 maps each finding to its fix). Owner: Jake Butler. Baseline: `feat/nano-local-deepgram-byok` at `80b8fe6f3`.
+Status: **draft v2, revised after an independent review** (`docs/plans/supabase-sync-review-astra.md`; §20 maps each finding to its fix). Baseline: `feat/nano-local-deepgram-byok` at `80b8fe6f3`.
 
 Samma keeps each person's library in SQLite on each of their Macs. This document designs the sync layer that keeps those Macs in step through a Supabase backend. There are two ways to get a backend:
 
@@ -91,14 +91,14 @@ A "Who can see my library?" link opens the table in §15.1, in plain words.
 **Screen 2** is a single confirmation, and for most people it's the only decision:
 
 > **Create your Samma library?**
-> In **Jake's Org** (Free plan) · **US East** (closest to you) · **$0**
+> In **Example Org** (Free plan) · **US East** (closest to you) · **$0**
 > This Mac's library: **860 notes, 42 folders, 3,104 dictations**
 > Dictation history: **will sync** · [Don't sync dictation history]
 > [Create my library]
 
 - Samma reads the organization's plan before showing this screen, and only creates projects in a **Free** organization. For a paid organization it says instead: "This organization is on a paid plan, so a new project would cost money. [Use my personal organization] [Use Samma Cloud instead]".
 - Supabase allows each person two active free projects; paused projects don't count. If the Free organization already has two, the screen says: "Your free Supabase plan already has two active projects. Pause one in Supabase [Open my projects], or use Samma Cloud." Samma never installs into an existing project.
-- If this account already has a Samma library, the screen instead reads **"Connect to Jake's library · 860 notes · last used today from MacBook Pro"** (§3.4).
+- If this account already has a Samma library, the screen instead reads **"Connect to your library · 860 notes · last used today from MacBook Pro"** (§3.4).
 
 **Screen 3** is the checklist, and each line ticks as it finishes. The user can close the window at any point: setup continues in the background and resumes after a quit.
 
@@ -129,9 +129,9 @@ The new Mac has two ways to join, both under **Settings → Sync → Add this Ma
 **Pairing** is recommended and needs no Supabase sign-in:
 1. On a Mac already in the library, open **Settings → Sync → Add another Mac**. It shows a pairing link, valid for 10 minutes, with **Copy**, **AirDrop** and **Send in Messages to myself**. With Universal Clipboard, a link copied on one Mac can be pasted on the other.
 2. On the new Mac, paste the link into the field. Clicking the link also works, because `samma://pair#…` opens Samma directly.
-3. The new Mac shows **"Join Jake's library? · 860 notes · in your Supabase (US East)"**. If it has notes of its own, it adds **"This Mac has 12 notes that aren't in the library. [Add them] [Keep them on this Mac only]"**. Joining takes one click.
+3. The new Mac shows **"Join your library? · 860 notes · in your Supabase (US East)"**. If it has notes of its own, it adds **"This Mac has 12 notes that aren't in the library. [Add them] [Keep them on this Mac only]"**. Joining takes one click.
 
-**Approval** is for when the first Mac was lost or reinstalled, or no other Mac is at hand. It uses the same **Continue in browser** or access-token flow as §3.3. Samma finds the library and offers **Connect to Jake's library**.
+**Approval** is for when the first Mac was lost or reinstalled, or no other Mac is at hand. It uses the same **Continue in browser** or access-token flow as §3.3. Samma finds the library and offers **Connect to your library**.
 
 ### 3.5 Your own Supabase: access token
 

@@ -13,8 +13,8 @@ const http = require("http");
 const { spawn } = require("child_process");
 
 const ROOT = path.join(__dirname, "..", "..");
-const BIN = process.env.BENCH_BIN || "/Users/jacobbutler/SammaBuild/resources/bin";
-const MAIN_NODE_MODULES = process.env.BENCH_NODE_MODULES || "/Users/jacobbutler/SammaBuild/node_modules";
+const BIN = process.env.BENCH_BIN || path.join(ROOT, "resources", "bin");
+const MAIN_NODE_MODULES = process.env.BENCH_NODE_MODULES || path.join(ROOT, "node_modules");
 const WHISPER_MODEL = process.env.WHISPER_MODEL || path.join(process.env.HOME, ".cache/samma/whisper-models/ggml-medium.bin");
 const PARAKEET_DIR = path.join(process.env.HOME, ".cache/samma/parakeet-models/parakeet-unified-en-0.6b");
 const DIAR_DIR = path.join(process.env.HOME, ".cache/samma/diarization-models");

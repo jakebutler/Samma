@@ -2,8 +2,8 @@
 # Round 3: run all engines over the 13 new meetings (10 AMI + 3 ICSI).
 # Raw outputs copied per meeting into eval/bench/results/<engine>/.
 set -e
-cd "$(dirname "$0")"
-R="node bench-r3.js"
+cd "$(dirname "$0")/../.."
+R="node eval/bench/bench-r3.js"
 OUTD=eval/data/bench
 RES=eval/bench/results
 MODELS_HOME="$HOME/.cache/samma/whisper-models"
