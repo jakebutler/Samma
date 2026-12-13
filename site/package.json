@@ -14,11 +14,17 @@
     "node": ">=24"
   },
   "dependencies": {
-    "@astrojs/mdx": "^4.3.14",
-    "@astrojs/sitemap": "^3.7.7",
+    "@astrojs/mdx": "^8.2.0",
+    "@astrojs/sitemap": "^3.7.8",
     "@tailwindcss/vite": "^4.3.5",
-    "astro": "^5.18.2",
+    "astro": "^7.5.1",
     "sharp": "^0.35.6",
     "tailwindcss": "^4.3.5"
+  },
+  "overrides": {
+    "css-what": "^8.1.0",
+    "esbuild": "^0.28.1",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
   }
 }
