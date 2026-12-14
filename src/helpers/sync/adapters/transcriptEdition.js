@@ -51,6 +51,7 @@ function recordingEnded(database, sessionId) {
 }
 
 // No speaker profile or embedding material, including in nested provider data.
+// personId (format 2) stays. Embeddings and local profile ids do not.
 // Old plain-text stop fallbacks represent one segment with no speaker or time.
 function segmentsForSync(raw) {
   if (raw == null || raw === "") return [];

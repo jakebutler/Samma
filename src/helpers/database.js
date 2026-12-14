@@ -40,6 +40,11 @@ const {
   summarizeAnalyticsDays,
 } = require("./analytics");
 const { EMBEDDING_VERSION } = require("../constants/speakerDetection.json");
+const {
+  isPersonId,
+  isRoomContact,
+  preferredPersonIdsForInvite,
+} = require("./speakerIdentity.js");
 const { app } = require("electron");
 
 // Server-enforced trigger cap (samma-api); enforced here so one oversized
@@ -2856,6 +2861,10 @@ class DatabaseManager {
         })();
       }
       this._upgradeChatMessages();
+      // After the chat-id upgrade so a database still on version 7 is not
+      // bumped to 9 before those columns exist. The step waits for the v6
+      // private split (`version >= 6 && version < 9`).
+      this._upgradePeopleIdentity();
       if (schemaVersion >= 7 && !hasPrivacy) require("./sync/localSchema").createSyncSchema(this);
       this.hasDefaultFolderKeys = this.db
         .pragma("table_info(folders)")
@@ -7366,6 +7375,81 @@ class DatabaseManager {
     this.hasMessageIds = version >= 6;
   }
 
+  // People are account-scoped like dictionary words: a row names the account
+  // that wrote it, and a row with no account (seeded from older profiles, or
+  // written signed out) stays visible. Email is not unique. Voice samples are
+  // not stored here.
+  _ensurePeopleSchema() {
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS people (
+        id TEXT PRIMARY KEY,
+        display_name TEXT NOT NULL,
+        account_id TEXT,
+        legacy_profile_id INTEGER,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        deleted_at TEXT
+      )
+    `);
+    this.db.exec(
+      "CREATE UNIQUE INDEX IF NOT EXISTS idx_people_legacy_profile ON people(legacy_profile_id) WHERE legacy_profile_id IS NOT NULL"
+    );
+    this.db.exec("CREATE INDEX IF NOT EXISTS idx_people_account_id ON people(account_id)");
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS person_invite_contacts (
+        person_id TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+        email TEXT NOT NULL,
+        source TEXT NOT NULL DEFAULT '',
+        first_seen DATETIME DEFAULT CURRENT_TIMESTAMP,
+        last_seen DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (person_id, email)
+      )
+    `);
+    this.db.exec(
+      "CREATE INDEX IF NOT EXISTS idx_person_invite_contacts_email ON person_invite_contacts(email)"
+    );
+  }
+
+  // One person per existing speaker profile. Shared emails stay shared.
+  // Embeddings are left on speaker_profiles. A room address does not become
+  // a person. Runs once, with the version bump, so a failed v6 split cannot
+  // skip it by jumping the version.
+  _seedPeopleFromProfiles() {
+    const profiles = this.db
+      .prepare("SELECT id, display_name, email FROM speaker_profiles")
+      .all();
+    const insertPerson = this.db.prepare(
+      `INSERT INTO people (id, display_name, account_id, legacy_profile_id)
+       SELECT ?, ?, NULL, ?
+       WHERE NOT EXISTS (SELECT 1 FROM people WHERE legacy_profile_id = ?)`
+    );
+    const insertLink = this.db.prepare(
+      `INSERT INTO person_invite_contacts (person_id, email, source)
+       VALUES (?, ?, 'profile')
+       ON CONFLICT(person_id, email) DO NOTHING`
+    );
+    for (const profile of profiles) {
+      const email = this._normalizeEmail(profile.email);
+      if (email && isRoomContact({ email, source: "profile" })) continue;
+      const name = typeof profile.display_name === "string" ? profile.display_name.trim() : "";
+      if (!name) continue;
+      const personId = randomUUID();
+      if (insertPerson.run(personId, name, profile.id, profile.id).changes !== 1) continue;
+      if (email) insertLink.run(personId, email);
+    }
+  }
+
+  _upgradePeopleIdentity() {
+    this._ensurePeopleSchema();
+    const version = this.db.pragma("user_version", { simple: true });
+    if (version >= 6 && version < 9) {
+      this.db.transaction(() => {
+        this._seedPeopleFromProfiles();
+        this.db.pragma("user_version = 9");
+      })();
+    }
+  }
+
   _orderedMessages(id, columns = "*") {
     return orderedMessages(
       this.db
@@ -9130,29 +9214,132 @@ class DatabaseManager {
     return trimmed || null;
   }
 
-  _findProfileByEmail(email) {
-    const normalized = this._normalizeEmail(email);
-    if (!normalized) return null;
-    return this.db.prepare("SELECT * FROM speaker_profiles WHERE lower(email) = ?").get(normalized);
+  _personByLegacyProfile(profileId) {
+    if (profileId == null) return null;
+    return (
+      this.db
+        .prepare("SELECT * FROM people WHERE legacy_profile_id = ? AND deleted_at IS NULL")
+        .get(profileId) || null
+    );
   }
 
-  _findSpeakerProfile(name, email, profileId) {
-    return (
-      (profileId &&
-        this.db.prepare("SELECT * FROM speaker_profiles WHERE id = ?").get(profileId)) ||
-      this._findProfileByEmail(email) ||
-      this.db.prepare("SELECT * FROM speaker_profiles WHERE display_name = ?").get(name) ||
-      null
-    );
+  // A room address never inserts a person. It may still be linked to one that
+  // already exists. A stale legacy profile id does not rename some other person.
+  _syncPersonForProfile(profile, email, source = "profile") {
+    if (!profile) return null;
+    const normalized = this._normalizeEmail(email);
+    const person = this._personByLegacyProfile(profile.id);
+    if (!person) {
+      if (normalized && isRoomContact({ email: normalized, source: "calendar" })) return null;
+      return this.createPerson({
+        displayName: profile.display_name,
+        email: normalized,
+        source,
+        legacyProfileId: profile.id,
+      });
+    }
+    if (profile.display_name && profile.display_name !== person.display_name) {
+      this.db
+        .prepare("UPDATE people SET display_name = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
+        .run(profile.display_name, person.id);
+    }
+    if (normalized) this.linkPersonInviteContact(person.id, normalized, source);
+    return this.db.prepare("SELECT * FROM people WHERE id = ?").get(person.id);
+  }
+
+  createPerson({
+    id,
+    displayName,
+    email,
+    source = "",
+    legacyProfileId = null,
+    resource = false,
+  } = {}) {
+    if (!this.db) throw new Error("Database not initialized");
+    const normalized = this._normalizeEmail(email);
+    if (normalized && isRoomContact({ email: normalized, source: "calendar", resource })) {
+      return null;
+    }
+    const name = typeof displayName === "string" ? displayName.trim() : "";
+    if (!name) return null;
+    if (legacyProfileId != null) {
+      const taken = this._personByLegacyProfile(legacyProfileId);
+      if (taken) return taken;
+    }
+    const personId = id || randomUUID();
+    if (!isPersonId(personId)) throw new Error("person id must be a UUID");
+    this.db
+      .prepare(
+        `INSERT INTO people (id, display_name, account_id, legacy_profile_id)
+         VALUES (?, ?, ?, ?)`
+      )
+      .run(personId, name, this.activeAccountId ?? null, legacyProfileId);
+    if (normalized) this.linkPersonInviteContact(personId, normalized, source);
+    return this.db.prepare("SELECT * FROM people WHERE id = ?").get(personId);
+  }
+
+  linkPersonInviteContact(personId, email, source = "") {
+    if (!this.db) throw new Error("Database not initialized");
+    const normalized = this._normalizeEmail(email);
+    if (!normalized || !personId) return null;
+    const person = this.db
+      .prepare("SELECT id FROM people WHERE id = ? AND deleted_at IS NULL")
+      .get(personId);
+    if (!person) return null;
+    this.db
+      .prepare(
+        `INSERT INTO person_invite_contacts (person_id, email, source)
+         VALUES (?, ?, ?)
+         ON CONFLICT(person_id, email) DO UPDATE SET
+           source = excluded.source,
+           last_seen = CURRENT_TIMESTAMP`
+      )
+      .run(personId, normalized, source || "");
+    return this.db.prepare("SELECT * FROM people WHERE id = ?").get(personId);
+  }
+
+  listPeople() {
+    if (!this.db) throw new Error("Database not initialized");
+    const scope = this._ownedRowScope("people");
+    return this.db
+      .prepare(
+        `SELECT id, display_name, account_id, legacy_profile_id, created_at, updated_at
+         FROM people
+         WHERE deleted_at IS NULL AND ${scope.sql}
+         ORDER BY created_at, id`
+      )
+      .all(...scope.params);
+  }
+
+  preferredPeopleForInvite(inviteContacts) {
+    if (!this.db) throw new Error("Database not initialized");
+    const scope = this._ownedRowScope("people");
+    const links = this.db
+      .prepare(
+        `SELECT person_invite_contacts.person_id AS personId, person_invite_contacts.email AS email
+         FROM person_invite_contacts
+         JOIN people ON people.id = person_invite_contacts.person_id
+         WHERE people.deleted_at IS NULL AND ${scope.sql}`
+      )
+      .all(...scope.params);
+    return preferredPersonIdsForInvite(inviteContacts, links);
+  }
+
+  // Identity is the explicit profile id. A missing or stale id does not fall
+  // through to email or display name, which used to blend two people and
+  // rename whoever happened to match.
+  _findSpeakerProfile(profileId) {
+    if (profileId == null || profileId === "") return null;
+    return this.db.prepare("SELECT * FROM speaker_profiles WHERE id = ?").get(profileId) || null;
   }
 
   // A label with no voice to learn from (the note predates the current
   // embeddings, or was never diarized) can't create a profile, which needs an
-  // embedding. It still links the one the person has and gives it the email.
-  linkSpeakerProfile(name, email, profileId = null) {
+  // embedding. It attaches an email only to the profile id the caller named.
+  linkSpeakerProfile(_name, email, profileId = null) {
     try {
       if (!this.db) throw new Error("Database not initialized");
-      const existing = this._findSpeakerProfile(name, email, profileId);
+      const existing = this._findSpeakerProfile(profileId);
       const normalizedEmail = this._normalizeEmail(email);
       if (
         !existing ||
@@ -9172,7 +9359,7 @@ class DatabaseManager {
     try {
       if (!this.db) throw new Error("Database not initialized");
       const normalizedEmail = this._normalizeEmail(email);
-      const existing = this._findSpeakerProfile(name, normalizedEmail, profileId);
+      const existing = this._findSpeakerProfile(profileId);
       if (existing) {
         const incoming = new Float32Array(
           embeddingBuffer.buffer,
@@ -9210,14 +9397,7 @@ class DatabaseManager {
         const resolved = this.db
           .prepare("SELECT * FROM speaker_profiles WHERE id = ?")
           .get(existing.id);
-        if (normalizedEmail) {
-          const collision = this.db
-            .prepare("SELECT * FROM speaker_profiles WHERE lower(email) = ? AND id != ?")
-            .get(normalizedEmail, existing.id);
-          if (collision) {
-            return this.mergeSpeakerProfiles(resolved, collision);
-          }
-        }
+        this._syncPersonForProfile(resolved, normalizedEmail, "profile");
         return resolved;
       }
       const result = this.db
@@ -9225,9 +9405,11 @@ class DatabaseManager {
           "INSERT INTO speaker_profiles (display_name, email, embedding, embedding_version) VALUES (?, ?, ?, ?)"
         )
         .run(name, normalizedEmail, embeddingBuffer, EMBEDDING_VERSION);
-      return this.db
+      const created = this.db
         .prepare("SELECT * FROM speaker_profiles WHERE id = ?")
         .get(result.lastInsertRowid);
+      this._syncPersonForProfile(created, normalizedEmail, "profile");
+      return created;
     } catch (error) {
       debugLogger.error("Error upserting speaker profile", { error: error.message }, "database");
       throw error;
@@ -9250,17 +9432,14 @@ class DatabaseManager {
         return this.db.prepare("SELECT * FROM speaker_profiles WHERE id = ?").get(profileId);
       }
 
-      const collision = this._findProfileByEmail(normalizedEmail);
-      if (collision && collision.id !== profileId) {
-        return this.mergeSpeakerProfiles(collision, profile);
-      }
-
       this.db
         .prepare(
           "UPDATE speaker_profiles SET email = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?"
         )
         .run(normalizedEmail, profileId);
-      return this.db.prepare("SELECT * FROM speaker_profiles WHERE id = ?").get(profileId);
+      const updated = this.db.prepare("SELECT * FROM speaker_profiles WHERE id = ?").get(profileId);
+      this._syncPersonForProfile(updated, normalizedEmail, "profile");
+      return updated;
     } catch (error) {
       debugLogger.error(
         "Error attaching email to speaker profile",
@@ -9271,6 +9450,8 @@ class DatabaseManager {
     }
   }
 
+  // Not used for email or display-name collisions. Combining two people on
+  // purpose is deferred (epic #73). Lookup, upsert, and attach must not call this.
   mergeSpeakerProfiles(a, b) {
     const winner = (a.sample_count || 0) >= (b.sample_count || 0) ? a : b;
     const loser = winner === a ? b : a;

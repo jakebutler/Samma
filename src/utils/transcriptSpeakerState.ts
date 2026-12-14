@@ -1,4 +1,5 @@
 import type { TranscriptSegment } from "../stores/meetingRecordingStore";
+import { isPersonId } from "../helpers/speakerIdentity";
 import { mintSegmentId, withTranscriptSegmentIds } from "./transcriptSegmentIds";
 
 export type TranscriptSpeakerStatus = "provisional" | "confirmed" | "suggested" | "locked";
@@ -7,6 +8,7 @@ export type TranscriptSpeakerLockSource = "user" | "diarization" | "suggestion";
 const SPEAKER_STATE_FIELDS = [
   "speaker",
   "speakerName",
+  "personId",
   "speakerIsPlaceholder",
   "suggestedName",
   "suggestedProfileId",
@@ -70,7 +72,8 @@ export const normalizeTranscriptSegment = (segment: TranscriptSegment): Transcri
   const speakerStatus = pickSpeakerStatus(segment);
   const speakerLocked =
     !!segment.speakerLocked || segment.speakerLockSource === "user" || speakerStatus === "locked";
-  return {
+  const personId = isPersonId(segment.personId) ? segment.personId : undefined;
+  const normalized: TranscriptSegment = {
     ...segment,
     speakerStatus,
     speakerLocked,
@@ -78,6 +81,9 @@ export const normalizeTranscriptSegment = (segment: TranscriptSegment): Transcri
       ? (segment.speakerLockSource ?? "user")
       : segment.speakerLockSource,
   };
+  if (personId) normalized.personId = personId;
+  else delete normalized.personId;
+  return normalized;
 };
 
 export const normalizeTranscriptSegments = (segments: TranscriptSegment[]) =>
@@ -276,6 +282,7 @@ export const serializeTranscriptSegments = (segments: TranscriptSegment[]) =>
       endTimestamp: segment.endTimestamp,
       speaker: segment.speaker,
       speakerName: segment.speakerName,
+      personId: segment.personId,
       speakerNameFromUser: segment.speakerNameFromUser,
       recorderName: segment.recorderName,
       speakerIsPlaceholder: segment.speakerIsPlaceholder,
@@ -310,6 +317,18 @@ export const resolveSegmentSpeakerName = (
   segment: TranscriptSegment,
   speakerMappings?: Record<string, string>
 ): string | undefined => resolveMappedSpeakerName(segment, speakerMappings) || segment.speakerName;
+
+// A known person is shown by display name. A missing or unknown personId
+// falls back to the segment's speakerName.
+export const resolveSegmentDisplayName = (
+  segment: Pick<TranscriptSegment, "personId" | "speakerName">,
+  peopleById?: Readonly<Record<string, { displayName?: string | null } | undefined>>
+): string | undefined => {
+  const person = segment.personId ? peopleById?.[segment.personId] : undefined;
+  const name = person?.displayName?.trim();
+  if (name) return name;
+  return segment.speakerName;
+};
 
 // Naming a speaker "You" is how the user marks their own voice. The name is
 // stored in the UI language it was saved in, so English "You" counts in every

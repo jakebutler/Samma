@@ -657,6 +657,6 @@ test("upgrading to user_version 3 forces a full calendar re-sync", (t) => {
     .all();
   assert.deepEqual(tokens, [{ sync_token: null }, { sync_token: null }]);
   // Reopening also applies subsequent migrations.
-  assert.equal(reopened.db.pragma("user_version", { simple: true }), 8);
+  assert.equal(reopened.db.pragma("user_version", { simple: true }), 9);
   reopened.db.close();
 });
