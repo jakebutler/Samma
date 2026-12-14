@@ -167,7 +167,7 @@ As design §6.3, created by `src/helpers/sync/localSchema.js`, called from `data
 
 ### 6.3 Field maps
 
-`note` item fields ← local `notes` columns: `title`, `body` ← `content`, `note_type`, `folder_id` ← folder's `client_folder_id` (absent when NULL), `participants` (parsed JSON array), `calendar_event_id`, `meeting_type`, `audio_duration_seconds`, `created_at`, and the `summary` group as one field `summary` = `{"enhanced_content","enhancement_prompt","enhancement_template_id","enhanced_at_content_hash"}` (absent when all four are null). Any value over 64 KB as text is uploaded as a blob first and sent as `{"$blob": hash, "size": n}`.
+`note` item fields ← local `notes` columns: `title`, `body` ← `content`, `note_type`, `folder_id` ← folder's `client_folder_id` (absent when NULL), `participants` (parsed JSON array), `people_present` (parsed JSON array of `{ personId, name }`), `calendar_event_id`, `meeting_type`, `audio_duration_seconds`, `created_at`, and the `summary` group as one field `summary` = `{"enhanced_content","enhancement_prompt","enhancement_template_id","enhanced_at_content_hash"}` (absent when all four are null). Any value over 64 KB as text is uploaded as a blob first and sent as `{"$blob": hash, "size": n}`.
 
 `folder` item fields ← `folders`: `name`, `parent_id` ← parent's `client_folder_id`, `sort_order`, `default_key` (the built-in folder's stable key when `is_default`, else absent).
 

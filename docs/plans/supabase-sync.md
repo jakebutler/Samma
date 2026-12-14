@@ -307,7 +307,7 @@ Notes:
 | Entity | Id | Synced fields | Phase |
 |---|---|---|---|
 | `folder` | Random. Default folders use `uuidv5(library, "folder:default:" + key)` | `name`, `parent_id`, `sort_order`, `default_key` | 0 |
-| `note` | `client_note_id` | `title`, `body` (= `content`), the `summary` group, `note_type`, `folder_id`, `participants`, `calendar_event_id`, `meeting_type`, `audio_duration_seconds`, `created_at`, `transcript_edition` | 0 (`transcript_edition` in 3) |
+| `note` | `client_note_id` | `title`, `body` (= `content`), the `summary` group, `note_type`, `folder_id`, `participants`, `people_present`, `calendar_event_id`, `meeting_type`, `audio_duration_seconds`, `created_at`, `transcript_edition` | 0 (`transcript_edition` in 3) |
 | `transcript_edition` | `uuidv5(library, note_id + ":" + content_hash)` | `note_id`, `blob`, `format_version`, `speaker_labels`, `parent_edition`, `created_by_device` | 3 |
 | `dictation` | `client_transcription_id` | `text`, `raw_text`, `provider`, `model`, `language`, `audio_duration_ms`, `status`, `created_at` | 2 |
 | `dictionary_word` | `uuidv5(library, "dict:" + fold(word))` | `word`, `source` | 2 |

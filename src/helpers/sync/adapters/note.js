@@ -2,6 +2,7 @@ const { withOrigin, addMembership } = require("../journal");
 const folder = require("./folder");
 const editions = require("./transcriptEdition");
 const { hashJson } = require("../canonicalJson");
+const { readPeoplePresentField } = require("../../peoplePresent.js");
 const SUMMARY = [
   "enhanced_content",
   "enhancement_prompt",
@@ -12,11 +13,13 @@ const DIRECT = [
   "title",
   "note_type",
   "participants",
+  "people_present",
   "calendar_event_id",
   "meeting_type",
   "audio_duration_seconds",
   "created_at",
 ];
+const JSON_FIELDS = new Set(["participants", "people_present"]);
 const FIELDS = [...DIRECT, "body", "folder_id", "summary", "transcript_edition"];
 function readRow(database, id) {
   return folder.rawDb(database).prepare("SELECT * FROM notes WHERE client_note_id=?").get(id);
@@ -43,7 +46,7 @@ function toFields(database, row, previewLibrary) {
     }
   }
   for (const key of DIRECT)
-    if (row[key] != null) fields[key] = key === "participants" ? JSON.parse(row[key]) : row[key];
+    if (row[key] != null) fields[key] = JSON_FIELDS.has(key) ? JSON.parse(row[key]) : row[key];
   if (row.folder_id != null) {
     const parent = folder
       .rawDb(database)
@@ -88,11 +91,13 @@ function applyItem({ db: database, binding, item, now }) {
       typeof fields.title !== "string" ||
       typeof fields.body !== "string" ||
       (fields.participants != null && !Array.isArray(fields.participants)) ||
+      (fields.people_present != null && !Array.isArray(fields.people_present)) ||
       (fields.summary != null &&
         (typeof fields.summary !== "object" || Array.isArray(fields.summary)))
     ) {
       throw new Error("invalid_note_fields");
     }
+    const peoplePresent = readPeoplePresentField(fields.people_present ?? null);
     const candidate = fields.folder_id ? folder.ownedParent(db, binding, fields.folder_id) : null;
     const parent = candidate?.space_id === (row?.space_id ?? binding.space_id) ? candidate : null;
     folder.setDeferred(
@@ -109,6 +114,7 @@ function applyItem({ db: database, binding, item, now }) {
       "note_type",
       "folder_id",
       "participants",
+      "people_present",
       "calendar_event_id",
       "meeting_type",
       "audio_duration_seconds",
@@ -122,6 +128,7 @@ function applyItem({ db: database, binding, item, now }) {
       fields.note_type ?? "personal",
       parent?.deleted_at ? null : (parent?.id ?? null),
       fields.participants == null ? null : JSON.stringify(fields.participants),
+      peoplePresent == null ? null : JSON.stringify(peoplePresent),
       fields.calendar_event_id ?? null,
       fields.meeting_type ?? null,
       fields.audio_duration_seconds ?? null,

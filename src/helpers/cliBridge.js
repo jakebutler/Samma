@@ -125,6 +125,7 @@ const CLI_NOTE_EDIT_FIELDS = [
   "transcript",
   "calendar_event_id",
   "participants",
+  "people_present",
   "diarization_enabled",
   "expected_speaker_count",
   "folder_id",

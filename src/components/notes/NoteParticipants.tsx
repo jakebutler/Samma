@@ -22,9 +22,16 @@ import {
 
 const MAX_STACKED_AVATARS = 2;
 
+interface PersonPresent {
+  personId: string;
+  name: string;
+}
+
 interface NoteParticipantsProps {
   noteId: number;
   participants: CalendarAttendee[];
+  /** People who spoke. Separate from the invite, and readable by name alone. */
+  peoplePresent?: PersonPresent[];
   /** When present the capsule leads with the note's date, so date and people read as one fact. */
   dateLabel?: string;
   dateTitle?: string;
@@ -48,6 +55,7 @@ const EVENT_ACTION_CLASS =
 export default function NoteParticipants({
   noteId,
   participants,
+  peoplePresent = [],
   dateLabel,
   dateTitle,
   noteCreatedAt,
@@ -225,7 +233,12 @@ export default function NoteParticipants({
   const chipLabel =
     localParticipants.length > 0
       ? `${localParticipants.length} ${localParticipants.length === 1 ? t("notes.participants.attendee", "attendee") : t("notes.participants.attendees", "attendees")}`
-      : t("notes.participants.addAttendees", "Add attendees");
+      : peoplePresent.length > 0
+        ? peoplePresent
+            .map((person) => person.name)
+            .slice(0, 3)
+            .join(", ")
+        : t("notes.participants.addAttendees", "Add attendees");
 
   return (
     <Popover
@@ -272,7 +285,7 @@ export default function NoteParticipants({
           ) : (
             <>
               <Users size={14} className="shrink-0 text-foreground/60" />
-              {chipLabel}
+              <span className="truncate">{chipLabel}</span>
             </>
           )}
           <ChevronDown size={14} className="shrink-0 text-foreground/50" />
@@ -367,6 +380,25 @@ export default function NoteParticipants({
                     )}
                   </div>
                 )}
+              </div>
+            )}
+
+            {peoplePresent.length > 0 && (
+              <div className="px-3 py-2 border-b border-border/70">
+                <p className="text-[11px] text-foreground/45">
+                  {t("notes.participants.peoplePresent", "People present")}
+                </p>
+                <ul className="mt-1 space-y-1">
+                  {peoplePresent.map((person) => (
+                    <li
+                      key={person.personId}
+                      dir="auto"
+                      className="truncate text-xs text-foreground/80"
+                    >
+                      {person.name}
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
 

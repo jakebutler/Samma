@@ -605,6 +605,8 @@ export interface NoteItem {
   transcript: string | null;
   calendar_event_id: string | null;
   participants: string | null;
+  /** Who spoke: JSON `[{ personId, name }]`. Names stay readable without people sync. */
+  people_present?: string | null;
   diarization_enabled: number | null;
   expected_speaker_count: number | null;
   /** Manual meeting-type override; null classifies from the calendar title. */
@@ -2134,6 +2136,7 @@ declare global {
           transcript?: string | null;
           calendar_event_id?: string | null;
           participants?: string | null;
+          people_present?: string | null;
           diarization_enabled?: number | null;
           expected_speaker_count?: number | null;
           meeting_type?: string | null;

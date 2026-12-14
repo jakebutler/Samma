@@ -4318,6 +4318,7 @@ const COPIED_FIELDS = [
   "audio_duration_seconds",
   "transcript",
   "participants",
+  "people_present",
   "calendar_event_id",
   "created_at",
 ];
