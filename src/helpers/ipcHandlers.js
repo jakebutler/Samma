@@ -10196,13 +10196,10 @@ class IPCHandlers {
             getSpeakerProfiles: getLiveSpeakerProfiles,
             matchStoredVoice: (embedding) => {
               if (!this.databaseManager.voiceLedgerMatchingEnabled?.()) return undefined;
-              const attendees = this._getNoteNonSelfParticipants(meetingNoteId);
-              if (attendees.length === 0) return null;
+              if (typeof this.databaseManager.recognizeMeetingVoice !== "function")
+                return undefined;
               const recognized = this.databaseManager.recognizeMeetingVoice(embedding, {
-                preferredPersonIds: {
-                  ...this.databaseManager.preferredPeopleForInvite(attendees),
-                  scoped: true,
-                },
+                preferredPersonIds: this._inviteScopeForNote(meetingNoteId),
               });
               if (recognized.match?.decision !== "confirm") return null;
               return {
@@ -15421,34 +15418,43 @@ class IPCHandlers {
     });
   }
 
+  // Same invite scope for live identification and post-call recognition.
+  // An empty roster stays unscoped so both paths can still match a known voice.
+  _inviteScopeForNote(noteId) {
+    try {
+      if (noteId == null || typeof this.databaseManager.preferredPeopleForInvite !== "function") {
+        return null;
+      }
+      const participants = this._getNoteNonSelfParticipants(noteId);
+      if (participants.length === 0) return null;
+      return {
+        ...this.databaseManager.preferredPeopleForInvite(participants),
+        scoped: true,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  _legacyClusterMatch(embedding) {
+    const { matchVoiceToProfile } = require("./diarizationPolicy");
+    const speakerEmbeddings = require("./speakerEmbeddings");
+    return matchVoiceToProfile(embedding, this._speakerProfileVoices(), (a, b) =>
+      speakerEmbeddings.cosineSimilarity(a, b)
+    );
+  }
+
   // Ledger prototypes after seeding; legacy centroids until that gate flips.
   // Live identification and post-call recognition both come through here.
   _recognizeClusterVoice(embedding, noteId) {
-    let preferredPersonIds = null;
-    try {
-      if (noteId != null) {
-        const participants = this._parseNonSelfParticipants(
-          this.databaseManager.getNote(noteId)?.participants
-        );
-        if (participants.length > 0) {
-          preferredPersonIds = {
-            ...this.databaseManager.preferredPeopleForInvite(participants),
-            scoped: true,
-          };
-        }
-      }
-    } catch {
-      preferredPersonIds = null;
-    }
+    const legacyMatch = () => this._legacyClusterMatch(embedding);
+    const ledgerOn =
+      typeof this.databaseManager.recognizeMeetingVoice === "function" &&
+      this.databaseManager.voiceLedgerMatchingEnabled?.() === true;
+    if (!ledgerOn) return { source: "legacy", legacy: legacyMatch() };
     return this.databaseManager.recognizeMeetingVoice(embedding, {
-      preferredPersonIds,
-      legacyMatch: () => {
-        const { matchVoiceToProfile } = require("./diarizationPolicy");
-        const speakerEmbeddings = require("./speakerEmbeddings");
-        return matchVoiceToProfile(embedding, this._speakerProfileVoices(), (a, b) =>
-          speakerEmbeddings.cosineSimilarity(a, b)
-        );
-      },
+      preferredPersonIds: this._inviteScopeForNote(noteId),
+      legacyMatch,
     });
   }
 

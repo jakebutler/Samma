@@ -7603,7 +7603,7 @@ class DatabaseManager {
         const parsed = JSON.parse(note.transcript);
         if (Array.isArray(parsed)) transcriptsByNoteId[note.id] = parsed;
       } catch {
-        // An unreadable transcript is indistinguishable from a whole-voice lock.
+        // An unreadable transcript is no lock evidence, so the seed stays legacy_auto.
       }
     }
     this._voiceLedger().insertSeedSamples(
@@ -7663,7 +7663,9 @@ class DatabaseManager {
       return this._voiceLedger().applyUserCorrection({
         source: "user_voice",
         winnerPersonId: person.id,
-        evidenceKeys: evidence.map((row) => row.id),
+        // Cluster-keyed provisional and legacy samples share this speaker and
+        // are not the evidence rows. Listing the cluster key retires them.
+        evidenceKeys: [...new Set([...evidence.map((row) => row.id), clusterKey])],
         additions: evidence.map((row) => ({
           evidenceKey: row.id,
           evidenceId: row.id,

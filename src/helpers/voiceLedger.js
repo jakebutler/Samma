@@ -169,17 +169,29 @@ function planCorrection({
   for (const addition of additions) {
     if (addition?.evidenceKey) keys.add(addition.evidenceKey);
   }
+  // A voice correction replaces every listed key, including a cluster key that
+  // has no new row of its own. A name-only correction lists keys and adds no
+  // embedding, so the winner's samples on those keys stay.
+  const replacesVoice = additions.some((addition) => {
+    const embedding = copyEmbedding(addition?.embedding);
+    return embedding && embedding.length > 0;
+  });
   const retireIds = [];
   const retired = [];
   for (const sample of samples) {
     if (!isLive(sample) || isNegative(sample) || !keys.has(sample.evidenceKey)) continue;
-    const replacing = additions.some((addition) => addition.evidenceKey === sample.evidenceKey);
+    const replacing =
+      replacesVoice &&
+      additions.some(
+        (addition) =>
+          addition.evidenceKey === sample.evidenceKey && copyEmbedding(addition?.embedding)?.length
+      );
     if (sample.personId !== winnerPersonId) {
       if (!loserPersonId || sample.personId === loserPersonId) {
         retireIds.push(sample.id);
         retired.push(sample);
       }
-    } else if (replacing) {
+    } else if (replacing || replacesVoice) {
       retireIds.push(sample.id);
       retired.push(sample);
     }
@@ -289,13 +301,28 @@ function corroborationAllowed(action) {
   return CORROBORATING_ACTIONS.has(action);
 }
 
-// Accepting a label covers that note. A later correction that names the same person agrees.
-function applyCorroboration(samples, { action, personId, noteId } = {}) {
+function agreesWithEvidence(sample, evidenceEmbeddings) {
+  const evidence = (evidenceEmbeddings || [])
+    .map((vector) => copyEmbedding(vector))
+    .filter((vector) => vector && vector.length > 0);
+  if (evidence.length === 0) return false;
+  return evidence.some(
+    (vector) => cosineSimilarity(sample.embedding, vector) >= COHERENT_CORE_MIN_SIM
+  );
+}
+
+// Accepting a label covers that note. A correction corroborates a provisional
+// sample only when its embedding agrees with the corrected evidence.
+function applyCorroboration(samples, { action, personId, noteId, evidenceEmbeddings } = {}) {
   if (!corroborationAllowed(action) || !personId) return samples || [];
   return (samples || []).map((sample) => {
     if (sample.personId !== personId || sample.corroborated || !isLive(sample)) return sample;
     if (!PROVISIONAL_PROVENANCE.has(sample.provenance)) return sample;
-    if (action === "accept_label" && noteId != null && sample.noteId !== noteId) return sample;
+    if (action === "accept_label") {
+      if (noteId != null && sample.noteId !== noteId) return sample;
+      return { ...sample, corroborated: true };
+    }
+    if (!agreesWithEvidence(sample, evidenceEmbeddings)) return sample;
     return { ...sample, corroborated: true };
   });
 }
@@ -430,13 +457,13 @@ function recognizeVoice({
 }
 
 // Whole-voice lock → user-label. A subset of edited lines → user-line.
-// No transcript, or no lines for the speaker, is indistinguishable → user-label.
+// No transcript, or no lines for the speaker, is no lock evidence.
 function classifyLegacyLock(segments, speakerId) {
-  if (!Array.isArray(segments)) return "user-label";
+  if (!Array.isArray(segments)) return null;
   const lines = segments.filter(
     (segment) => segment && String(segment.speaker) === String(speakerId)
   );
-  if (lines.length === 0) return "user-label";
+  if (lines.length === 0) return null;
   const locked = lines.filter(
     (segment) => segment.speakerLocked || segment.speakerLockSource === "user"
   );
@@ -452,18 +479,40 @@ function classifyLegacyLock(segments, speakerId) {
   return "user-label";
 }
 
-function embeddingsDisagree(
-  vectors,
-  minSim = COHERENT_CORE_MIN_SIM,
-  similarity = cosineSimilarity
-) {
-  const usable = (vectors || []).filter((vector) => vector && vector.length > 0);
-  for (let i = 0; i < usable.length; i++) {
-    for (let j = i + 1; j < usable.length; j++) {
-      if (similarity(usable[i], usable[j]) < minSim) return true;
+// Indexes into `vectors` that form a strict majority and all agree with each
+// other. One disagreeing pair does not throw the rest out. No majority → empty.
+function majorityCore(vectors, minSim = COHERENT_CORE_MIN_SIM, similarity = cosineSimilarity) {
+  const usable = [];
+  (vectors || []).forEach((vector, index) => {
+    if (vector && vector.length > 0) usable.push({ vector, index });
+  });
+  const count = usable.length;
+  if (count === 0) return new Set();
+  if (count === 1) return new Set([usable[0].index]);
+  const sim = usable.map(() => new Float64Array(count));
+  for (let i = 0; i < count; i++) {
+    sim[i][i] = 1;
+    for (let j = i + 1; j < count; j++) {
+      const value = similarity(usable[i].vector, usable[j].vector);
+      sim[i][j] = value;
+      sim[j][i] = value;
     }
   }
-  return false;
+  let best = [0];
+  for (let seed = 0; seed < count; seed++) {
+    const members = [seed];
+    const candidates = [];
+    for (let other = 0; other < count; other++) {
+      if (other !== seed && sim[seed][other] >= minSim) candidates.push(other);
+    }
+    candidates.sort((a, b) => sim[seed][b] - sim[seed][a] || a - b);
+    for (const candidate of candidates) {
+      if (members.every((member) => sim[member][candidate] >= minSim)) members.push(candidate);
+    }
+    if (members.length > best.length) best = members;
+  }
+  if (best.length * 2 <= count) return new Set();
+  return new Set(best.map((offset) => usable[offset].index));
 }
 
 // Sole recorded account, otherwise unattributed. Never picks one of several.
@@ -472,8 +521,10 @@ function legacyOwnerAccount(accountIds) {
   return unique.length === 1 ? unique[0] : null;
 }
 
-// One sample per note embedding. Not the profile centroid. A polluted profile
-// stays legacy_auto even when a whole-voice lock is present.
+// One sample per note embedding. Not the profile centroid. Samples outside a
+// strict majority that agrees with itself stay legacy_auto, and so does a
+// locked voice with no lock evidence. One disagreeing embedding does not
+// demote the core.
 function planLegacySamples({
   rows = [],
   transcriptsByNoteId = {},
@@ -496,16 +547,22 @@ function planLegacySamples({
   }
   const samples = [];
   for (const [personId, group] of groups) {
-    const current = group.filter((row) => row.embeddingVersion === embeddingVersion);
-    const polluted = embeddingsDisagree(
-      current.map((row) => row.embedding),
+    const currentSlots = [];
+    group.forEach((row, index) => {
+      if (row.embeddingVersion === embeddingVersion) currentSlots.push(index);
+    });
+    const coreOffsets = majorityCore(
+      currentSlots.map((index) => group[index].embedding),
       COHERENT_CORE_MIN_SIM,
       similarity
     );
-    for (const row of group) {
+    const coreIndexes = new Set([...coreOffsets].map((offset) => currentSlots[offset]));
+    const currentDisagrees = currentSlots.length > 0 && coreIndexes.size === 0;
+    group.forEach((row, index) => {
       const segments = transcriptsByNoteId?.[row.noteId];
       const lockKind = classifyLegacyLock(segments, row.speakerId);
       const userLocked = lockKind === "user-label" || lockKind === "user-line";
+      const outlier = row.embeddingVersion === embeddingVersion && !coreIndexes.has(index);
       samples.push({
         personId,
         evidenceId: null,
@@ -514,13 +571,13 @@ function planLegacySamples({
         speakerId: String(row.speakerId),
         embedding: row.embedding,
         embeddingVersion: row.embeddingVersion ?? null,
-        provenance: polluted || !userLocked ? "legacy_auto" : "legacy_user",
+        provenance: outlier || currentDisagrees || !userLocked ? "legacy_auto" : "legacy_user",
         polarity: "positive",
         corroborated: false,
         lockKind,
         source: null,
       });
-    }
+    });
   }
   return samples;
 }
@@ -551,7 +608,6 @@ module.exports = {
   matchVoice,
   recognizeVoice,
   classifyLegacyLock,
-  embeddingsDisagree,
   legacyOwnerAccount,
   planLegacySamples,
 };

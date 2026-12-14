@@ -236,6 +236,16 @@ function createVoiceLedgerStore(db, { now = () => Date.now(), id = randomUUID } 
       }
       throw error;
     }
+    const evidenceEmbeddings = (plan.additions || [])
+      .map((addition) => addition.embedding)
+      .filter((embedding) => embedding && embedding.length > 0);
+    if (evidenceEmbeddings.length > 0 && input.winnerPersonId) {
+      corroborate({
+        action: "correction",
+        personId: input.winnerPersonId,
+        evidenceEmbeddings,
+      });
+    }
     return { refused: false, recorded: true, correctionId, correction: applied.correction };
   }
 
@@ -314,6 +324,12 @@ function createVoiceLedgerStore(db, { now = () => Date.now(), id = randomUUID } 
     return { refused: false, recorded: true, id: sample.id };
   }
 
+  function rowsByIds(ids) {
+    if (!ids.length) return [];
+    const placeholders = ids.map(() => "?").join(", ");
+    return db.prepare(`SELECT * FROM voice_samples WHERE id IN (${placeholders})`).all(...ids);
+  }
+
   function undo(correctionId, at = now()) {
     const row = db.prepare("SELECT * FROM voice_sample_corrections WHERE id = ?").get(correctionId);
     if (!row) return { undone: false, reason: "missing" };
@@ -330,23 +346,46 @@ function createVoiceLedgerStore(db, { now = () => Date.now(), id = randomUUID } 
     };
     const result = undoCorrection([], correction, at);
     if (!result.undone) return result;
-    db.transaction(() => {
-      for (const sampleId of correction.addedIds) retireSample.run(at, correction.id, sampleId);
-      for (const sampleId of correction.retiredIds) restoreSample.run(sampleId);
-      db.prepare("UPDATE voice_sample_corrections SET undone_at = ? WHERE id = ?").run(
-        at,
-        correction.id
-      );
-    })();
+    const addedRows = rowsByIds(correction.addedIds);
+    const retiredRows = rowsByIds(correction.retiredIds);
+    const addedIds = new Set(correction.addedIds);
+    for (const sample of addedRows) {
+      if (sample.retired_by_correction_id && sample.retired_by_correction_id !== correction.id) {
+        return { undone: false, reason: "superseded" };
+      }
+    }
+    for (const sample of retiredRows) {
+      if (sample.retired_at == null || sample.retired_by_correction_id !== correction.id) {
+        return { undone: false, reason: "superseded" };
+      }
+      if (sample.polarity !== "positive" || !sample.evidence_key) continue;
+      const holder = livePositive(sample.evidence_key);
+      if (holder && !addedIds.has(holder.id)) return { undone: false, reason: "superseded" };
+    }
+    try {
+      db.transaction(() => {
+        for (const sampleId of correction.addedIds) retireSample.run(at, correction.id, sampleId);
+        for (const sampleId of correction.retiredIds) restoreSample.run(sampleId);
+        db.prepare("UPDATE voice_sample_corrections SET undone_at = ? WHERE id = ?").run(
+          at,
+          correction.id
+        );
+      })();
+    } catch (error) {
+      if (String(error.message).includes("idx_voice_samples_one_live_positive")) {
+        return { undone: false, reason: "superseded" };
+      }
+      throw error;
+    }
     return { undone: true, correctionId };
   }
 
-  function corroborate({ action, personId, noteId } = {}) {
+  function corroborate({ action, personId, noteId, evidenceEmbeddings } = {}) {
     const rows = db
       .prepare("SELECT * FROM voice_samples WHERE person_id = ? AND retired_at IS NULL")
       .all(personId)
       .map(rowToSample);
-    const next = applyCorroboration(rows, { action, personId, noteId });
+    const next = applyCorroboration(rows, { action, personId, noteId, evidenceEmbeddings });
     const mark = db.prepare("UPDATE voice_samples SET corroborated = 1 WHERE id = ?");
     let changed = 0;
     db.transaction(() => {
@@ -361,36 +400,62 @@ function createVoiceLedgerStore(db, { now = () => Date.now(), id = randomUUID } 
     return { changed };
   }
 
+  function clusterId(row) {
+    if (row.note_id == null || row.speaker_id == null) return null;
+    return `${row.note_id}\0${row.speaker_id}`;
+  }
+
   function forgetPerson(personId) {
     const samples = db.prepare("SELECT * FROM voice_samples WHERE person_id = ?").all(personId);
     const sampleIds = new Set(samples.map((row) => row.id));
+    const others = db
+      .prepare(
+        `SELECT evidence_key, note_id, speaker_id FROM voice_samples
+         WHERE person_id != ? AND retired_at IS NULL AND polarity = 'positive'`
+      )
+      .all(personId);
+    const otherKeys = new Set(others.map((row) => row.evidence_key).filter(Boolean));
+    const otherClusters = new Set(others.map(clusterId).filter(Boolean));
+    const selfKeys = new Set(
+      samples
+        .filter((row) => row.retired_at == null && row.polarity === "positive")
+        .map((row) => row.evidence_key)
+        .filter(Boolean)
+    );
+    const keys = new Set(samples.map((row) => row.evidence_key).filter(Boolean));
+    // This person's live key, or a leftover nobody else holds. A negative or
+    // retired row does not take a cluster another person still holds live.
+    const purgeKeys = [...keys].filter((key) => {
+      if (otherKeys.has(key)) return false;
+      if (selfKeys.has(key)) return true;
+      const clusters = samples
+        .filter((row) => row.evidence_key === key)
+        .map(clusterId)
+        .filter(Boolean);
+      return !clusters.some((id) => otherClusters.has(id));
+    });
+    const clusters = new Map();
+    for (const sample of samples) {
+      const id = clusterId(sample);
+      if (!id || otherClusters.has(id)) continue;
+      clusters.set(id, { noteId: sample.note_id, speakerId: sample.speaker_id });
+    }
     const corrections = db
       .prepare("SELECT id, journal, winner_person_id FROM voice_sample_corrections")
       .all();
     db.transaction(() => {
       db.prepare("DELETE FROM voice_samples WHERE person_id = ?").run(personId);
-      for (const sample of samples) {
-        if (sample.evidence_id) {
-          db.prepare("DELETE FROM voice_evidence WHERE id = ?").run(sample.evidence_id);
-        }
-        if (sample.note_id != null && sample.speaker_id != null) {
-          db.prepare(
-            "DELETE FROM note_speaker_embeddings WHERE note_id = ? AND speaker_id = ?"
-          ).run(sample.note_id, sample.speaker_id);
-          db.prepare("DELETE FROM voice_evidence WHERE note_id = ? AND cluster_id = ?").run(
-            sample.note_id,
-            sample.speaker_id
-          );
-        }
-      }
-      const person = db.prepare("SELECT legacy_profile_id FROM people WHERE id = ?").get(personId);
-      if (person?.legacy_profile_id != null) {
-        db.prepare(
-          `DELETE FROM note_speaker_embeddings
-           WHERE (note_id, speaker_id) IN (
-             SELECT note_id, speaker_id FROM speaker_mappings WHERE profile_id = ?
-           )`
-        ).run(person.legacy_profile_id);
+      const deleteEvidenceById = db.prepare("DELETE FROM voice_evidence WHERE id = ?");
+      for (const key of purgeKeys) deleteEvidenceById.run(key);
+      const deleteEmbeddings = db.prepare(
+        "DELETE FROM note_speaker_embeddings WHERE note_id = ? AND speaker_id = ?"
+      );
+      const deleteClusterEvidence = db.prepare(
+        "DELETE FROM voice_evidence WHERE note_id = ? AND cluster_id = ?"
+      );
+      for (const cluster of clusters.values()) {
+        deleteEmbeddings.run(cluster.noteId, cluster.speakerId);
+        deleteClusterEvidence.run(cluster.noteId, cluster.speakerId);
       }
       for (const correction of corrections) {
         let journal = {};

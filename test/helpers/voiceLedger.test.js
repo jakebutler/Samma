@@ -125,6 +125,37 @@ test("undo restores the prior live set byte for byte", () => {
   assert.equal(expired.reason, "expired");
 });
 
+test("a voice correction retires cluster-keyed samples listed beside the new evidence", () => {
+  const cluster = sample({
+    id: "cluster",
+    personId: "winner",
+    evidenceKey: "cluster:4:speaker_1",
+    provenance: "legacy_auto",
+  });
+  const other = sample({
+    id: "other",
+    personId: "loser",
+    evidenceKey: "cluster:4:speaker_1",
+    provenance: "auto_invite",
+  });
+  const plan = planCorrection({
+    samples: [cluster, other],
+    evidenceKeys: ["evidence-1", "cluster:4:speaker_1"],
+    winnerPersonId: "winner",
+    additions: [
+      {
+        evidenceKey: "evidence-1",
+        personId: "winner",
+        embedding: ones(),
+        embeddingVersion: EMBEDDING_VERSION,
+        provenance: "user_voice",
+      },
+    ],
+    source: "user_voice",
+  });
+  assert.deepEqual(plan.retireIds.sort(), ["cluster", "other"]);
+});
+
 test("a name-only correction still retires the previous person's samples", () => {
   const prior = sample({ id: "old", personId: "loser", evidenceKey: "e1" });
   const plan = planCorrection({
@@ -196,9 +227,31 @@ test("provisional and legacy samples count only once a user corroborates", () =>
     false
   );
   assert.equal(
-    applyCorroboration([elsewhere], { action: "correction", personId: "ada", noteId: 4 })[0]
-      .corroborated,
+    applyCorroboration([elsewhere], {
+      action: "correction",
+      personId: "ada",
+      noteId: 4,
+      evidenceEmbeddings: [ones()],
+    })[0].corroborated,
     true
+  );
+  const foreign = sample({
+    id: "f",
+    personId: "ada",
+    provenance: "legacy_auto",
+    embedding: zeros(),
+  });
+  assert.equal(
+    applyCorroboration([foreign], {
+      action: "correction",
+      personId: "ada",
+      evidenceEmbeddings: [ones()],
+    })[0].corroborated,
+    false
+  );
+  assert.equal(
+    applyCorroboration([elsewhere], { action: "correction", personId: "ada" })[0].corroborated,
+    false
   );
   assert.equal(
     countsTowardPrototype(sample({ id: "u", personId: "ada", provenance: "legacy_user" })),
@@ -306,7 +359,42 @@ test("legacy provenance follows coherence and the lock, not the centroid", () =>
   });
   assert.equal(lines[0].lockKind, "user-line");
   assert.equal(lines[0].provenance, "legacy_user");
-  assert.equal(classifyLegacyLock(null, "speaker_1"), "user-label");
+  assert.equal(classifyLegacyLock(null, "speaker_1"), null);
+  assert.equal(classifyLegacyLock([], "speaker_1"), null);
+
+  const noLock = planLegacySamples({
+    rows: [
+      {
+        personId: "ada",
+        noteId: 8,
+        speakerId: "speaker_1",
+        displayName: "Ada",
+        embedding: ones(),
+        embeddingVersion: EMBEDDING_VERSION,
+      },
+    ],
+  });
+  assert.equal(noLock[0].lockKind, null);
+  assert.equal(noLock[0].provenance, "legacy_auto");
+
+  const near = ones();
+  const core = planLegacySamples({
+    rows: [0, 1, 2, 3].map((noteId) => ({
+      personId: "ada",
+      noteId,
+      speakerId: "speaker_1",
+      displayName: "Ada",
+      embedding: noteId === 3 ? axis(0) : near,
+      embeddingVersion: EMBEDDING_VERSION,
+    })),
+    transcriptsByNoteId: Object.fromEntries(
+      [0, 1, 2, 3].map((noteId) => [noteId, [{ speaker: "speaker_1", speakerLocked: true }]])
+    ),
+  });
+  assert.deepEqual(
+    core.map((row) => row.provenance),
+    ["legacy_user", "legacy_user", "legacy_user", "legacy_auto"]
+  );
 
   const self = planLegacySamples({
     rows: [

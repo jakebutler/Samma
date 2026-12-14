@@ -166,6 +166,196 @@ test("forgetPerson destroys samples and the note evidence they came from", (t) =
   );
 });
 
+test("forgetPerson leaves a cluster another person still holds live", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  const note = lockedNote(db, "Shared cluster");
+  const voice = ones();
+  const adaProfile = db.upsertSpeakerProfile("Ada", "ada-shared@example.com", asBuffer(voice));
+  const beeProfile = db.upsertSpeakerProfile("Bee", "bee-shared@example.com", asBuffer(zeros()));
+  const ada = db.db.prepare("SELECT id FROM people WHERE legacy_profile_id = ?").get(adaProfile.id);
+  const bee = db.db.prepare("SELECT id FROM people WHERE legacy_profile_id = ?").get(beeProfile.id);
+  const clusterKey = `cluster:${note.id}:speaker_1`;
+  db.setSpeakerMapping(note.id, "speaker_1", adaProfile.id, "Ada");
+  db.saveNoteSpeakerEmbeddings(note.id, { speaker_1: asBuffer(voice) });
+  const evidenceId = "33333333-3333-4333-8333-333333333333";
+  db.replaceVoiceEvidence(note.id, "session-shared", [
+    {
+      id: evidenceId,
+      noteId: note.id,
+      sessionId: "session-shared",
+      startMs: 0,
+      endMs: 2000,
+      clusterId: "speaker_1",
+      embedding: asBuffer(voice),
+      embeddingVersion: EMBEDDING_VERSION,
+      source: "system",
+    },
+  ]);
+  const store = db._voiceLedger();
+  store.recordSample({
+    personId: ada.id,
+    evidenceKey: clusterKey,
+    noteId: note.id,
+    speakerId: "speaker_1",
+    source: "user_voice",
+    embedding: voice,
+    now: 1_000,
+  });
+  const moved = store.applyUserCorrection({
+    source: "user_voice",
+    winnerPersonId: bee.id,
+    evidenceKeys: [clusterKey],
+    additions: [
+      {
+        evidenceKey: clusterKey,
+        personId: bee.id,
+        noteId: note.id,
+        speakerId: "speaker_1",
+        embedding: voice,
+        embeddingVersion: EMBEDDING_VERSION,
+        provenance: "user_voice",
+      },
+    ],
+    now: 2_000,
+  });
+  assert.equal(moved.recorded, true);
+  db.forgetPerson(ada.id);
+  assert.equal(store.liveSamples(ada.id).length, 0);
+  assert.equal(store.liveSamples(bee.id).length, 1);
+  assert.equal(store.liveSamples(bee.id)[0].evidenceKey, clusterKey);
+  assert.equal(db.listVoiceEvidence(note.id).length, 1);
+  assert.equal(db.getNoteSpeakerEmbeddings(note.id).length, 1);
+});
+
+test("undo refuses when restoring would collide with a later correction", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  const ada = db.createPerson({
+    displayName: "Ada",
+    email: "ada-undo@example.com",
+    source: "manual",
+  });
+  const bee = db.createPerson({
+    displayName: "Bee",
+    email: "bee-undo@example.com",
+    source: "manual",
+  });
+  const store = db._voiceLedger();
+  store.recordSample({
+    personId: ada.id,
+    evidenceKey: "slot",
+    source: "user_voice",
+    embedding: ones(),
+    now: 1_000,
+  });
+  const first = store.applyUserCorrection({
+    source: "user_voice",
+    winnerPersonId: bee.id,
+    evidenceKeys: ["slot"],
+    additions: [
+      {
+        evidenceKey: "slot",
+        personId: bee.id,
+        embedding: zeros(),
+        embeddingVersion: EMBEDDING_VERSION,
+        provenance: "user_voice",
+      },
+    ],
+    now: 2_000,
+  });
+  assert.equal(first.recorded, true);
+  const second = store.applyUserCorrection({
+    source: "user_voice",
+    winnerPersonId: ada.id,
+    evidenceKeys: ["slot"],
+    additions: [
+      {
+        evidenceKey: "slot",
+        personId: ada.id,
+        embedding: ones(),
+        embeddingVersion: EMBEDDING_VERSION,
+        provenance: "user_voice",
+      },
+    ],
+    now: 3_000,
+  });
+  assert.equal(second.recorded, true);
+  const undone = store.undo(first.correctionId, 4_000);
+  assert.equal(undone.undone, false);
+  assert.equal(undone.reason, "superseded");
+  assert.equal(store.liveSamples(ada.id).length, 1);
+  assert.equal(store.liveSamples(bee.id).length, 0);
+});
+
+test("a correction on evidence ids retires the cluster-keyed sample", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  const note = lockedNote(db, "Dual key");
+  const voice = ones();
+  const adaProfile = db.upsertSpeakerProfile("Ada", "ada-dual@example.com", asBuffer(voice));
+  const beeProfile = db.upsertSpeakerProfile("Bee", "bee-dual@example.com", asBuffer(zeros()));
+  const bee = db.db.prepare("SELECT id FROM people WHERE legacy_profile_id = ?").get(beeProfile.id);
+  const clusterKey = `cluster:${note.id}:speaker_1`;
+  db._voiceLedger().insertSeedSamples([
+    {
+      personId: bee.id,
+      evidenceKey: clusterKey,
+      noteId: note.id,
+      speakerId: "speaker_1",
+      embedding: zeros(),
+      embeddingVersion: EMBEDDING_VERSION,
+      provenance: "legacy_auto",
+    },
+  ]);
+  const evidenceId = "55555555-5555-4555-8555-555555555555";
+  db.replaceVoiceEvidence(note.id, "session-dual", [
+    {
+      id: evidenceId,
+      noteId: note.id,
+      sessionId: "session-dual",
+      startMs: 0,
+      endMs: 2000,
+      clusterId: "speaker_1",
+      embedding: asBuffer(voice),
+      embeddingVersion: EMBEDDING_VERSION,
+      source: "system",
+    },
+  ]);
+  const recorded = db.recordUserVoiceLabel({
+    profileId: adaProfile.id,
+    noteId: note.id,
+    speakerId: "speaker_1",
+    embedding: asBuffer(voice),
+    displayName: "Ada",
+  });
+  assert.equal(recorded.recorded, true);
+  assert.equal(db._voiceLedger().liveSamples(bee.id).length, 0);
+  const ada = db.db.prepare("SELECT id FROM people WHERE legacy_profile_id = ?").get(adaProfile.id);
+  const live = db._voiceLedger().liveSamples(ada.id);
+  assert.ok(live.some((row) => row.evidenceKey === evidenceId));
+});
+
+test("seeding without lock evidence stays legacy_auto", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  const transcript = JSON.stringify([{ speaker: "speaker_9", text: "hello", source: "system" }]);
+  const note = db.saveNote("Unlocked", "", "meeting", null, null, null, null, transcript).note;
+  const profile = db.upsertSpeakerProfile("Ada", "ada-unlock@example.com", asBuffer(ones()));
+  db.setSpeakerMapping(note.id, "speaker_1", profile.id, "Ada");
+  db.saveNoteSpeakerEmbeddings(note.id, { speaker_1: asBuffer(ones()) });
+  rewind(db);
+  db.db.close();
+  const seeded = reopen(t);
+  const person = seeded.db
+    .prepare("SELECT id FROM people WHERE legacy_profile_id = ?")
+    .get(profile.id);
+  const samples = seeded._voiceLedger().liveSamples(person.id);
+  assert.equal(samples.length, 1);
+  assert.equal(samples[0].provenance, "legacy_auto");
+  assert.equal(samples[0].lockKind, null);
+});
+
 test("undo survives a restart until the ten minute window ends", (t) => {
   const db = createDb(t);
   if (!db) return;
