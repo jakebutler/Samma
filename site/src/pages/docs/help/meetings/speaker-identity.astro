@@ -1,0 +1,93 @@
+---
+import DocsLayout from "../../../../layouts/DocsLayout.astro";
+import { pageHref } from "../../../../lib/siteUrls";
+---
+
+<DocsLayout
+  title="Speaker identity in meetings"
+  description="How Sammā names people in meetings when a household shares one invite address, how corrections retrain voices, and what syncs."
+>
+  <h1>Speaker identity in meetings</h1>
+  <p>
+    Sammā treats <strong>people</strong> and <strong>invite contacts</strong> as different things.
+    An invite email is how someone was invited. A person is who spoke.
+    Mom and Dad on one shared household address stay two people.
+  </p>
+
+  <h2>Turn it on</h2>
+  <ol>
+    <li>
+      Open <strong>Settings → Meetings</strong> and leave <strong>Identify and label speakers</strong> on.
+    </li>
+    <li>
+      Prefer a local speech model for Note Recording when you want audio to stay on the device
+      (see <a href={pageHref("docs/help/meetings/record-a-meeting")}>Record a meeting</a>).
+    </li>
+    <li>Record with consent. After the meeting, open the note and name speakers from the transcript chips.</li>
+  </ol>
+
+  <h2>People present vs the invite</h2>
+  <p>
+    The note header lists <strong>People present</strong> separately from calendar invitees.
+    That list is who spoke (or who you named), keyed by person, with a display name that stays on the note
+    so another device can still read it before people records sync.
+  </p>
+  <ul>
+    <li>Rooms and resource addresses never become people.</li>
+    <li>Mentions prefer a person id when one exists. A shared invite address is not used as one person’s inbox.</li>
+    <li>
+      Asking the assistant to email someone on a shared address gets an ask first — Sammā will not silently
+      send household mail as that person alone.
+    </li>
+  </ul>
+
+  <h2>Naming and correcting speakers</h2>
+  <p>
+    Click a speaker chip and pick a known person or type a name.
+    A typed name creates or resolves that person; it does <strong>not</strong> rename whoever auto-match had attached.
+  </p>
+  <ul>
+    <li>
+      <strong>Whole-voice rename</strong> locks that voice to the person you chose for the rest of the note.
+    </li>
+    <li>
+      <strong>Line corrections</strong> retrain from the lines you selected and unlearn what those lines taught the
+      previous person, when voice evidence exists.
+    </li>
+    <li>
+      Corrections are one undoable command for a short window. Undo restores the transcript labels and the voice
+      samples the correction changed.
+    </li>
+    <li>
+      When more voices show up than the invite (or your speaker count) expected, Sammā can hold extras instead of
+      folding them into someone else. Explicit speaker count outranks invite undercount.
+    </li>
+  </ul>
+
+  <h2>What syncs (and what does not)</h2>
+  <p>
+    Optional library sync can carry person names, invite-contact links, transcript person ids, and
+    <code>people_present</code> on the note. <strong>Voice samples stay on the device by default.</strong>
+  </p>
+  <ul>
+    <li>
+      Voice sample sync requires library policy <code>syncVoiceSamples</code> to be exactly <code>true</code>.
+      A missing key means off. Samma Cloud keeps sample sync off until samples are end-to-end encrypted.
+    </li>
+    <li>
+      Forgetting a person removes their samples and attributed evidence on this device, drops person ids from
+      transcripts (names stay), and propagates cleanup when sample sync is on.
+    </li>
+  </ul>
+  <p>
+    See also <a href={pageHref("docs/help/notes/sync-across-devices")}>Notes and sync</a>
+    and the <a href={pageHref("privacy")}>privacy policy</a>.
+  </p>
+
+  <h2>Honest limits</h2>
+  <ul>
+    <li>Automatic naming of every extra voice is not the goal. Corrections teach the ledger.</li>
+    <li>Matching stays conservative until measured household/room fixtures raise thresholds.</li>
+    <li>Merging duplicate people by hand is not in this release.</li>
+  </ul>
+</DocsLayout>

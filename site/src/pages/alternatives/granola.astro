@@ -6,6 +6,8 @@ import { pageHref } from "../../lib/siteUrls";
 const rows = [
   ["Primary job", "Meeting notes with AI enhancement", "Local dictation + meeting notes + assistant"],
   ["Where audio runs", "Hosted product (cloud)", "On your Mac by default; cloud is optional BYOK"],
+  ["Speakers", "Product labeling", "People ≠ invite contacts; household shared inboxes stay separate people"],
+  ["Voiceprints", "Hosted product", "On-device by default; sample sync is explicit opt-in"],
   ["Pricing", "Commercial subscription", "Free & MIT open source"],
   ["Account required", "Yes for the product", "No for core local dictation"],
   ["OpenRouter Free", "N/A", "Optional free LLM cleanup / notes / chat"],
@@ -26,8 +28,9 @@ const rows = [
       A free Granola alternative, local by default.
     </p>
     <p class="mt-5 max-w-prose text-pretty leading-relaxed text-[var(--color-muted-foreground)]">
-      Granola is a polished hosted notebook. Sammā is the other bet: consent-aware capture, speaker labels, notes beside calendar
-      events, everyday hotkey dictation, and OpenRouter Free when you want LLM cleanup. No mandatory cloud account.
+      Granola is a polished hosted notebook. Sammā is the other bet: consent-aware capture, named speakers that survive a
+      shared household invite, notes beside calendar events, everyday hotkey dictation, and OpenRouter Free when you want
+      LLM cleanup. No mandatory cloud account.
     </p>
 
     <div class="samma-glass mt-8 rounded-2xl p-5">
@@ -78,7 +81,7 @@ const rows = [
 
     <div class="mt-10 flex flex-wrap gap-3">
       <a href={pageHref("download")} class="samma-cta">Build Sammā</a>
-      <a href={pageHref("docs/help/meetings/record-a-meeting")} class="samma-cta-secondary">Meeting docs</a>
+      <a href={pageHref("docs/help/meetings/speaker-identity")} class="samma-cta-secondary">Speaker identity</a>
       <a href={pageHref("alternatives")} class="inline-flex items-center px-2 text-sm text-[var(--color-link)]">All comparisons</a>
     </div>
 

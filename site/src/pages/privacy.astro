@@ -6,7 +6,7 @@ import { GITHUB_ISSUES, PUBLISHER } from "../site.config";
 <BaseLayout title="Privacy Policy" description="How Sammā handles audio, notes, and network requests.">
   <article class="prose mx-auto max-w-3xl px-4 py-14 sm:px-6">
     <h1>Privacy Policy</h1>
-    <p><em>Last updated: 10 December 2026.</em></p>
+    <p><em>Last updated: 14 December 2026.</em></p>
 
     <p>
       This policy describes the Sammā desktop application published at
@@ -18,7 +18,10 @@ import { GITHUB_ISSUES, PUBLISHER } from "../site.config";
     <ul>
       <li>Local speech-to-text keeps audio on your device.</li>
       <li>Optional cloud speech and AI use API keys <strong>you</strong> provide; those providers receive the content you send them.</li>
-      <li>Sammā offers no accounts and operates no product servers. Onboarding is guest-only. Leftover sign-in UI from the upstream fork is not a Sammā service.</li>
+      <li>
+        Core use is guest/local. Optional sync (your Supabase or Samma Cloud in configured builds) and BYOK providers are explicit.
+        Leftover upstream sign-in UI is not a mandatory Sammā account.
+      </li>
       <li>
         Contact:
         <a href={`mailto:${PUBLISHER.contactEmail}`}>{PUBLISHER.contactEmail}</a>
@@ -31,6 +34,13 @@ import { GITHUB_ISSUES, PUBLISHER } from "../site.config";
       Notes, transcription history, settings, dictionary words, snippets, and local databases live under the app’s user-data directory on your computer.
       API keys you enter are stored via Electron <code>safeStorage</code> (OS keychain where available).
       Local model files you download are cached on disk (for example Whisper models under a cache directory such as <code>~/.cache/samma/</code>).
+    </p>
+    <p>
+      Meeting speaker matching can store <strong>voice samples</strong> (embeddings derived from short speech windows) on the device,
+      linked to people you name. Those samples are biometric-like: they stay local by default and are not included in ordinary note sync.
+      Optional library sync of voice samples requires an explicit policy setting (<code>syncVoiceSamples</code> exactly <code>true</code>);
+      a missing key means off. Builds that use Samma Cloud keep sample sync off until end-to-end encryption for samples exists.
+      Forgetting a person removes their samples and attributed evidence on that device.
     </p>
 
     <h2>What leaves your device</h2>

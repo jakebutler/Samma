@@ -53,7 +53,7 @@
     "meeting": {
       "speakerDetection": {
         "title": "Identify and label speakers",
-        "description": "When off, transcripts show \"You\" and \"Others\""
+        "description": "Split remote voices into separate people you can name. Shared invite addresses stay one contact, not one person. When off, transcripts show \"You\" and \"Others\"."
       },
       "micChannel": {
         "title": "Microphone channel",
@@ -7430,7 +7430,8 @@
       "record-a-meeting": "Record a meeting",
       "connect-google-calendar": "Connect Google Calendar",
       "languages": "Dictating in other languages",
-      "sync-across-devices": "Sync notes across devices"
+      "sync-across-devices": "Notes and sync",
+      "speaker-identity": "Speaker identity"
     },
     "appVersion": "App version",
     "platform": "Platform",

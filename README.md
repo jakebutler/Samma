@@ -49,17 +49,23 @@ platforms.
 ## Sync between Macs
 
 Sync is optional and separate from speech processing. **Settings → Sync** can
-sync private notes and folders, including note text and saved summaries.
-Recordings, API keys, settings and dictation history stay out of this sync.
-The history question during setup records a preference for a future feature.
+sync private notes and folders (including note text and saved summaries), person
+names and invite-contact links, and transcript person ids. Recordings, API keys,
+most settings, and **voice samples used for speaker matching** stay out of sync
+by default. Voice sample sync requires library policy `syncVoiceSamples` to be
+exactly `true` (a missing key means off). Samma Cloud keeps sample sync off
+until those samples are end-to-end encrypted.
 
 - [Use your own Supabase project](docs/self-hosting-sync.md). Sammā creates it
   in your account. Pair another Mac with a short-lived link.
 - **Samma Cloud** uses an email code and is available only in builds configured
   for a working Cloud backend that accepts enrollment.
 
-Neither option offers end-to-end encryption. Administrators of the project
-hosting the library can read its contents.
+Neither option offers end-to-end encryption for note content. Administrators of
+the project hosting the library can read its contents. Meeting speaker identity
+(people ≠ invite contacts) is documented on the
+[site](https://jakebutler.github.io/Samma/docs/help/meetings/speaker-identity/)
+and in [CHANGELOG.md](CHANGELOG.md) for 2.1.0.
 
 ## Build from source
 

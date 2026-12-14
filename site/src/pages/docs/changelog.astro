@@ -1,5 +1,6 @@
 ---
 import DocsLayout from "../../layouts/DocsLayout.astro";
+import { pageHref } from "../../lib/siteUrls";
 ---
 
 <DocsLayout title="Changelog" description="Recent Sammā release notes.">
@@ -10,6 +11,16 @@ import DocsLayout from "../../layouts/DocsLayout.astro";
     and on
     <a href="https://github.com/jakebutler/Samma/releases" rel="noopener noreferrer">GitHub Releases</a>.
   </p>
+
+  <h2>2.1.0 · 2026-12-14</h2>
+  <ul>
+    <li>
+      <strong>Speaker identity:</strong> people are not invite contacts. Household shared inboxes stay separate speakers;
+      corrections retrain and unlearn; people present on the note; voice samples stay on-device by default.
+      <a href={pageHref("docs/help/meetings/speaker-identity")}>Docs</a>
+    </li>
+    <li>Optional sync carries person names and transcript person ids; voice sample sync is explicit opt-in.</li>
+  </ul>
 
   <h2>Unreleased</h2>
   <ul>

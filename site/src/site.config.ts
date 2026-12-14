@@ -49,12 +49,17 @@ export const HOME_FAQS = [
   {
     question: "Is Sammā a free Granola and Wispr Flow replacement?",
     answer:
-      "For both jobs, yes. Meeting notes like Granola (consent-aware capture, speakers, calendar-linked notes) and hotkey dictation like Wispr Flow. Local by default, MIT-licensed, no hosted account required for core use. Cloud is optional BYOK.",
+      "For both jobs, yes. Meeting notes like Granola (consent-aware capture, named speakers, calendar-linked notes) and hotkey dictation like Wispr Flow. Local by default, MIT-licensed, no hosted account required for core use. Cloud is optional BYOK.",
+  },
+  {
+    question: "Can Sammā tell Mom and Dad apart on one invite email?",
+    answer:
+      "Yes. An invite contact is not a person. Speaker detection splits voices; you name them on the note. People present and mentions stay separate when a household shares an address. Voice samples used for matching stay on the device unless you explicitly turn sample sync on.",
   },
   {
     question: "Does Sammā send my audio to the cloud?",
     answer:
-      "Not by default. Local mode keeps audio on your Mac. Cloud speech and reasoning need keys you paste. Model downloads, updates, and calendars you connect are explicit. See the privacy policy and network allowlist.",
+      "Not by default. Local mode keeps audio on your Mac. Cloud speech and reasoning need keys you paste. Model downloads, updates, and calendars you connect are explicit. Voice embeddings for speaker matching stay local unless library policy turns sample sync on. See the privacy policy and network allowlist.",
   },
   {
     question: "What is OpenRouter Free mode?",
