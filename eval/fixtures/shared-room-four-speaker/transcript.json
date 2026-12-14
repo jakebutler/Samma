@@ -1,0 +1,247 @@
+{
+  "case": "shared-room-four-speaker",
+  "source": "synthetic",
+  "license": "Synthetic fixture, generated in-repo (scripts/eval/generate-fixtures.js). No third-party audio.",
+  "sampleRate": 16000,
+  "durationSec": 9.330000000000004,
+  "words": [
+    {
+      "word": "let",
+      "start": 0.7,
+      "end": 0.843,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "us",
+      "start": 0.903,
+      "end": 1.0350000000000001,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "start",
+      "start": 1.095,
+      "end": 1.26,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "the",
+      "start": 1.3199999999999998,
+      "end": 1.4629999999999999,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "design",
+      "start": 1.523,
+      "end": 1.6989999999999998,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "review",
+      "start": 1.759,
+      "end": 1.9349999999999998,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "in",
+      "start": 1.9949999999999999,
+      "end": 2.127,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "the",
+      "start": 2.187,
+      "end": 2.33,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "big",
+      "start": 2.3899999999999997,
+      "end": 2.5329999999999995,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "room",
+      "start": 2.5929999999999995,
+      "end": 2.7469999999999994,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "the",
+      "start": 3.446999999999999,
+      "end": 3.589999999999999,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "far",
+      "start": 3.649999999999999,
+      "end": 3.7929999999999993,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "microphone",
+      "start": 3.852999999999999,
+      "end": 4.072999999999999,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "is",
+      "start": 4.132999999999999,
+      "end": 4.264999999999999,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "picking",
+      "start": 4.324999999999999,
+      "end": 4.512,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "up",
+      "start": 4.571999999999999,
+      "end": 4.703999999999999,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "the",
+      "start": 4.763999999999999,
+      "end": 4.906999999999999,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "hallway",
+      "start": 4.967,
+      "end": 5.154,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "too",
+      "start": 5.2139999999999995,
+      "end": 5.356999999999999,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "i",
+      "start": 6.057,
+      "end": 6.178000000000001,
+      "speaker": "SPEAKER_2"
+    },
+    {
+      "word": "can",
+      "start": 6.238,
+      "end": 6.381,
+      "speaker": "SPEAKER_2"
+    },
+    {
+      "word": "hear",
+      "start": 6.441000000000001,
+      "end": 6.595000000000001,
+      "speaker": "SPEAKER_2"
+    },
+    {
+      "word": "two",
+      "start": 6.655000000000001,
+      "end": 6.798000000000001,
+      "speaker": "SPEAKER_2"
+    },
+    {
+      "word": "people",
+      "start": 6.858000000000001,
+      "end": 7.034000000000002,
+      "speaker": "SPEAKER_2"
+    },
+    {
+      "word": "talking",
+      "start": 7.094000000000001,
+      "end": 7.2810000000000015,
+      "speaker": "SPEAKER_2"
+    },
+    {
+      "word": "from",
+      "start": 7.341000000000001,
+      "end": 7.495000000000001,
+      "speaker": "SPEAKER_2"
+    },
+    {
+      "word": "the",
+      "start": 7.5550000000000015,
+      "end": 7.698000000000001,
+      "speaker": "SPEAKER_2"
+    },
+    {
+      "word": "sofa",
+      "start": 7.758000000000002,
+      "end": 7.912000000000002,
+      "speaker": "SPEAKER_2"
+    },
+    {
+      "word": "please",
+      "start": 7.112000000000003,
+      "end": 7.288000000000003,
+      "speaker": "SPEAKER_3"
+    },
+    {
+      "word": "mute",
+      "start": 7.3480000000000025,
+      "end": 7.5020000000000024,
+      "speaker": "SPEAKER_3"
+    },
+    {
+      "word": "the",
+      "start": 7.562000000000003,
+      "end": 7.705000000000003,
+      "speaker": "SPEAKER_3"
+    },
+    {
+      "word": "room",
+      "start": 7.765000000000003,
+      "end": 7.919000000000003,
+      "speaker": "SPEAKER_3"
+    },
+    {
+      "word": "speaker",
+      "start": 7.979000000000004,
+      "end": 8.166000000000004,
+      "speaker": "SPEAKER_3"
+    },
+    {
+      "word": "when",
+      "start": 8.226000000000004,
+      "end": 8.380000000000004,
+      "speaker": "SPEAKER_3"
+    },
+    {
+      "word": "you",
+      "start": 8.440000000000005,
+      "end": 8.583000000000006,
+      "speaker": "SPEAKER_3"
+    },
+    {
+      "word": "present",
+      "start": 8.643000000000004,
+      "end": 8.830000000000004,
+      "speaker": "SPEAKER_3"
+    }
+  ],
+  "segments": [
+    {
+      "start": 0.7,
+      "end": 2.7469999999999994,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "start": 3.446999999999999,
+      "end": 5.357,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "start": 6.057,
+      "end": 7.912000000000003,
+      "speaker": "SPEAKER_2"
+    },
+    {
+      "start": 7.112000000000003,
+      "end": 8.830000000000004,
+      "speaker": "SPEAKER_3"
+    }
+  ]
+}

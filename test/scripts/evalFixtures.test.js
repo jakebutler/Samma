@@ -27,7 +27,10 @@ test("fixture transcripts validate and pair with decodable audio", () => {
     assert.equal(decoded.sampleRate, 16000);
     assert.equal(decoded.samples.length, samples.length, spec.id);
     // durationSec must match the audio length to within one sample.
-    assert.ok(Math.abs(samples.length / 16000 - transcript.durationSec) < 1 / 16000 + 1e-9, spec.id);
+    assert.ok(
+      Math.abs(samples.length / 16000 - transcript.durationSec) < 1 / 16000 + 1e-9,
+      spec.id
+    );
   }
 });
 
@@ -36,18 +39,24 @@ test("each fixture has the expected speaker count", () => {
     Object.values(FIXTURE_SPECS).map((spec) => {
       const { transcript } = buildFixture(spec);
       return [spec.id, new Set(transcript.segments.map((s) => s.speaker)).size];
-    }),
+    })
   );
   assert.equal(speakerCounts["asr-single-speaker"], 1);
   assert.equal(speakerCounts["diar-two-speaker"], 2);
   assert.equal(speakerCounts["overlap-two-speaker"], 2);
+  assert.equal(speakerCounts["household-three-speaker"], 3);
+  assert.equal(speakerCounts["shared-room-four-speaker"], 4);
 });
 
 test("overlap fixture really overlaps two speakers in the reference", () => {
   const { transcript } = buildFixture(FIXTURE_SPECS["overlap-two-speaker"]);
   // Find a moment covered by two different speakers.
   const mid = transcript.segments
-    .map((a) => transcript.segments.filter((b) => b !== a && b.speaker !== a.speaker && b.start < a.end && a.start < b.end))
+    .map((a) =>
+      transcript.segments.filter(
+        (b) => b !== a && b.speaker !== a.speaker && b.start < a.end && a.start < b.end
+      )
+    )
     .some((overlaps) => overlaps.length > 0);
   assert.ok(mid, "expected at least one cross-speaker overlap");
 });
@@ -55,7 +64,9 @@ test("overlap fixture really overlaps two speakers in the reference", () => {
 test("committed fixtures match regeneration (generate-fixtures --check)", () => {
   // __dirname is <root>/test/scripts — the repo root is two levels up.
   const repoRoot = path.join(__dirname, "..", "..");
-  execFileSync(process.execPath, ["scripts/eval/generate-fixtures.js", "--check"], { cwd: repoRoot });
+  execFileSync(process.execPath, ["scripts/eval/generate-fixtures.js", "--check"], {
+    cwd: repoRoot,
+  });
 });
 
 test("oracle self-scoring is exactly zero on every fixture", () => {
@@ -64,7 +75,9 @@ test("oracle self-scoring is exactly zero on every fixture", () => {
     const text = transcript.words.map((w) => w.word).join(" ");
     const wer = computeWer(text, text);
     assert.equal(wer.wer, 0, spec.id);
-    const der = computeDer(transcript.segments, transcript.segments, { durationSec: transcript.durationSec });
+    const der = computeDer(transcript.segments, transcript.segments, {
+      durationSec: transcript.durationSec,
+    });
     assert.equal(der.der, 0, spec.id);
   }
 });
