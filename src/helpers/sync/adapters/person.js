@@ -76,9 +76,18 @@ function applyItem({ db: database, binding, item }) {
       throw new Error("outside_bound_account");
     if (item.deleted) {
       if (existing) {
-        db.prepare(
-          "UPDATE people SET deleted_at=COALESCE(deleted_at, CURRENT_TIMESTAMP) WHERE id=?"
-        ).run(item.id);
+        // The same local cleanup as forget: samples, note evidence, and the
+        // person row. User origin so a sample that already synced is tombstoned
+        // even when this device did not press Forget.
+        if (typeof database.forgetPerson === "function") {
+          withOrigin(db, "user", () => {
+            database.forgetPerson(item.id);
+          });
+        } else {
+          db.prepare(
+            "UPDATE people SET deleted_at=COALESCE(deleted_at, CURRENT_TIMESTAMP) WHERE id=?"
+          ).run(item.id);
+        }
         db.prepare("UPDATE sync_membership SET local_id=-rowid WHERE entity=? AND item_id=?").run(
           ENTITY,
           item.id

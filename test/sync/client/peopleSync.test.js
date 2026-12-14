@@ -25,7 +25,11 @@ const {
   EMBEDDING_DIM,
   EMBEDDING_VERSION,
 } = require("../../../src/constants/speakerDetection.json");
-const { CORRECTION_UNDO_MS, countsTowardPrototype } = require("../../../src/helpers/voiceLedger");
+const {
+  CORRECTION_UNDO_MS,
+  countsTowardPrototype,
+  embeddingToBuffer,
+} = require("../../../src/helpers/voiceLedger");
 const editions = require("../../../src/helpers/sync/adapters/transcriptEdition");
 
 const LIBRARY = "10000000-0000-4000-8000-000000000001";
@@ -105,6 +109,22 @@ function record(mac, personId, evidenceKey, extra = {}) {
     now: quietPast(),
     ...extra,
   });
+}
+function hasEmbeddingVector(value) {
+  if (Array.isArray(value)) {
+    if (value.length > 16 && value.every((item) => typeof item === "number")) return true;
+    return value.some(hasEmbeddingVector);
+  }
+  if (value && typeof value === "object") return Object.values(value).some(hasEmbeddingVector);
+  return false;
+}
+function syncTablesHoldEmbedding(db) {
+  const texts = [];
+  for (const row of db.prepare("SELECT snapshot FROM sync_history").all()) texts.push(row.snapshot);
+  for (const row of db.prepare("SELECT request_bytes, items FROM sync_ops").all()) {
+    texts.push(row.request_bytes, row.items);
+  }
+  return texts.some((text) => text && hasEmbeddingVector(JSON.parse(text)));
 }
 
 test("people, invite links and transcript personId sync while voice samples stay on the device", async (t) => {
@@ -313,4 +333,221 @@ test("sample sync unions immutable samples, keeps other embedding versions, and 
   );
   assert.equal(transcript[0].speakerName, "Dad");
   assert.equal(Object.hasOwn(transcript[0], "personId"), false);
+});
+
+test("a pulled person tombstone purges the other device's samples and note evidence", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "forget-local-a");
+  if (!a) return;
+  const b = mac(t, server, "forget-local-b");
+  const person = a.db.createPerson({
+    displayName: "Dad",
+    email: "dad-local@home.test",
+    source: "manual",
+  });
+  await a.engine.syncUntilQuiet();
+  await b.engine.syncUntilQuiet();
+  const n = note(b, "b-only");
+  const evidenceId = id("b-evidence");
+  const embedding = embeddingToBuffer(ones());
+  b.db.replaceVoiceEvidence(n.localId, "session-b", [
+    {
+      id: evidenceId,
+      noteId: n.localId,
+      sessionId: "session-b",
+      startMs: 0,
+      endMs: 2000,
+      clusterId: "speaker_1",
+      embedding,
+      embeddingVersion: EMBEDDING_VERSION,
+      source: "mic",
+    },
+  ]);
+  b.db.saveNoteSpeakerEmbeddings(n.localId, { speaker_1: embedding });
+  b.db.db
+    .prepare("UPDATE notes SET transcript=?, people_present=? WHERE id=?")
+    .run(
+      JSON.stringify([{ id: "line-1", text: "hi", speakerName: "Dad", personId: person.id }]),
+      JSON.stringify([{ personId: person.id, displayName: "Dad" }]),
+      n.localId
+    );
+  const recorded = b.db._voiceLedger().recordSample({
+    personId: person.id,
+    evidenceKey: evidenceId,
+    noteId: n.localId,
+    speakerId: "speaker_1",
+    source: "user_voice",
+    embedding: ones(),
+    now: quietPast(),
+  });
+  assert.equal(recorded.recorded, true);
+  assert.equal(b.db.listVoiceEvidence(n.localId).length, 1);
+  a.db.forgetPerson(person.id);
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
+  assert.ok(b.db.db.prepare("SELECT deleted_at FROM people WHERE id=?").get(person.id).deleted_at);
+  assert.equal(b.db._voiceLedger().liveSamples(person.id).length, 0);
+  assert.equal(
+    b.db.db.prepare("SELECT COUNT(*) AS n FROM voice_samples WHERE person_id=?").get(person.id).n,
+    0
+  );
+  assert.equal(b.db.listVoiceEvidence(n.localId).length, 0);
+  assert.equal(b.db.getNoteSpeakerEmbeddings(n.localId).length, 0);
+  const transcript = JSON.parse(
+    b.db.db.prepare("SELECT transcript FROM notes WHERE id=?").get(n.localId).transcript
+  );
+  assert.equal(transcript[0].speakerName, "Dad");
+  assert.equal(Object.hasOwn(transcript[0], "personId"), false);
+  assert.equal(
+    b.db.db.prepare("SELECT people_present FROM notes WHERE id=?").get(n.localId).people_present,
+    null
+  );
+});
+
+test("a sample waiting out undo is not uploaded after the person is forgotten", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "undo-upload-a");
+  if (!a) return;
+  const b = mac(t, server, "undo-upload-b");
+  setPolicy(server, [a, b], { syncVoiceSamples: true });
+  const person = a.db.createPerson({
+    displayName: "Dad",
+    email: "dad-wait@home.test",
+    source: "manual",
+  });
+  await a.engine.syncUntilQuiet();
+  await b.engine.syncUntilQuiet();
+  const waiting = b.db._voiceLedger().recordSample({
+    personId: person.id,
+    evidenceKey: "waiting-undo",
+    source: "user_voice",
+    embedding: ones(),
+    now: Date.now(),
+  });
+  assert.equal(waiting.recorded, true);
+  assert.equal((await b.engine.syncUntilQuiet()).status, "outbound_held");
+  a.db.forgetPerson(person.id);
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(
+    b.db.db.prepare("SELECT COUNT(*) AS n FROM voice_samples WHERE person_id=?").get(person.id).n,
+    0
+  );
+  b.db.db
+    .prepare(
+      `INSERT INTO voice_samples (
+         id, person_id, evidence_key, embedding, embedding_version, provenance, polarity, created_at
+       ) VALUES (?, ?, 'late-sample', ?, ?, 'user_voice', 'positive', ?)`
+    )
+    .run(id("late-sample"), person.id, embeddingToBuffer(ones()), EMBEDDING_VERSION, quietPast());
+  assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(samplesOn(server).length, 0);
+});
+
+test("undo restores a synced sample whose retirement window has not elapsed", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "retire-undo");
+  if (!a) return;
+  setPolicy(server, [a], { syncVoiceSamples: true });
+  const dad = a.db.createPerson({
+    displayName: "Dad",
+    email: "dad-retire@home.test",
+    source: "manual",
+  });
+  const mom = a.db.createPerson({
+    displayName: "Mom",
+    email: "mom-retire@home.test",
+    source: "manual",
+  });
+  const recorded = record(a, dad.id, "dad-voice");
+  assert.equal(recorded.recorded, true);
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  const sampleId = a.db.db
+    .prepare("SELECT id FROM voice_samples WHERE evidence_key=? AND retired_at IS NULL")
+    .get("dad-voice").id;
+  assert.equal(
+    samplesOn(server).some((item) => item.id === sampleId),
+    true
+  );
+  const moved = a.db._voiceLedger().applyUserCorrection({
+    source: "user_voice",
+    winnerPersonId: mom.id,
+    loserPersonId: dad.id,
+    evidenceKeys: ["dad-voice"],
+    additions: [
+      {
+        evidenceKey: "dad-voice",
+        embedding: ones(),
+        provenance: "user_voice",
+        personId: mom.id,
+      },
+    ],
+    now: Date.now(),
+  });
+  assert.equal(moved.recorded, true);
+  assert.equal((await a.engine.syncUntilQuiet()).status, "outbound_held");
+  assert.equal(
+    samplesOn(server).some((item) => item.id === sampleId),
+    true
+  );
+  assert.ok(
+    a.db.db.prepare("SELECT retired_at FROM voice_samples WHERE id=?").get(sampleId).retired_at
+  );
+  assert.equal(a.db.undoVoiceCorrection(moved.correctionId, Date.now()).undone, true);
+  assert.equal(
+    a.db.db.prepare("SELECT retired_at FROM voice_samples WHERE id=?").get(sampleId).retired_at,
+    null
+  );
+  assert.equal((await a.engine.syncUntilQuiet()).status, "outbound_held");
+  assert.equal(
+    samplesOn(server).some((item) => item.id === sampleId && !item.deleted),
+    true
+  );
+});
+
+test("forgetting a person redacts sample embeddings from sync history and ops", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "scrub-a");
+  if (!a) return;
+  const b = mac(t, server, "scrub-b");
+  setPolicy(server, [a, b], { syncVoiceSamples: true });
+  const person = a.db.createPerson({
+    displayName: "Dad",
+    email: "dad-scrub@home.test",
+    source: "manual",
+  });
+  const voice = new Float32Array(EMBEDDING_DIM);
+  voice[0] = 0.125;
+  voice[1] = 0.875;
+  record(a, person.id, "scrub-me", { embedding: voice });
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(syncTablesHoldEmbedding(a.db.db), true);
+  assert.equal(syncTablesHoldEmbedding(b.db.db), true);
+  a.db.forgetPerson(person.id);
+  assert.equal(syncTablesHoldEmbedding(a.db.db), false);
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal((await b.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(syncTablesHoldEmbedding(a.db.db), false);
+  assert.equal(syncTablesHoldEmbedding(b.db.db), false);
+  assert.equal(samplesOn(server).length, 0);
+});
+
+test("a forgotten person's sample tombstones still push after sample sync is turned off", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "pause-delete");
+  if (!a) return;
+  setPolicy(server, [a], { syncVoiceSamples: true });
+  const person = a.db.createPerson({
+    displayName: "Dad",
+    email: "dad-pause@home.test",
+    source: "manual",
+  });
+  record(a, person.id, "uploaded-then-off");
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(samplesOn(server).length, 1);
+  setPolicy(server, [a], { syncVoiceSamples: false });
+  a.db.forgetPerson(person.id);
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(samplesOn(server).length, 0);
 });

@@ -22,6 +22,7 @@ const account = require("./accountEntities");
 const {
   historyEnabled,
   voiceSamplesEnabled,
+  forgottenSampleTombstoneSql,
   storePolicy,
   reenrollHistory,
   queuePurge,
@@ -231,6 +232,11 @@ function createSyncEngine({
           absent: true,
         };
   };
+  function personForgotten(personId) {
+    if (!personId) return false;
+    if (shadow("person", personId).deleted) return true;
+    return !!db.prepare("SELECT deleted_at FROM people WHERE id=?").get(personId)?.deleted_at;
+  }
   const saveShadow = (item) => {
     if (item.entity === "note" && item.deleted) editions.retire(db, item.id);
     if (item.entity === "person" && !item.deleted)
@@ -497,7 +503,7 @@ function createSyncEngine({
           `SELECT d.* FROM sync_dirty d LEFT JOIN sync_membership m ON d.entity=m.entity AND d.item_id=m.item_id
         WHERE d.held_reason IS NULL AND (d.purge OR (m.library_id=?
           AND (d.entity<>'dictation' OR ?)
-          AND (d.entity<>'voice_sample' OR ?)
+          AND (d.entity<>'voice_sample' OR ? OR (${forgottenSampleTombstoneSql("d")}))
           AND (d.withdraw OR NOT EXISTS (SELECT 1 FROM sync_inbox i WHERE i.item_id=d.item_id AND i.reason NOT IN ('awaiting_ack','recording_in_progress')))))
         ORDER BY CASE d.entity WHEN 'folder' THEN 0 ELSE 1 END,d.rowid`
         )
@@ -650,11 +656,22 @@ function createSyncEngine({
           else set = current.fields;
         } else if (dirty.deleted || current.deleted) op = "delete";
         else if (adapter.immutable || dirty.entity === "voice_sample") {
-          db.prepare("DELETE FROM sync_dirty WHERE entity=? AND item_id=?").run(
-            dirty.entity,
-            dirty.item_id
-          );
-          continue;
+          const personId = current.fields.person_id || base.fields.person_id;
+          if (personForgotten(personId) && base.lifecycle_rev > 0 && !base.deleted) {
+            db.prepare(
+              `UPDATE sync_dirty SET deleted=1, held_reason=NULL
+               WHERE entity='voice_sample' AND item_id=?`
+            ).run(dirty.item_id);
+            dirty.deleted = 1;
+            op = "delete";
+            set = {};
+          } else {
+            db.prepare("DELETE FROM sync_dirty WHERE entity=? AND item_id=?").run(
+              dirty.entity,
+              dirty.item_id
+            );
+            continue;
+          }
         } else {
           op = "patch";
           for (const key of adapter.FIELDS) {
@@ -687,17 +704,28 @@ function createSyncEngine({
         }
         // A busy or split-off create must not strand its children in a
         // rejected batch. A fork may also precede its parent in an archive.
-        if (
-          op === "create" &&
-          dirty.entity === "voice_sample" &&
-          set.person_id &&
-          !shadow("person", set.person_id).lifecycle_rev &&
-          !requests.some((request) => request.id === set.person_id && request.op === "create")
-        ) {
-          db.prepare(
-            "UPDATE sync_dirty SET held_reason='person_missing' WHERE entity=? AND item_id=?"
-          ).run(dirty.entity, dirty.item_id);
-          continue;
+        if (op === "create" && dirty.entity === "voice_sample" && set.person_id) {
+          if (personForgotten(set.person_id)) {
+            db.prepare("DELETE FROM sync_dirty WHERE entity='voice_sample' AND item_id=?").run(
+              dirty.item_id
+            );
+            db.prepare(
+              "INSERT OR REPLACE INTO sync_cancelled_creates(entity,item_id) VALUES ('voice_sample',?)"
+            ).run(dirty.item_id);
+            db.prepare("DELETE FROM sync_membership WHERE entity='voice_sample' AND item_id=?").run(
+              dirty.item_id
+            );
+            continue;
+          }
+          if (
+            !shadow("person", set.person_id).lifecycle_rev &&
+            !requests.some((request) => request.id === set.person_id && request.op === "create")
+          ) {
+            db.prepare(
+              "UPDATE sync_dirty SET held_reason='person_missing' WHERE entity=? AND item_id=?"
+            ).run(dirty.entity, dirty.item_id);
+            continue;
+          }
         }
         const parent =
           dirty.entity === "message"

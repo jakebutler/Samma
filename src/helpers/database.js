@@ -7795,7 +7795,9 @@ class DatabaseManager {
   }
 
   forgetPerson(personId) {
-    return this._voiceLedger().forgetPerson(personId);
+    const result = this._voiceLedger().forgetPerson(personId);
+    require("./sync/voicePrivacy").scrubForgottenVoice(this.db, personId);
+    return result;
   }
 
   withdrawAutoInvite(noteId) {

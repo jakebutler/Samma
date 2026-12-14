@@ -1,6 +1,6 @@
 const { isUuid } = require("../ids");
 const { addMembership, markDirty, withOrigin } = require("../journal");
-const { voiceSamplesEnabled } = require("../policy");
+const { pauseVoiceSampleSync, voiceSamplesEnabled } = require("../policy");
 const {
   CORRECTION_UNDO_MS,
   EMBEDDING_VERSION,
@@ -65,9 +65,12 @@ function releaseVoiceHolds(db, at = Date.now()) {
     )
     .all();
   for (const row of due) {
-    const created = row.created_at ?? 0;
-    if (created + CORRECTION_UNDO_MS > at) continue;
-    if ((row.retired_at != null || row.created_at == null) && row.lifecycle_rev === 0) {
+    // A create waits from created_at. A sample that already synced is
+    // tombstoned from retired_at, so an older sample stays undoable.
+    const retired = row.retired_at != null;
+    const anchor = retired && row.lifecycle_rev > 0 ? row.retired_at : (row.created_at ?? 0);
+    if (anchor + CORRECTION_UNDO_MS > at) continue;
+    if ((retired || row.created_at == null) && row.lifecycle_rev === 0) {
       db.prepare("DELETE FROM sync_dirty WHERE entity='voice_sample' AND item_id=?").run(
         row.item_id
       );
@@ -90,10 +93,7 @@ function capturePending(database, at = Date.now()) {
   const binding = db.prepare("SELECT * FROM sync_binding WHERE state='active'").get();
   if (!binding) return;
   if (!voiceSamplesEnabled(binding)) {
-    db.prepare(
-      `UPDATE sync_dirty SET held_reason='policy_paused'
-       WHERE entity='voice_sample' AND (held_reason IS NULL OR held_reason='undo_window')`
-    ).run();
+    pauseVoiceSampleSync(db);
     return;
   }
   db.prepare(
@@ -113,7 +113,9 @@ function capturePending(database, at = Date.now()) {
     )
     .all();
   for (const row of rows) {
-    if (row.retired_at != null && row.created_at + CORRECTION_UNDO_MS <= at) continue;
+    const createWindowOpen = (row.created_at ?? 0) + CORRECTION_UNDO_MS > at;
+    const retireWindowOpen = row.retired_at != null && row.retired_at + CORRECTION_UNDO_MS > at;
+    if (row.retired_at != null && !createWindowOpen && !retireWindowOpen) continue;
     addMembership(db, ENTITY, row.local_id, row.id, binding.library_id);
     markDirty(db, ENTITY, row.id);
   }
@@ -126,7 +128,9 @@ function readEmbedding(value) {
 }
 function applyItem({ db: database, binding, item }) {
   const db = raw(database);
-  if (!voiceSamplesEnabled(binding)) throw new Error("voice_samples_disabled");
+  // Creates stay on the device while sample sync is off. A tombstone still
+  // applies, including one for a person forgotten after sync was turned off.
+  if (!voiceSamplesEnabled(binding) && !item.deleted) throw new Error("voice_samples_disabled");
   return withOrigin(db, "remote", () => {
     if (item.deleted) {
       db.prepare("DELETE FROM voice_samples WHERE id=?").run(item.id);
