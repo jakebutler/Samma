@@ -9356,23 +9356,24 @@ class DatabaseManager {
       .all(normalized, ...scope.params);
   }
 
-  // No explicit profile id. Reuse the one person this email already names:
-  // the person with this exact display name when exactly one has it, or the
-  // only person linked to the email. A room address selects nobody. Two
-  // candidates return null so the caller creates a new person instead of
-  // blending their voices. A stale explicit id must not call this.
+  // No explicit profile id. Reuse a profile only when this email already links
+  // exactly one person with the same display name, compared trimmed and
+  // case-insensitively. A different name never reuses that person, even when
+  // they have no voice yet, so household members who share an address stay
+  // distinct people and their embeddings are never blended. Two name matches,
+  // or a room address, return null and the caller creates a new person. A
+  // stale explicit id must not call this.
   _resolveReusableSpeakerProfile(name, email) {
     const normalized = this._normalizeEmail(email);
     const displayName = typeof name === "string" ? name.trim() : "";
     if (!normalized || !displayName) return null;
     if (isRoomContact({ email: normalized, source: "profile" })) return null;
-    const people = this._peopleLinkedToEmail(normalized);
-    const named = people.filter((person) => (person.display_name || "").trim() === displayName);
-    let person = null;
-    if (named.length === 1) person = named[0];
-    else if (named.length > 1) return null;
-    else if (people.length === 1) person = people[0];
-    else return null;
+    const wanted = displayName.toLowerCase();
+    const named = this._peopleLinkedToEmail(normalized).filter(
+      (person) => (person.display_name || "").trim().toLowerCase() === wanted
+    );
+    if (named.length !== 1) return null;
+    const person = named[0];
     const profile = person.legacy_profile_id
       ? this.db.prepare("SELECT * FROM speaker_profiles WHERE id = ?").get(person.legacy_profile_id)
       : null;
@@ -9405,8 +9406,8 @@ class DatabaseManager {
 
   // Identity is the explicit profile id. A missing or stale id does not fall
   // through to email or display name, which used to blend two people and
-  // rename whoever happened to match. With no id at all, an unambiguous
-  // person already linked to the email is reused instead.
+  // rename whoever happened to match. With no id at all, a profile is reused
+  // only when exactly one person linked to the email has the same display name.
   _findSpeakerProfile(profileId) {
     if (profileId == null || profileId === "") return null;
     return this.db.prepare("SELECT * FROM speaker_profiles WHERE id = ?").get(profileId) || null;

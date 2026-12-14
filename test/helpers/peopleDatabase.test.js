@@ -234,13 +234,91 @@ test("a later one-to-one label reuses the profile already linked to that person"
   assert.equal(again.sample_count, 2);
   assert.equal(peopleNamed(db, "ann@example.com").length, 1);
   assert.equal(peopleNamed(db, "ann@example.com")[0].id, ann.id);
+});
 
-  const only = db.upsertSpeakerProfile("Annie", "ann@example.com", voice(1));
-  assert.equal(only.id, profileId);
+test("bob and Bob on one email reuse one profile", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  const first = db.upsertSpeakerProfile("bob", "bob@example.com", voice(1));
+  const second = db.upsertSpeakerProfile("Bob", "bob@example.com", voice(0));
+  assert.equal(second.id, first.id);
+  assert.equal(second.sample_count, 2);
+  assert.equal(second.display_name, "Bob");
+  const linked = peopleNamed(db, "bob@example.com");
+  assert.equal(linked.length, 1);
+  assert.equal(linked[0].display_name, "Bob");
+  assert.equal(linked[0].legacy_profile_id, first.id);
+});
+
+test("labeling Mom then Dad on one email does not blend Mom's voice", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  const mom = db.upsertSpeakerProfile("Mom", "family@example.com", voice(1));
+  const momEmbedding = Buffer.from(mom.embedding);
+  const dad = db.upsertSpeakerProfile("Dad", "family@example.com", voice(0));
+  assert.notEqual(dad.id, mom.id);
+  assert.equal(dad.display_name, "Dad");
+  assert.equal(dad.sample_count, 1);
+  assert.deepEqual([...new Set(valuesOf(dad))], [0]);
+  const momAfter = db.db.prepare("SELECT * FROM speaker_profiles WHERE id = ?").get(mom.id);
+  assert.equal(momAfter.display_name, "Mom");
+  assert.equal(momAfter.sample_count, 1);
+  assert.deepEqual(Buffer.from(momAfter.embedding), momEmbedding);
+  const people = peopleNamed(db, "family@example.com");
+  assert.deepEqual(people.map((person) => person.display_name).sort(), ["Dad", "Mom"]);
+  assert.deepEqual(
+    people.map((person) => person.legacy_profile_id).sort(),
+    [mom.id, dad.id].sort()
+  );
+});
+
+test("a different name on a voiceless person's email creates a new person", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  const mom = db.createPerson({
+    displayName: "Mom",
+    email: "family@example.com",
+    source: "manual",
+  });
+  const dad = db.upsertSpeakerProfile("Dad", "family@example.com", voice(1));
+  const momAfter = db.db
+    .prepare("SELECT display_name, legacy_profile_id FROM people WHERE id = ?")
+    .get(mom.id);
+  assert.equal(momAfter.display_name, "Mom");
+  assert.equal(momAfter.legacy_profile_id, null);
+  const people = peopleNamed(db, "family@example.com");
+  assert.equal(people.length, 2);
+  const dadPerson = people.find((person) => person.display_name === "Dad");
+  assert.equal(dadPerson.legacy_profile_id, dad.id);
+  assert.notEqual(dadPerson.id, mom.id);
+});
+
+test("a different display name on an enrolled email does not rename or blend", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  const profileId = insertProfile(db, "Ann", { email: "ann@example.com", value: 1 });
+  const ann = db.createPerson({
+    displayName: "Ann",
+    email: "ann@example.com",
+    source: "profile",
+    legacyProfileId: profileId,
+  });
+  const before = Buffer.from(
+    db.db.prepare("SELECT embedding FROM speaker_profiles WHERE id = ?").get(profileId).embedding
+  );
+  const annie = db.upsertSpeakerProfile("Annie", "ann@example.com", voice(0));
+  assert.notEqual(annie.id, profileId);
+  assert.equal(annie.display_name, "Annie");
+  assert.equal(annie.sample_count, 1);
+  const annAfter = db.db.prepare("SELECT * FROM speaker_profiles WHERE id = ?").get(profileId);
+  assert.equal(annAfter.display_name, "Ann");
+  assert.equal(annAfter.sample_count, 1);
+  assert.deepEqual(Buffer.from(annAfter.embedding), before);
   assert.equal(
     db.db.prepare("SELECT display_name FROM people WHERE id = ?").get(ann.id).display_name,
-    "Annie"
+    "Ann"
   );
+  assert.equal(peopleNamed(db, "ann@example.com").length, 2);
 });
 
 test("a manual resource-domain address can be a person", (t) => {
