@@ -186,6 +186,7 @@ class LiveSpeakerIdentifier {
     this.queue = Promise.resolve();
     this.onSpeakerIdentified = null;
     this.getSpeakerProfiles = null;
+    this.matchStoredVoice = null;
     this.pcmRemainder = Buffer.alloc(0);
     this.audioRemainder = new Float32Array(0);
     this.vadStateInputs = [];
@@ -255,6 +256,7 @@ class LiveSpeakerIdentifier {
     const {
       onSpeakerIdentified = null,
       getSpeakerProfiles = null,
+      matchStoredVoice = null,
       maxSpeakers = MAX_SPEAKER_COUNT,
       enabled = true,
       speakerIndexBase = 0,
@@ -265,6 +267,7 @@ class LiveSpeakerIdentifier {
     this.onSpeakerIdentified =
       typeof onSpeakerIdentified === "function" ? onSpeakerIdentified : null;
     this.getSpeakerProfiles = typeof getSpeakerProfiles === "function" ? getSpeakerProfiles : null;
+    this.matchStoredVoice = typeof matchStoredVoice === "function" ? matchStoredVoice : null;
     this.maxSpeakers = clampMaxSpeakers(maxSpeakers);
     this.gated = gated === true;
     this.candidateRule = { ...DEFAULT_CANDIDATE_RULE, ...candidateRule };
@@ -305,6 +308,7 @@ class LiveSpeakerIdentifier {
       this._resetMeetingState();
       this.onSpeakerIdentified = null;
       this.getSpeakerProfiles = null;
+      this.matchStoredVoice = null;
       return transientState;
     } finally {
       this.stopping = false;
@@ -841,6 +845,14 @@ class LiveSpeakerIdentifier {
   }
 
   _findStoredProfileMatch(embedding) {
+    if (typeof this.matchStoredVoice === "function") {
+      try {
+        const matched = this.matchStoredVoice(embedding);
+        if (matched !== undefined) return matched;
+      } catch (error) {
+        debugLogger.debug("Live ledger match failed", { error: error.message });
+      }
+    }
     let profiles = [];
 
     try {

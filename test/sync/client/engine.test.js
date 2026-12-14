@@ -50,7 +50,7 @@ function database(t) {
     if (db.db.open) db.db.close();
     fs.rmSync(directory, { recursive: true, force: true });
   });
-  assert.equal(db.db.pragma("user_version", { simple: true }), 9);
+  assert.equal(db.db.pragma("user_version", { simple: true }), 10);
   return db;
 }
 function mac(t, server, name, options = {}) {
