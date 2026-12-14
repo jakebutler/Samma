@@ -41,6 +41,14 @@ const {
 } = require("./analytics");
 const { EMBEDDING_VERSION } = require("../constants/speakerDetection.json");
 const { isPersonId, isRoomContact, preferredPersonIdsForInvite } = require("./speakerIdentity.js");
+const {
+  recognizeVoice,
+  planLegacySamples,
+  legacyOwnerAccount,
+  embeddingFromBuffer,
+  isRecorderSelf,
+} = require("./voiceLedger");
+const { createVoiceLedgerStore } = require("./voiceLedgerStore");
 const { app } = require("electron");
 
 // Server-enforced trigger cap (samma-api); enforced here so one oversized
@@ -2897,9 +2905,12 @@ class DatabaseManager {
       }
       this._upgradeChatMessages();
       // After the chat-id upgrade so a database still on version 7 is not
-      // bumped to 9 before those columns exist. The step waits for the v6
-      // private split (`version >= 6 && version < 9`).
+      // bumped to 9 before those columns exist. The people step waits for the
+      // v6 private split (`version >= 6 && version < 9`). The voice-ledger
+      // step waits the same way (`version >= 6 && version < 10`) and does not
+      // bump a database the people step has not finished.
       this._upgradePeopleIdentity();
+      this._upgradeVoiceLedger();
       if (schemaVersion >= 7 && !hasPrivacy) require("./sync/localSchema").createSyncSchema(this);
       this.hasDefaultFolderKeys = this.db
         .pragma("table_info(folders)")
@@ -7521,6 +7532,210 @@ class DatabaseManager {
         this.db.pragma("user_version = 9");
       })();
     }
+  }
+
+  _voiceLedger() {
+    if (!this._voiceLedgerStore) this._voiceLedgerStore = createVoiceLedgerStore(this.db);
+    return this._voiceLedgerStore;
+  }
+
+  // Samples are seeded from per-note embeddings, then the match gate flips.
+  // A failure leaves the version below 10 so the next launch tries again, and
+  // recognition stays on legacy centroids until seeding reports done.
+  _upgradeVoiceLedger() {
+    const store = this._voiceLedger();
+    const version = this.db.pragma("user_version", { simple: true });
+    if (version >= 6 && version < 10) {
+      if (version < 9) return;
+      try {
+        this.db.transaction(() => {
+          this._seedVoiceLedger();
+          store.markSeeded();
+          this.db.pragma("user_version = 10");
+        })();
+      } catch (error) {
+        debugLogger.error("Voice ledger migration failed", { error: error.message }, "database");
+      }
+    }
+  }
+
+  _assignLegacyPeopleOwner() {
+    const accounts = this.db.prepare("SELECT account_id FROM device_accounts").pluck().all();
+    const owner = legacyOwnerAccount(accounts);
+    if (!owner) return;
+    this.db
+      .prepare(
+        `UPDATE people SET account_id = ?, updated_at = CURRENT_TIMESTAMP
+         WHERE account_id IS NULL AND legacy_profile_id IS NOT NULL AND deleted_at IS NULL`
+      )
+      .run(owner);
+  }
+
+  // speaker_profiles stay as the pre-migration record. People and invite links
+  // are created for profiles that do not have them yet. Samples come from each
+  // note embedding joined to its mapping, never from the profile centroid.
+  _seedVoiceLedger() {
+    this._seedPeopleFromProfiles();
+    this._assignLegacyPeopleOwner();
+    const rows = this.db
+      .prepare(
+        `SELECT note_speaker_embeddings.note_id AS noteId,
+                note_speaker_embeddings.speaker_id AS speakerId,
+                note_speaker_embeddings.embedding AS embedding,
+                note_speaker_embeddings.embedding_version AS embeddingVersion,
+                speaker_mappings.display_name AS displayName,
+                people.id AS personId
+         FROM note_speaker_embeddings
+         JOIN speaker_mappings
+           ON speaker_mappings.note_id = note_speaker_embeddings.note_id
+          AND speaker_mappings.speaker_id = note_speaker_embeddings.speaker_id
+         JOIN people
+           ON people.legacy_profile_id = speaker_mappings.profile_id
+          AND people.deleted_at IS NULL
+         WHERE speaker_mappings.profile_id IS NOT NULL`
+      )
+      .all();
+    const transcriptsByNoteId = {};
+    for (const note of this.db
+      .prepare("SELECT id, transcript FROM notes WHERE transcript IS NOT NULL")
+      .all()) {
+      try {
+        const parsed = JSON.parse(note.transcript);
+        if (Array.isArray(parsed)) transcriptsByNoteId[note.id] = parsed;
+      } catch {
+        // An unreadable transcript is no lock evidence, so the seed stays legacy_auto.
+      }
+    }
+    this._voiceLedger().insertSeedSamples(
+      planLegacySamples({
+        rows: rows.map((row) => ({
+          ...row,
+          embedding: embeddingFromBuffer(row.embedding),
+        })),
+        transcriptsByNoteId,
+      })
+    );
+  }
+
+  voiceLedgerMatchingEnabled() {
+    try {
+      return this._voiceLedger().matchingEnabled();
+    } catch (error) {
+      debugLogger.error("Voice ledger gate unreadable", { error: error.message }, "database");
+      return false;
+    }
+  }
+
+  recognizeMeetingVoice(embedding, { preferredPersonIds = null, legacyMatch } = {}) {
+    const ledgerEnabled = this.voiceLedgerMatchingEnabled();
+    const result = recognizeVoice({
+      ledgerEnabled,
+      embedding,
+      people: ledgerEnabled ? this._voiceLedger().matchPeople(this._visibleAccountId()) : [],
+      preferredPersonIds,
+      legacyMatch,
+    });
+    if (result.source === "ledger" && result.match?.personId) {
+      const person = this.db
+        .prepare("SELECT display_name, legacy_profile_id FROM people WHERE id = ?")
+        .get(result.match.personId);
+      result.match = {
+        ...result.match,
+        displayName: person?.display_name ?? null,
+        profileId: person?.legacy_profile_id ?? null,
+      };
+    }
+    return result;
+  }
+
+  recordUserVoiceLabel({ profileId, noteId, speakerId, embedding, displayName } = {}) {
+    const person = this._personByLegacyProfile(profileId);
+    if (!person) return { recorded: false, reason: "no_person" };
+    if (isRecorderSelf({ displayName, speakerId })) return { refused: true, reason: "recorder" };
+    const evidence = this.db
+      .prepare(
+        `SELECT id, embedding, embedding_version, source FROM voice_evidence
+         WHERE note_id = ? AND cluster_id = ?`
+      )
+      .all(noteId, String(speakerId));
+    const clusterKey = `cluster:${noteId}:${speakerId}`;
+    if (evidence.length > 0) {
+      return this._voiceLedger().applyUserCorrection({
+        source: "user_voice",
+        winnerPersonId: person.id,
+        // Cluster-keyed provisional and legacy samples share this speaker and
+        // are not the evidence rows. Listing the cluster key retires them.
+        evidenceKeys: [...new Set([...evidence.map((row) => row.id), clusterKey])],
+        additions: evidence.map((row) => ({
+          evidenceKey: row.id,
+          evidenceId: row.id,
+          noteId,
+          speakerId: String(speakerId),
+          embedding: embeddingFromBuffer(row.embedding),
+          embeddingVersion: row.embedding_version,
+          provenance: "user_voice",
+          source: row.source,
+          // The caller already refused the recorder. Another mic voice is someone else.
+          recorder: false,
+          personId: person.id,
+        })),
+      });
+    }
+    if (!embedding) {
+      return this._voiceLedger().applyUserCorrection({
+        source: "user_voice",
+        winnerPersonId: person.id,
+        evidenceKeys: [clusterKey],
+        additions: [],
+      });
+    }
+    return this._voiceLedger().applyUserCorrection({
+      source: "user_voice",
+      winnerPersonId: person.id,
+      additions: [
+        {
+          evidenceKey: clusterKey,
+          noteId,
+          speakerId: String(speakerId),
+          embedding: embeddingFromBuffer(embedding),
+          embeddingVersion: EMBEDDING_VERSION,
+          provenance: "user_voice",
+          personId: person.id,
+        },
+      ],
+    });
+  }
+
+  recordProvisionalVoice({
+    profileId,
+    noteId,
+    speakerId,
+    embedding,
+    provenance = "auto_invite",
+  } = {}) {
+    const person = this._personByLegacyProfile(profileId);
+    if (!person || isRecorderSelf({ displayName: person.display_name, speakerId })) {
+      return { recorded: false, reason: "recorder" };
+    }
+    if (!embedding) return { recorded: false, reason: "no_embedding" };
+    return this._voiceLedger().recordProvisional({
+      personId: person.id,
+      evidenceKey: `cluster:${noteId}:${speakerId}`,
+      noteId,
+      speakerId: String(speakerId),
+      embedding: embeddingFromBuffer(embedding),
+      embeddingVersion: EMBEDDING_VERSION,
+      provenance,
+      source: provenance,
+    });
+  }
+
+  undoVoiceCorrection(correctionId, at) {
+    return this._voiceLedger().undo(correctionId, at);
+  }
+
+  forgetPerson(personId) {
+    return this._voiceLedger().forgetPerson(personId);
   }
 
   _orderedMessages(id, columns = "*") {

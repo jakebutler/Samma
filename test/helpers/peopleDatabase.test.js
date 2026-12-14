@@ -118,7 +118,7 @@ test("opening a v8 database adds people and leaves speaker profiles in place", (
 
   const upgraded = new DatabaseManager();
   t.after(() => upgraded.db.close());
-  assert.equal(upgraded.db.pragma("user_version", { simple: true }), 9);
+  assert.equal(upgraded.db.pragma("user_version", { simple: true }), 10);
   const profiles = upgraded.db
     .prepare("SELECT id, display_name, embedding FROM speaker_profiles")
     .all();

@@ -282,6 +282,8 @@ module.exports = {
   THRESHOLD_RAMP_END_SECONDS,
   MIN_CLUSTER_TOTAL_SECONDS,
   VOICE_MATCH_SIMILARITY,
+  PROFILE_MATCH_LEAD,
+  PROFILE_SUGGESTION_SIMILARITY,
   clusterThresholdForDuration,
   resolveClusterThreshold,
   dropNegligibleClusters,

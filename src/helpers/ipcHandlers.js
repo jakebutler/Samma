@@ -10194,6 +10194,20 @@ class IPCHandlers {
           },
           {
             getSpeakerProfiles: getLiveSpeakerProfiles,
+            matchStoredVoice: (embedding) => {
+              if (!this.databaseManager.voiceLedgerMatchingEnabled?.()) return undefined;
+              if (typeof this.databaseManager.recognizeMeetingVoice !== "function")
+                return undefined;
+              const recognized = this.databaseManager.recognizeMeetingVoice(embedding, {
+                preferredPersonIds: this._inviteScopeForNote(meetingNoteId),
+              });
+              if (recognized.match?.decision !== "confirm") return null;
+              return {
+                id: recognized.match.profileId ?? recognized.match.personId,
+                display_name: recognized.match.displayName,
+                personId: recognized.match.personId,
+              };
+            },
             ...resolveSessionSpeakerLimit(),
             enabled: true,
             speakerIndexBase: meetingSpeakerIndexBase,
@@ -15248,6 +15262,23 @@ class IPCHandlers {
         }
 
         this.databaseManager.setSpeakerMapping(noteId, speakerId, resolvedProfileId, displayName);
+        if (resolvedProfileId) {
+          try {
+            this.databaseManager.recordUserVoiceLabel({
+              profileId: resolvedProfileId,
+              noteId,
+              speakerId,
+              embedding: speakerEmbeddingBuffer,
+              displayName,
+            });
+          } catch (error) {
+            debugLogger.warn(
+              "Voice ledger did not record the correction",
+              { error: error.message },
+              "speaker"
+            );
+          }
+        }
         if (isRecordingNote) {
           liveSpeakerIdentifier.mapSpeaker(speakerId, resolvedProfileId, displayName, noteId);
         }
@@ -15318,10 +15349,6 @@ class IPCHandlers {
     if (profile?.embedding_version !== EMBEDDING_VERSION) return;
     setImmediate(async () => {
       try {
-        const speakerEmbeddings = require("./speakerEmbeddings");
-        const { matchVoiceToProfile } = require("./diarizationPolicy");
-        const similarity = (a, b) => speakerEmbeddings.cosineSimilarity(a, b);
-        const profileVoices = this._speakerProfileVoices();
         const noteIds = this.databaseManager.getNotesWithUnmappedSpeakers();
 
         for (const noteId of noteIds) {
@@ -15336,11 +15363,19 @@ class IPCHandlers {
               emb.embedding.byteOffset,
               emb.embedding.byteLength / 4
             );
-            // The speaker is this profile's person only if no other profile is
-            // as close a match.
-            const match = matchVoiceToProfile(speakerEmb, profileVoices, similarity);
+            // The speaker is this profile's person only if no other voice is
+            // as close a match. Retroactive mapping never writes samples.
+            const recognized = this._recognizeClusterVoice(speakerEmb, noteId);
+            const confirmedId =
+              recognized.source === "legacy"
+                ? recognized.legacy?.confirmed
+                  ? recognized.legacy.profile.id
+                  : null
+                : recognized.match?.decision === "confirm"
+                  ? recognized.match.profileId
+                  : null;
 
-            if (match?.confirmed && match.profile.id === profile.id) {
+            if (confirmedId != null && confirmedId === profile.id) {
               this.databaseManager.setSpeakerMapping(
                 noteId,
                 emb.speaker_id,
@@ -15380,6 +15415,46 @@ class IPCHandlers {
       } catch (err) {
         debugLogger.warn("Retroactive speaker mapping failed", { error: err.message });
       }
+    });
+  }
+
+  // Same invite scope for live identification and post-call recognition.
+  // An empty roster stays unscoped so both paths can still match a known voice.
+  _inviteScopeForNote(noteId) {
+    try {
+      if (noteId == null || typeof this.databaseManager.preferredPeopleForInvite !== "function") {
+        return null;
+      }
+      const participants = this._getNoteNonSelfParticipants(noteId);
+      if (participants.length === 0) return null;
+      return {
+        ...this.databaseManager.preferredPeopleForInvite(participants),
+        scoped: true,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  _legacyClusterMatch(embedding) {
+    const { matchVoiceToProfile } = require("./diarizationPolicy");
+    const speakerEmbeddings = require("./speakerEmbeddings");
+    return matchVoiceToProfile(embedding, this._speakerProfileVoices(), (a, b) =>
+      speakerEmbeddings.cosineSimilarity(a, b)
+    );
+  }
+
+  // Ledger prototypes after seeding; legacy centroids until that gate flips.
+  // Live identification and post-call recognition both come through here.
+  _recognizeClusterVoice(embedding, noteId) {
+    const legacyMatch = () => this._legacyClusterMatch(embedding);
+    const ledgerOn =
+      typeof this.databaseManager.recognizeMeetingVoice === "function" &&
+      this.databaseManager.voiceLedgerMatchingEnabled?.() === true;
+    if (!ledgerOn) return { source: "legacy", legacy: legacyMatch() };
+    return this.databaseManager.recognizeMeetingVoice(embedding, {
+      preferredPersonIds: this._inviteScopeForNote(noteId),
+      legacyMatch,
     });
   }
 
@@ -15430,6 +15505,20 @@ class IPCHandlers {
             profile?.id ?? null
           );
           this.databaseManager.setSpeakerMapping(noteId, emb.speaker_id, profile.id, displayName);
+          try {
+            this.databaseManager.recordProvisionalVoice({
+              profileId: profile.id,
+              noteId,
+              speakerId: emb.speaker_id,
+              embedding: emb.embedding,
+            });
+          } catch (error) {
+            debugLogger.warn(
+              "Voice ledger did not record the provisional sample",
+              { error: error.message },
+              "speaker"
+            );
+          }
         }
 
         const unmappedSystemSpeakers = new Set(unmapped.map((e) => e.speaker_id));
@@ -15865,7 +15954,6 @@ class IPCHandlers {
           mergeClustersByVoice,
           dropNegligibleClusters,
           isCollapsedDiarization,
-          matchVoiceToProfile,
           dropVoicelessClustersOverCap,
           capSpeakerClustersByVoice,
         } = require("./diarizationPolicy");
@@ -16038,8 +16126,6 @@ class IPCHandlers {
 
         if (speakerEmbeddingsMap) {
           try {
-            const profileVoices = this._speakerProfileVoices();
-
             for (const [mappedId, embArr] of Object.entries(speakerEmbeddingsMap)) {
               const alreadyMapped = enrichedSegments.some(
                 (segment) => segment.speaker === mappedId && segment.speakerName
@@ -16048,30 +16134,32 @@ class IPCHandlers {
                 continue;
               }
 
-              const match = matchVoiceToProfile(
-                new Float32Array(embArr),
-                profileVoices,
-                similarity
-              );
-              if (!match) {
+              const recognized = this._recognizeClusterVoice(new Float32Array(embArr), noteId);
+              const legacy = recognized.source === "legacy" ? recognized.legacy : null;
+              const ledger = recognized.source === "ledger" ? recognized.match : null;
+              if (recognized.source === "legacy" && !legacy) continue;
+              if (recognized.source === "ledger" && (!ledger || ledger.decision === "none"))
                 continue;
-              }
+              const confirmed = legacy ? legacy.confirmed : ledger.decision === "confirm";
+              const displayName = legacy ? legacy.profile.display_name : ledger.displayName;
+              const profileId = legacy ? legacy.profile.id : ledger.profileId;
 
               for (const seg of enrichedSegments) {
                 if (seg.speaker !== mappedId) {
                   continue;
                 }
-                if (match.confirmed) {
+                if (confirmed) {
                   applyConfirmedSpeaker(seg, {
-                    speakerName: match.profile.display_name,
+                    speakerName: displayName,
+                    ...(ledger?.personId ? { personId: ledger.personId } : {}),
                     speakerIsPlaceholder: false,
                     suggestedName: undefined,
                     suggestedProfileId: undefined,
                   });
                 } else {
                   applySuggestedSpeaker(seg, {
-                    suggestedName: match.profile.display_name,
-                    suggestedProfileId: match.profile.id,
+                    suggestedName: displayName,
+                    suggestedProfileId: profileId,
                   });
                 }
               }
