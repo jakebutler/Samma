@@ -7,6 +7,7 @@ import { cn } from "../lib/utils";
 export interface MentionSuggestionItem extends MentionNodeAttrs {
   label: string;
   email: string | null;
+  personId?: string | null;
 }
 
 export interface MentionSuggestionsProps {

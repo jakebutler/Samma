@@ -130,6 +130,7 @@ import {
 } from "../../utils/transcriptSpeakerState";
 import NoteParticipants from "./NoteParticipants";
 import { parseNoteParticipants } from "../../utils/noteAttendees";
+import { parsePeoplePresent } from "../../helpers/peoplePresent.js";
 import { observeFloatingChatLayout } from "./floatingChatLayout";
 import {
   MEETING_RECORDING_REFUSAL_KEYS,
@@ -565,9 +566,13 @@ export default function NoteEditor({
       ? recorderLabel
       : undefined;
 
+  const peoplePresent = useMemo(
+    () => parsePeoplePresent(note.people_present),
+    [note.people_present]
+  );
   const mentionPeople = useMemo(
-    () => collectKnownPeople(meetingIdentity, speakerMappings, displaySegments),
-    [meetingIdentity, speakerMappings, displaySegments]
+    () => collectKnownPeople(meetingIdentity, speakerMappings, displaySegments, peoplePresent),
+    [meetingIdentity, speakerMappings, displaySegments, peoplePresent]
   );
 
   // The chat labels speakers as get_note does, so a name it sees can be searched
@@ -1185,6 +1190,7 @@ export default function NoteEditor({
             <NoteParticipants
               noteId={note.id}
               participants={parsedParticipants}
+              peoplePresent={peoplePresent}
               dateLabel={shortDate || undefined}
               dateTitle={noteDate}
               noteCreatedAt={note.created_at}

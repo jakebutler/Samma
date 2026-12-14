@@ -56,6 +56,7 @@ function projection(mac) {
       for (const key of ["calendar_event_id", "meeting_type", "audio_duration_seconds"])
         if (n[key] != null) fields[key] = n[key];
       if (n.participants != null) fields.participants = JSON.parse(n.participants);
+      if (n.people_present != null) fields.people_present = JSON.parse(n.people_present);
       if (n.transcript) {
         const segments = JSON.parse(n.transcript, (key, value) =>
           key === "suggestedProfileId" ? undefined : value

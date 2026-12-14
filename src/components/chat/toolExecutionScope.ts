@@ -17,6 +17,8 @@ export interface ToolExecutionScope {
   signal: AbortSignal;
   createContext: (request: ToolContextRequest) => ToolExecutionContext;
   abort: () => void;
+  /** Filled once the note's attendees are known, before tools run. */
+  sharedInviteAddresses: string[];
 }
 
 interface ToolExecutionHandlers {
@@ -65,8 +67,10 @@ export function createToolExecutionScope(handlers: ToolExecutionHandlers = {}): 
     if (used > 0) turnSlots.set(key, used - 1);
   };
   const interaction = notify(handlers.onInteraction);
+  const sharedInviteAddresses: string[] = [];
   return {
     signal: controller.signal,
+    sharedInviteAddresses,
     createContext: ({ messageId, toolCallId, signal }) => ({
       messageId,
       toolCallId,
@@ -91,6 +95,7 @@ export function createToolExecutionScope(handlers: ToolExecutionHandlers = {}): 
         handlers.onActionCompleted?.({ toolCallId, actionKey, ...(outcome ? { outcome } : {}) });
       },
       sentEarlier: (actionKey) => earlierActions.has(actionKey),
+      sharedInviteAddresses,
     }),
     abort: () => controller.abort(),
   };

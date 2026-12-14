@@ -51,6 +51,8 @@ export interface ToolExecutionContext {
   recordCompletedAction: (actionKey: string, outcome?: CompletedActionOutcome) => void;
   /** Whether an earlier request in this conversation made this send (the user may want it again). */
   sentEarlier: (actionKey: string) => boolean;
+  /** Invite addresses shared by more than one person on the open note. */
+  sharedInviteAddresses?: readonly string[];
 }
 
 export interface ToolDefinition {

@@ -122,9 +122,10 @@ import {
   type PendingNoteWrite,
 } from "../../lib/noteEditorPendingSave";
 
-function makeContentHash(content: string): string {
-  return String(content.length) + "-" + content.slice(0, 50);
-}
+import {
+  parsePeoplePresent,
+  summaryContentHash as makeContentHash,
+} from "../../helpers/peoplePresent.js";
 
 function parseNoteParticipants(raw: string | null | undefined): CalendarAttendee[] {
   if (!raw) return [];
@@ -1098,7 +1099,12 @@ export default function PersonalNotesView({
           t,
           viewerLabel
         );
-        knownPeople = collectKnownPeople(identity, speakerMappings, segments);
+        knownPeople = collectKnownPeople(
+          identity,
+          speakerMappings,
+          segments,
+          parsePeoplePresent(editorNote.people_present)
+        );
       } else {
         // Plain text shows no speakers, so the run gets no Meeting Context: the model
         // can't tell who "I" is, and an invitee list invites guessed owners. The user

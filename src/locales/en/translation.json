@@ -4800,6 +4800,7 @@
       "attendees": "attendees",
       "addAttendees": "Add attendees",
       "addPlaceholder": "Add attendees...",
+      "peoplePresent": "People present",
       "typeEmail": "Type an email to add...",
       "me": "(me)"
     },

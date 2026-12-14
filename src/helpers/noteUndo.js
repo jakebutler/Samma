@@ -14,6 +14,7 @@ const GUARDED_FIELDS = [
   "space_id",
   "transcript",
   "participants",
+  "people_present",
   "calendar_event_id",
   "deleted_at",
   "client_note_id",

@@ -177,10 +177,13 @@ export interface ConnectorActionRecord {
   createdAt: string;
 }
 
-/** A note attendee the user can address: never the user, a room or a resource. */
+/** A note attendee the user can address: never the user, a room or a resource.
+ * `sharedEmail` means the address is an invite contact several people use. */
 export interface NoteAttendee {
   name: string | null;
-  email: string;
+  email: string | null;
+  personId?: string | null;
+  sharedEmail?: boolean;
 }
 
 /** A note chat's meeting, for its attendee list (connector-note-attendees). */

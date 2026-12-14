@@ -42,6 +42,22 @@ const {
 const { EMBEDDING_VERSION } = require("../constants/speakerDetection.json");
 const { isPersonId, isRoomContact, preferredPersonIdsForInvite } = require("./speakerIdentity.js");
 const {
+  peoplePresentFromTranscript,
+  readPeoplePresentField,
+  summaryHashIfHiddenChange,
+} = require("./peoplePresent.js");
+
+function peoplePresentColumn(value) {
+  if (value == null || value === "") return null;
+  try {
+    const parsed = typeof value === "string" ? JSON.parse(value) : value;
+    const people = readPeoplePresentField(parsed);
+    return people == null ? null : JSON.stringify(people);
+  } catch {
+    return null;
+  }
+}
+const {
   recognizeVoice,
   planLegacySamples,
   legacyOwnerAccount,
@@ -1959,6 +1975,14 @@ class DatabaseManager {
       }
       try {
         this.db.exec("ALTER TABLE notes ADD COLUMN participants TEXT");
+      } catch (err) {
+        if (!err.message.includes("duplicate column")) throw err;
+      }
+      // Who spoke, as [{ personId, name }]. Names stay on the note so another
+      // device can read them before people sync (#82). The invite stays in
+      // participants.
+      try {
+        this.db.exec("ALTER TABLE notes ADD COLUMN people_present TEXT");
       } catch (err) {
         if (!err.message.includes("duplicate column")) throw err;
       }
@@ -4817,6 +4841,28 @@ class DatabaseManager {
         return { success: false, error: "Note was deleted", code: NOTE_DELETED };
       }
       updates = { ...updates };
+      if (updates.transcript !== undefined && updates.people_present === undefined) {
+        const present = peoplePresentFromTranscript(updates.transcript, previous.people_present);
+        if (present != null && present !== (previous.people_present || null)) {
+          updates.people_present = present;
+        }
+      }
+      if (updates.transcript !== undefined) {
+        const content = updates.content !== undefined ? updates.content : previous.content;
+        const summary =
+          updates.enhanced_content !== undefined
+            ? updates.enhanced_content
+            : previous.enhanced_content;
+        const bumped = summaryHashIfHiddenChange({
+          storedHash: previous.enhanced_at_content_hash,
+          enhancedContent: summary,
+          content,
+          previousTranscript: previous.transcript,
+          nextTranscript: updates.transcript,
+          nextHash: updates.enhanced_at_content_hash,
+        });
+        if (bumped !== undefined) updates.enhanced_at_content_hash = bumped;
+      }
       // An unlink is stored as "" so it syncs: the cloud keeps a NULL as "unchanged".
       if (updates.calendar_event_id === null && previous.calendar_event_id != null) {
         updates.calendar_event_id = "";
@@ -4943,6 +4989,7 @@ class DatabaseManager {
         "transcript",
         "calendar_event_id",
         "participants",
+        "people_present",
         "diarization_enabled",
         "expected_speaker_count",
         "meeting_type",
@@ -6210,10 +6257,10 @@ class DatabaseManager {
               `INSERT INTO notes (client_note_id, title, content, content_sync_operation,
                  enhanced_content, enhanced_content_sync_operation, enhancement_prompt,
                  enhancement_template_id, enhanced_at_content_hash, note_type, source_file,
-                 audio_duration_seconds, transcript, participants, calendar_event_id,
+                 audio_duration_seconds, transcript, participants, people_present, calendar_event_id,
                  diarization_enabled, expected_speaker_count, folder_id, space_id, account_id,
                  sync_status, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`
             )
             .run(
               randomUUID(),
@@ -6230,6 +6277,7 @@ class DatabaseManager {
               source.audio_duration_seconds,
               source.transcript,
               source.participants,
+              source.people_present,
               source.calendar_event_id,
               source.diarization_enabled,
               source.expected_speaker_count,
@@ -10161,10 +10209,10 @@ class DatabaseManager {
       .all(...scope.params);
   }
 
-  preferredPeopleForInvite(inviteContacts) {
+  listPersonInviteLinks() {
     if (!this.db) throw new Error("Database not initialized");
     const scope = this._ownedRowScope("people");
-    const links = this.db
+    return this.db
       .prepare(
         `SELECT person_invite_contacts.person_id AS personId, person_invite_contacts.email AS email
          FROM person_invite_contacts
@@ -10172,7 +10220,27 @@ class DatabaseManager {
          WHERE people.deleted_at IS NULL AND ${scope.sql}`
       )
       .all(...scope.params);
-    return preferredPersonIdsForInvite(inviteContacts, links);
+  }
+
+  preferredPeopleForInvite(inviteContacts) {
+    return preferredPersonIdsForInvite(inviteContacts, this.listPersonInviteLinks());
+  }
+
+  // How many people share each invite address. A count above one is a
+  // household or other shared inbox, not one person's address.
+  emailShareCounts() {
+    if (!this.db) throw new Error("Database not initialized");
+    const scope = this._ownedRowScope("people");
+    const rows = this.db
+      .prepare(
+        `SELECT person_invite_contacts.email AS email, COUNT(*) AS n
+         FROM person_invite_contacts
+         JOIN people ON people.id = person_invite_contacts.person_id
+         WHERE people.deleted_at IS NULL AND ${scope.sql}
+         GROUP BY person_invite_contacts.email`
+      )
+      .all(...scope.params);
+    return new Map(rows.map((row) => [row.email, row.n]));
   }
 
   _peopleLinkedToEmail(email) {
@@ -10799,6 +10867,7 @@ class DatabaseManager {
       "left_team",
       "calendar_event_id",
       "participants",
+      "people_present",
       "diarization_enabled",
       "expected_speaker_count",
     ];
@@ -11073,10 +11142,10 @@ class DatabaseManager {
       const stmt = this.db.prepare(`
         INSERT INTO notes (client_note_id, cloud_id, title, content, enhanced_content,
           enhancement_prompt, enhancement_template_id, enhanced_at_content_hash, note_type, source_file,
-          audio_duration_seconds, transcript, folder_id, space_id, participants, calendar_event_id,
+          audio_duration_seconds, transcript, folder_id, space_id, participants, people_present, calendar_event_id,
           diarization_enabled, expected_speaker_count, updated_by_user_id, owner_user_id, created_by_user_id, sync_status, created_at, updated_at,
           cloud_updated_at, account_id, cloud_revision)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced', ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced', ?, ?, ?, ?, ?)
         ON CONFLICT(client_note_id) DO UPDATE SET
           cloud_id = excluded.cloud_id,
           title = excluded.title,
@@ -11096,6 +11165,7 @@ class DatabaseManager {
           space_id = excluded.space_id,
           account_id = excluded.account_id,
           participants = COALESCE(excluded.participants, participants),
+          people_present = COALESCE(excluded.people_present, people_present),
           calendar_event_id = COALESCE(excluded.calendar_event_id, calendar_event_id),
           diarization_enabled = COALESCE(excluded.diarization_enabled, diarization_enabled),
           expected_speaker_count = COALESCE(excluded.expected_speaker_count, expected_speaker_count),
@@ -11136,6 +11206,7 @@ class DatabaseManager {
         keepsLocalFolder ? existing.folder_id : localFolderId,
         spaceId,
         cloudNote.participants || null,
+        peoplePresentColumn(cloudNote.people_present),
         // "" is the cloud's record of a deliberate unlink; NULL means the API
         // omitted the field, which the COALESCE above treats as "keep local".
         cloudNote.calendar_event_id ?? null,

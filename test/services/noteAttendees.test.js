@@ -49,6 +49,30 @@ test("the attendee block fences one person per line as data, with the recipient 
   assert.match(block, /For anyone else, call find_contact/);
 });
 
+test("a shared invite address tells the model to ask before emailing one person", async () => {
+  const { noteAttendeesContext, sharedInviteAddresses } = await load();
+  const attendees = [
+    {
+      name: "Dad",
+      email: "family@home.test",
+      personId: "11111111-1111-4111-8111-111111111111",
+      sharedEmail: true,
+    },
+    {
+      name: "Mom",
+      email: "family@home.test",
+      personId: "22222222-2222-4222-8222-222222222222",
+      sharedEmail: true,
+    },
+  ];
+  const block = noteAttendeesContext(attendees);
+  assert.match(block, /Dad \(no unique email; shares family@home\.test\)/);
+  assert.match(block, /Mom \(no unique email; shares family@home\.test\)/);
+  assert.match(block, /Ask the user whether to email that shared address/);
+  assert.match(block, /confirmSharedInvite true/);
+  assert.deepEqual(sharedInviteAddresses(attendees), ["family@home.test"]);
+});
+
 test("no attendees means no block at all", async () => {
   const { noteAttendeesContext } = await load();
   assert.equal(noteAttendeesContext([]), "");

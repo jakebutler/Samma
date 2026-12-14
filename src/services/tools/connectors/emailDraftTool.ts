@@ -108,6 +108,11 @@ const EMAIL_PARAMETERS: ToolDefinition["parameters"] = {
     cc: { type: "array", items: { type: "string" }, description: "Cc email addresses" },
     subject: { type: "string", description: "Subject line" },
     body: { type: "string", description: "Plain-text body; blank lines between paragraphs" },
+    confirmSharedInvite: {
+      type: "boolean",
+      description:
+        "True only after the user agrees to email a shared invite contact. Required when a recipient address is shared by more than one person.",
+    },
   },
   required: ["to", "subject", "body"],
   additionalProperties: false,
@@ -141,6 +146,27 @@ function recipientsOrQuestion(args: Record<string, unknown>): Recipients | ToolR
 
 function isToolResult(value: Recipients | ToolResult): value is ToolResult {
   return "success" in value;
+}
+
+// A shared invite address is not one person's inbox. Drafting it as Dad
+// waits until the user agrees; declining means the call is not sent.
+function sharedInviteQuestion(
+  args: Record<string, unknown>,
+  recipients: Recipients,
+  context?: ToolExecutionContext
+): ToolResult | null {
+  if (args.confirmSharedInvite === true) return null;
+  const shared = new Set(
+    (context?.sharedInviteAddresses ?? []).map((address) => address.toLowerCase())
+  );
+  if (shared.size === 0) return null;
+  const hit = [...recipients.to, ...recipients.cc].filter((address) =>
+    shared.has(address.toLowerCase())
+  );
+  if (hit.length === 0) return null;
+  return needsClarificationResult(
+    `These addresses are shared invite contacts, not one person's email: ${hit.join(", ")}. Ask the user whether to email that shared address. If they agree, call email_draft again with confirmSharedInvite true. If they decline, do not send it.`
+  );
 }
 
 interface Overflow {
@@ -196,7 +222,7 @@ function createGmailSendTool(canConnect: boolean): ToolDefinition {
   return {
     name: "email_draft",
     description:
-      "Write an email for the user to send from their connected Gmail account. It appears on a card in the chat where the user reviews, edits and sends it themselves; nothing is sent until they press Send. `to` and `cc` must be full email addresses; call find_contact first when you only have a name. " +
+      "Write an email for the user to send from their connected Gmail account. It appears on a card in the chat where the user reviews, edits and sends it themselves; nothing is sent until they press Send. `to` and `cc` must be full email addresses; call find_contact first when you only have a name. A shared invite address is not one person's inbox: ask before using it, and pass confirmSharedInvite true only after they agree. " +
       PLAIN_TEXT_BODY,
     parameters: EMAIL_PARAMETERS,
     readOnly: false,
@@ -209,6 +235,8 @@ function createGmailSendTool(canConnect: boolean): ToolDefinition {
     ): Promise<ToolResult> {
       const recipients = recipientsOrQuestion(args);
       if (isToolResult(recipients)) return recipients;
+      const shared = sharedInviteQuestion(args, recipients, context);
+      if (shared) return shared;
       if (context?.signal.aborted) return notSentResult("cancelled");
 
       // Read live, not when the registry was built: a login can lapse
@@ -256,7 +284,7 @@ function createComposeDraftTool(target: ComposeTarget): ToolDefinition {
   return {
     name: "email_draft",
     description:
-      "Open a pre-filled email draft in the user's email app so they can review and send it themselves. This never sends email. `to` and `cc` must be full email addresses; call find_contact first when you only have a name. " +
+      "Open a pre-filled email draft in the user's email app so they can review and send it themselves. This never sends email. `to` and `cc` must be full email addresses; call find_contact first when you only have a name. A shared invite address is not one person's inbox: ask before using it, and pass confirmSharedInvite true only after they agree. " +
       PLAIN_TEXT_BODY,
     parameters: EMAIL_PARAMETERS,
     readOnly: false,
@@ -269,6 +297,8 @@ function createComposeDraftTool(target: ComposeTarget): ToolDefinition {
     ): Promise<ToolResult> {
       const recipients = recipientsOrQuestion(args);
       if (isToolResult(recipients)) return recipients;
+      const shared = sharedInviteQuestion(args, recipients, context);
+      if (shared) return shared;
       const { to, cc } = recipients;
 
       if (context?.signal.aborted) return notSentResult("cancelled");
