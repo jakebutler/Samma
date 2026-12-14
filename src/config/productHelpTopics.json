@@ -21,11 +21,18 @@
     "reviewedAt": "2026-10-07"
   },
   "meetings": {
-    "query": "Samma record meeting system audio permission speaker labels",
+    "query": "Samma record meeting system audio permission speaker labels people present household",
     "path": "/help/meetings/record-a-meeting",
-    "text": "Meeting recordings use your microphone for your voice and system audio for other participants.\n\n1. **Check permissions.** Open Settings → System → Privacy & Data. Connecting a calendar is optional for starting a recording and does not grant audio permissions.\n2. **Choose the recording engine.** Open Settings → AI Models → Speech to Text → Note Recording.\n3. **Check the input.** If you see “Waiting for microphone,” check your selected device and its connection, then review microphone permission. The input may be reconnecting or unavailable; permission was not necessarily denied.\n\n**Keep in mind:** A saved permission status is not a recording test.",
-    "paths": ["/help/meetings/record-a-meeting"],
-    "reviewedAt": "2026-10-07"
+    "text": "Meeting recordings use your microphone for your voice and system audio for other participants. Record only with consent.\n\n1. **Check permissions.** Open Settings → System → Privacy & Data. Connecting a calendar is optional for starting a recording and does not grant audio permissions.\n2. **Choose the recording engine.** Open Settings → AI Models → Speech to Text → Note Recording. Prefer a local model when you want audio to stay on the device.\n3. **Leave speaker detection on** (Settings → Meetings → Identify and label speakers) when you want separate voices you can name. An invite email is not a person — household shared addresses stay separate speakers.\n4. **Check the input.** If you see “Waiting for microphone,” check your selected device and its connection, then review microphone permission.\n\nAfter the call, rename speaker chips on the note. People present lists who spoke separately from calendar invitees. Voice samples used for matching stay on the device unless you opt in to sample sync.\n\n**Keep in mind:** A saved permission status is not a recording test.",
+    "paths": ["/help/meetings/record-a-meeting", "/help/meetings/speaker-identity"],
+    "reviewedAt": "2026-12-14"
+  },
+  "speakers": {
+    "query": "Samma speaker identity rename people present shared invite household voice samples forget",
+    "path": "/help/meetings/speaker-identity",
+    "text": "Sammā treats people and invite contacts as different things. Mom and Dad on one household email stay two people.\n\n1. **Leave Identify and label speakers on** under Settings → Meetings.\n2. **Name speakers** from transcript chips after the call. A typed name creates or resolves that person; it does not rewrite whoever auto-match had attached.\n3. **People present** on the note lists who spoke, separately from calendar invitees. Mentions prefer person ids. Emailing a shared invite address asks first.\n4. **Corrections** retrain the person you chose and unlearn what those lines taught someone else, when voice evidence exists. Undo restores labels and samples for a short window.\n\nVoice samples stay on the device by default. Sample sync requires library policy syncVoiceSamples to be exactly true. Forgetting a person removes their samples and attributed evidence.",
+    "paths": ["/help/meetings/speaker-identity", "/help/meetings/record-a-meeting"],
+    "reviewedAt": "2026-12-14"
   },
   "calendar": {
     "query": "Samma connect calendar Google Microsoft Apple meetings",
@@ -42,11 +49,11 @@
     "reviewedAt": "2026-10-07"
   },
   "backup": {
-    "query": "Samma cloud backup sync notes devices local storage",
+    "query": "Samma cloud backup sync notes devices local storage voice samples people",
     "path": "/help/notes/sync-across-devices",
-    "text": "Cloud backup controls syncing notes across devices.\n\n- **Processing:** Backup is separate from the model used for transcription or assistant answers.\n- **Organization policy:** Your organization may restrict backup or processing choices.",
-    "paths": ["/help/notes/sync-across-devices"],
-    "reviewedAt": "2026-10-07"
+    "text": "Optional sync under Settings → Sync is separate from speech processing.\n\n- **Can sync:** notes and folders, person names and invite-contact links, transcript person ids, and People present on the note.\n- **Stay local by default:** recordings, API keys, most settings, and voice samples used for speaker matching. Sample sync requires syncVoiceSamples to be exactly true.\n- **Processing:** Sync does not decide which model transcribes or answers.\n- **Organization policy:** Your organization may restrict sync or processing choices.\n- **Encryption:** Note content sync is not end-to-end encrypted today.",
+    "paths": ["/help/notes/sync-across-devices", "/help/meetings/speaker-identity"],
+    "reviewedAt": "2026-12-14"
   },
   "assistant": {
     "query": "Samma chat agent tools model availability voice assistant",

@@ -1,25 +1,53 @@
 ---
 import DocsLayout from "../../../../layouts/DocsLayout.astro";
+import { pageHref } from "../../../../lib/siteUrls";
 ---
 
 <DocsLayout
-  title="Notes on this device"
-  description="How Sammā stores notes locally, and what this fork does not host."
+  title="Notes and sync"
+  description="What Sammā stores locally, what optional library sync carries, and why voice samples stay on the device by default."
 >
-  <h1>Notes on this device</h1>
+  <h1>Notes and sync</h1>
   <p>
     Sammā keeps notes, folders, dictionary words, and transcription history in a local SQLite database on your machine.
     You can also enable <strong>Save notes as files</strong> to mirror notes as Markdown on disk.
   </p>
-  <h2>What this fork does not offer</h2>
+
+  <h2>Optional sync between Macs</h2>
   <p>
-    Cross-device sync, shared teamspaces, and hosted “cloud backup” are not Sammā-operated services in this project.
-    Optional account sign-in paths that may still appear in the UI can point at upstream infrastructure that is not part of Sammā’s product offering. Do not treat them as a Sammā account or Sammā Cloud.
+    Sync is opt-in under <strong>Settings → Sync</strong>. It is separate from speech processing.
+    You can use your own Supabase project or, in builds that support it, Samma Cloud.
   </p>
-  <h2>Practical options</h2>
+  <ul>
+    <li>
+      <strong>Can sync:</strong> notes and folders (including text and summaries), person names and invite-contact
+      links, transcript person ids, and the note’s <strong>People present</strong> list.
+    </li>
+    <li>
+      <strong>Stay local by default:</strong> recordings, API keys, most settings, and
+      <strong>voice samples / voice embeddings</strong> used for speaker matching.
+    </li>
+  </ul>
+  <p>
+    Voice sample sync requires an explicit library policy (<code>syncVoiceSamples: true</code>).
+    A missing key means off. Samma Cloud keeps sample sync off until those samples are end-to-end encrypted.
+  </p>
+  <p>
+    Neither sync option offers end-to-end encryption for note content today. Administrators of the project
+    hosting the library can read its contents. Details:
+    <a href="https://github.com/jakebutler/Samma/blob/main/docs/self-hosting-sync.md" rel="noopener noreferrer"
+      >self-hosting sync</a
+    >.
+  </p>
+
+  <h2>Practical options without sync</h2>
   <ul>
     <li>Keep working fully local with on-device models and BYOK providers.</li>
-    <li>Use Save notes as files and sync that folder with a tool you trust, if you need the same Markdown elsewhere.</li>
+    <li>Use Save notes as files and sync that folder with a tool you trust.</li>
     <li>Export or copy notes when you need a one-off transfer.</li>
   </ul>
+  <p>
+    Naming people in meetings:
+    <a href={pageHref("docs/help/meetings/speaker-identity")}>Speaker identity</a>.
+  </p>
 </DocsLayout>

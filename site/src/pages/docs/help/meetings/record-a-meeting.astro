@@ -1,8 +1,9 @@
 ---
 import DocsLayout from "../../../../layouts/DocsLayout.astro";
+import { pageHref } from "../../../../lib/siteUrls";
 ---
 
-<DocsLayout title="Record a meeting" description="Capture meeting audio with Sammā and transcribe it into a note.">
+<DocsLayout title="Record a meeting" description="Capture meeting audio with Sammā and transcribe it into a note with named speakers.">
   <h1>Record a meeting</h1>
   <p>
     Meeting recordings use your microphone for your voice and system audio for other participants.
@@ -16,8 +17,23 @@ import DocsLayout from "../../../../layouts/DocsLayout.astro";
       <strong>Choose the recording engine.</strong> Open Settings → AI Models → Speech to Text → Note Recording. Prefer a local model when you want audio to stay on the device.
     </li>
     <li>
+      <strong>Leave speaker detection on</strong> (Settings → Meetings → Identify and label speakers) when you want separate voices you can name after the call.
+    </li>
+    <li>
       <strong>Check the input.</strong> If you see “Waiting for microphone,” check your selected device and its connection, then review microphone permission.
     </li>
   </ol>
+  <h2>After the call</h2>
+  <ul>
+    <li>Open the note. Rename speaker chips so the transcript names people, not anonymous labels.</li>
+    <li>
+      The note lists <strong>People present</strong> separately from calendar invitees — useful when a household
+      shares one invite address.
+    </li>
+    <li>
+      Full detail:
+      <a href={pageHref("docs/help/meetings/speaker-identity")}>Speaker identity in meetings</a>.
+    </li>
+  </ul>
   <p><strong>Keep in mind:</strong> A saved permission status is not a recording test.</p>
 </DocsLayout>

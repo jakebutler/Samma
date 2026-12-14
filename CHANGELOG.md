@@ -12,6 +12,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Linux Hold works with arrow keys, Enter, Backspace, Delete, Print Screen, numpad and media keys.** Samma's key listener didn't recognize them and watched only the hotkey's modifiers, so with Hold on Ctrl+Shift+Up, any Ctrl+Shift shortcut started dictation. Without a desktop shortcut backend, a hotkey with a key the listener still doesn't know now turns Hold off for that hotkey and says so.
 - **GNOME Hold explains how to stop when a modifier comes up first.** GNOME doesn't report a Hold's release when you let go of Ctrl or Shift before the hotkey's own key, so recording kept going. Samma already stops it in that case when it can read your keyboard. Without that access, Settings and onboarding now name the key to release first and show the command that grants access. (#3201, thanks @meisolated)
 
+## [2.1.0] - 2026-12-14
+
+Meeting speaker identity: **a person is not an invite contact**. Household shared inboxes stay separate people, corrections retrain and unlearn from a voice sample ledger, and voiceprints stay on the device unless you opt in.
+
+### Meetings — speaker identity
+
+- **People ≠ invite contacts.** Mom and Dad on one household email stay two people. Rooms never become people. (#73, #74, #77)
+- **Voice evidence + ledger.** Short speech windows become on-device samples. Corrections train the person you chose and unlearn what those lines taught someone else. (#75, #76, #80, #83)
+- **Speaker budget.** When more voices show up than the invite (or your speaker count) expected, extras can be held instead of folded into someone else. An explicit count outranks invite undercount. (#78)
+- **One correction command + sweep.** Rename or reassign in one undoable step; optional offer-only sweep for similar lines. A typed name does not rewrite whoever auto-match had attached. (#79, #87)
+- **People present on the note.** The note lists who spoke separately from calendar invitees. Mentions prefer person ids. Emailing a shared invite address asks first. (#81, #88)
+- **Sync and voice privacy.** Person names, invite links, and transcript person ids can sync. Voice samples stay local unless library policy `syncVoiceSamples` is exactly `true`. Forgetting a person purges samples and evidence. (#82, #89)
+
+### Docs
+
+- Site help: [Speaker identity in meetings](https://jakebutler.github.io/Samma/docs/help/meetings/speaker-identity/), updated meeting and sync pages, privacy note on voice samples.
+
 ## [1.12.2] - 2026-11-25
 
 Subfolders in the notes sidebar, a mic mute during note recordings, and date and time variables in snippets. Organizations can block transcription of meetings with outside guests. This release fixes Windows PCs with Smart App Control that couldn't start the app, Linux apps that crashed from leaked file handles after many dictations, the voice assistant failing on every take with Gemini Live, and lost words in ElevenLabs Note Recording.
