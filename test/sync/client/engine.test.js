@@ -2520,7 +2520,7 @@ test("v2 claim_split upgrades to durable suspension with the journal intact", as
   );
   const engine = createSyncEngine({ db: a.db, transport: a.transport });
   await assertSuspended(engine, server);
-  assert.equal(db.prepare("SELECT version FROM sync_meta").get().version, 11);
+  assert.equal(db.prepare("SELECT version FROM sync_meta").get().version, 12);
   assert.equal(engine.status().dirty, 1);
   assert.equal(engine.status().pending, 1);
   assert.equal(row(a, item.id).content, "Base body");
@@ -3105,7 +3105,7 @@ for (const version of [1, 2, 3]) {
     const reopened = new DatabaseManager();
     t.after(() => reopened.db.close());
     const upgraded = reopened.db;
-    assert.equal(upgraded.prepare("SELECT version FROM sync_meta").get().version, 11);
+    assert.equal(upgraded.prepare("SELECT version FROM sync_meta").get().version, 12);
     assert.deepEqual(upgraded.prepare("SELECT * FROM sync_moves").all(), []);
     assert.deepEqual(objects(upgraded, "trigger"), triggers);
     for (const name of ["sync_membership", "sync_dirty", "sync_shadow", "sync_history", "sync_ops"])
@@ -3414,7 +3414,7 @@ test("v5 upgrade installs account triggers without importing, and explicit impor
   ).run(id("unknown"));
   const engine = createSyncEngine({ db: a.db, transport: a.transport });
   assert.equal(engine.status().dirty, 0);
-  assert.equal(db.prepare("SELECT version FROM sync_meta").get().version, 11);
+  assert.equal(db.prepare("SELECT version FROM sync_meta").get().version, 12);
   const wordId = (name) => db.prepare("SELECT id FROM custom_dictionary WHERE word=?").get(name).id;
   assert.throws(
     () => engine.importLocal({ dictionaryWords: [wordId("foreign")] }),
@@ -3732,7 +3732,7 @@ test("transcript editions wait for main stop, omit private data and preserve ids
   assert.deepEqual(initial.fields, {
     note_id: n.id,
     blob: { $blob: hash, size: Buffer.byteLength(canonicalJson(segments)) },
-    format_version: 1,
+    format_version: 2,
     speaker_labels: { spk0: "Lee" },
     parent_edition: null,
     created_by_device: a.binding.device_id,

@@ -3,6 +3,28 @@ const { addMembership, markDirty } = require("./journal");
 
 const historyEnabled = (binding) => JSON.parse(binding.policy).dictation_history !== false;
 
+// A missing policy key means the category is on, except voice samples.
+// syncVoiceSamples must be exactly true. A missing or false key keeps samples
+// on the device. Samma Cloud stays off until those samples are end-to-end
+// encrypted, even when the library sets the key.
+function voiceSamplesEnabled(binding) {
+  if (!binding) return false;
+  let policy = {};
+  try {
+    policy = JSON.parse(binding.policy || "{}");
+  } catch {
+    policy = {};
+  }
+  if (policy.syncVoiceSamples !== true) return false;
+  let backend = {};
+  try {
+    backend = JSON.parse(binding.backend || "{}");
+  } catch {
+    backend = {};
+  }
+  return backend.mode !== "cloud";
+}
+
 // The editor's client_transcription_id also identifies its local usage event.
 // Keep it stable and advance only the library identity in membership.
 function reenrollHistory(db, binding, localId = null) {
@@ -25,7 +47,12 @@ function reenrollHistory(db, binding, localId = null) {
 
 function storePolicy(db, binding, policy, rev) {
   const enabled = policy.dictation_history !== false;
+  const samples = voiceSamplesEnabled({ ...binding, policy: JSON.stringify(policy) });
   db.prepare("UPDATE sync_binding SET policy=?,policy_rev=?").run(JSON.stringify(policy), rev);
+  if (!samples)
+    db.prepare(
+      "UPDATE sync_dirty SET held_reason='policy_paused' WHERE entity='voice_sample'"
+    ).run();
   if (enabled === historyEnabled(binding)) return;
   if (!enabled) {
     db.exec("UPDATE sync_dirty SET held_reason='policy_paused' WHERE entity='dictation'");
@@ -50,4 +77,10 @@ function queuePurge(db) {
     UPDATE sync_binding SET purge_history=0;`);
 }
 
-module.exports = { historyEnabled, storePolicy, reenrollHistory, queuePurge };
+module.exports = {
+  historyEnabled,
+  voiceSamplesEnabled,
+  storePolicy,
+  reenrollHistory,
+  queuePurge,
+};

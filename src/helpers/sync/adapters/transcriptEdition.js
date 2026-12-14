@@ -5,6 +5,8 @@ const { addMembership, markDirty, withOrigin } = require("../journal");
 const { storeBlob, isBlob, decodeFields } = require("../blobs");
 
 const ENTITY = "transcript_edition";
+const SUPPORTED_TRANSCRIPT_FORMAT = 2;
+const BIOMETRIC_KEY = /embedding|evidence|profile[_-]?ids?$|^source_file$/i;
 const FIELDS = [
   "note_id",
   "blob",
@@ -50,18 +52,29 @@ function recordingEnded(database, sessionId) {
   if (pending) markDirty(db, "note", pending.item_id);
 }
 
-// No speaker profile, embedding, or voice evidence, including in nested
-// provider data. This build still writes format 1, which drops personId.
-// Format 2 will keep it. Embeddings, evidence ids and local profile ids stay
-// stripped on both.
+// Format 1 drops personId. Format 2 keeps a UUID personId. Both drop
+// embeddings, evidence, suggestedProfileId and local profile ids.
+// A reader parks a newer format instead of applying or wiping it.
 // Old plain-text stop fallbacks represent one segment with no speaker or time.
-function segmentsForSync(raw) {
+function dropTranscriptKey(key, value, formatVersion) {
+  if (typeof key !== "string" || !key) return false;
+  if (BIOMETRIC_KEY.test(key)) return true;
+  if (!/^personId$/i.test(key)) return false;
+  return formatVersion < 2 || !isUuid(value);
+}
+function transcriptFormatDecision(formatVersion, supported = SUPPORTED_TRANSCRIPT_FORMAT) {
+  if (formatVersion === 1) return "apply";
+  if (formatVersion === 2 && supported >= 2) return "apply";
+  if (Number.isInteger(formatVersion) && formatVersion > supported) return "park";
+  return "invalid";
+}
+function segmentsForSync(raw, formatVersion = SUPPORTED_TRANSCRIPT_FORMAT) {
   if (raw == null || raw === "") return [];
   if (typeof raw !== "string") throw new SyntaxError("invalid_transcript");
   if (!raw.trim()) return [];
   if (!raw.trimStart().startsWith("[")) return withTranscriptSegmentIds([{ text: raw }]);
   const segments = JSON.parse(raw, (key, value) =>
-    /embedding|evidence|profile[_-]?ids?$|^source_file$|^personId$/i.test(key) ? undefined : value
+    dropTranscriptKey(key, value, formatVersion) ? undefined : value
   );
   if (!Array.isArray(segments) || segments.some((s) => !s || typeof s.text !== "string"))
     throw new SyntaxError("invalid_transcript");
@@ -99,7 +112,7 @@ function create(db, binding, noteId, segments, parent) {
     insert(db, binding, id, {
       note_id: noteId,
       blob: storeBlob(db, bytes, hash),
-      format_version: 1,
+      format_version: SUPPORTED_TRANSCRIPT_FORMAT,
       speaker_labels: speakerLabels(segments),
       parent_edition: parent,
       created_by_device: binding.device_id,
@@ -266,8 +279,10 @@ function applyItem({ db: database, binding, item, wireFields }) {
       const ref = wireFields?.blob;
       if (FIELDS.some((field) => item.field_revs?.[field] > item.lifecycle_rev))
         throw new Error("immutable_transcript_edition");
+      const formatDecision = transcriptFormatDecision(fields.format_version);
+      if (formatDecision === "park") throw new Error("unsupported_transcript_format");
       if (
-        fields.format_version !== 1 ||
+        formatDecision !== "apply" ||
         !isBlob(ref) ||
         !isUuid(fields.note_id) ||
         !isUuid(fields.created_by_device) ||
@@ -275,7 +290,9 @@ function applyItem({ db: database, binding, item, wireFields }) {
         fields.parent_edition === item.id ||
         editionId(binding.library_id, fields.note_id, ref.$blob) !== item.id ||
         !Array.isArray(fields.blob) ||
-        sha256(canonicalJson(segmentsForSync(JSON.stringify(fields.blob)))) !== ref.$blob ||
+        sha256(
+          canonicalJson(segmentsForSync(JSON.stringify(fields.blob), fields.format_version))
+        ) !== ref.$blob ||
         canonicalJson(speakerLabels(fields.blob)) !== canonicalJson(fields.speaker_labels)
       )
         throw new Error("invalid_transcript_edition");
@@ -324,6 +341,8 @@ module.exports = {
   recordingStarted,
   recordingEnded,
   recordingMoved,
+  SUPPORTED_TRANSCRIPT_FORMAT,
+  transcriptFormatDecision,
   segmentsForSync,
   owned,
   cancelUnsent,

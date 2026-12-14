@@ -83,6 +83,54 @@ function rowToSample(row) {
   };
 }
 
+function dropPersonFromNotes(db, personId) {
+  if (!personId) return;
+  const like = `%${personId}%`;
+  let notes = [];
+  try {
+    notes = db
+      .prepare(
+        "SELECT id, transcript, people_present FROM notes WHERE IFNULL(transcript,'') LIKE ? OR IFNULL(people_present,'') LIKE ?"
+      )
+      .all(like, like);
+  } catch {
+    return;
+  }
+  const updateTranscript = db.prepare("UPDATE notes SET transcript=? WHERE id=?");
+  const updatePresent = db.prepare("UPDATE notes SET people_present=? WHERE id=?");
+  for (const note of notes) {
+    if (typeof note.transcript === "string" && note.transcript.includes(personId)) {
+      try {
+        const segments = JSON.parse(note.transcript);
+        if (Array.isArray(segments)) {
+          let changed = false;
+          const next = segments.map((segment) => {
+            if (!segment || segment.personId !== personId) return segment;
+            changed = true;
+            const copy = { ...segment };
+            delete copy.personId;
+            return copy;
+          });
+          if (changed) updateTranscript.run(JSON.stringify(next), note.id);
+        }
+      } catch {
+        // An unreadable transcript keeps its text.
+      }
+    }
+    if (typeof note.people_present === "string" && note.people_present.includes(personId)) {
+      try {
+        const people = JSON.parse(note.people_present);
+        if (Array.isArray(people)) {
+          const next = people.filter((person) => person?.personId !== personId);
+          updatePresent.run(next.length ? JSON.stringify(next) : null, note.id);
+        }
+      } catch {
+        // Leave an unreadable list alone.
+      }
+    }
+  }
+}
+
 function createVoiceLedgerStore(db, { now = () => Date.now(), id = randomUUID } = {}) {
   ensureSchema(db);
 
@@ -554,6 +602,7 @@ function createVoiceLedgerStore(db, { now = () => Date.now(), id = randomUUID } 
       .all(personId);
     db.transaction(() => {
       db.prepare("DELETE FROM voice_samples WHERE person_id = ?").run(personId);
+      dropPersonFromNotes(db, personId);
       const deleteEvidenceById = db.prepare("DELETE FROM voice_evidence WHERE id = ?");
       for (const key of purgeKeys) deleteEvidenceById.run(key);
       const deleteEmbeddings = db.prepare(
@@ -578,6 +627,10 @@ function createVoiceLedgerStore(db, { now = () => Date.now(), id = randomUUID } 
         `INSERT INTO voice_ledger_state (key, value) VALUES (?, '1')
          ON CONFLICT(key) DO UPDATE SET value = '1'`
       ).run(`forgotten:${personId}`);
+      db.prepare(
+        `UPDATE people SET deleted_at = COALESCE(deleted_at, ?), updated_at = CURRENT_TIMESTAMP
+         WHERE id = ?`
+      ).run(new Date(now()).toISOString(), personId);
     })();
     return { forgotten: true, samples: samples.length };
   }

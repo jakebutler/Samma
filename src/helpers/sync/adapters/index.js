@@ -11,5 +11,10 @@ const importable = {
   ...require("./account"),
   ...require("./chat"),
 };
-const adapters = { ...importable, attachment: require("./attachment") };
+const adapters = {
+  ...importable,
+  attachment: require("./attachment"),
+  person: require("./person"),
+  voice_sample: require("./voiceSample"),
+};
 module.exports = { adapters, importable };

@@ -19,7 +19,13 @@ const { rememberSnapshot } = require("./history");
 const { adapters, importable } = require("./adapters");
 const editions = adapters.transcript_edition;
 const account = require("./accountEntities");
-const { historyEnabled, storePolicy, reenrollHistory, queuePurge } = require("./policy");
+const {
+  historyEnabled,
+  voiceSamplesEnabled,
+  storePolicy,
+  reenrollHistory,
+  queuePurge,
+} = require("./policy");
 const chat = require("./chatEntities");
 const attachments = require("./attachments");
 const operationQueues = new WeakMap();
@@ -151,6 +157,8 @@ function createSyncEngine({
   const bound = () => db.prepare("SELECT * FROM sync_binding").get();
   // An interrupted session has no live owner on this connection.
   editions.capturePending(db);
+  adapters.person.capturePending(db);
+  adapters.voice_sample.capturePending(db);
   let lastStatus = "idle";
   let canPushChats = false;
   let movedGeneration;
@@ -185,6 +193,8 @@ function createSyncEngine({
         operationBinding = requested;
         checkBinding();
         editions.capturePending(db);
+        adapters.person.capturePending(db);
+        adapters.voice_sample.capturePending(db);
         return fn();
       })
     );
@@ -223,6 +233,11 @@ function createSyncEngine({
   };
   const saveShadow = (item) => {
     if (item.entity === "note" && item.deleted) editions.retire(db, item.id);
+    if (item.entity === "person" && !item.deleted)
+      db.prepare(
+        `UPDATE sync_dirty SET held_reason=NULL WHERE entity='voice_sample' AND held_reason='person_missing'
+         AND item_id IN (SELECT id FROM voice_samples WHERE person_id=?)`
+      ).run(item.id);
     if (item.entity === "transcript_edition" && typeof item.fields.note_id === "string")
       db.prepare(
         `UPDATE sync_dirty SET held_reason=NULL WHERE entity='note'
@@ -290,7 +305,11 @@ function createSyncEngine({
         row.id !== member?.local_id ||
         !(account.entities[entity]
           ? row.account_id === bound().account_id
-          : eligibleSpace(db, bound(), row.space_id)))
+          : entity === "person"
+            ? row.account_id === bound().account_id
+            : entity === "voice_sample"
+              ? true
+              : eligibleSpace(db, bound(), row.space_id)))
     ) {
       const old = shadow(entity, id);
       const dirty = db
@@ -315,6 +334,14 @@ function createSyncEngine({
     ) {
       db.prepare("DELETE FROM sync_inbox WHERE item_id=?").run(item.id);
       return true;
+    }
+    if (
+      item.entity === "transcript_edition" &&
+      !item.deleted &&
+      editions.transcriptFormatDecision(item.fields?.format_version) === "park"
+    ) {
+      adapters.folder.inbox(db, item, "unsupported_transcript_format");
+      return false;
     }
     try {
       const key = adapters[item.entity].key;
@@ -470,15 +497,18 @@ function createSyncEngine({
           `SELECT d.* FROM sync_dirty d LEFT JOIN sync_membership m ON d.entity=m.entity AND d.item_id=m.item_id
         WHERE d.held_reason IS NULL AND (d.purge OR (m.library_id=?
           AND (d.entity<>'dictation' OR ?)
+          AND (d.entity<>'voice_sample' OR ?)
           AND (d.withdraw OR NOT EXISTS (SELECT 1 FROM sync_inbox i WHERE i.item_id=d.item_id AND i.reason NOT IN ('awaiting_ack','recording_in_progress')))))
         ORDER BY CASE d.entity WHEN 'folder' THEN 0 ELSE 1 END,d.rowid`
         )
-        .all(b.library_id, Number(historyEnabled(b)));
+        .all(b.library_id, Number(historyEnabled(b)), Number(voiceSamplesEnabled(b)));
       // Creates need roots first; cascading deletes need children first.
       const rank = (dirty) => {
         if (dirty.withdraw) return -3;
         if (dirty.entity === "message") return dirty.deleted && !dirty.restore_tombstone ? -2 : 3;
         if (dirty.entity === "transcript_edition") return 1;
+        if (dirty.entity === "person") return 2;
+        if (dirty.entity === "voice_sample") return 4;
         if (dirty.entity === "attachment") return dirty.deleted ? -3 : 3;
         if (dirty.entity !== "folder") return 2;
         const row = adapters.folder.readRow(db, dirty.item_id);
@@ -619,7 +649,7 @@ function createSyncEngine({
                 : { name: `Deleted folder ${dirty.item_id}`, sort_order: 0 });
           else set = current.fields;
         } else if (dirty.deleted || current.deleted) op = "delete";
-        else if (adapter.immutable) {
+        else if (adapter.immutable || dirty.entity === "voice_sample") {
           db.prepare("DELETE FROM sync_dirty WHERE entity=? AND item_id=?").run(
             dirty.entity,
             dirty.item_id
@@ -657,6 +687,18 @@ function createSyncEngine({
         }
         // A busy or split-off create must not strand its children in a
         // rejected batch. A fork may also precede its parent in an archive.
+        if (
+          op === "create" &&
+          dirty.entity === "voice_sample" &&
+          set.person_id &&
+          !shadow("person", set.person_id).lifecycle_rev &&
+          !requests.some((request) => request.id === set.person_id && request.op === "create")
+        ) {
+          db.prepare(
+            "UPDATE sync_dirty SET held_reason='person_missing' WHERE entity=? AND item_id=?"
+          ).run(dirty.entity, dirty.item_id);
+          continue;
+        }
         const parent =
           dirty.entity === "message"
             ? set.conversation_id
@@ -1937,6 +1979,8 @@ function createSyncEngine({
       // now-forbidden request. Rebuild outstanding work under a fresh writer
       // and let the normal pull/merge settle any ambiguous receipt.
       const forbidden = (item) => {
+        if (item.entity === "voice_sample")
+          return !voiceSamplesEnabled({ ...b, policy: JSON.stringify(policy) });
         if (item.entity !== "dictation") return false;
         const purge = item.origin?.reason === "library_purge";
         return policy.dictation_history === false ? !purge : purge;
@@ -2341,6 +2385,8 @@ function createSyncEngine({
           count++;
         }
       editions.capturePending(db);
+      adapters.person.capturePending(db);
+      adapters.voice_sample.capturePending(db);
       return { imported: count };
     });
   }

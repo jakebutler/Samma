@@ -149,11 +149,27 @@ test("forgetPerson destroys samples and the note evidence they came from", (t) =
     now: 5_000,
   });
   assert.equal(recorded.recorded, true);
+  const transcript = JSON.stringify([
+    { id: "line-1", speaker: "speaker_1", speakerName: "Ada", personId: person.id, text: "hello" },
+  ]);
+  db.db
+    .prepare("UPDATE notes SET transcript = ?, people_present = ? WHERE id = ?")
+    .run(transcript, JSON.stringify([{ personId: person.id, name: "Ada" }]), note.id);
   db.forgetPerson(person.id);
   assert.equal(db._voiceLedger().liveSamples(person.id).length, 0);
   assert.equal(db.listVoiceEvidence(note.id).length, 0);
   assert.equal(db.getNoteSpeakerEmbeddings(note.id).length, 0);
-  assert.equal(db.db.prepare("SELECT id FROM people WHERE id = ?").get(person.id).id, person.id);
+  assert.ok(db.db.prepare("SELECT deleted_at FROM people WHERE id = ?").get(person.id).deleted_at);
+  const kept = JSON.parse(
+    db.db.prepare("SELECT transcript FROM notes WHERE id = ?").get(note.id).transcript
+  );
+  assert.equal(kept[0].speakerName, "Ada");
+  assert.equal(kept[0].text, "hello");
+  assert.equal(Object.hasOwn(kept[0], "personId"), false);
+  assert.equal(
+    db.db.prepare("SELECT people_present FROM notes WHERE id = ?").get(note.id).people_present,
+    null
+  );
   assert.equal(
     db.recordUserVoiceLabel({
       profileId: profile.id,
@@ -162,7 +178,7 @@ test("forgetPerson destroys samples and the note evidence they came from", (t) =
       embedding: asBuffer(voice),
       displayName: "You",
     }).reason,
-    "recorder"
+    "no_person"
   );
 });
 
