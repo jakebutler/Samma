@@ -575,3 +575,90 @@ test("a cut-short ledger migration runs again on the next launch", (t) => {
     profileBytes
   );
 });
+
+test("forgetPerson does not delete another person's undo entry", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  const ada = db.createPerson({
+    displayName: "Ada",
+    email: "ada-undo-keep@example.com",
+    source: "manual",
+  });
+  const bee = db.createPerson({
+    displayName: "Bee",
+    email: "bee-undo-keep@example.com",
+    source: "manual",
+  });
+  const store = db._voiceLedger();
+  store.recordSample({
+    personId: ada.id,
+    evidenceKey: "shared-slot",
+    source: "user_voice",
+    embedding: ones(),
+    now: 1_000,
+  });
+  const moved = store.applyUserCorrection({
+    source: "user_voice",
+    winnerPersonId: bee.id,
+    loserPersonId: ada.id,
+    evidenceKeys: ["shared-slot"],
+    additions: [
+      {
+        evidenceKey: "shared-slot",
+        personId: bee.id,
+        embedding: zeros(),
+        embeddingVersion: EMBEDDING_VERSION,
+        provenance: "user_voice",
+      },
+    ],
+    veto: true,
+    now: 2_000,
+  });
+  assert.equal(moved.recorded, true);
+  db.forgetPerson(ada.id);
+  const kept = db.db
+    .prepare("SELECT id FROM voice_sample_corrections WHERE id = ?")
+    .get(moved.correctionId);
+  assert.equal(kept.id, moved.correctionId);
+});
+
+test("forgetPerson does not take a cluster from a negative or retired row", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  const note = lockedNote(db, "Negative cluster");
+  const voice = ones();
+  const profile = db.upsertSpeakerProfile("Ada", "ada-neg@example.com", asBuffer(voice));
+  const person = db.db.prepare("SELECT id FROM people WHERE legacy_profile_id = ?").get(profile.id);
+  db.saveNoteSpeakerEmbeddings(note.id, { speaker_9: asBuffer(voice) });
+  db.db
+    .prepare(
+      `INSERT INTO voice_samples (
+         id, person_id, evidence_key, note_id, speaker_id, embedding, embedding_version,
+         provenance, polarity, corroborated, created_at
+       ) VALUES (?, ?, ?, ?, 'speaker_9', ?, ?, 'user_rejected', 'negative', 0, 1)`
+    )
+    .run("neg-sample", person.id, "neg-key", note.id, asBuffer(voice), EMBEDDING_VERSION);
+  db.forgetPerson(person.id);
+  assert.equal(db.getNoteSpeakerEmbeddings(note.id).length, 1);
+});
+
+test("forget before seeding clears the legacy profile voice and does not reseed it", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  const note = lockedNote(db, "Before seed");
+  const voice = ones();
+  const profile = db.upsertSpeakerProfile("Ada", "ada-seed@example.com", asBuffer(voice));
+  db.setSpeakerMapping(note.id, "speaker_1", profile.id, "Ada");
+  db.saveNoteSpeakerEmbeddings(note.id, { speaker_1: asBuffer(voice) });
+  const person = db.db.prepare("SELECT id FROM people WHERE legacy_profile_id = ?").get(profile.id);
+  rewind(db);
+  db.forgetPerson(person.id);
+  assert.equal(
+    db.db.prepare("SELECT embedding_version FROM speaker_profiles WHERE id = ?").get(profile.id)
+      .embedding_version,
+    null
+  );
+  db._upgradeVoiceLedger();
+  assert.equal(db._voiceLedger().liveSamples(person.id).length, 0);
+  assert.equal(db.voiceLedgerMatchingEnabled(), true);
+});

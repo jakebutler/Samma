@@ -49,6 +49,8 @@ const {
   isRecorderSelf,
 } = require("./voiceLedger");
 const { createVoiceLedgerStore } = require("./voiceLedgerStore");
+const { planSpeakerCorrection, SPEAKER_FIELDS } = require("./speakerCorrection");
+const { planCorrectionSweep } = require("./speakerCorrectionSweep");
 const { app } = require("electron");
 
 // Server-enforced trigger cap (samma-api); enforced here so one oversized
@@ -7595,6 +7597,13 @@ class DatabaseManager {
          WHERE speaker_mappings.profile_id IS NOT NULL`
       )
       .all();
+    const forgotten = new Set(
+      this.db
+        .prepare("SELECT key FROM voice_ledger_state WHERE key LIKE 'forgotten:%'")
+        .all()
+        .map((row) => row.key.slice("forgotten:".length))
+    );
+    const seedRows = rows.filter((row) => !forgotten.has(row.personId));
     const transcriptsByNoteId = {};
     for (const note of this.db
       .prepare("SELECT id, transcript FROM notes WHERE transcript IS NOT NULL")
@@ -7608,7 +7617,7 @@ class DatabaseManager {
     }
     this._voiceLedger().insertSeedSamples(
       planLegacySamples({
-        rows: rows.map((row) => ({
+        rows: seedRows.map((row) => ({
           ...row,
           embedding: embeddingFromBuffer(row.embedding),
         })),
@@ -7736,6 +7745,384 @@ class DatabaseManager {
 
   forgetPerson(personId) {
     return this._voiceLedger().forgetPerson(personId);
+  }
+
+  withdrawAutoInvite(noteId) {
+    return this._voiceLedger().withdrawProvisional(noteId, "auto_invite");
+  }
+
+  openSpeakerCorrection(noteId, at = Date.now()) {
+    const [latest] = this._voiceLedger().openCorrections(noteId, at);
+    if (!latest) return null;
+    const moves = latest.journal?.sweep?.moves || [];
+    return {
+      correctionId: latest.id,
+      expiresAt: latest.expiresAt,
+      voiceLearned: latest.journal?.pendingEvidence !== true,
+      pendingEvidence: latest.journal?.pendingEvidence === true,
+      offers: moves.filter((move) => move.tier === "offer"),
+    };
+  }
+
+  // Transcript fields plus the ledger live set, inside the undo window.
+  undoSpeakerCorrection(correctionId, at = Date.now()) {
+    return this._voiceLedger().undo(correctionId, at, (journal) => {
+      const transcript = journal?.transcript;
+      if (!transcript?.noteId || !Array.isArray(transcript.before)) return;
+      const note = this.getNote(transcript.noteId);
+      if (!note?.transcript) return;
+      let segments = [];
+      try {
+        segments = JSON.parse(note.transcript);
+      } catch {
+        return;
+      }
+      const byId = new Map(transcript.before.map((row) => [row.id, row]));
+      const next = segments.map((segment) => {
+        const snap = byId.get(segment.id);
+        if (!snap) return segment;
+        const restored = { ...segment };
+        for (const field of SPEAKER_FIELDS) {
+          if (Object.prototype.hasOwnProperty.call(snap, field)) restored[field] = snap[field];
+          else delete restored[field];
+        }
+        return restored;
+      });
+      const saved = this.updateNote(transcript.noteId, { transcript: JSON.stringify(next) });
+      if (!saved?.success) throw new Error(saved?.error || "Could not restore the transcript");
+    });
+  }
+
+  _evidenceForCorrection(noteId) {
+    return this.listVoiceEvidence(noteId).map((row) => ({
+      id: row.id,
+      noteId: row.note_id,
+      clusterId: row.cluster_id,
+      startMs: row.start_ms,
+      endMs: row.end_ms,
+      embedding: embeddingFromBuffer(row.embedding),
+      embeddingVersion: row.embedding_version,
+      source: row.source,
+      anchorMs: row.anchor_ms,
+    }));
+  }
+
+  _segmentsForCorrection(segments, evidence) {
+    const anchor = (evidence || []).find((row) => row.anchorMs != null)?.anchorMs ?? null;
+    return (segments || []).map((segment) => {
+      let startMs = segment.timestamp;
+      let endMs = segment.endTimestamp ?? segment.timestamp;
+      if (anchor != null && typeof startMs === "number" && startMs > 1e11) {
+        startMs -= anchor;
+        endMs = (segment.endTimestamp ?? segment.timestamp) - anchor;
+      }
+      return { ...segment, startMs, endMs };
+    });
+  }
+
+  applySpeakerCorrection({
+    noteId,
+    intent = "rename",
+    speakerId = null,
+    segmentIds = null,
+    displayName = null,
+    email = null,
+    profileId = null,
+    personId = null,
+    live = false,
+    now = Date.now(),
+    correctionId = null,
+  } = {}) {
+    const note = this.getNote(noteId);
+    if (!note) return { success: false, error: "Note not found" };
+    let stored = [];
+    try {
+      stored = note.transcript ? JSON.parse(note.transcript) : [];
+    } catch {
+      stored = [];
+    }
+    if (!Array.isArray(stored)) stored = [];
+    const evidence = this._evidenceForCorrection(noteId);
+    const segments = this._segmentsForCorrection(stored, evidence);
+
+    let person = null;
+    if (personId) {
+      person = this.db
+        .prepare("SELECT * FROM people WHERE id = ? AND deleted_at IS NULL")
+        .get(personId);
+    }
+    if (!person && profileId != null) person = this._personByLegacyProfile(profileId);
+    const mapping = speakerId
+      ? (this.getSpeakerMappings(noteId) || []).find((row) => row.speaker_id === speakerId)
+      : null;
+    const loser = mapping?.profile_id ? this._personByLegacyProfile(mapping.profile_id) : null;
+
+    let resolvedProfileId = profileId ?? mapping?.profile_id ?? null;
+    if (intent !== "reassign" && speakerId && displayName) {
+      const embeddingRow = (this.getNoteSpeakerEmbeddings(noteId) || []).find(
+        (row) => row.speaker_id === speakerId
+      );
+      if (embeddingRow?.embedding) {
+        const profile = this.upsertSpeakerProfile(
+          displayName,
+          email,
+          embeddingRow.embedding,
+          resolvedProfileId
+        );
+        resolvedProfileId = profile?.id ?? resolvedProfileId;
+        person = this._personByLegacyProfile(resolvedProfileId) || person;
+      }
+    }
+    if (!person && displayName) {
+      person = this.createPerson({
+        displayName,
+        email,
+        source: "manual",
+      });
+    }
+
+    const clusterEmbeddings = {};
+    for (const row of this.getNoteSpeakerEmbeddings(noteId) || []) {
+      clusterEmbeddings[row.speaker_id] = embeddingFromBuffer(row.embedding);
+    }
+    const plan = planSpeakerCorrection({
+      segments,
+      evidence,
+      intent,
+      speakerId,
+      segmentIds,
+      personId: person?.id || null,
+      displayName,
+      loserPersonId: loser?.id && loser.id !== person?.id ? loser.id : null,
+      noteId,
+      clusterEmbeddings,
+    });
+    const nextSegments = plan.segments.map(({ startMs, endMs, ...segment }) => segment);
+    const sweep =
+      plan.scope === "lines"
+        ? planCorrectionSweep({
+            lines: plan.sweepLines,
+            correctedEmbedding: plan.correctedEmbedding,
+          })
+        : { moves: [], writesLedger: false };
+    const id = correctionId || randomUUID();
+    const journal = {
+      transcript: { noteId, before: plan.transcriptBefore },
+      sweep: { moves: sweep.moves },
+      pendingEvidence: live === true && Boolean(plan.ledger),
+      request:
+        live === true
+          ? {
+              intent,
+              speakerId,
+              segmentIds,
+              personId: person?.id || null,
+              displayName,
+              email,
+              profileId: resolvedProfileId,
+              loserPersonId: loser?.id || null,
+              noteId,
+            }
+          : undefined,
+      displayName,
+    };
+    let savedNote = note;
+    this.db.transaction(() => {
+      const saved = this.updateNote(noteId, { transcript: JSON.stringify(nextSegments) });
+      if (!saved?.success) throw new Error(saved?.error || "Could not save the transcript");
+      savedNote = saved.note;
+      if (intent !== "reassign" && speakerId && displayName) {
+        this.setSpeakerMapping(noteId, speakerId, resolvedProfileId, displayName);
+      }
+      if (plan.ledger && live !== true) {
+        const ledger = this._voiceLedger().applyUserCorrection({
+          ...plan.ledger,
+          correctionId: id,
+          now,
+          journal,
+        });
+        if (ledger.refused) {
+          const error = new Error(ledger.reason || "refused");
+          error.refusal = ledger;
+          throw error;
+        }
+        if (!ledger.recorded) {
+          this._voiceLedger().saveJournal({
+            correctionId: id,
+            winnerPersonId: person?.id || null,
+            createdAt: now,
+            journal,
+          });
+        }
+      } else {
+        this._voiceLedger().saveJournal({
+          correctionId: id,
+          winnerPersonId: person?.id || null,
+          createdAt: now,
+          journal,
+        });
+      }
+    })();
+
+    const offers = (sweep.moves || []).filter((move) => move.tier !== "auto");
+    const autos = (sweep.moves || []).filter((move) => move.tier === "auto");
+    if (autos.length > 0) {
+      this.applySpeakerSweep({
+        noteId,
+        correctionId: id,
+        segmentIds: autos.map((move) => move.segmentId),
+        now,
+      });
+    }
+    const fresh = this.getNote(noteId);
+    let freshSegments = nextSegments;
+    try {
+      freshSegments = fresh?.transcript ? JSON.parse(fresh.transcript) : nextSegments;
+    } catch {
+      freshSegments = nextSegments;
+    }
+    return {
+      success: true,
+      correctionId: id,
+      voiceLearned: plan.voiceLearned === true && live !== true,
+      pendingEvidence: live === true && Boolean(plan.ledger),
+      lockKind: plan.lockKind,
+      scope: plan.scope,
+      personId: person?.id || null,
+      profileId: resolvedProfileId,
+      offers,
+      writesLedger: sweep.writesLedger === true,
+      segments: freshSegments,
+      note: fresh || savedNote,
+    };
+  }
+
+  // Accepted offers and measured auto-moves change labels only. The sweep
+  // planner never receives the ledger, and this path does not write samples.
+  applySpeakerSweep({ noteId, correctionId, segmentIds, now = Date.now() } = {}) {
+    const open = this._voiceLedger().openCorrections(noteId, now);
+    const source = open.find((row) => row.id === correctionId);
+    if (!source) return { success: false, error: "no_correction" };
+    const allowed = new Map(
+      (source.journal?.sweep?.moves || []).map((move) => [move.segmentId, move])
+    );
+    const ids = (segmentIds || []).filter((segmentId) => allowed.has(segmentId));
+    if (ids.length === 0) return { success: false, error: "no_moves" };
+    const note = this.getNote(noteId);
+    if (!note?.transcript) return { success: false, error: "Note not found" };
+    const segments = JSON.parse(note.transcript);
+    const idSet = new Set(ids);
+    const before = [];
+    const displayName = source.journal?.displayName || source.journal?.request?.displayName || null;
+    const personId = source.winnerPersonId || source.journal?.request?.personId || null;
+    const next = segments.map((segment) => {
+      if (!idSet.has(segment.id) || segment.speakerLockKind === "user-line") return segment;
+      const snap = {};
+      snap.id = segment.id;
+      for (const field of SPEAKER_FIELDS) {
+        if (segment[field] !== undefined) snap[field] = segment[field];
+      }
+      before.push(snap);
+      return {
+        ...segment,
+        speakerName: displayName || segment.speakerName,
+        ...(personId ? { personId } : {}),
+        speakerLocked: true,
+        speakerLockSource: "user",
+        speakerLockKind: "user-label",
+        speakerStatus: "locked",
+        speakerIsPlaceholder: false,
+        speakerNameFromUser: true,
+      };
+    });
+    if (before.length === 0) return { success: false, error: "no_moves" };
+    const samplesBefore = this.db.prepare("SELECT COUNT(*) AS n FROM voice_samples").get().n;
+    const sweepId = randomUUID();
+    this.db.transaction(() => {
+      const saved = this.updateNote(noteId, { transcript: JSON.stringify(next) });
+      if (!saved?.success) throw new Error(saved?.error || "Could not save the sweep");
+      this._voiceLedger().saveJournal({
+        correctionId: sweepId,
+        winnerPersonId: personId,
+        createdAt: now,
+        journal: {
+          transcript: { noteId, before },
+          sweep: { applied: ids },
+          displayName,
+          writesLedger: false,
+        },
+      });
+    })();
+    const samplesAfter = this.db.prepare("SELECT COUNT(*) AS n FROM voice_samples").get().n;
+    return {
+      success: true,
+      correctionId: sweepId,
+      moved: before.length,
+      ledgerWrites: samplesAfter - samplesBefore,
+    };
+  }
+
+  settlePendingSpeakerCorrections(noteId) {
+    const pending = this._voiceLedger()
+      .openCorrections(noteId)
+      .filter((row) => row.journal?.pendingEvidence && row.journal?.request);
+    const settled = [];
+    for (const row of pending) {
+      const request = row.journal.request;
+      const note = this.getNote(noteId);
+      if (!note) continue;
+      let stored = [];
+      try {
+        stored = note.transcript ? JSON.parse(note.transcript) : [];
+      } catch {
+        stored = [];
+      }
+      const evidence = this._evidenceForCorrection(noteId);
+      if (evidence.length === 0) continue;
+      const clusterEmbeddings = {};
+      for (const embeddingRow of this.getNoteSpeakerEmbeddings(noteId) || []) {
+        clusterEmbeddings[embeddingRow.speaker_id] = embeddingFromBuffer(embeddingRow.embedding);
+      }
+      const plan = planSpeakerCorrection({
+        segments: this._segmentsForCorrection(stored, evidence),
+        evidence,
+        intent: request.intent,
+        speakerId: request.speakerId,
+        segmentIds: request.segmentIds,
+        personId: request.personId,
+        displayName: request.displayName,
+        loserPersonId: request.loserPersonId,
+        noteId,
+        clusterEmbeddings,
+      });
+      if (!plan.ledger) {
+        this._voiceLedger().saveJournal({
+          correctionId: row.id,
+          journal: { pendingEvidence: false },
+        });
+        settled.push({ correctionId: row.id, voiceLearned: false });
+        continue;
+      }
+      const ledger = this._voiceLedger().applyUserCorrection({
+        ...plan.ledger,
+        correctionId: row.id,
+        journal: {
+          transcript: row.journal.transcript,
+          sweep:
+            plan.scope === "lines"
+              ? planCorrectionSweep({
+                  lines: plan.sweepLines,
+                  correctedEmbedding: plan.correctedEmbedding,
+                })
+              : row.journal.sweep,
+          displayName: request.displayName,
+          request,
+          pendingEvidence: false,
+        },
+      });
+      settled.push({ correctionId: row.id, voiceLearned: plan.voiceLearned, ledger });
+    }
+    return settled;
   }
 
   _orderedMessages(id, columns = "*") {
@@ -10007,7 +10394,17 @@ class DatabaseManager {
         }
         return written;
       })();
-      return { success: true, count };
+      const saved = { success: true, count };
+      try {
+        this.settlePendingSpeakerCorrections(noteId);
+      } catch (error) {
+        debugLogger.warn(
+          "Pending speaker correction was not trained",
+          { error: error.message },
+          "speaker"
+        );
+      }
+      return saved;
     } catch (error) {
       debugLogger.error("Error saving voice evidence", { error: error.message }, "database");
       throw error;

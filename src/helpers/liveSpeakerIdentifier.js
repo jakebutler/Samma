@@ -4,6 +4,7 @@ const speakerEmbeddings = require("./speakerEmbeddings");
 const { MAX_EMBEDDING_SECONDS } = speakerEmbeddings;
 const { downsample24kTo16k, pcm16ToFloat32 } = require("../utils/audioUtils");
 const { MAX_SPEAKER_COUNT } = require("../constants/speakerDetection.json");
+const { gateOverCapPromotion } = require("./speakerIdentityThresholds");
 const { normalizeSpeakerIndexBase } = require("./speakerIndexBase");
 
 function clampMaxSpeakers(value) {
@@ -209,6 +210,8 @@ class LiveSpeakerIdentifier {
     this.lastLiveIdentificationSample = 0;
     this._diarizationManager = null;
     this.maxSpeakers = MAX_SPEAKER_COUNT;
+    this.speakerFloor = MAX_SPEAKER_COUNT;
+    this.overCap = "promote";
     this.gated = false;
     this.candidateRule = DEFAULT_CANDIDATE_RULE;
     this._candidates = [];
@@ -269,6 +272,8 @@ class LiveSpeakerIdentifier {
     this.getSpeakerProfiles = typeof getSpeakerProfiles === "function" ? getSpeakerProfiles : null;
     this.matchStoredVoice = typeof matchStoredVoice === "function" ? matchStoredVoice : null;
     this.maxSpeakers = clampMaxSpeakers(maxSpeakers);
+    this.speakerFloor = this.maxSpeakers;
+    this.overCap = "promote";
     this.gated = gated === true;
     this.candidateRule = { ...DEFAULT_CANDIDATE_RULE, ...candidateRule };
     this.enabled = enabled !== false;
@@ -443,15 +448,24 @@ class LiveSpeakerIdentifier {
     return Array.from(this.transientEmbeddings.entries()).slice(0, this.maxSpeakers);
   }
 
-  setSpeakerLimit({ maxSpeakers, gated }) {
+  setSpeakerLimit({ maxSpeakers, gated, floor, overCap } = {}) {
     if (this.stopping) return;
     this.setMaxSpeakers(maxSpeakers);
+    const numericFloor = Number(floor);
+    this.speakerFloor = Number.isFinite(numericFloor)
+      ? Math.max(0, Math.min(this.maxSpeakers, Math.floor(numericFloor)))
+      : this.maxSpeakers;
+    this.overCap = overCap === "hold" ? "hold" : "promote";
     this.gated = gated === true;
     if (!this.gated) this._candidates = [];
   }
 
   getConfirmedSpeakerCount() {
     return this.transientEmbeddings.size;
+  }
+
+  getHeldCandidateCount() {
+    return this._candidates.length;
   }
 
   setEnabled(enabled) {
@@ -1063,6 +1077,26 @@ class LiveSpeakerIdentifier {
     }
 
     if (this._candidateHasEnoughEvidence(candidate, segment.seconds)) {
+      // Above the invite floor a new voice is held, not folded into someone
+      // already confirmed. Conservative mode never auto-promotes it. Measured
+      // mode (#83) may, and only on a stricter evidence bar than in-cap.
+      const floor = this.speakerFloor ?? this.maxSpeakers;
+      if (this.transientEmbeddings.size >= floor) {
+        const { minSegments, minSeconds } = this.candidateRule;
+        const strict = candidate.count >= minSegments * 2 && candidate.seconds >= minSeconds * 2;
+        if (this.overCap === "hold" || gateOverCapPromotion(strict ? 1 : 0) !== "promote") {
+          const { seconds: _overSeconds, ...overWindow } = segment;
+          candidate.windows.push(
+            this.currentSegmentSpeakerId ? { ...overWindow, rejudged: true } : overWindow
+          );
+          this._logGate("held-over-cap", {
+            segments: candidate.count,
+            seconds: candidate.seconds.toFixed(1),
+            floor,
+          });
+          return { speakerId: null, displayName: null, forced: false, backfill: [] };
+        }
+      }
       // The centroid is the mean of every segment heard, and is weighted as such.
       const speakerId = this._assignSpeakerId(candidate.centroid, candidate.count);
       this._removeCandidate(candidate);

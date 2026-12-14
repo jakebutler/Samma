@@ -651,6 +651,15 @@ const oneHot = (axis) => {
   return new Float32Array(values);
 };
 
+test("gated: a voice above the invite floor is held instead of folded onto the first", () => {
+  const { id } = gatedIdentifier();
+  id.setSpeakerLimit({ maxSpeakers: 7, gated: true, floor: 1, overCap: "hold" });
+  assert.equal(hear(id, voiceA, 0, 2).speakerId, "speaker_0");
+  assert.equal(hear(id, voiceB, 10, 12).speakerId, null);
+  assert.equal(id.getConfirmedSpeakerCount(), 1);
+  assert.equal(id.getHeldCandidateCount(), 1);
+});
+
 test("gated: the first voice is a speaker at once", () => {
   const { id } = gatedIdentifier();
   assert.equal(hear(id, voiceA, 0, 2).speakerId, "speaker_0");

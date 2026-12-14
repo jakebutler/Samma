@@ -707,6 +707,11 @@ contextBridge.exposeInMainWorld("electronAPI", {
   getSpeakerMappings: (noteId) => ipcRenderer.invoke("get-speaker-mappings", noteId),
   setSpeakerMapping: (noteId, speakerId, displayName, email, profileId) =>
     ipcRenderer.invoke("set-speaker-mapping", noteId, speakerId, displayName, email, profileId),
+  applySpeakerCorrection: (payload) => ipcRenderer.invoke("apply-speaker-correction", payload),
+  applySpeakerSweep: (payload) => ipcRenderer.invoke("apply-speaker-sweep", payload),
+  undoSpeakerCorrection: (correctionId) =>
+    ipcRenderer.invoke("undo-speaker-correction", correctionId),
+  openSpeakerCorrection: (noteId) => ipcRenderer.invoke("open-speaker-correction", noteId),
   removeSpeakerMapping: (noteId, speakerId) =>
     ipcRenderer.invoke("remove-speaker-mapping", noteId, speakerId),
   getSpeakerProfiles: () => ipcRenderer.invoke("get-speaker-profiles"),

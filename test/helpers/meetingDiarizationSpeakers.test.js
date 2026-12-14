@@ -157,6 +157,37 @@ test.beforeEach(() => {
 
 // #2641: with the count left at its default, every remote voice ended up as
 // one speaker, however many people spoke.
+test("one invite email does not fold a second remote voice", async () => {
+  voices = new Map([
+    ["speaker_00", [1, 0, 0]],
+    ["speaker_01", [0, 1, 0]],
+  ]);
+
+  const { lines } = await diarizeMeeting(turns(["speaker_00", "speaker_01"], 30, 8), {
+    note: {
+      participants: JSON.stringify([
+        { email: "me@example.com", self: true },
+        { email: "family@example.com", displayName: "Family" },
+      ]),
+    },
+  });
+
+  assert.equal(speakersOf(lines).length, 2);
+});
+
+test("an explicit count of two still folds the extra remote voice", async () => {
+  voices = new Map([
+    ["speaker_00", [1, 0, 0]],
+    ["speaker_01", [0, 1, 0]],
+  ]);
+
+  const { lines } = await diarizeMeeting(turns(["speaker_00", "speaker_01"], 30, 8), {
+    sessionConfig: { enabled: true, expectedCount: 2, explicit: true },
+  });
+
+  assert.equal(speakersOf(lines).length, 1);
+});
+
 test("a call with three remote voices keeps all three when no count is set", async () => {
   voices = new Map([
     ["speaker_00", [1, 0, 0]],
@@ -690,7 +721,9 @@ test("after a split, a user's unlocked name stays only where its voice is or non
 });
 
 // Automatic mode confirmed four remote voices, then one attendee was added to
-// the note: its count of two must not fold the four into one (#2641).
+// the note: its count of two must not fold the four into one (#2641). One
+// invite email is a floor (#78), so the same distinct voices stay apart even
+// when live identification never confirmed them. Similar voices still merge.
 const oneAttendee = { participants: JSON.stringify([{ email: "guest@example.com" }]) };
 const liveSpeakers = (count) =>
   Object.fromEntries(Array.from({ length: count }, (_, i) => [`speaker_${i}`, {}]));
@@ -717,7 +750,11 @@ test("attendees added mid-call don't fold the voices live identification confirm
   assert.equal(speakersOf(kept.lines).length, 4, "the quiet fourth voice included");
 
   const listOnly = await diarizeMeeting(fourVoices(), { note: oneAttendee });
-  assert.equal(speakersOf(listOnly.lines).length, 1, "without live speakers the list decides");
+  assert.equal(
+    speakersOf(listOnly.lines).length,
+    4,
+    "one invite email does not fold distinct voices"
+  );
 });
 
 test("a voice live identification split in two is still one speaker after the call", async () => {
