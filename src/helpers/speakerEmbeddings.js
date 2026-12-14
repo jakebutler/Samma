@@ -16,6 +16,11 @@ const MAX_EMBEDDING_SAMPLES = SAMPLE_RATE * MAX_EMBEDDING_SECONDS;
 const BYTES_PER_SAMPLE = 2;
 // Same as the meeting path's per-speaker centroids.
 const CENTROID_SEGMENTS_PER_CLUSTER = 3;
+
+function longestSegments(segments, limit) {
+  return [...segments].sort((a, b) => b.end - b.start - (a.end - a.start)).slice(0, limit);
+}
+
 // Enough for the RIFF, fmt and metadata chunks ffmpeg writes before "data".
 const WAV_HEADER_READ_BYTES = 64 * 1024;
 // Live meetings extract during remote speech, so this normally fires once a meeting and its
@@ -160,9 +165,7 @@ class SpeakerEmbeddings {
       for (const [speaker, speakerSegments] of bySpeaker) {
         if (signal?.aborted) break;
         const centroidSegments = new Set(
-          [...speakerSegments]
-            .sort((a, b) => b.end - b.start - (a.end - a.start))
-            .slice(0, CENTROID_SEGMENTS_PER_CLUSTER)
+          longestSegments(speakerSegments, CENTROID_SEGMENTS_PER_CLUSTER)
         );
         try {
           const centroidEmbeddings = [];
@@ -202,8 +205,24 @@ class SpeakerEmbeddings {
     return { centroids, segments: embedded };
   }
 
+  // Profiles after a fold only need the centroid. Evidence already stored every
+  // eligible segment from extractClusterVoices, so this read embeds the three
+  // longest turns of each cluster and leaves the shorter ones unread.
   async extractClusterCentroids(wavPath, segments, options) {
-    const { centroids } = await this.extractClusterVoices(wavPath, segments, options);
+    const bySpeaker = new Map();
+    for (const segment of segments) {
+      if (segment.end - segment.start < MIN_SEGMENT_SECONDS) continue;
+      if (!bySpeaker.has(segment.speaker)) bySpeaker.set(segment.speaker, []);
+      bySpeaker.get(segment.speaker).push(segment);
+    }
+    const chosen = [];
+    for (const speakerSegments of bySpeaker.values()) {
+      const keep = new Set(longestSegments(speakerSegments, CENTROID_SEGMENTS_PER_CLUSTER));
+      for (const segment of speakerSegments) {
+        if (keep.has(segment)) chosen.push(segment);
+      }
+    }
+    const { centroids } = await this.extractClusterVoices(wavPath, chosen, options);
     return centroids;
   }
 
