@@ -304,10 +304,12 @@ A note's optional scalar `transcript_edition` names its current immutable `trans
 |---|---|
 | `note_id` | Library note UUID |
 | `blob` | `{"$blob": content_hash, "size": byte_length}` even for short transcripts |
-| `format_version` | Integer 1 |
+| `format_version` | Integer 1 today. Format 2 adds optional `personId` on each segment. This build still writes format 1. |
 | `speaker_labels` | Speaker key to last nonempty speaker name in segment order. Individual corrections remain in the segments. |
 | `parent_edition` | Previous current edition UUID, or JSON null on first capture |
 | `created_by_device` | Creator's enrolled device UUID |
+
+Format 2 keeps `personId`. Embeddings, local profile ids, and `suggestedProfileId` are still stripped, on format 1 and format 2. Person records (display name and invite-contact links) sync with the library. Voice samples stay on the device unless the user opts in, and that opt-in is off by default.
 
 The first committed create determines provenance when different Macs submit identical content. Writers never patch an edition. Readers park a snapshot if any format 1 field has been revised after creation or its blob, identity or labels fail validation. Reverting to known bytes reuses the existing item. The §5 chunk RPCs, size limits, hash verification and resumable download budget apply unchanged. The edition and note travel through the ordinary item, receipt, inventory and reconcile paths. Because §5 permits individual item rejection, a writer waits for a live edition receipt or snapshot before sending its pointer. Other note fields can commit earlier. A missing edition or blob parks the incoming snapshot in the inbox. The previous transcript stays visible until the complete validated edition and pointer can be applied together on the owning note.
 

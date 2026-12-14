@@ -322,7 +322,7 @@ Notes:
 - `source_file`, which is a local path.
 - API keys and connector logins.
 - Calendar events and contacts, which each Mac syncs itself.
-- Speaker embeddings and profile ids. `suggestedProfileId` is stripped from transcripts.
+- Speaker embeddings, voice samples, and local profile ids. `suggestedProfileId` is stripped from transcripts. Format 2 keeps each segment's `personId` and still strips embeddings and local profile ids. Person records (display name and invite-contact links) sync with the library; voice samples sync only when the user opts in, and that opt-in is off by default. This build still writes transcript format 1.
 - Device settings and analytics.
 - Audio, until phase 4.
 - Everything the fork marks as device-only.
