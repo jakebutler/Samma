@@ -9,11 +9,21 @@ import { APP_BRANCH, GITHUB_RELEASES, GITHUB_REPO } from "../site.config";
   data-releases-page={GITHUB_RELEASES}
   data-repo={GITHUB_REPO}
 >
-  <div id="download-source">
+  <div id="download-status" class="text-sm text-[var(--color-muted-foreground)]" role="status">
+    Checking GitHub releases for packaged installers…
+  </div>
+  <div id="download-buttons" class="mt-4 hidden flex-wrap gap-3"></div>
+  <p id="download-gatekeeper-note" class="mt-4 hidden text-sm leading-relaxed text-[var(--color-muted-foreground)]">
+    First run may show a Gatekeeper prompt — the build is self-signed and not notarized.
+    Use <strong>Open Anyway</strong> in System Settings → Privacy &amp; Security.
+    That allows Sammā only; it does not turn Gatekeeper off.
+  </p>
+
+  <div id="download-source" class="mt-8 border-t border-[var(--color-border-subtle)] pt-6">
     <h2 class="text-lg font-semibold tracking-[-0.02em]">Install from the repository</h2>
     <p class="mt-2 text-sm leading-relaxed text-[var(--color-muted-foreground)]">
-      There is no notarized App Store or Developer ID release, and none is planned until there is demand.
-      Build Sammā on your Mac from source. Personal builds are <strong>self-signed and unnotarized</strong>.
+      Prefer building yourself? Clone and run from source. Personal builds are
+      <strong>self-signed and unnotarized</strong>.
       An app you build yourself normally opens without a warning; if macOS does block the first open
       (for example after copying the app to another Mac), use <strong>Open Anyway</strong> in
       System Settings → Privacy &amp; Security. That allows this app only; it does not turn Gatekeeper off.
@@ -66,11 +76,6 @@ npm run dev</code></pre>
       </a>
     </p>
   </div>
-
-  <div id="download-status" class="mt-8 border-t border-[var(--color-border-subtle)] pt-6 text-sm text-[var(--color-muted-foreground)]" role="status">
-    Checking GitHub releases for packaged installers…
-  </div>
-  <div id="download-buttons" class="mt-4 hidden flex-wrap gap-3"></div>
 </div>
 
 <script>
@@ -138,16 +143,23 @@ npm run dev</code></pre>
 
       const preferred = appAssets.find((a) => !a.release.prerelease) ?? appAssets[0];
       const sameRelease = appAssets.filter((a) => a.release.tag_name === preferred.release.tag_name);
+      const gatekeeperNote = document.getElementById("download-gatekeeper-note");
 
       status.innerHTML = `Packaged release available: <strong>${preferred.release.name || preferred.release.tag_name}</strong> (still verify signatures yourself; community releases may be unsigned).`;
       buttons.classList.remove("hidden");
       buttons.classList.add("flex");
+      gatekeeperNote?.classList.remove("hidden");
       buttons.replaceChildren();
 
       for (const { asset } of sameRelease) {
         const a = document.createElement("a");
         a.href = asset.browser_download_url;
         a.rel = "noopener noreferrer";
+        a.dataset.analyticsEvent = /\.dmg$/i.test(asset.name) ? "Install: DMG click" : "Install: installer click";
+        a.dataset.analyticsProps = JSON.stringify({
+          file: asset.name,
+          release: preferred.release.tag_name,
+        });
         a.className =
           "inline-flex items-center gap-2 rounded-xl bg-[var(--color-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--color-primary-foreground)] no-underline";
         a.textContent = `${labelFor(asset.name)} · ${formatBytes(asset.size)}`;
