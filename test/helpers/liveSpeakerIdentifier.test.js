@@ -651,6 +651,46 @@ const oneHot = (axis) => {
   return new Float32Array(values);
 };
 
+test("explicit mode counts a voice folded at the cap and refreshes the cue", () => {
+  const { id } = gatedIdentifier();
+  const refreshes = [];
+  id.onBudgetChanged = () => refreshes.push(id.getFoldedAtCapCount());
+  id.setSpeakerLimit({ maxSpeakers: 1, gated: false, floor: 1, overCap: "hold" });
+  assert.equal(hear(id, voiceA, 0, 2).speakerId, "speaker_0");
+  assert.equal(id.getFoldedAtCapCount(), 0);
+  const folded = hear(id, voiceB, 10, 2);
+  assert.equal(folded.forced, true);
+  assert.equal(folded.speakerId, "speaker_0");
+  assert.equal(id.getFoldedAtCapCount(), 1);
+  assert.equal(id.getConfirmedSpeakerCount(), 1);
+  hear(id, voiceB, 20, 2);
+  assert.equal(id.getFoldedAtCapCount(), 1);
+  assert.ok(refreshes.includes(1));
+});
+
+test("holding a voice above the invite floor asks the cue to recompute", () => {
+  const { id } = gatedIdentifier();
+  let refreshes = 0;
+  id.onBudgetChanged = () => {
+    refreshes += 1;
+  };
+  id.setSpeakerLimit({ maxSpeakers: 7, gated: true, floor: 1, overCap: "hold" });
+  hear(id, voiceA, 0, 2);
+  const afterFirst = refreshes;
+  assert.equal(hear(id, voiceB, 10, 12).speakerId, null);
+  assert.equal(id.getHeldCandidateCount(), 1);
+  assert.ok(refreshes > afterFirst);
+});
+
+test("gated: a voice above the invite floor is held instead of folded onto the first", () => {
+  const { id } = gatedIdentifier();
+  id.setSpeakerLimit({ maxSpeakers: 7, gated: true, floor: 1, overCap: "hold" });
+  assert.equal(hear(id, voiceA, 0, 2).speakerId, "speaker_0");
+  assert.equal(hear(id, voiceB, 10, 12).speakerId, null);
+  assert.equal(id.getConfirmedSpeakerCount(), 1);
+  assert.equal(id.getHeldCandidateCount(), 1);
+});
+
 test("gated: the first voice is a speaker at once", () => {
   const { id } = gatedIdentifier();
   assert.equal(hear(id, voiceA, 0, 2).speakerId, "speaker_0");

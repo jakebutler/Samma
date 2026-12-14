@@ -213,6 +213,8 @@ const {
 const liveSpeakerIdentifier = require("./liveSpeakerIdentifier");
 const { supportsLiveSpeakerIdentification } = require("./liveSpeakerIdPolicy");
 const { resolveLiveSpeakerLimit, autoDisplayCount } = require("./liveSpeakerLimit");
+const { resolveSpeakerBudget } = require("./speakerBudget");
+const { isRoomContact } = require("./speakerIdentity.js");
 const {
   rangeOverlapMs,
   pickSpeakerForRange,
@@ -1507,25 +1509,34 @@ class IPCHandlers {
     return map;
   }
 
-  _parseNonSelfParticipants(participantsJson) {
+  _parseParticipants(participantsJson) {
     if (!participantsJson) return [];
     let participants;
     try {
-      participants = JSON.parse(participantsJson);
+      participants =
+        typeof participantsJson === "string" ? JSON.parse(participantsJson) : participantsJson;
     } catch (_) {
       return [];
     }
     if (!Array.isArray(participants) || participants.length === 0) return [];
     const googleEmails = new Set(
-      this.databaseManager.getGoogleAccounts().map((a) => a.email.toLowerCase())
+      (this.databaseManager?.getGoogleAccounts?.() || []).map((account) =>
+        (account.email || "").toLowerCase()
+      )
     );
+    return participants
+      .filter((participant) => participant && typeof participant === "object")
+      .map((participant) => {
+        const email = (participant.email || "").toLowerCase();
+        const self = participant.self === true || (email && googleEmails.has(email));
+        return { ...participant, self };
+      });
+  }
+
+  _parseNonSelfParticipants(participantsJson) {
     // Rooms aren't speakers; notes linked before rooms were left out may hold them.
-    return participants.filter(
-      (p) =>
-        p &&
-        p.self !== true &&
-        p.resource !== true &&
-        !googleEmails.has((p.email || "").toLowerCase())
+    return this._parseParticipants(participantsJson).filter(
+      (participant) => participant.self !== true && participant.resource !== true
     );
   }
 
@@ -1541,8 +1552,24 @@ class IPCHandlers {
 
   _resolveOneOnOneOtherParticipant(note) {
     // A manually expanded meeting can have guests missing from its calendar roster.
-    if (normalizeStoredSpeakerCount(note?.expected_speaker_count) > 2) return null;
-    const others = this._parseNonSelfParticipants(note?.participants);
+    const stored = normalizeStoredSpeakerCount(note?.expected_speaker_count);
+    if (stored > 2) return null;
+    const participants = this._parseParticipants(note?.participants);
+    const knownPeople =
+      typeof this.databaseManager?.preferredPeopleForInvite === "function"
+        ? this.databaseManager.preferredPeopleForInvite(participants).strong || []
+        : [];
+    const budget = resolveSpeakerBudget({
+      mode: stored ? "explicit" : "invite",
+      expectedCount: stored,
+      inviteContacts: participants,
+      knownPeople,
+    });
+    // A room on the invite is not a second person, and it is not a one-to-one.
+    if (!budget.autoLabel || budget.hasRoom) return null;
+    const others = participants.filter(
+      (participant) => participant.self !== true && !isRoomContact(participant)
+    );
     if (others.length !== 1) return null;
     const displayName = others[0].displayName || others[0].email;
     if (!displayName) return null;
@@ -1577,20 +1604,73 @@ class IPCHandlers {
       (note?.diarization_enabled == null
         ? this.speakerDiarizationEnabled
         : note.diarization_enabled !== 0) !== false;
+    const stored = normalizeStoredSpeakerCount(note?.expected_speaker_count);
     const noteCount = this._noteExpectedSpeakerCountOrNull(note);
     return {
       enabled,
       expectedCount: noteCount ?? DEFAULT_EXPECTED_SPEAKER_COUNT,
       auto: noteCount == null,
+      // A count saved on the note is the stepper. Live identification starts at
+      // that exact remote limit instead of the hard ceiling.
+      ...(stored != null ? { explicit: true } : {}),
     };
+  }
+
+  _inviteBudgetForActiveNote() {
+    const noteId = this._activeMeetingNoteId;
+    if (noteId == null || !this.databaseManager?.getNote) {
+      return { inviteContacts: [], knownPeople: [] };
+    }
+    try {
+      const note = this.databaseManager.getNote(noteId);
+      const inviteContacts = this._parseParticipants(note?.participants);
+      const knownPeople =
+        typeof this.databaseManager.preferredPeopleForInvite === "function"
+          ? this.databaseManager.preferredPeopleForInvite(inviteContacts).strong || []
+          : [];
+      return { inviteContacts, knownPeople };
+    } catch (_) {
+      return { inviteContacts: [], knownPeople: [] };
+    }
   }
 
   _applyLiveSpeakerLimit() {
     const config = this.activeMeetingSpeakerConfig;
     if (!config) return;
-    liveSpeakerIdentifier.setSpeakerLimit(
-      resolveLiveSpeakerLimit(config, liveSpeakerIdentifier.getConfirmedSpeakerCount())
+    liveSpeakerIdentifier.onBudgetChanged = () => {
+      if (this.activeMeetingSpeakerConfig) this._applyLiveSpeakerLimit();
+    };
+    const confirmed = liveSpeakerIdentifier.getConfirmedSpeakerCount();
+    const held = liveSpeakerIdentifier.getHeldCandidateCount?.() || 0;
+    const folded = liveSpeakerIdentifier.getFoldedAtCapCount?.() || 0;
+    const invite = config.explicit || config.auto ? {} : this._inviteBudgetForActiveNote();
+    const limit = resolveLiveSpeakerLimit(
+      {
+        ...config,
+        ...invite,
+        remoteVoices: confirmed + held + folded,
+      },
+      confirmed
     );
+    liveSpeakerIdentifier.setSpeakerLimit(limit);
+    // The cue is the undercount signal. It does not change the stepper.
+    // A first apply that is not a cue must not broadcast, or it races the
+    // config update the caller is about to send.
+    const undercountCue = limit.undercountCue === true;
+    const undercountFolded = config.explicit === true && undercountCue;
+    const cueChanged = undercountCue !== (this._speakerUndercountCue === true);
+    const foldChanged = undercountFolded !== (this._speakerUndercountFolded === true);
+    if (cueChanged || foldChanged) {
+      this._speakerUndercountCue = undercountCue;
+      this._speakerUndercountFolded = undercountFolded;
+      broadcastToWindows("meeting-session-speaker-config-updated", {
+        enabled: config.enabled !== false,
+        expectedCount: config.expectedCount,
+        ...(config.auto ? { auto: true } : {}),
+        undercountCue,
+        undercountFolded,
+      });
+    }
   }
 
   _setSessionSpeakerConfig(payload) {
@@ -15291,6 +15371,65 @@ class IPCHandlers {
       return { success: true };
     });
 
+    ipcMain.handle("apply-speaker-correction", async (_event, payload = {}) => {
+      try {
+        const noteId = payload.noteId;
+        const live = payload.live === true || noteId === this._activeMeetingNoteId;
+        const result = this.databaseManager.applySpeakerCorrection({ ...payload, noteId, live });
+        if (!result?.success) return result;
+        if (live && payload.intent !== "reassign" && payload.speakerId) {
+          liveSpeakerIdentifier.mapSpeaker(
+            payload.speakerId,
+            result.profileId,
+            payload.displayName,
+            noteId
+          );
+        }
+        if (result.note) broadcastToWindows("note-updated", result.note);
+        return result;
+      } catch (error) {
+        debugLogger.warn("Speaker correction failed", { error: error.message }, "speaker");
+        return { success: false, error: error.message };
+      }
+    });
+
+    ipcMain.handle("apply-speaker-sweep", async (_event, payload = {}) => {
+      try {
+        const result = this.databaseManager.applySpeakerSweep(payload);
+        if (result?.success) {
+          const note = this.databaseManager.getNote(payload.noteId);
+          if (note) broadcastToWindows("note-updated", note);
+        }
+        return result;
+      } catch (error) {
+        debugLogger.warn("Speaker sweep failed", { error: error.message }, "speaker");
+        return { success: false, error: error.message };
+      }
+    });
+
+    ipcMain.handle("undo-speaker-correction", async (_event, correctionId) => {
+      try {
+        const result = this.databaseManager.undoSpeakerCorrection(correctionId);
+        if (result?.undone) {
+          const note =
+            result.note || this.databaseManager.getNote(result.journal?.transcript?.noteId);
+          if (note) broadcastToWindows("note-updated", note);
+        }
+        return result;
+      } catch (error) {
+        debugLogger.warn("Speaker correction undo failed", { error: error.message }, "speaker");
+        return { undone: false, reason: error.message };
+      }
+    });
+
+    ipcMain.handle("open-speaker-correction", async (_event, noteId) => {
+      try {
+        return this.databaseManager.openSpeakerCorrection(noteId);
+      } catch (error) {
+        return null;
+      }
+    });
+
     ipcMain.handle("get-speaker-profiles", async () => {
       return this.databaseManager.getSpeakerProfiles();
     });
@@ -15470,6 +15609,33 @@ class IPCHandlers {
     }));
   }
 
+  _withdrawProvisionalAutoLabel(noteId, transcript) {
+    const withdrawn = this.databaseManager.withdrawAutoInvite?.(noteId);
+    const speakerIds = withdrawn?.speakerIds || [];
+    if (speakerIds.length === 0) return;
+    const ids = new Set(speakerIds);
+    let changed = false;
+    for (const segment of transcript || []) {
+      if (!ids.has(segment.speaker)) continue;
+      if (
+        segment.speakerLocked ||
+        segment.speakerLockSource === "user" ||
+        segment.speakerNameFromUser
+      ) {
+        continue;
+      }
+      segment.speakerName = null;
+      segment.speakerIsPlaceholder = true;
+      changed = true;
+    }
+    for (const speakerId of ids) this.databaseManager.removeSpeakerMapping(noteId, speakerId);
+    if (changed) {
+      this.databaseManager.updateNote(noteId, { transcript: JSON.stringify(transcript) });
+      const updated = this.databaseManager.getNote(noteId);
+      if (updated) broadcastToWindows("note-updated", updated);
+    }
+  }
+
   _tryAutoLabelOneOnOne(noteId) {
     setImmediate(async () => {
       try {
@@ -15491,10 +15657,21 @@ class IPCHandlers {
           transcript.filter((s) => s.source !== "mic" && s.speaker).map((s) => s.speaker)
         );
 
-        const unmapped = embeddings.filter(
-          (e) => !mappedSpeakers.has(e.speaker_id) && systemSpeakers.has(e.speaker_id)
+        const remoteEmbeddings = embeddings.filter((embedding) =>
+          systemSpeakers.has(embedding.speaker_id)
         );
-        if (!unmapped.length) return;
+        // One-to-one auto-label only with exactly one remote voice. A second
+        // confirmed voice withdraws provisional samples; a corroborated label stays.
+        if (remoteEmbeddings.length > 1) {
+          this._withdrawProvisionalAutoLabel(noteId, transcript);
+          return;
+        }
+        if (remoteEmbeddings.length !== 1) return;
+
+        const unmapped = remoteEmbeddings.filter(
+          (embedding) => !mappedSpeakers.has(embedding.speaker_id)
+        );
+        if (unmapped.length !== 1) return;
 
         let profile = null;
         for (const emb of unmapped) {
@@ -15696,10 +15873,11 @@ class IPCHandlers {
     // mid-meeting postdate the config snapshot taken at recording start.
     let expectedTotal = sessionConfig?.explicit ? sessionConfig.expectedCount : null;
     let fromAttendees = false;
+    let note = null;
 
     if (!expectedTotal && noteId != null) {
       try {
-        const note = this.databaseManager.getNote(noteId);
+        note = this.databaseManager.getNote(noteId);
         expectedTotal = this._noteExpectedSpeakerCountOrNull(note);
         fromAttendees = normalizeStoredSpeakerCount(note?.expected_speaker_count) == null;
       } catch (_) {
@@ -15714,13 +15892,29 @@ class IPCHandlers {
 
     if (expectedTotal) {
       const total = Math.min(expectedTotal, MAX_SPEAKER_COUNT);
-      if (micMode) return total;
-      // Attendees only estimate who spoke. Ones added after automatic mode had
-      // confirmed more voices would fold those voices into each other (#2641),
-      // so the cap never drops below the speakers live identification confirmed.
-      // It stays a cap: clustering still merges a voice live split in two.
-      const liveConfirmed = fromAttendees ? Object.keys(liveSpeakerState || {}).length : 0;
-      return Math.min(Math.max(1, total - 1, liveConfirmed), MAX_SPEAKER_COUNT - 1);
+      // A stepper count stays exact. An invite count is a floor: extra voices
+      // are held up to the hard ceiling instead of being folded into someone
+      // on the invite. Similar voices still merge (#2641).
+      if (!fromAttendees) {
+        if (micMode) return total;
+        return Math.min(Math.max(1, total - 1), MAX_SPEAKER_COUNT - 1);
+      }
+      const inviteContacts = this._parseParticipants(note?.participants);
+      const knownPeople =
+        typeof this.databaseManager.preferredPeopleForInvite === "function"
+          ? this.databaseManager.preferredPeopleForInvite(inviteContacts).strong || []
+          : [];
+      const budget = resolveSpeakerBudget({
+        mode: "invite",
+        expectedCount: total,
+        inviteContacts,
+        knownPeople,
+        confirmedRemote: Object.keys(liveSpeakerState || {}).length,
+      });
+      // In person, live identification does not run, so the invite count still
+      // bounds phantom splits on the mic track. Remote audio uses the floor:
+      // distinct voices are held up to the hard ceiling.
+      return micMode ? total : budget.foldCeiling;
     }
 
     if (micMode) {

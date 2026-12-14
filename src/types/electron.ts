@@ -3988,7 +3988,13 @@ declare global {
         ) => void
       ) => () => void;
       onMeetingSessionSpeakerConfigUpdated?: (
-        callback: (config: { enabled: boolean; expectedCount: number; auto?: boolean }) => void
+        callback: (config: {
+          enabled: boolean;
+          expectedCount: number;
+          auto?: boolean;
+          undercountCue?: boolean;
+          undercountFolded?: boolean;
+        }) => void
       ) => () => void;
       onMeetingTranscriptionError?: (callback: (error: string) => void) => () => void;
       onMeetingTranscriptionFatalError?: (callback: (error: string) => void) => () => void;
@@ -4104,6 +4110,38 @@ declare global {
         email?: string | null,
         profileId?: number | null
       ) => Promise<{ success: boolean; profileId: number | null }>;
+      applySpeakerCorrection?: (payload: {
+        noteId: number;
+        intent: "rename" | "reassign";
+        speakerId?: string;
+        segmentIds?: string[];
+        displayName?: string;
+        email?: string | null;
+        profileId?: number | null;
+        live?: boolean;
+      }) => Promise<{
+        success: boolean;
+        correctionId?: string;
+        voiceLearned?: boolean;
+        offers?: Array<{ segmentId: string }>;
+        segments?: Array<Record<string, unknown>>;
+        error?: string;
+      }>;
+      applySpeakerSweep?: (payload: {
+        noteId: number;
+        correctionId: string;
+        segmentIds: string[];
+      }) => Promise<{ success: boolean; moved?: number; ledgerWrites?: number; error?: string }>;
+      undoSpeakerCorrection?: (correctionId: string) => Promise<{
+        undone: boolean;
+        reason?: string;
+        segments?: Array<Record<string, unknown>>;
+      }>;
+      openSpeakerCorrection?: (noteId: number) => Promise<{
+        correctionId: string;
+        offers: Array<{ segmentId: string }>;
+        voiceLearned: boolean;
+      } | null>;
       removeSpeakerMapping?: (noteId: number, speakerId: string) => Promise<{ success: boolean }>;
       getSpeakerProfiles?: () => Promise<
         Array<{

@@ -118,6 +118,8 @@ export interface TranscriptSegment {
   speakerStatus?: TranscriptSpeakerStatus;
   speakerLocked?: boolean;
   speakerLockSource?: TranscriptSpeakerLockSource;
+  /** user-line stays put in a sweep. user-label is a whole-voice rename and may move. */
+  speakerLockKind?: "user-line" | "user-label";
   /** A user named the current speaker, but later audio may still reassign the row. */
   speakerNameFromUser?: boolean;
   /** Which transcription engine produced this row, when it is not the live local stream. */
@@ -171,6 +173,10 @@ interface MeetingRecordingState {
   sessionDiarizationEnabled: boolean;
   sessionExpectedCount: number;
   userTouchedStepper: boolean;
+  /** Invite or stepper heard more voices than its prior. The count itself stays. */
+  speakerUndercountCue: boolean;
+  /** Explicit stepper: the extra voices were folded in, not held. */
+  speakerUndercountFolded: boolean;
   /** A live identification has arrived on this session's system stream. */
   liveSpeakerDetectionActive: boolean;
   error: string | null;
@@ -679,6 +685,8 @@ export const useMeetingRecordingStore = create<MeetingRecordingState>()(() => ({
     (getSettings() as { speakerDiarizationEnabled?: boolean }).speakerDiarizationEnabled ?? true,
   sessionExpectedCount: DEFAULT_EXPECTED_SPEAKER_COUNT,
   userTouchedStepper: false,
+  speakerUndercountCue: false,
+  speakerUndercountFolded: false,
   liveSpeakerDetectionActive: false,
   error: null,
   errorNonce: 0,
@@ -1604,6 +1612,8 @@ async function startRecordingAttempt(
           args.expectedCount,
           args.expectedCountIsExplicit
         ),
+        speakerUndercountCue: false,
+        speakerUndercountFolded: false,
         segments: seed,
         transcript: buildTranscriptText(seed),
         micPartial: "",
@@ -2348,6 +2358,12 @@ async function startRecordingAttempt(
       const speakerConfigCleanup = window.electronAPI?.onMeetingSessionSpeakerConfigUpdated?.(
         (config) => {
           if (activeRecordingSessionId !== sessionId) return;
+          if (typeof config.undercountCue === "boolean") {
+            useMeetingRecordingStore.setState({
+              speakerUndercountCue: config.undercountCue,
+              speakerUndercountFolded: config.undercountFolded === true,
+            });
+          }
           if (useMeetingRecordingStore.getState().userTouchedStepper) return;
           const clamped = Math.max(1, Math.min(MAX_SPEAKER_COUNT, config.expectedCount));
           useMeetingRecordingStore.setState({ sessionExpectedCount: clamped });

@@ -7,7 +7,10 @@ import { Popover, PopoverTrigger, PopoverContent } from "../ui/popover";
 import { Toggle } from "../ui/toggle";
 import { cn } from "../lib/utils";
 import { MAX_SPEAKER_COUNT } from "../../constants/speakerDetection.json";
-import type { TranscriptSegment } from "../../stores/meetingRecordingStore";
+import {
+  useMeetingRecordingStore,
+  type TranscriptSegment,
+} from "../../stores/meetingRecordingStore";
 import {
   isSelfSideSegment,
   isTranscriptSpeakerLocked,
@@ -648,7 +651,7 @@ export function SelectionBar({
         <PopoverTrigger asChild>
           <button className="inline-flex items-center gap-1 px-2 py-1 rounded text-foreground hover:bg-foreground/10 transition-colors cursor-pointer">
             <Users size={12} />
-            {t("notes.speaker.assignTo")}
+            {t("notes.speaker.someoneElse")}
           </button>
         </PopoverTrigger>
         <PopoverContent className="w-72 p-0">
@@ -1014,6 +1017,9 @@ export function MeetingTranscriptChat({
     return map;
   }, [speakerProfiles]);
 
+  const undercountCue = useMeetingRecordingStore((state) => state.speakerUndercountCue);
+  const undercountFolded = useMeetingRecordingStore((state) => state.speakerUndercountFolded);
+
   const micMutedStatus = isRecording && micMuted && (
     <span
       role="status"
@@ -1068,7 +1074,16 @@ export function MeetingTranscriptChat({
                     ? t("notes.speaker.pill.identifying")
                     : t("notes.speaker.pill.notLabeled")}
               </span>
-              {showAssumedHint && (
+              {undercountCue && (
+                <span className="text-muted-foreground truncate">
+                  {t(
+                    undercountFolded
+                      ? "notes.speaker.pill.undercountCueFolded"
+                      : "notes.speaker.pill.undercountCue"
+                  )}
+                </span>
+              )}
+              {showAssumedHint && !undercountCue && (
                 <span className="text-muted-foreground truncate">
                   {/* The capture device can be active while the room is silent or
                       the identification model is unavailable. */}

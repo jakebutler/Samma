@@ -171,8 +171,37 @@ function createVoiceLedgerStore(db, { now = () => Date.now(), id = randomUUID } 
         retiredIds: correction.retiredIds,
         addedIds: correction.addedIds,
         winnerPersonId: correction.winnerPersonId,
+        ...(correction.journalExtra || {}),
       })
     );
+  }
+
+  function saveJournal({ correctionId, winnerPersonId, createdAt, journal }) {
+    const existing = db
+      .prepare("SELECT journal FROM voice_sample_corrections WHERE id = ?")
+      .get(correctionId);
+    if (existing) {
+      let prior = {};
+      try {
+        prior = JSON.parse(existing.journal);
+      } catch {
+        prior = {};
+      }
+      db.prepare("UPDATE voice_sample_corrections SET journal = ? WHERE id = ?").run(
+        JSON.stringify({ ...prior, ...journal }),
+        correctionId
+      );
+      return correctionId;
+    }
+    const stamp = createdAt ?? now();
+    insertCorrection.run(
+      correctionId,
+      winnerPersonId ?? null,
+      stamp,
+      stamp + CORRECTION_UNDO_MS,
+      JSON.stringify(journal || {})
+    );
+    return correctionId;
   }
 
   function matchingEnabled() {
@@ -226,10 +255,39 @@ function createVoiceLedgerStore(db, { now = () => Date.now(), id = randomUUID } 
     ) {
       return { refused: false, recorded: false, reason: "empty" };
     }
-    const correctionId = id();
+    const correctionId = input.correctionId || id();
     const applied = applyCorrection(loaded, plan, { now: input.now ?? now(), correctionId, id });
+    applied.correction.journalExtra = input.journal || null;
+    const existing = db
+      .prepare("SELECT id FROM voice_sample_corrections WHERE id = ?")
+      .get(correctionId);
     try {
-      db.transaction(() => writeState(applied.samples, applied.correction))();
+      db.transaction(() => {
+        if (!existing) {
+          writeState(applied.samples, applied.correction);
+          return;
+        }
+        const added = new Set(applied.correction.addedIds || []);
+        for (const sampleId of applied.correction.retiredIds || []) {
+          retireSample.run(applied.correction.createdAt, correctionId, sampleId);
+        }
+        for (const sample of applied.samples) {
+          if (!added.has(sample.id)) continue;
+          const params = sampleParams(sample);
+          if (!params.embedding) continue;
+          insertSample.run(params);
+        }
+        saveJournal({
+          correctionId,
+          journal: {
+            ...(applied.correction.journalExtra || {}),
+            pendingEvidence: false,
+            retiredIds: applied.correction.retiredIds,
+            addedIds: applied.correction.addedIds,
+            winnerPersonId: applied.correction.winnerPersonId,
+          },
+        });
+      })();
     } catch (error) {
       if (String(error.message).includes("idx_voice_samples_one_live_positive")) {
         return { refused: true, reason: "evidence_taken" };
@@ -330,7 +388,7 @@ function createVoiceLedgerStore(db, { now = () => Date.now(), id = randomUUID } 
     return db.prepare(`SELECT * FROM voice_samples WHERE id IN (${placeholders})`).all(...ids);
   }
 
-  function undo(correctionId, at = now()) {
+  function undo(correctionId, at = now(), after) {
     const row = db.prepare("SELECT * FROM voice_sample_corrections WHERE id = ?").get(correctionId);
     if (!row) return { undone: false, reason: "missing" };
     if (row.undone_at != null) return { undone: false, reason: "already_undone" };
@@ -366,6 +424,7 @@ function createVoiceLedgerStore(db, { now = () => Date.now(), id = randomUUID } 
       db.transaction(() => {
         for (const sampleId of correction.addedIds) retireSample.run(at, correction.id, sampleId);
         for (const sampleId of correction.retiredIds) restoreSample.run(sampleId);
+        if (typeof after === "function") after(journal);
         db.prepare("UPDATE voice_sample_corrections SET undone_at = ? WHERE id = ?").run(
           at,
           correction.id
@@ -377,7 +436,50 @@ function createVoiceLedgerStore(db, { now = () => Date.now(), id = randomUUID } 
       }
       throw error;
     }
-    return { undone: true, correctionId };
+    return { undone: true, correctionId, journal };
+  }
+
+  function withdrawProvisional(noteId, provenance = "auto_invite") {
+    const rows = db
+      .prepare(
+        `SELECT id, speaker_id FROM voice_samples
+         WHERE note_id = ? AND provenance = ? AND corroborated = 0
+           AND retired_at IS NULL AND polarity = 'positive'`
+      )
+      .all(noteId, provenance);
+    const stamp = now();
+    db.transaction(() => {
+      for (const row of rows) retireSample.run(stamp, null, row.id);
+    })();
+    return {
+      withdrawn: rows.length,
+      speakerIds: [...new Set(rows.map((row) => row.speaker_id).filter(Boolean))],
+    };
+  }
+
+  function openCorrections(noteId, at = now()) {
+    return db
+      .prepare(
+        `SELECT * FROM voice_sample_corrections
+         WHERE undone_at IS NULL AND expires_at > ?
+         ORDER BY created_at DESC`
+      )
+      .all(at)
+      .map((row) => {
+        let journal = {};
+        try {
+          journal = JSON.parse(row.journal);
+        } catch {
+          journal = {};
+        }
+        return {
+          id: row.id,
+          expiresAt: row.expires_at,
+          winnerPersonId: row.winner_person_id,
+          journal,
+        };
+      })
+      .filter((row) => row.journal?.transcript?.noteId === noteId);
   }
 
   function corroborate({ action, personId, noteId, evidenceEmbeddings } = {}) {
@@ -407,7 +509,6 @@ function createVoiceLedgerStore(db, { now = () => Date.now(), id = randomUUID } 
 
   function forgetPerson(personId) {
     const samples = db.prepare("SELECT * FROM voice_samples WHERE person_id = ?").all(personId);
-    const sampleIds = new Set(samples.map((row) => row.id));
     const others = db
       .prepare(
         `SELECT evidence_key, note_id, speaker_id FROM voice_samples
@@ -422,7 +523,12 @@ function createVoiceLedgerStore(db, { now = () => Date.now(), id = randomUUID } 
         .map((row) => row.evidence_key)
         .filter(Boolean)
     );
-    const keys = new Set(samples.map((row) => row.evidence_key).filter(Boolean));
+    const keys = new Set(
+      samples
+        .filter((row) => row.retired_at == null && row.polarity === "positive")
+        .map((row) => row.evidence_key)
+        .filter(Boolean)
+    );
     // This person's live key, or a leftover nobody else holds. A negative or
     // retired row does not take a cluster another person still holds live.
     const purgeKeys = [...keys].filter((key) => {
@@ -435,14 +541,17 @@ function createVoiceLedgerStore(db, { now = () => Date.now(), id = randomUUID } 
       return !clusters.some((id) => otherClusters.has(id));
     });
     const clusters = new Map();
+    // A negative or retired row must not choose a cluster. Only this person's
+    // live positive samples, including legacy positives still live, do.
     for (const sample of samples) {
+      if (sample.retired_at != null || sample.polarity !== "positive") continue;
       const id = clusterId(sample);
       if (!id || otherClusters.has(id)) continue;
       clusters.set(id, { noteId: sample.note_id, speakerId: sample.speaker_id });
     }
     const corrections = db
-      .prepare("SELECT id, journal, winner_person_id FROM voice_sample_corrections")
-      .all();
+      .prepare("SELECT id FROM voice_sample_corrections WHERE winner_person_id = ?")
+      .all(personId);
     db.transaction(() => {
       db.prepare("DELETE FROM voice_samples WHERE person_id = ?").run(personId);
       const deleteEvidenceById = db.prepare("DELETE FROM voice_evidence WHERE id = ?");
@@ -458,20 +567,17 @@ function createVoiceLedgerStore(db, { now = () => Date.now(), id = randomUUID } 
         deleteClusterEvidence.run(cluster.noteId, cluster.speakerId);
       }
       for (const correction of corrections) {
-        let journal = {};
-        try {
-          journal = JSON.parse(correction.journal);
-        } catch {
-          journal = {};
-        }
-        const ids = [...(journal.retiredIds || []), ...(journal.addedIds || [])];
-        if (
-          correction.winner_person_id === personId ||
-          ids.some((sampleId) => sampleIds.has(sampleId))
-        ) {
-          db.prepare("DELETE FROM voice_sample_corrections WHERE id = ?").run(correction.id);
-        }
+        db.prepare("DELETE FROM voice_sample_corrections WHERE id = ?").run(correction.id);
       }
+      db.prepare(
+        `UPDATE speaker_profiles
+         SET embedding_version = NULL, sample_count = 0, updated_at = CURRENT_TIMESTAMP
+         WHERE id = (SELECT legacy_profile_id FROM people WHERE id = ?)`
+      ).run(personId);
+      db.prepare(
+        `INSERT INTO voice_ledger_state (key, value) VALUES (?, '1')
+         ON CONFLICT(key) DO UPDATE SET value = '1'`
+      ).run(`forgotten:${personId}`);
     })();
     return { forgotten: true, samples: samples.length };
   }
@@ -549,6 +655,9 @@ function createVoiceLedgerStore(db, { now = () => Date.now(), id = randomUUID } 
     undo,
     corroborate,
     forgetPerson,
+    saveJournal,
+    withdrawProvisional,
+    openCorrections,
     insertSeedSamples,
     liveSamples,
     matchPeople,

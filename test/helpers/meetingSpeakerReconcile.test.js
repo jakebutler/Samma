@@ -314,7 +314,8 @@ test("roster changes refresh an auto-derived speaker config", () => {
   const { fakeThis, liveSpeakerIdentifier, broadcasts } = refreshConfig(false);
 
   assert.equal(fakeThis.activeMeetingSpeakerConfig.expectedCount, 4);
-  assert.equal(liveSpeakerIdentifier.maxSpeakers, 3);
+  assert.equal(liveSpeakerIdentifier.maxSpeakers, 7);
+  assert.equal(liveSpeakerIdentifier.speakerFloor, 3);
   assert.equal(broadcasts.length, 1);
   assert.equal(broadcasts[0].channel, "meeting-session-speaker-config-updated");
   assert.deepEqual(broadcasts[0].payload, { enabled: true, expectedCount: 4 });
@@ -407,7 +408,9 @@ test.describe("automatic speaker mode", () => {
   test("automatic mode runs the identifier uncapped and gated", () => {
     self.activeMeetingSpeakerConfig = { enabled: true, expectedCount: 2, auto: true };
     call("_applyLiveSpeakerLimit");
-    assert.deepEqual(limits.at(-1), { maxSpeakers: 7, gated: true });
+    assert.equal(limits.at(-1).maxSpeakers, 7);
+    assert.equal(limits.at(-1).gated, true);
+    assert.equal(limits.at(-1).overCap, "hold");
   });
 
   test("the diarization toggle keeps automatic mode", () => {
@@ -418,7 +421,8 @@ test.describe("automatic speaker mode", () => {
       expectedCount: 2,
       auto: true,
     });
-    assert.deepEqual(limits.at(-1), { maxSpeakers: 7, gated: true });
+    assert.equal(limits.at(-1).maxSpeakers, 7);
+    assert.equal(limits.at(-1).gated, true);
   });
 
   test("a stepper press ends automatic mode with an exact count, even below the speakers found", () => {
@@ -429,7 +433,9 @@ test.describe("automatic speaker mode", () => {
       expectedCount: 3,
       explicit: true,
     });
-    assert.deepEqual(limits.at(-1), { maxSpeakers: 2, gated: true });
+    assert.equal(limits.at(-1).maxSpeakers, 2);
+    assert.equal(limits.at(-1).gated, true);
+    assert.equal(limits.at(-1).undercountCue, true);
   });
 
   // The stepper must not show fewer speakers than are on screen, and new
@@ -440,7 +446,9 @@ test.describe("automatic speaker mode", () => {
     call("_refreshMeetingSpeakerConfigFromNote", NOTE_ID, noteWithTwoOthers);
     assert.equal(self.activeMeetingSpeakerConfig.auto, false);
     assert.equal(self.activeMeetingSpeakerConfig.expectedCount, 5);
-    assert.deepEqual(limits.at(-1), { maxSpeakers: 4, gated: true });
+    assert.equal(limits.at(-1).maxSpeakers, 7);
+    assert.ok(limits.at(-1).maxSpeakers >= confirmed);
+    assert.equal(limits.at(-1).gated, true);
     assert.deepEqual(
       broadcasts.map((broadcast) => broadcast.payload),
       [{ enabled: true, expectedCount: 5 }]
@@ -459,7 +467,8 @@ test.describe("automatic speaker mode", () => {
       expectedCount: 4,
       auto: true,
     });
-    assert.deepEqual(limits.at(-1), { maxSpeakers: 7, gated: true });
+    assert.equal(limits.at(-1).maxSpeakers, 7);
+    assert.equal(limits.at(-1).gated, true);
     assert.deepEqual(broadcasts.at(-1).payload, { enabled: true, expectedCount: 4, auto: true });
   });
 
@@ -469,7 +478,9 @@ test.describe("automatic speaker mode", () => {
     call("_refreshMeetingSpeakerConfigFromNote", NOTE_ID, noteWithTwoOthers);
     assert.equal(self.activeMeetingSpeakerConfig.auto, false);
     assert.equal(self.activeMeetingSpeakerConfig.expectedCount, 3);
-    assert.deepEqual(limits.at(-1), { maxSpeakers: 2, gated: true });
+    assert.equal(limits.at(-1).maxSpeakers, 7);
+    assert.equal(limits.at(-1).floor, 2);
+    assert.equal(limits.at(-1).gated, true);
     assert.deepEqual(
       broadcasts.map((broadcast) => broadcast.payload),
       [{ enabled: true, expectedCount: 3 }]
@@ -593,8 +604,9 @@ test("with no count, the remote side gets no count-derived cap", () => {
   assert.equal(resolve({ sessionConfig: { expectedCount: 2, explicit: false } }), null);
 });
 
-// Attendees added after automatic mode had confirmed more voices: the note's
-// count would fold those voices into each other, the collapse of #2641.
+// Attendees are a floor (#78). The fold ceiling is the hard maximum, so a
+// short invite never drops below voices already confirmed and never folds a
+// distinct extra voice away. It still stops at the supported maximum.
 test("an attendee count never caps below the speakers live identification confirmed", () => {
   const resolve = makeCapResolver();
   const live = (count) =>
@@ -606,11 +618,16 @@ test("an attendee count never caps below the speakers live identification confir
   });
   const withNote = (note, extra) => resolve({ noteId: NOTE_ID, note, ...extra });
 
-  assert.equal(withNote(attendees(1), { liveSpeakerState: live(4) }), 4);
-  assert.equal(withNote(attendees(4), { liveSpeakerState: live(2) }), 4, "a longer list stands");
+  assert.equal(withNote(attendees(1), { liveSpeakerState: live(4) }), 7);
+  assert.ok(withNote(attendees(1), { liveSpeakerState: live(4) }) >= 4);
+  assert.equal(
+    withNote(attendees(4), { liveSpeakerState: live(2) }),
+    7,
+    "the list is not a ceiling"
+  );
   assert.equal(withNote(attendees(1), { liveSpeakerState: live(9) }), 7, "never past the maximum");
-  assert.equal(withNote(attendees(1), {}), 1, "no live speakers: the list alone decides");
-  assert.equal(withNote(attendees(1), { liveSpeakerState: {} }), 1);
+  assert.equal(withNote(attendees(1), {}), 7, "one invite contact does not fold the rest");
+  assert.equal(withNote(attendees(1), { liveSpeakerState: {} }), 7);
 });
 
 // A number the user set is exact, however many voices live identification found.

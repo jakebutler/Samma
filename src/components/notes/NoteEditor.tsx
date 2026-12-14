@@ -424,6 +424,7 @@ export default function NoteEditor({
 
   const titleRef = useRef<HTMLDivElement>(null);
   const prevNoteIdRef = useRef<number>(note.id);
+  const speakerCorrectionLoad = useRef(0);
 
   const segmentScrollRef = useRef<HTMLDivElement>(null);
   const segmentContainerRef = useRef<HTMLDivElement>(null);
@@ -759,14 +760,49 @@ export default function NoteEditor({
       // The reserved self ID is shared by recording sessions. Its corrections
       // live on those sessions' rows, never in a mapping that renames all of them.
       if (!scopeSelfSpeaker) {
+        const previousName = speakerMappings[speakerId];
         setSpeakerMappings((prev) => ({ ...prev, [speakerId]: displayName }));
-        await window.electronAPI?.setSpeakerMapping?.(
-          note.id,
+        const corrected = await window.electronAPI?.applySpeakerCorrection?.({
+          noteId: note.id,
+          intent: "rename",
           speakerId,
-          profileName,
+          displayName: profileName,
           email,
-          profileId
-        );
+          profileId,
+          live: isRecording,
+        });
+        if (!corrected?.success) {
+          if (corrected) {
+            setSpeakerMappings((prev) => {
+              if (previousName == null) {
+                const next = { ...prev };
+                delete next[speakerId];
+                return next;
+              }
+              return { ...prev, [speakerId]: previousName };
+            });
+            return;
+          }
+          await window.electronAPI?.setSpeakerMapping?.(
+            note.id,
+            speakerId,
+            profileName,
+            email,
+            profileId
+          );
+        } else if (corrected.correctionId) {
+          speakerCorrectionLoad.current += 1;
+          setSpeakerCorrection({
+            correctionId: corrected.correctionId,
+            offers: corrected.offers || [],
+            voiceLearned: corrected.voiceLearned === true,
+          });
+        }
+        if (corrected?.success && corrected.segments && !isRecording) {
+          setDiarizedSegments(corrected.segments as unknown as TranscriptSegment[]);
+          refreshSpeakerProfiles();
+          return;
+        }
       }
 
       if (isRecording) {
@@ -780,6 +816,7 @@ export default function NoteEditor({
           ? lockTranscriptSpeaker(s, {
               speakerName: displayName,
               speaker: speakerId,
+              speakerLockKind: "user-label",
               speakerIsPlaceholder: false,
               suggestedName: undefined,
               suggestedProfileId: undefined,
@@ -801,6 +838,7 @@ export default function NoteEditor({
       onLiveSpeakerLock,
       persistDisplaySegments,
       refreshSpeakerProfiles,
+      speakerMappings,
     ]
   );
 
@@ -841,11 +879,33 @@ export default function NoteEditor({
   );
 
   const [selectedSegmentIds, setSelectedSegmentIds] = useState<Set<string>>(new Set());
+  const [speakerCorrection, setSpeakerCorrection] = useState<{
+    correctionId: string;
+    offers: Array<{ segmentId: string }>;
+    voiceLearned: boolean;
+  } | null>(null);
   const [selectionNoteId, setSelectionNoteId] = useState(note.id);
   if (selectionNoteId !== note.id) {
     setSelectionNoteId(note.id);
     setSelectedSegmentIds(new Set());
   }
+
+  useEffect(() => {
+    const load = ++speakerCorrectionLoad.current;
+    let cancelled = false;
+    setSpeakerCorrection(null);
+    void Promise.resolve(window.electronAPI?.openSpeakerCorrection?.(note.id)).then((open) => {
+      if (cancelled || load !== speakerCorrectionLoad.current || !open?.correctionId) return;
+      setSpeakerCorrection({
+        correctionId: open.correctionId,
+        offers: open.offers || [],
+        voiceLearned: open.voiceLearned === true,
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [note.id]);
 
   const handleToggleSelect = useCallback((segmentId: string) => {
     setSelectedSegmentIds((prev) => {
@@ -879,17 +939,42 @@ export default function NoteEditor({
         recordedByUser && !displaySegments.some((segment) => segment.recorderName),
         t
       );
-      const nextSegments = displaySegments.map((segment) =>
-        selectedSegmentIds.has(segment.id)
-          ? lockTranscriptSpeaker(segment, {
-              speakerName: displayName,
-              speakerIsPlaceholder: false,
-              suggestedName: undefined,
-              suggestedProfileId: profileId ?? undefined,
-            })
-          : segment
-      );
-      await persistDisplaySegments(nextSegments);
+      const corrected = await window.electronAPI?.applySpeakerCorrection?.({
+        noteId: note.id,
+        intent: "reassign",
+        segmentIds: [...selectedSegmentIds],
+        displayName,
+        profileId,
+        live: isRecording,
+      });
+      if (corrected && !corrected.success) {
+        handleClearSelection();
+        return;
+      }
+      const nextSegments =
+        corrected?.success && corrected.segments
+          ? (corrected.segments as unknown as TranscriptSegment[])
+          : displaySegments.map((segment) =>
+              selectedSegmentIds.has(segment.id)
+                ? lockTranscriptSpeaker(segment, {
+                    speakerName: displayName,
+                    speakerLockKind: "user-line",
+                    speakerIsPlaceholder: false,
+                    suggestedName: undefined,
+                    suggestedProfileId: profileId ?? undefined,
+                  })
+                : segment
+            );
+      if (!corrected) await persistDisplaySegments(nextSegments);
+      else if (corrected.success && corrected.segments) setDiarizedSegments(nextSegments);
+      if (corrected?.success && corrected.correctionId) {
+        speakerCorrectionLoad.current += 1;
+        setSpeakerCorrection({
+          correctionId: corrected.correctionId,
+          offers: corrected.offers || [],
+          voiceLearned: corrected.voiceLearned === true,
+        });
+      }
       handleClearSelection();
     },
     [
@@ -901,6 +986,7 @@ export default function NoteEditor({
       user,
       recordedByUser,
       t,
+      isRecording,
     ]
   );
 
@@ -1699,6 +1785,49 @@ export default function NoteEditor({
               background: "linear-gradient(to bottom, transparent, var(--color-background))",
             }}
           />
+          {speakerCorrection && !isRecording && (
+            <div className="absolute bottom-32 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 rounded-md border border-border/70 bg-surface-2/95 px-3 py-1.5 text-xs shadow-lg pointer-events-auto">
+              <span className="text-muted-foreground">
+                {speakerCorrection.voiceLearned
+                  ? t("notes.speaker.voiceLearned")
+                  : t("notes.speaker.voiceNotLearned")}
+              </span>
+              {speakerCorrection.offers.length > 0 && (
+                <button
+                  className="rounded px-2 py-1 text-foreground hover:bg-foreground/10"
+                  onClick={async () => {
+                    const applied = await window.electronAPI?.applySpeakerSweep?.({
+                      noteId: note.id,
+                      correctionId: speakerCorrection.correctionId,
+                      segmentIds: speakerCorrection.offers.map((offer) => offer.segmentId),
+                    });
+                    if (applied?.success) setSpeakerCorrection(null);
+                  }}
+                >
+                  {t("notes.speaker.applyToMore", { n: speakerCorrection.offers.length })}
+                </button>
+              )}
+              <button
+                className="rounded px-2 py-1 text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
+                onClick={async () => {
+                  const undone = await window.electronAPI?.undoSpeakerCorrection?.(
+                    speakerCorrection.correctionId
+                  );
+                  if (!undone?.undone) return;
+                  setSpeakerCorrection(null);
+                  if (undone.segments) {
+                    setDiarizedSegments(undone.segments as unknown as TranscriptSegment[]);
+                  } else {
+                    setDiarizedSegments(null);
+                  }
+                  refreshSpeakerMappings();
+                  refreshSpeakerProfiles();
+                }}
+              >
+                {t("notes.speaker.undo")}
+              </button>
+            </div>
+          )}
           {!isRecording && selectedSegmentIds.size > 0 && (
             <div className="absolute bottom-20 left-1/2 -translate-x-1/2 z-20 pointer-events-auto">
               <SelectionBar
