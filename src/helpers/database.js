@@ -40,11 +40,7 @@ const {
   summarizeAnalyticsDays,
 } = require("./analytics");
 const { EMBEDDING_VERSION } = require("../constants/speakerDetection.json");
-const {
-  isPersonId,
-  isRoomContact,
-  preferredPersonIdsForInvite,
-} = require("./speakerIdentity.js");
+const { isPersonId, isRoomContact, preferredPersonIdsForInvite } = require("./speakerIdentity.js");
 const { app } = require("electron");
 
 // Server-enforced trigger cap (samma-api); enforced here so one oversized
@@ -7415,9 +7411,7 @@ class DatabaseManager {
   // a person. Runs once, with the version bump, so a failed v6 split cannot
   // skip it by jumping the version.
   _seedPeopleFromProfiles() {
-    const profiles = this.db
-      .prepare("SELECT id, display_name, email FROM speaker_profiles")
-      .all();
+    const profiles = this.db.prepare("SELECT id, display_name, email FROM speaker_profiles").all();
     const insertPerson = this.db.prepare(
       `INSERT INTO people (id, display_name, account_id, legacy_profile_id)
        SELECT ?, ?, NULL, ?
