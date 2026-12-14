@@ -3,6 +3,49 @@ const { addMembership, markDirty } = require("./journal");
 
 const historyEnabled = (binding) => JSON.parse(binding.policy).dictation_history !== false;
 
+// A forgotten person's sample tombstone still has to reach the server after
+// syncVoiceSamples is turned off. Ordinary sample creates stay on the device.
+function forgottenSampleTombstoneSql(alias) {
+  return `${alias}.deleted=1 AND EXISTS (
+    SELECT 1 FROM people p
+    JOIN sync_shadow s ON s.entity='voice_sample' AND s.item_id=${alias}.item_id
+    WHERE p.deleted_at IS NOT NULL AND p.id=json_extract(s.fields,'$.person_id')
+  )`;
+}
+function pauseVoiceSampleSync(db) {
+  const tombstone = forgottenSampleTombstoneSql("sync_dirty");
+  db.prepare(
+    `UPDATE sync_dirty SET held_reason='policy_paused'
+     WHERE entity='voice_sample' AND NOT (${tombstone})`
+  ).run();
+  db.prepare(
+    `UPDATE sync_dirty SET held_reason=NULL
+     WHERE entity='voice_sample' AND held_reason='policy_paused' AND ${tombstone}`
+  ).run();
+}
+
+// A missing policy key means the category is on, except voice samples.
+// syncVoiceSamples must be exactly true. A missing or false key keeps samples
+// on the device. Samma Cloud stays off until those samples are end-to-end
+// encrypted, even when the library sets the key.
+function voiceSamplesEnabled(binding) {
+  if (!binding) return false;
+  let policy = {};
+  try {
+    policy = JSON.parse(binding.policy || "{}");
+  } catch {
+    policy = {};
+  }
+  if (policy.syncVoiceSamples !== true) return false;
+  let backend = {};
+  try {
+    backend = JSON.parse(binding.backend || "{}");
+  } catch {
+    backend = {};
+  }
+  return backend.mode !== "cloud";
+}
+
 // The editor's client_transcription_id also identifies its local usage event.
 // Keep it stable and advance only the library identity in membership.
 function reenrollHistory(db, binding, localId = null) {
@@ -25,7 +68,9 @@ function reenrollHistory(db, binding, localId = null) {
 
 function storePolicy(db, binding, policy, rev) {
   const enabled = policy.dictation_history !== false;
+  const samples = voiceSamplesEnabled({ ...binding, policy: JSON.stringify(policy) });
   db.prepare("UPDATE sync_binding SET policy=?,policy_rev=?").run(JSON.stringify(policy), rev);
+  if (!samples) pauseVoiceSampleSync(db);
   if (enabled === historyEnabled(binding)) return;
   if (!enabled) {
     db.exec("UPDATE sync_dirty SET held_reason='policy_paused' WHERE entity='dictation'");
@@ -50,4 +95,12 @@ function queuePurge(db) {
     UPDATE sync_binding SET purge_history=0;`);
 }
 
-module.exports = { historyEnabled, storePolicy, reenrollHistory, queuePurge };
+module.exports = {
+  historyEnabled,
+  voiceSamplesEnabled,
+  forgottenSampleTombstoneSql,
+  pauseVoiceSampleSync,
+  storePolicy,
+  reenrollHistory,
+  queuePurge,
+};

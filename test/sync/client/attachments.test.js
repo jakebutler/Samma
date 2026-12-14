@@ -119,7 +119,7 @@ test("opening a bound sync v10 installs both ledgers without changing user_versi
     .run(a.sql.pragma("schema_version", { simple: true }));
   const userVersion = a.sql.pragma("user_version", { simple: true });
   a.open();
-  assert.equal(a.sql.prepare("SELECT version FROM sync_meta").get().version, 11);
+  assert.equal(a.sql.prepare("SELECT version FROM sync_meta").get().version, 12);
   assert.equal(a.sql.pragma("user_version", { simple: true }), userVersion);
   const { noteId } = publish(a, [images[0]]);
   await quiet(a);

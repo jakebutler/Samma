@@ -251,6 +251,8 @@ function installTriggers(database) {
       UPDATE sync_membership SET local_id=-rowid WHERE entity=NEW.entity AND item_id=NEW.item_id;
     END`);
   require("./accountEntities").installAccountTriggers(db);
+  require("./adapters/person").installTriggers(db);
+  require("./adapters/voiceSample").installTriggers(db);
   // A recording can outlive an ordinary note acknowledgement. Keep this intent
   // until stop (or the next process) even if sync_dirty has already drained.
   db.exec(`CREATE TRIGGER IF NOT EXISTS sync_transcript_enroll AFTER INSERT ON sync_membership

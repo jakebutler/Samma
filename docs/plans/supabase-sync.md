@@ -33,7 +33,7 @@ Every piece of Supabase behaviour this design relies on was checked on 2026-12-1
 | Live co-editing of one note on two Macs | One person rarely edits the same paragraph on two Macs at once. Conservative merges with named versions cover it (§9). If measurements show otherwise, the planned upgrade is Yjs (§9.6). |
 | Sharing and teamspaces | Each library belongs to one person. |
 | End-to-end encryption | It needs a versioned envelope, key distribution, rotation and recovery. The format reserves room for it (§15.6), and the feature comes later. |
-| Speaker voice profiles and embeddings | These are biometric, so they stay on each Mac. The speaker names a person assigns travel with the transcript. |
+| Speaker voice profiles and embeddings | These are biometric. Names and `personId` travel with the library. Voice samples stay on each Mac unless `syncVoiceSamples` is exactly true, and they stay off Samma Cloud until end-to-end encryption. |
 | Per-Mac category filters, synced app preferences | A per-Mac filter would break what a single cursor guarantees, so categories apply to the whole library (§11.3). Preferences will sync later as named, typed settings. |
 | Installing into an existing Supabase project; a manual setup path for consumers | Both would inherit another project's auth settings, policies and quota. Self-hosted Supabase gets a separate operator guide later. |
 
@@ -309,6 +309,8 @@ Notes:
 | `folder` | Random. Default folders use `uuidv5(library, "folder:default:" + key)` | `name`, `parent_id`, `sort_order`, `default_key` | 0 |
 | `note` | `client_note_id` | `title`, `body` (= `content`), the `summary` group, `note_type`, `folder_id`, `participants`, `people_present`, `calendar_event_id`, `meeting_type`, `audio_duration_seconds`, `created_at`, `transcript_edition` | 0 (`transcript_edition` in 3) |
 | `transcript_edition` | `uuidv5(library, note_id + ":" + content_hash)` | `note_id`, `blob`, `format_version`, `speaker_labels`, `parent_edition`, `created_by_device` | 3 |
+| `person` | Person UUID | `display_name`, `invite_contacts` | 3 |
+| `voice_sample` | Sample UUID | `person_id`, `evidence_key`, `embedding`, `embedding_version`, `polarity`, `provenance`, `created_at`. Pushed only when `syncVoiceSamples` is exactly true, and never to Samma Cloud before end-to-end encryption | 3 |
 | `dictation` | `client_transcription_id` | `text`, `raw_text`, `provider`, `model`, `language`, `audio_duration_ms`, `status`, `created_at` | 2 |
 | `dictionary_word` | `uuidv5(library, "dict:" + fold(word))` | `word`, `source` | 2 |
 | `snippet` | `uuidv5(library, "snippet:" + fold(trigger))` | `trigger`, `body` | 2 |
@@ -322,7 +324,8 @@ Notes:
 - `source_file`, which is a local path.
 - API keys and connector logins.
 - Calendar events and contacts, which each Mac syncs itself.
-- Speaker embeddings, voice samples, and local profile ids. `suggestedProfileId` is stripped from transcripts. Format 1 also strips `personId`. Format 2 keeps each segment's `personId` and still strips embeddings and local profile ids. Person records (display name and invite-contact links) sync with the library; voice samples sync only when the user opts in, and that opt-in is off by default. This build still writes transcript format 1.
+- Speaker embeddings and local profile ids. `suggestedProfileId` is stripped from transcripts. Format 1 also strips `personId`. This build writes format 2, which keeps each segment's `personId` and still strips embeddings and local profile ids. A reader parks a transcript format it does not implement and does not wipe the local transcript.
+- Voice samples, unless library policy `syncVoiceSamples` is exactly `true`. A missing key does **not** mean on (the exception to the usual missing-key rule below). Samma Cloud keeps sample sync off until the samples are end-to-end encrypted. Person names and invite-contact links sync with the library by default.
 - Device settings and analytics.
 - Audio, until phase 4.
 - Everything the fork marks as device-only.
@@ -676,7 +679,7 @@ Tutorial notes already reference PNG files that the Markdown mirror tracks. Unti
 
 ### 11.3 Library policy
 
-Which categories sync is set by a library-wide policy (`libraries.policy`), changed with compare-and-set, so every Mac agrees. Dictation history defaults to on, as the owner decided, with the three ways off in §3.8.
+Which categories sync is set by a library-wide policy (`libraries.policy`), changed with compare-and-set, so every Mac agrees. A missing key means the category is on, except `syncVoiceSamples`: voice samples leave the device only when that key is exactly `true`. Dictation history defaults to on, as the owner decided, with the three ways off in §3.8. Sample sync stays off on Samma Cloud until the samples are end-to-end encrypted.
 
 Turning a category off **pauses** it: Macs stop sending it, and the library keeps what it already has, unless the user also chooses to delete it. Turning it back on runs an upload of just that category with a cutover point, so nothing from the gap is missed.
 

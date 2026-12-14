@@ -5334,9 +5334,8 @@ class DatabaseManager {
       for (const table of ["transcriptions", "custom_dictionary", "snippets"]) {
         this.db.prepare(`DELETE FROM ${table} WHERE ${owned(table)}`).run(accountId);
       }
-      // Invite links go with the person. Seeded people have no account id;
-      // they are legacy_unattributed until the people sync adapter (#82), so
-      // with no other account on the device they leave with this one.
+      // Invite links go with the person. Seeded people with no account id leave
+      // with this account when no other account has used the device.
       if (
         this.db
           .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'people'")
@@ -7552,8 +7551,8 @@ class DatabaseManager {
   // Embeddings are left on speaker_profiles. A room address does not become
   // a person. Runs once, with the version bump, so a failed v6 split cannot
   // skip it by jumping the version.
-  // Seeded rows have account_id NULL. They stay legacy_unattributed until the
-  // people sync adapter (#82). This build does not sync them.
+  // Seeded rows have account_id NULL until a single device account claims them.
+  // The people sync adapter publishes rows whose account matches the library.
   _seedPeopleFromProfiles() {
     const profiles = this.db.prepare("SELECT id, display_name, email FROM speaker_profiles").all();
     const insertPerson = this.db.prepare(
@@ -7796,7 +7795,9 @@ class DatabaseManager {
   }
 
   forgetPerson(personId) {
-    return this._voiceLedger().forgetPerson(personId);
+    const result = this._voiceLedger().forgetPerson(personId);
+    require("./sync/voicePrivacy").scrubForgottenVoice(this.db, personId);
+    return result;
   }
 
   withdrawAutoInvite(noteId) {

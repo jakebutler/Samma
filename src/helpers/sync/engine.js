@@ -19,9 +19,17 @@ const { rememberSnapshot } = require("./history");
 const { adapters, importable } = require("./adapters");
 const editions = adapters.transcript_edition;
 const account = require("./accountEntities");
-const { historyEnabled, storePolicy, reenrollHistory, queuePurge } = require("./policy");
+const {
+  historyEnabled,
+  voiceSamplesEnabled,
+  forgottenSampleTombstoneSql,
+  storePolicy,
+  reenrollHistory,
+  queuePurge,
+} = require("./policy");
 const chat = require("./chatEntities");
 const attachments = require("./attachments");
+const { scrubForgottenVoice } = require("./voicePrivacy");
 const operationQueues = new WeakMap();
 const BATCH_LIMIT = 1048576;
 const parse = (text, fallback = {}) => (text == null ? fallback : JSON.parse(text));
@@ -151,6 +159,8 @@ function createSyncEngine({
   const bound = () => db.prepare("SELECT * FROM sync_binding").get();
   // An interrupted session has no live owner on this connection.
   editions.capturePending(db);
+  adapters.person.capturePending(db);
+  adapters.voice_sample.capturePending(db);
   let lastStatus = "idle";
   let canPushChats = false;
   let movedGeneration;
@@ -185,6 +195,8 @@ function createSyncEngine({
         operationBinding = requested;
         checkBinding();
         editions.capturePending(db);
+        adapters.person.capturePending(db);
+        adapters.voice_sample.capturePending(db);
         return fn();
       })
     );
@@ -221,8 +233,54 @@ function createSyncEngine({
           absent: true,
         };
   };
+  function personForgotten(personId) {
+    if (!personId) return false;
+    if (shadow("person", personId).deleted) return true;
+    return !!db.prepare("SELECT deleted_at FROM people WHERE id=?").get(personId)?.deleted_at;
+  }
+  function queueForgottenSampleTombstone(itemId, libraryId) {
+    // Forget removed the unpushed row. The server has the sample only once
+    // this receipt lands, so the delete has to be queued from the ack.
+    db.prepare(
+      `INSERT INTO sync_membership(entity,item_id,library_id,local_id)
+       VALUES ('voice_sample',?,?,-(SELECT COALESCE(MAX(rowid),0)+1 FROM sync_membership))
+       ON CONFLICT(entity,item_id,library_id) DO UPDATE SET local_id=-rowid`
+    ).run(itemId, libraryId);
+    db.prepare(
+      `INSERT INTO sync_dirty(entity,item_id,deleted,held_reason)
+       VALUES ('voice_sample',?,1,NULL)
+       ON CONFLICT(entity,item_id) DO UPDATE SET
+         generation=generation+1, deleted=1, held_reason=NULL`
+    ).run(itemId);
+  }
+  function redactForgottenSamples(items) {
+    const people = new Set();
+    for (const item of items) {
+      if (item?.entity !== "voice_sample" || item.deleted) continue;
+      const personId = item.fields?.person_id;
+      if (personId && personForgotten(personId)) people.add(personId);
+    }
+    for (const personId of people) scrubForgottenVoice(db, personId);
+  }
+  function forgottenPeopleInBatch(requests, metadata) {
+    const people = new Set();
+    requests.forEach((request, index) => {
+      const meta = metadata[index];
+      if (request.entity === "person" && request.op === "delete") people.add(request.id);
+      if (request.entity !== "voice_sample") return;
+      const personId =
+        request.set?.person_id || meta?.base?.fields?.person_id || meta?.local?.person_id;
+      if (personId && personForgotten(personId)) people.add(personId);
+    });
+    return people;
+  }
   const saveShadow = (item) => {
     if (item.entity === "note" && item.deleted) editions.retire(db, item.id);
+    if (item.entity === "person" && !item.deleted)
+      db.prepare(
+        `UPDATE sync_dirty SET held_reason=NULL WHERE entity='voice_sample' AND held_reason='person_missing'
+         AND item_id IN (SELECT id FROM voice_samples WHERE person_id=?)`
+      ).run(item.id);
     if (item.entity === "transcript_edition" && typeof item.fields.note_id === "string")
       db.prepare(
         `UPDATE sync_dirty SET held_reason=NULL WHERE entity='note'
@@ -290,7 +348,11 @@ function createSyncEngine({
         row.id !== member?.local_id ||
         !(account.entities[entity]
           ? row.account_id === bound().account_id
-          : eligibleSpace(db, bound(), row.space_id)))
+          : entity === "person"
+            ? row.account_id === bound().account_id
+            : entity === "voice_sample"
+              ? true
+              : eligibleSpace(db, bound(), row.space_id)))
     ) {
       const old = shadow(entity, id);
       const dirty = db
@@ -315,6 +377,14 @@ function createSyncEngine({
     ) {
       db.prepare("DELETE FROM sync_inbox WHERE item_id=?").run(item.id);
       return true;
+    }
+    if (
+      item.entity === "transcript_edition" &&
+      !item.deleted &&
+      editions.transcriptFormatDecision(item.fields?.format_version) === "park"
+    ) {
+      adapters.folder.inbox(db, item, "unsupported_transcript_format");
+      return false;
     }
     try {
       const key = adapters[item.entity].key;
@@ -470,15 +540,18 @@ function createSyncEngine({
           `SELECT d.* FROM sync_dirty d LEFT JOIN sync_membership m ON d.entity=m.entity AND d.item_id=m.item_id
         WHERE d.held_reason IS NULL AND (d.purge OR (m.library_id=?
           AND (d.entity<>'dictation' OR ?)
+          AND (d.entity<>'voice_sample' OR ? OR (${forgottenSampleTombstoneSql("d")}))
           AND (d.withdraw OR NOT EXISTS (SELECT 1 FROM sync_inbox i WHERE i.item_id=d.item_id AND i.reason NOT IN ('awaiting_ack','recording_in_progress')))))
         ORDER BY CASE d.entity WHEN 'folder' THEN 0 ELSE 1 END,d.rowid`
         )
-        .all(b.library_id, Number(historyEnabled(b)));
+        .all(b.library_id, Number(historyEnabled(b)), Number(voiceSamplesEnabled(b)));
       // Creates need roots first; cascading deletes need children first.
       const rank = (dirty) => {
         if (dirty.withdraw) return -3;
         if (dirty.entity === "message") return dirty.deleted && !dirty.restore_tombstone ? -2 : 3;
         if (dirty.entity === "transcript_edition") return 1;
+        if (dirty.entity === "person") return 2;
+        if (dirty.entity === "voice_sample") return 4;
         if (dirty.entity === "attachment") return dirty.deleted ? -3 : 3;
         if (dirty.entity !== "folder") return 2;
         const row = adapters.folder.readRow(db, dirty.item_id);
@@ -619,12 +692,23 @@ function createSyncEngine({
                 : { name: `Deleted folder ${dirty.item_id}`, sort_order: 0 });
           else set = current.fields;
         } else if (dirty.deleted || current.deleted) op = "delete";
-        else if (adapter.immutable) {
-          db.prepare("DELETE FROM sync_dirty WHERE entity=? AND item_id=?").run(
-            dirty.entity,
-            dirty.item_id
-          );
-          continue;
+        else if (adapter.immutable || dirty.entity === "voice_sample") {
+          const personId = current.fields.person_id || base.fields.person_id;
+          if (personForgotten(personId) && base.lifecycle_rev > 0 && !base.deleted) {
+            db.prepare(
+              `UPDATE sync_dirty SET deleted=1, held_reason=NULL
+               WHERE entity='voice_sample' AND item_id=?`
+            ).run(dirty.item_id);
+            dirty.deleted = 1;
+            op = "delete";
+            set = {};
+          } else {
+            db.prepare("DELETE FROM sync_dirty WHERE entity=? AND item_id=?").run(
+              dirty.entity,
+              dirty.item_id
+            );
+            continue;
+          }
         } else {
           op = "patch";
           for (const key of adapter.FIELDS) {
@@ -657,6 +741,29 @@ function createSyncEngine({
         }
         // A busy or split-off create must not strand its children in a
         // rejected batch. A fork may also precede its parent in an archive.
+        if (op === "create" && dirty.entity === "voice_sample" && set.person_id) {
+          if (personForgotten(set.person_id)) {
+            db.prepare("DELETE FROM sync_dirty WHERE entity='voice_sample' AND item_id=?").run(
+              dirty.item_id
+            );
+            db.prepare(
+              "INSERT OR REPLACE INTO sync_cancelled_creates(entity,item_id) VALUES ('voice_sample',?)"
+            ).run(dirty.item_id);
+            db.prepare("DELETE FROM sync_membership WHERE entity='voice_sample' AND item_id=?").run(
+              dirty.item_id
+            );
+            continue;
+          }
+          if (
+            !shadow("person", set.person_id).lifecycle_rev &&
+            !requests.some((request) => request.id === set.person_id && request.op === "create")
+          ) {
+            db.prepare(
+              "UPDATE sync_dirty SET held_reason='person_missing' WHERE entity=? AND item_id=?"
+            ).run(dirty.entity, dirty.item_id);
+            continue;
+          }
+        }
         const parent =
           dirty.entity === "message"
             ? set.conversation_id
@@ -1166,6 +1273,7 @@ function createSyncEngine({
         )
       )
         db.prepare("UPDATE sync_dirty SET held_reason=NULL WHERE held_reason='library_full'").run();
+      const forgottenSamples = [];
       response.results.forEach((result, i) => {
         const request = requests[i];
         const meta = metadata[i];
@@ -1347,12 +1455,27 @@ function createSyncEngine({
             meta.generation
           );
         }
+        const personId = request.set?.person_id || next.fields?.person_id;
+        if (
+          request.entity === "voice_sample" &&
+          request.op !== "delete" &&
+          next.lifecycle_rev > 0 &&
+          !next.deleted &&
+          personForgotten(personId)
+        )
+          forgottenSamples.push({ id: request.id, personId });
       });
       db.prepare("UPDATE sync_ops SET state='done',outcome=? WHERE writer_id=? AND batch_no=?").run(
         JSON.stringify(response),
         op.writer_id,
         op.batch_no
       );
+      for (const sample of forgottenSamples)
+        queueForgottenSampleTombstone(sample.id, binding.library_id);
+      // Forget during this receipt runs while the row is still sent, so it
+      // leaves the bytes alone. Redact them now that the receipt is durable.
+      for (const personId of forgottenPeopleInBatch(requests, metadata))
+        scrubForgottenVoice(db, personId);
       if (bound().writer_id === op.writer_id)
         db.prepare("UPDATE sync_binding SET next_batch_no=MAX(next_batch_no,?)").run(
           op.batch_no + 1
@@ -1833,6 +1956,7 @@ function createSyncEngine({
         processRemote(item, pending, bases.get(item.id));
         rememberSnapshot(db, item, item.seq === remote.cursor ? remote.chain : null);
       }
+      redactForgottenSamples(remote.items.values());
       db.prepare("UPDATE sync_binding SET cursor=?,chain=?").run(remote.cursor, remote.chain);
       retryInbox();
       if (regression) resetWriter(epoch);
@@ -1937,6 +2061,8 @@ function createSyncEngine({
       // now-forbidden request. Rebuild outstanding work under a fresh writer
       // and let the normal pull/merge settle any ambiguous receipt.
       const forbidden = (item) => {
+        if (item.entity === "voice_sample")
+          return !voiceSamplesEnabled({ ...b, policy: JSON.stringify(policy) });
         if (item.entity !== "dictation") return false;
         const purge = item.origin?.reason === "library_purge";
         return policy.dictation_history === false ? !purge : purge;
@@ -2128,6 +2254,7 @@ function createSyncEngine({
         processRemote(item, pending);
         rememberSnapshot(db, item, item.seq === page.next_cursor ? page.next_chain : null);
       }
+      redactForgottenSamples(page.items);
       db.prepare("UPDATE sync_binding SET cursor=?,chain=?").run(page.next_cursor, page.next_chain);
       retryInbox();
     });
@@ -2341,6 +2468,8 @@ function createSyncEngine({
           count++;
         }
       editions.capturePending(db);
+      adapters.person.capturePending(db);
+      adapters.voice_sample.capturePending(db);
       return { imported: count };
     });
   }

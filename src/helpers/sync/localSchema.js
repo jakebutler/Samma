@@ -1,4 +1,4 @@
-const SYNC_SCHEMA_VERSION = 11;
+const SYNC_SCHEMA_VERSION = 12;
 function repairMemberAccounts(db) {
   for (const entity of ["folder", "note"]) {
     db.exec(`UPDATE ${entity}s AS r SET account_id=(SELECT account_id FROM sync_binding)
@@ -210,7 +210,7 @@ function createSyncSchema(database) {
     if (!db.pragma("table_info(sync_dirty)").some((c) => c.name === "purge"))
       db.exec("ALTER TABLE sync_dirty ADD COLUMN purge INTEGER NOT NULL DEFAULT 0");
     db.exec(`CREATE TRIGGER IF NOT EXISTS sync_release_hold AFTER UPDATE OF generation ON sync_dirty
-      WHEN OLD.held_reason IS NOT NULL AND OLD.held_reason<>'policy_paused'
+      WHEN OLD.held_reason IS NOT NULL AND OLD.held_reason NOT IN ('policy_paused','undo_window')
       BEGIN UPDATE sync_dirty SET held_reason=NULL WHERE entity=NEW.entity AND item_id=NEW.item_id; END`);
     db.exec(`CREATE TRIGGER IF NOT EXISTS sync_pause_history AFTER INSERT ON sync_dirty
       WHEN NEW.entity='dictation' AND NOT NEW.purge AND
