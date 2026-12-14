@@ -5272,6 +5272,7 @@
         "assumedHint": "assuming 2 — adjust if more",
         "assumedHintAuto": "assuming 2 — more are detected automatically",
         "undercountCue": "More voices than the count — extras are held",
+        "undercountCueFolded": "More voices than the count — extras are folded in",
         "speakersLabel": "Speakers",
         "labelToggle": "Label speakers",
         "toggleAria": "Toggle speaker identification for this recording",

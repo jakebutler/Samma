@@ -17,6 +17,8 @@ const SPEAKER_FIELDS = [
   "speakerStatus",
   "speakerIsPlaceholder",
   "speakerNameFromUser",
+  "suggestedName",
+  "suggestedProfileId",
 ];
 
 const OVERLAP_FRACTION = 0.5;
@@ -29,12 +31,67 @@ function snapshotLine(segment) {
   return snap;
 }
 
+function finiteMs(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
 function lineBounds(segment) {
   if (segment.startMs == null || segment.endMs == null) return null;
   const startMs = Number(segment.startMs);
   const endMs = Number(segment.endMs);
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return null;
   return { startMs, endMs };
+}
+
+// Streaming and cloud rows often have a start and no endTimestamp. A zero-length
+// span matches no evidence window, so a line correction would unlearn the whole
+// cluster. The next row's start is the end; the last row uses an evidence window.
+function deriveSegmentBounds(segments, evidence = []) {
+  const list = Array.isArray(segments) ? segments : [];
+  const starts = list.map((segment) => finiteMs(segment?.startMs) ?? finiteMs(segment?.timestamp));
+  return list.map((segment, index) => {
+    const start = starts[index];
+    if (start == null) return { ...segment };
+    const endMs = finiteMs(segment.endMs);
+    const endTimestamp = finiteMs(segment.endTimestamp);
+    // endMs wins when it is already a real span (including an anchor-shifted one).
+    // A placeholder equal to the start is not an end.
+    const explicit =
+      endMs != null && endMs > start
+        ? endMs
+        : endTimestamp != null && endTimestamp > start
+          ? endTimestamp
+          : null;
+    if (explicit != null) return { ...segment, startMs: start, endMs: explicit };
+    let nextStart = null;
+    for (let cursor = index + 1; cursor < starts.length; cursor += 1) {
+      if (starts[cursor] != null && starts[cursor] > start) {
+        nextStart = starts[cursor];
+        break;
+      }
+    }
+    if (nextStart != null) return { ...segment, startMs: start, endMs: nextStart };
+    let end = null;
+    for (const row of evidence || []) {
+      const rowStart = finiteMs(row?.startMs);
+      const rowEnd = finiteMs(row?.endMs);
+      if (rowStart == null || rowEnd == null || rowEnd <= rowStart) continue;
+      if ((rowStart <= start && rowEnd > start) || rowStart >= start) {
+        end = end == null ? rowEnd : Math.max(end, rowEnd);
+      }
+    }
+    return { ...segment, startMs: start, endMs: end != null && end > start ? end : start };
+  });
+}
+
+function isRecorderLine(segment) {
+  if (!segment) return false;
+  if (segment.source === "mic" || segment.recorder === true) return true;
+  if (segment.speaker != null && String(segment.speaker).toLowerCase() === "you") return true;
+  const name =
+    typeof segment.speakerName === "string" ? segment.speakerName.trim().toLowerCase() : "";
+  return name === "you";
 }
 
 function overlapsLine(evidence, bounds) {
@@ -93,7 +150,10 @@ function planSpeakerCorrection({
   noteId = null,
   clusterEmbeddings = {},
 } = {}) {
-  const lines = Array.isArray(segments) ? segments.map((segment) => ({ ...segment })) : [];
+  const lines = deriveSegmentBounds(
+    Array.isArray(segments) ? segments.map((segment) => ({ ...segment })) : [],
+    evidence
+  );
   const chosen = selectedSegments(lines, { intent, speakerId, segmentIds });
   const chosenIds = new Set(chosen.map((segment) => segment.id));
   // Rename remaps the whole voice and leaves a user-label lock, which a later
@@ -142,7 +202,9 @@ function planSpeakerCorrection({
     unlearnIds.push(key);
   };
   for (const row of [...core, ...nameOnly]) pushKey(row.id);
-  if (overlapping.length === 0) {
+  // A line fix that matched no window must not retire the rest of the cluster.
+  // Whole-voice rename still unlearns the cluster when nothing overlapped.
+  if (overlapping.length === 0 && scope !== "lines") {
     for (const row of clusterMatched) pushKey(row.id);
   }
   if (scope === "voice" && noteId != null && speakerId) {
@@ -194,7 +256,7 @@ function planSpeakerCorrection({
   const sweepLines = [];
   if (scope === "lines" && median) {
     for (const segment of lines) {
-      if (chosenIds.has(segment.id) || !segment.id) continue;
+      if (chosenIds.has(segment.id) || !segment.id || isRecorderLine(segment)) continue;
       const clusterId = segment.speaker != null ? String(segment.speaker) : "";
       const lineEvidence = (evidence || []).filter((row) => {
         const bounds = lineBounds(segment);
@@ -233,4 +295,6 @@ module.exports = {
   planSpeakerCorrection,
   medianEmbedding,
   snapshotLine,
+  deriveSegmentBounds,
+  isRecorderLine,
 };

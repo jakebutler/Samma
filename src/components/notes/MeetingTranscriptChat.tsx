@@ -1018,6 +1018,7 @@ export function MeetingTranscriptChat({
   }, [speakerProfiles]);
 
   const undercountCue = useMeetingRecordingStore((state) => state.speakerUndercountCue);
+  const undercountFolded = useMeetingRecordingStore((state) => state.speakerUndercountFolded);
 
   const micMutedStatus = isRecording && micMuted && (
     <span
@@ -1075,7 +1076,11 @@ export function MeetingTranscriptChat({
               </span>
               {undercountCue && (
                 <span className="text-muted-foreground truncate">
-                  {t("notes.speaker.pill.undercountCue")}
+                  {t(
+                    undercountFolded
+                      ? "notes.speaker.pill.undercountCueFolded"
+                      : "notes.speaker.pill.undercountCue"
+                  )}
                 </span>
               )}
               {showAssumedHint && !undercountCue && (

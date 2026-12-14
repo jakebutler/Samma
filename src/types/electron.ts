@@ -3993,6 +3993,7 @@ declare global {
           expectedCount: number;
           auto?: boolean;
           undercountCue?: boolean;
+          undercountFolded?: boolean;
         }) => void
       ) => () => void;
       onMeetingTranscriptionError?: (callback: (error: string) => void) => () => void;
@@ -4131,9 +4132,11 @@ declare global {
         correctionId: string;
         segmentIds: string[];
       }) => Promise<{ success: boolean; moved?: number; ledgerWrites?: number; error?: string }>;
-      undoSpeakerCorrection?: (
-        correctionId: string
-      ) => Promise<{ undone: boolean; reason?: string }>;
+      undoSpeakerCorrection?: (correctionId: string) => Promise<{
+        undone: boolean;
+        reason?: string;
+        segments?: Array<Record<string, unknown>>;
+      }>;
       openSpeakerCorrection?: (noteId: number) => Promise<{
         correctionId: string;
         offers: Array<{ segmentId: string }>;

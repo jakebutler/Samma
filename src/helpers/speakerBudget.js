@@ -100,19 +100,21 @@ function resolveSpeakerBudget({
 
   const heard =
     remoteVoices == null ? confirmed : Math.max(0, Math.floor(Number(remoteVoices) || 0));
-  const prior = explicit
-    ? Math.max(1, storedRemote || 1)
-    : auto
-      ? null
-      : humans.length || storedRemote;
+  // Invite prior is the floor, which already includes people linked under one
+  // address. Counting only the contact would cue a household's second voice.
+  const prior = explicit ? Math.max(1, storedRemote || 1) : auto ? null : remoteFloor;
   const undercountCue = prior != null && heard > prior;
 
   const oneHuman = humans.length === 1;
   const stepperAllowsOneToOne = !explicit || (expectedCount != null && expectedCount <= 2);
-  // Exactly one remote voice, and no room. Known people on the address do
-  // not by themselves block the label; a second confirmed voice does.
+  // Two people already linked under one household address are not one voice.
+  const household = known.length > 1;
   const oneToOne =
-    !hasRoom && oneHuman && stepperAllowsOneToOne && (remoteVoices == null || remoteVoices <= 1);
+    !hasRoom &&
+    !household &&
+    oneHuman &&
+    stepperAllowsOneToOne &&
+    (remoteVoices == null || remoteVoices <= 1);
   const autoLabel = oneToOne && (remoteVoices == null || remoteVoices === 1);
 
   return {

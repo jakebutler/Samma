@@ -1503,7 +1503,6 @@ test("the copy-link segment opens sharing in place for Private and team notes", 
   await unmount();
 });
 
-
 test("speaker corrections and recording protect the open note before asynchronous work", async (t) => {
   const edits = [];
   globalThis.__noteUserEdits = edits;
@@ -1515,9 +1514,15 @@ test("speaker corrections and recording protect the open note before asynchronou
     },
   });
   let release;
-  globalThis.window.electronAPI.setSpeakerMapping = () =>
+  globalThis.window.electronAPI.applySpeakerCorrection = () =>
     new Promise((resolve) => {
-      release = resolve;
+      release = () =>
+        resolve({
+          success: true,
+          correctionId: "correction-1",
+          offers: [],
+          voiceLearned: false,
+        });
     });
   globalThis.window.electronAPI.updateNote = async () => ({ success: true });
   try {
@@ -1540,6 +1545,40 @@ test("speaker corrections and recording protect the open note before asynchronou
       await saving;
     });
     await React.act(async () => recording.props.onStart());
+  } finally {
+    await unmount();
+  }
+});
+
+test("a failed speaker correction rolls back the optimistic name", async (t) => {
+  const { render, click, latest, unmount } = await loadNoteEditor(t);
+  globalThis.window.electronAPI.applySpeakerCorrection = async () => ({
+    success: false,
+    error: "refused",
+  });
+  globalThis.window.electronAPI.setSpeakerMapping = async () => {
+    throw new Error("fallback should not run");
+  };
+  globalThis.window.electronAPI.updateNote = async () => {
+    throw new Error("transcript should not be rewritten");
+  };
+  try {
+    await render(undefined, {
+      note: { ...NOTE, transcript: JSON.stringify([{ speaker: "speaker_0", text: "Hello" }]) },
+    });
+    await click("transcript");
+    let chat;
+    walk(latest(), (node) => {
+      if (node.props.onMapSpeaker) chat = node;
+    });
+    await React.act(async () => {
+      await chat.props.onMapSpeaker("speaker_0", "Dana");
+    });
+    chat = null;
+    walk(latest(), (node) => {
+      if (node.props.onMapSpeaker) chat = node;
+    });
+    assert.equal(chat.props.speakerMappings.speaker_0, undefined);
   } finally {
     await unmount();
   }

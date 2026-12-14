@@ -1555,10 +1555,15 @@ class IPCHandlers {
     const stored = normalizeStoredSpeakerCount(note?.expected_speaker_count);
     if (stored > 2) return null;
     const participants = this._parseParticipants(note?.participants);
+    const knownPeople =
+      typeof this.databaseManager?.preferredPeopleForInvite === "function"
+        ? this.databaseManager.preferredPeopleForInvite(participants).strong || []
+        : [];
     const budget = resolveSpeakerBudget({
       mode: stored ? "explicit" : "invite",
       expectedCount: stored,
       inviteContacts: participants,
+      knownPeople,
     });
     // A room on the invite is not a second person, and it is not a one-to-one.
     if (!budget.autoLabel || budget.hasRoom) return null;
@@ -1599,11 +1604,15 @@ class IPCHandlers {
       (note?.diarization_enabled == null
         ? this.speakerDiarizationEnabled
         : note.diarization_enabled !== 0) !== false;
+    const stored = normalizeStoredSpeakerCount(note?.expected_speaker_count);
     const noteCount = this._noteExpectedSpeakerCountOrNull(note);
     return {
       enabled,
       expectedCount: noteCount ?? DEFAULT_EXPECTED_SPEAKER_COUNT,
       auto: noteCount == null,
+      // A count saved on the note is the stepper. Live identification starts at
+      // that exact remote limit instead of the hard ceiling.
+      ...(stored != null ? { explicit: true } : {}),
     };
   }
 
@@ -1628,14 +1637,18 @@ class IPCHandlers {
   _applyLiveSpeakerLimit() {
     const config = this.activeMeetingSpeakerConfig;
     if (!config) return;
+    liveSpeakerIdentifier.onBudgetChanged = () => {
+      if (this.activeMeetingSpeakerConfig) this._applyLiveSpeakerLimit();
+    };
     const confirmed = liveSpeakerIdentifier.getConfirmedSpeakerCount();
     const held = liveSpeakerIdentifier.getHeldCandidateCount?.() || 0;
+    const folded = liveSpeakerIdentifier.getFoldedAtCapCount?.() || 0;
     const invite = config.explicit || config.auto ? {} : this._inviteBudgetForActiveNote();
     const limit = resolveLiveSpeakerLimit(
       {
         ...config,
         ...invite,
-        remoteVoices: confirmed + held,
+        remoteVoices: confirmed + held + folded,
       },
       confirmed
     );
@@ -1644,13 +1657,18 @@ class IPCHandlers {
     // A first apply that is not a cue must not broadcast, or it races the
     // config update the caller is about to send.
     const undercountCue = limit.undercountCue === true;
-    if (undercountCue !== (this._speakerUndercountCue === true)) {
+    const undercountFolded = config.explicit === true && undercountCue;
+    const cueChanged = undercountCue !== (this._speakerUndercountCue === true);
+    const foldChanged = undercountFolded !== (this._speakerUndercountFolded === true);
+    if (cueChanged || foldChanged) {
       this._speakerUndercountCue = undercountCue;
+      this._speakerUndercountFolded = undercountFolded;
       broadcastToWindows("meeting-session-speaker-config-updated", {
         enabled: config.enabled !== false,
         expectedCount: config.expectedCount,
         ...(config.auto ? { auto: true } : {}),
         undercountCue,
+        undercountFolded,
       });
     }
   }
@@ -15391,7 +15409,13 @@ class IPCHandlers {
 
     ipcMain.handle("undo-speaker-correction", async (_event, correctionId) => {
       try {
-        return this.databaseManager.undoSpeakerCorrection(correctionId);
+        const result = this.databaseManager.undoSpeakerCorrection(correctionId);
+        if (result?.undone) {
+          const note =
+            result.note || this.databaseManager.getNote(result.journal?.transcript?.noteId);
+          if (note) broadcastToWindows("note-updated", note);
+        }
+        return result;
       } catch (error) {
         debugLogger.warn("Speaker correction undo failed", { error: error.message }, "speaker");
         return { undone: false, reason: error.message };

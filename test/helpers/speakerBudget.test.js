@@ -32,7 +32,14 @@ test("known people under one invite address raise the floor", () => {
   });
   assert.equal(budget.remoteFloor, 2);
   assert.equal(budget.foldCeiling, MAX_SPEAKER_COUNT - 1);
-  assert.equal(budget.undercountCue, true);
+  assert.equal(budget.undercountCue, false);
+  const over = resolveSpeakerBudget({
+    mode: "invite",
+    inviteContacts: [me, { email: "family@example.com", displayName: "Family" }],
+    knownPeople: ["person-dad", "person-brother"],
+    remoteVoices: 3,
+  });
+  assert.equal(over.undercountCue, true);
 });
 
 test("an explicit stepper stays exact and cues instead of moving the count", () => {
@@ -67,6 +74,18 @@ test("a room beside one person is not a one-to-one auto-label", () => {
   assert.equal(budget.oneToOne, false);
   assert.equal(budget.autoLabel, false);
   assert.equal(budget.remoteFloor, 1);
+});
+
+test("two known people on one invite are not a one-to-one", () => {
+  const budget = resolveSpeakerBudget({
+    mode: "invite",
+    inviteContacts: [me, { email: "family@example.com", displayName: "Family" }],
+    knownPeople: ["person-dad", "person-brother"],
+    remoteVoices: 1,
+  });
+  assert.equal(budget.oneToOne, false);
+  assert.equal(budget.autoLabel, false);
+  assert.equal(budget.remoteFloor, 2);
 });
 
 test("one-to-one auto-label needs exactly one remote voice and no room", () => {

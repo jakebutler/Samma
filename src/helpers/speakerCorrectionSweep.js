@@ -26,6 +26,9 @@ function planCorrectionSweep({
   for (const line of lines) {
     if (!line?.segmentId) continue;
     if (line.lockKind === "user-line") continue;
+    // The recorder's own mic and "you" lines are not other people.
+    if (line.recorder === true || line.self === true || line.source === "mic") continue;
+    if (line.speaker != null && String(line.speaker).toLowerCase() === "you") continue;
     const embedding = line.embedding;
     if (!embedding || embedding.length === 0) continue;
     const score = similarity(embedding, corrected);
@@ -34,6 +37,8 @@ function planCorrectionSweep({
       ? similarity(embedding, line.currentEmbedding)
       : 0;
     const lead = score - currentScore;
+    // A line closer to the voice it already has is not an offer.
+    if (!(lead > 0)) continue;
     moves.push({
       segmentId: line.segmentId,
       tier: gateSweepAutoMove(score, lead),

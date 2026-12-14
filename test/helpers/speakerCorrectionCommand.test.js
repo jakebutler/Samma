@@ -175,3 +175,305 @@ test("a line correction trains the core, unlearns, vetoes, and undo restores bot
     false
   );
 });
+
+test("timestamp-only lines train the overlapped window and leave the rest of the cluster", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  const dad = db.createPerson({
+    displayName: "Dad",
+    email: "dad-stamp@example.com",
+    source: "manual",
+  });
+  const brother = db.createPerson({
+    displayName: "Brother",
+    email: "brother-stamp@example.com",
+    source: "manual",
+  });
+  const transcript = [
+    { id: "a", speaker: "speaker_1", text: "one", source: "system", timestamp: 0 },
+    { id: "b", speaker: "speaker_1", text: "two", source: "system", timestamp: 1000 },
+  ];
+  const { note } = db.saveNote(
+    "Family",
+    "",
+    "meeting",
+    null,
+    null,
+    null,
+    null,
+    JSON.stringify(transcript)
+  );
+  const coreId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const laterId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  db.replaceVoiceEvidence(note.id, "session-1", [
+    {
+      id: coreId,
+      noteId: note.id,
+      sessionId: "session-1",
+      startMs: 0,
+      endMs: 1000,
+      clusterId: "speaker_1",
+      embedding: asBuffer(ones()),
+      embeddingVersion: EMBEDDING_VERSION,
+      source: "system",
+    },
+    {
+      id: laterId,
+      noteId: note.id,
+      sessionId: "session-1",
+      startMs: 5000,
+      endMs: 8000,
+      clusterId: "speaker_1",
+      embedding: asBuffer(zeros()),
+      embeddingVersion: EMBEDDING_VERSION,
+      source: "system",
+    },
+  ]);
+  const store = db._voiceLedger();
+  store.recordSample({
+    personId: brother.id,
+    evidenceKey: coreId,
+    evidenceId: coreId,
+    noteId: note.id,
+    speakerId: "speaker_1",
+    source: "user_lines",
+    embedding: ones(),
+    now: 1_000,
+  });
+  store.recordSample({
+    personId: brother.id,
+    evidenceKey: laterId,
+    evidenceId: laterId,
+    noteId: note.id,
+    speakerId: "speaker_1",
+    source: "user_lines",
+    embedding: zeros(),
+    now: 1_100,
+  });
+  const result = db.applySpeakerCorrection({
+    noteId: note.id,
+    intent: "reassign",
+    speakerId: "speaker_1",
+    segmentIds: ["a"],
+    displayName: "Dad",
+    personId: dad.id,
+    now: 5_000,
+  });
+  assert.equal(result.success, true);
+  assert.equal(result.voiceLearned, true);
+  assert.ok(store.liveSamples(dad.id).some((sample) => sample.evidenceKey === coreId));
+  assert.ok(store.liveSamples(brother.id).some((sample) => sample.evidenceKey === laterId));
+});
+
+test("rename undo restores the mapping and leaves the profile voice in place", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  const transcript = [
+    {
+      id: "a",
+      speaker: "speaker_1",
+      text: "one",
+      source: "system",
+      timestamp: 0,
+      endTimestamp: 1000,
+      suggestedName: "Maybe",
+      suggestedProfileId: 4,
+    },
+  ];
+  const { note } = db.saveNote(
+    "Family",
+    "",
+    "meeting",
+    null,
+    null,
+    null,
+    null,
+    JSON.stringify(transcript)
+  );
+  const voice = asBuffer(ones());
+  const profile = db.upsertSpeakerProfile("Brother", "brother-rename@example.com", voice);
+  const beforeVoice = Buffer.from(
+    db.db.prepare("SELECT embedding FROM speaker_profiles WHERE id = ?").get(profile.id).embedding
+  );
+  db.setSpeakerMapping(note.id, "speaker_1", profile.id, "Brother");
+  db.replaceVoiceEvidence(note.id, "session-1", [
+    {
+      id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+      noteId: note.id,
+      sessionId: "session-1",
+      startMs: 0,
+      endMs: 1000,
+      clusterId: "speaker_1",
+      embedding: voice,
+      embeddingVersion: EMBEDDING_VERSION,
+      source: "system",
+    },
+  ]);
+  const result = db.applySpeakerCorrection({
+    noteId: note.id,
+    intent: "rename",
+    speakerId: "speaker_1",
+    displayName: "Dad",
+    profileId: profile.id,
+    now: 5_000,
+  });
+  assert.equal(result.success, true);
+  const renamed = db.db
+    .prepare("SELECT display_name, embedding FROM speaker_profiles WHERE id = ?")
+    .get(profile.id);
+  assert.equal(renamed.display_name, "Dad");
+  assert.deepEqual(Buffer.from(renamed.embedding), beforeVoice);
+  assert.equal(
+    db.getSpeakerMappings(note.id).find((row) => row.speaker_id === "speaker_1").display_name,
+    "Dad"
+  );
+  const undone = db.undoSpeakerCorrection(result.correctionId, 6_000);
+  assert.equal(undone.undone, true);
+  assert.equal(
+    db.db.prepare("SELECT display_name FROM speaker_profiles WHERE id = ?").get(profile.id)
+      .display_name,
+    "Brother"
+  );
+  assert.equal(
+    db.getSpeakerMappings(note.id).find((row) => row.speaker_id === "speaker_1").display_name,
+    "Brother"
+  );
+  const restored = JSON.parse(db.getNote(note.id).transcript);
+  assert.equal(restored[0].suggestedName, "Maybe");
+  assert.equal(restored[0].suggestedProfileId, 4);
+  assert.equal(restored[0].speakerName, undefined);
+});
+
+test("a refused correction does not keep the renamed profile", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  const dad = db.createPerson({
+    displayName: "Dad",
+    email: "dad-refuse@example.com",
+    source: "manual",
+  });
+  const holder = db.createPerson({
+    displayName: "Ada",
+    email: "ada-hold@example.com",
+    source: "manual",
+  });
+  const transcript = [
+    {
+      id: "a",
+      speaker: "speaker_1",
+      text: "one",
+      source: "system",
+      timestamp: 0,
+      endTimestamp: 1000,
+    },
+  ];
+  const { note } = db.saveNote(
+    "Family",
+    "",
+    "meeting",
+    null,
+    null,
+    null,
+    null,
+    JSON.stringify(transcript)
+  );
+  const evidenceId = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+  db.replaceVoiceEvidence(note.id, "session-1", [
+    {
+      id: evidenceId,
+      noteId: note.id,
+      sessionId: "session-1",
+      startMs: 0,
+      endMs: 1000,
+      clusterId: "speaker_1",
+      embedding: asBuffer(ones()),
+      embeddingVersion: EMBEDDING_VERSION,
+      source: "system",
+    },
+  ]);
+  const profile = db.upsertSpeakerProfile(
+    "Brother",
+    "brother-refuse@example.com",
+    asBuffer(zeros())
+  );
+  db.setSpeakerMapping(note.id, "speaker_1", profile.id, "Brother");
+  db._voiceLedger().recordSample({
+    personId: holder.id,
+    evidenceKey: evidenceId,
+    evidenceId,
+    noteId: note.id,
+    speakerId: "speaker_1",
+    source: "user_lines",
+    embedding: ones(),
+    now: 1_000,
+  });
+  const result = db.applySpeakerCorrection({
+    noteId: note.id,
+    intent: "rename",
+    speakerId: "speaker_1",
+    displayName: "Dad",
+    personId: dad.id,
+    profileId: profile.id,
+    now: 5_000,
+  });
+  assert.equal(result.success, false);
+  assert.equal(
+    db.db.prepare("SELECT display_name FROM speaker_profiles WHERE id = ?").get(profile.id)
+      .display_name,
+    "Brother"
+  );
+  assert.equal(
+    db.getSpeakerMappings(note.id).find((row) => row.speaker_id === "speaker_1").display_name,
+    "Brother"
+  );
+});
+
+test("undoing an older correction does not overwrite a newer one", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  const transcript = [
+    {
+      id: "a",
+      speaker: "speaker_1",
+      text: "one",
+      source: "system",
+      timestamp: 0,
+      endTimestamp: 1000,
+    },
+  ];
+  const { note } = db.saveNote(
+    "Family",
+    "",
+    "meeting",
+    null,
+    null,
+    null,
+    null,
+    JSON.stringify(transcript)
+  );
+  const first = db.applySpeakerCorrection({
+    noteId: note.id,
+    intent: "rename",
+    speakerId: "speaker_1",
+    displayName: "Dad",
+    now: 5_000,
+  });
+  assert.equal(first.success, true);
+  const second = db.applySpeakerCorrection({
+    noteId: note.id,
+    intent: "rename",
+    speakerId: "speaker_1",
+    displayName: "Mom",
+    now: 6_000,
+  });
+  assert.equal(second.success, true);
+  const undone = db.undoSpeakerCorrection(first.correctionId, 7_000);
+  assert.equal(undone.undone, false);
+  assert.equal(undone.reason, "superseded");
+  const kept = JSON.parse(db.getNote(note.id).transcript);
+  assert.equal(kept[0].speakerName, "Mom");
+  assert.equal(
+    db.getSpeakerMappings(note.id).find((row) => row.speaker_id === "speaker_1").display_name,
+    "Mom"
+  );
+});

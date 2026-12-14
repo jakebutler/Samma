@@ -175,6 +175,8 @@ interface MeetingRecordingState {
   userTouchedStepper: boolean;
   /** Invite or stepper heard more voices than its prior. The count itself stays. */
   speakerUndercountCue: boolean;
+  /** Explicit stepper: the extra voices were folded in, not held. */
+  speakerUndercountFolded: boolean;
   /** A live identification has arrived on this session's system stream. */
   liveSpeakerDetectionActive: boolean;
   error: string | null;
@@ -684,6 +686,7 @@ export const useMeetingRecordingStore = create<MeetingRecordingState>()(() => ({
   sessionExpectedCount: DEFAULT_EXPECTED_SPEAKER_COUNT,
   userTouchedStepper: false,
   speakerUndercountCue: false,
+  speakerUndercountFolded: false,
   liveSpeakerDetectionActive: false,
   error: null,
   errorNonce: 0,
@@ -1610,6 +1613,7 @@ async function startRecordingAttempt(
           args.expectedCountIsExplicit
         ),
         speakerUndercountCue: false,
+        speakerUndercountFolded: false,
         segments: seed,
         transcript: buildTranscriptText(seed),
         micPartial: "",
@@ -2355,7 +2359,10 @@ async function startRecordingAttempt(
         (config) => {
           if (activeRecordingSessionId !== sessionId) return;
           if (typeof config.undercountCue === "boolean") {
-            useMeetingRecordingStore.setState({ speakerUndercountCue: config.undercountCue });
+            useMeetingRecordingStore.setState({
+              speakerUndercountCue: config.undercountCue,
+              speakerUndercountFolded: config.undercountFolded === true,
+            });
           }
           if (useMeetingRecordingStore.getState().userTouchedStepper) return;
           const clamped = Math.max(1, Math.min(MAX_SPEAKER_COUNT, config.expectedCount));

@@ -52,13 +52,17 @@ test("a line correction trains the coherent core and still unlearns the rest by 
       line("dad-2", "speaker_1", 1000, 2000),
       line("bro", "speaker_2", 2000, 3000, { speakerLockKind: "user-label" }),
       line("locked", "speaker_2", 3000, 4000, { speakerLockKind: "user-line" }),
+      line("me", "you", 4000, 5000, { source: "mic" }),
+      line("already", "speaker_3", 5000, 6000),
     ],
     evidence: [
       evidence("core-a", "speaker_1", 0, 1000, dad),
       evidence("core-b", "speaker_1", 1000, 2000, near()),
       evidence("aside", "speaker_1", 0, 1000, other),
+      evidence("bro-voice", "speaker_2", 2000, 3000, dad),
+      evidence("already-voice", "speaker_3", 5000, 6000, dad),
     ],
-    clusterEmbeddings: { speaker_2: dad },
+    clusterEmbeddings: { speaker_2: zeros(), speaker_3: dad },
   });
 
   assert.equal(plan.lockKind, "user-line");
@@ -84,6 +88,14 @@ test("a line correction trains the coherent core and still unlearns the rest by 
     sweep.moves.some((move) => move.segmentId === "locked"),
     false
   );
+  assert.equal(
+    sweep.moves.some((move) => move.segmentId === "me"),
+    false
+  );
+  assert.equal(
+    sweep.moves.some((move) => move.segmentId === "already"),
+    false
+  );
   assert.ok(sweep.moves.every((move) => move.tier === "offer"));
 });
 
@@ -103,7 +115,7 @@ test("a whole-voice rename locks user-label and does not sweep", () => {
   assert.ok(plan.segments.every((row) => row.speakerLockKind === "user-label"));
 });
 
-test("name-only correction still unlearns by evidence id and reports that the voice was not learned", () => {
+test("a line correction with no overlapping window does not unlearn the cluster", () => {
   const plan = planSpeakerCorrection({
     noteId: 4,
     intent: "reassign",
@@ -116,9 +128,49 @@ test("name-only correction still unlearns by evidence id and reports that the vo
     evidence: [{ id: "untimed", clusterId: "speaker_1", embedding: ones(), noteId: 4 }],
   });
   assert.equal(plan.voiceLearned, false);
-  assert.equal(plan.ledger.additions.length, 0);
-  assert.ok(plan.ledger.evidenceKeys.includes("untimed"));
-  assert.equal(plan.ledger.veto, true);
+  assert.equal(plan.ledger, null);
+});
+
+test("timestamp-only lines train from the next timestamp and do not unlearn the rest of the cluster", () => {
+  const plan = planSpeakerCorrection({
+    noteId: 7,
+    intent: "reassign",
+    speakerId: "speaker_1",
+    segmentIds: ["a"],
+    personId: "person-dad",
+    displayName: "Dad",
+    segments: [
+      { id: "a", speaker: "speaker_1", text: "a", source: "system", timestamp: 0 },
+      { id: "b", speaker: "speaker_1", text: "b", source: "system", timestamp: 1000 },
+    ],
+    evidence: [
+      evidence("core-a", "speaker_1", 0, 1000, ones()),
+      evidence("later", "speaker_1", 5000, 8000, zeros()),
+    ],
+  });
+  assert.equal(plan.voiceLearned, true);
+  assert.deepEqual(
+    plan.ledger.additions.map((row) => row.evidenceKey),
+    ["core-a"]
+  );
+  assert.equal(plan.ledger.evidenceKeys.includes("later"), false);
+});
+
+test("a whole-voice rename of timestamp-only rows still trains", () => {
+  const plan = planSpeakerCorrection({
+    noteId: 7,
+    intent: "rename",
+    speakerId: "speaker_1",
+    personId: "person-dad",
+    displayName: "Dad",
+    segments: [
+      { id: "a", speaker: "speaker_1", text: "a", source: "system", timestamp: 0 },
+      { id: "b", speaker: "speaker_1", text: "b", source: "system", timestamp: 1000 },
+    ],
+    evidence: [evidence("core-a", "speaker_1", 0, 1000, ones())],
+  });
+  assert.equal(plan.voiceLearned, true);
+  assert.equal(plan.scope, "voice");
 });
 
 test("the sweep planner has no ledger write handle and ignores email", () => {
