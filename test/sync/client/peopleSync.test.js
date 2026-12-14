@@ -551,3 +551,38 @@ test("a forgotten person's sample tombstones still push after sample sync is tur
   assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
   assert.equal(samplesOn(server).length, 0);
 });
+
+test("a sample sent but not yet acknowledged is tombstoned after its person is forgotten", async (t) => {
+  const server = new FakeServer();
+  const a = mac(t, server, "inflight-forget");
+  if (!a) return;
+  setPolicy(server, [a], { syncVoiceSamples: true });
+  const person = a.db.createPerson({
+    displayName: "Dad",
+    email: "dad-inflight@home.test",
+    source: "manual",
+  });
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  const recorded = record(a, person.id, "inflight-sample");
+  assert.equal(recorded.recorded, true);
+  server.injectFault("lose_reply", "push");
+  assert.equal((await a.engine.pushOnce()).status, "network");
+  assert.equal(samplesOn(server).length, 1);
+  const sent = a.db.db
+    .prepare("SELECT state, request_hash, request_bytes FROM sync_ops WHERE state='sent'")
+    .get();
+  assert.equal(sent.state, "sent");
+  assert.equal(hasEmbeddingVector(JSON.parse(sent.request_bytes)), true);
+  a.db.forgetPerson(person.id);
+  const kept = a.db.db
+    .prepare("SELECT state, request_hash, request_bytes FROM sync_ops WHERE state<>'done'")
+    .get();
+  assert.equal(kept.state, "sent");
+  assert.equal(kept.request_hash, sent.request_hash);
+  assert.equal(kept.request_bytes, sent.request_bytes);
+  assert.equal((await a.engine.syncUntilQuiet()).status, "quiet");
+  assert.equal(samplesOn(server).length, 0);
+  const tombstone = [...server.items.values()].find((item) => item.entity === "voice_sample");
+  assert.equal(tombstone.deleted, true);
+  assert.equal(syncTablesHoldEmbedding(a.db.db), false);
+});

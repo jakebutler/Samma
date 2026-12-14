@@ -29,6 +29,7 @@ const {
 } = require("./policy");
 const chat = require("./chatEntities");
 const attachments = require("./attachments");
+const { scrubForgottenVoice } = require("./voicePrivacy");
 const operationQueues = new WeakMap();
 const BATCH_LIMIT = 1048576;
 const parse = (text, fallback = {}) => (text == null ? fallback : JSON.parse(text));
@@ -236,6 +237,42 @@ function createSyncEngine({
     if (!personId) return false;
     if (shadow("person", personId).deleted) return true;
     return !!db.prepare("SELECT deleted_at FROM people WHERE id=?").get(personId)?.deleted_at;
+  }
+  function queueForgottenSampleTombstone(itemId, libraryId) {
+    // Forget removed the unpushed row. The server has the sample only once
+    // this receipt lands, so the delete has to be queued from the ack.
+    db.prepare(
+      `INSERT INTO sync_membership(entity,item_id,library_id,local_id)
+       VALUES ('voice_sample',?,?,-(SELECT COALESCE(MAX(rowid),0)+1 FROM sync_membership))
+       ON CONFLICT(entity,item_id,library_id) DO UPDATE SET local_id=-rowid`
+    ).run(itemId, libraryId);
+    db.prepare(
+      `INSERT INTO sync_dirty(entity,item_id,deleted,held_reason)
+       VALUES ('voice_sample',?,1,NULL)
+       ON CONFLICT(entity,item_id) DO UPDATE SET
+         generation=generation+1, deleted=1, held_reason=NULL`
+    ).run(itemId);
+  }
+  function redactForgottenSamples(items) {
+    const people = new Set();
+    for (const item of items) {
+      if (item?.entity !== "voice_sample" || item.deleted) continue;
+      const personId = item.fields?.person_id;
+      if (personId && personForgotten(personId)) people.add(personId);
+    }
+    for (const personId of people) scrubForgottenVoice(db, personId);
+  }
+  function forgottenPeopleInBatch(requests, metadata) {
+    const people = new Set();
+    requests.forEach((request, index) => {
+      const meta = metadata[index];
+      if (request.entity === "person" && request.op === "delete") people.add(request.id);
+      if (request.entity !== "voice_sample") return;
+      const personId =
+        request.set?.person_id || meta?.base?.fields?.person_id || meta?.local?.person_id;
+      if (personId && personForgotten(personId)) people.add(personId);
+    });
+    return people;
   }
   const saveShadow = (item) => {
     if (item.entity === "note" && item.deleted) editions.retire(db, item.id);
@@ -1236,6 +1273,7 @@ function createSyncEngine({
         )
       )
         db.prepare("UPDATE sync_dirty SET held_reason=NULL WHERE held_reason='library_full'").run();
+      const forgottenSamples = [];
       response.results.forEach((result, i) => {
         const request = requests[i];
         const meta = metadata[i];
@@ -1417,12 +1455,27 @@ function createSyncEngine({
             meta.generation
           );
         }
+        const personId = request.set?.person_id || next.fields?.person_id;
+        if (
+          request.entity === "voice_sample" &&
+          request.op !== "delete" &&
+          next.lifecycle_rev > 0 &&
+          !next.deleted &&
+          personForgotten(personId)
+        )
+          forgottenSamples.push({ id: request.id, personId });
       });
       db.prepare("UPDATE sync_ops SET state='done',outcome=? WHERE writer_id=? AND batch_no=?").run(
         JSON.stringify(response),
         op.writer_id,
         op.batch_no
       );
+      for (const sample of forgottenSamples)
+        queueForgottenSampleTombstone(sample.id, binding.library_id);
+      // Forget during this receipt runs while the row is still sent, so it
+      // leaves the bytes alone. Redact them now that the receipt is durable.
+      for (const personId of forgottenPeopleInBatch(requests, metadata))
+        scrubForgottenVoice(db, personId);
       if (bound().writer_id === op.writer_id)
         db.prepare("UPDATE sync_binding SET next_batch_no=MAX(next_batch_no,?)").run(
           op.batch_no + 1
@@ -1903,6 +1956,7 @@ function createSyncEngine({
         processRemote(item, pending, bases.get(item.id));
         rememberSnapshot(db, item, item.seq === remote.cursor ? remote.chain : null);
       }
+      redactForgottenSamples(remote.items.values());
       db.prepare("UPDATE sync_binding SET cursor=?,chain=?").run(remote.cursor, remote.chain);
       retryInbox();
       if (regression) resetWriter(epoch);
@@ -2200,6 +2254,7 @@ function createSyncEngine({
         processRemote(item, pending);
         rememberSnapshot(db, item, item.seq === page.next_cursor ? page.next_chain : null);
       }
+      redactForgottenSamples(page.items);
       db.prepare("UPDATE sync_binding SET cursor=?,chain=?").run(page.next_cursor, page.next_chain);
       retryInbox();
     });

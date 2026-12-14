@@ -82,6 +82,10 @@ function scrubSamples(db, ids) {
     const kept = [];
     const keptMeta = [];
     let changed = false;
+    // A sent request is already in flight. Its bytes and hash must stay
+    // identical so the receipt can be replayed. Redact it after the
+    // acknowledgement, once the row is no longer ambiguous.
+    if (row.state === "sent") continue;
     requests.forEach((request, index) => {
       const meta = metas[index];
       const hit = request?.entity === "voice_sample" && ids.has(request.id);
