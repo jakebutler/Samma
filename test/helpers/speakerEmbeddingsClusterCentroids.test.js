@@ -75,6 +75,25 @@ test.after(() => {
   fs.rmSync(path.dirname(wavPath), { recursive: true, force: true });
 });
 
+test("segment embeddings are kept with the centroid they were averaged into", async () => {
+  const { centroids, segments: embedded } = await speakerEmbeddings.extractClusterVoices(
+    wavPath,
+    segments
+  );
+
+  assert.deepEqual([...centroids.keys()], ["speaker_a", "speaker_b"]);
+  assert.deepEqual(
+    embedded.map((segment) => [segment.speaker, segment.end - segment.start]),
+    [
+      ["speaker_a", 4],
+      ["speaker_a", 2.5],
+      ["speaker_a", 2],
+      ["speaker_b", 2],
+    ]
+  );
+  assert.ok(embedded.every((segment) => segment.embedding instanceof Float32Array));
+});
+
 test("each cluster's voice comes from its three longest segments of 1.5 s or more", async () => {
   const centroids = await speakerEmbeddings.extractClusterCentroids(wavPath, segments);
 

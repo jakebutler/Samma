@@ -28,6 +28,10 @@ _Avoid_: Remap, relabel (implementation), weaken (misleading), edit (too broad)
 After a line-level correction, a pass that re-scores other unlocked lines on the same note against the updated voice. A high-confidence match needs a measured lead over the line’s current voice before it moves; a medium match is offered. Auto-moves and bulk applies are undoable for a short window and never write voice samples. The sweep does not assume every line under a shared invite contact belongs to the corrected person.
 _Avoid_: Retroactive mapping (implementation), auto-label (one-to-one only)
 
+**Voice evidence**:
+A device-local embedding of one diarized segment, keyed by a client UUID, kept so a later correction can train from that stretch. It is not synced, not copied with a note, and not audio. A soft-deleted note's evidence is ignored until the note returns or its tombstone is purged.
+_Avoid_: Voice sample (a sample is what the ledger attributes to a person), audio clip
+
 **Voice sample**:
 One embedding attributed to a person from a specific stretch of meeting audio (or a reduced-weight fallback), with provenance saying why it counts. A person’s match prototype is derived only from their live samples in the current embedding version. Samples stay on the device unless the user opts in, and that opt-in is off.
 _Avoid_: Speaker profile centroid (legacy), fingerprint (vague)

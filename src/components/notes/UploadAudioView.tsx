@@ -828,6 +828,7 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
           diarization,
           durationSeconds: res.durationSeconds,
           segments: res.segments,
+          evidenceRequestId: requestId,
         });
         if (runId !== runIdRef.current) return;
         if (noteRes.success && noteRes.note) {

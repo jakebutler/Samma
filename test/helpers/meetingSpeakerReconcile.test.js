@@ -708,16 +708,19 @@ test("a stopped session's diarization reserves its speaker ids until its result 
   const DiarizationManager = loadDiarizationManager();
   const speakerEmbeddings = require("../../src/helpers/speakerEmbeddings");
   t.mock.method(speakerEmbeddings, "isAvailable", () => true);
-  t.mock.method(
-    speakerEmbeddings,
-    "extractClusterCentroids",
-    async (_wav, segments) =>
-      new Map(
-        [...new Set(segments.map((s) => s.speaker))].map((speaker, i) => [
-          speaker,
-          new Float32Array(i === 0 ? [1, 0] : [0, 1]),
-        ])
-      )
+  const centroidsFor = (segments) =>
+    new Map(
+      [...new Set(segments.map((s) => s.speaker))].map((speaker, i) => [
+        speaker,
+        new Float32Array(i === 0 ? [1, 0] : [0, 1]),
+      ])
+    );
+  t.mock.method(speakerEmbeddings, "extractClusterVoices", async (_wav, segments) => ({
+    centroids: centroidsFor(segments),
+    segments: [],
+  }));
+  t.mock.method(speakerEmbeddings, "extractClusterCentroids", async (_wav, segments) =>
+    centroidsFor(segments)
   );
 
   let releaseDiarization;

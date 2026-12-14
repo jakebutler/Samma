@@ -149,7 +149,11 @@ test("a requested speaker count still clusters automatically", async () => {
   assert.equal(result.success, true);
   assert.equal(diarizeCalls.length, 1);
   assert.deepEqual(speakersOf(result.segments), ["speaker_01", "speaker_06"]);
-  assert.equal(centroidCalls.length, 0, "voices are only read when clusters exceed the cap");
+  assert.equal(
+    centroidCalls.length,
+    1,
+    "voices are read before the cap, so evidence exists even when nothing is folded"
+  );
 });
 
 test("a collapsed run returns no segments, so the plain transcript is kept", async () => {

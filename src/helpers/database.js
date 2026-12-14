@@ -2022,6 +2022,27 @@ class DatabaseManager {
         )
       `);
 
+      // Device-local per-segment embeddings (#75). Not a sync entity. The
+      // cluster id is an attribute; the key is the client UUID. Soft-delete
+      // leaves the rows (matching ignores them). Deleting the note purges them.
+      this.db.exec(`
+        CREATE TABLE IF NOT EXISTS voice_evidence (
+          id TEXT PRIMARY KEY,
+          note_id INTEGER NOT NULL,
+          session_id TEXT NOT NULL,
+          start_ms INTEGER NOT NULL,
+          end_ms INTEGER NOT NULL,
+          cluster_id TEXT NOT NULL,
+          embedding BLOB NOT NULL,
+          embedding_version INTEGER NOT NULL,
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE
+        )
+      `);
+      this.db.exec(
+        "CREATE INDEX IF NOT EXISTS idx_voice_evidence_note_session ON voice_evidence(note_id, session_id)"
+      );
+
       // A cloud folder delete is optimistic until the API answers. Keep the
       // exact pre-delete row state in a durable journal so a permission denial
       // can revive the same folder, notes, speakers, and conversations even
@@ -4295,6 +4316,8 @@ class DatabaseManager {
       const fetchStmt = this.db.prepare("SELECT * FROM notes WHERE id = ?");
       const note = fetchStmt.get(result.lastInsertRowid);
 
+      // A rescue copy is a new note. Voice evidence stays on the note that
+      // captured it; copying those UUIDs would train the same segment twice.
       if (noteType === "meeting" && Number.isSafeInteger(recordingCopyOf))
         require("./sync/adapters/transcriptEdition").recordingMoved(this, recordingCopyOf, note.id);
       if (transcript) require("./sync/adapters/transcriptEdition").capturePending(this, note.id);
@@ -5199,6 +5222,9 @@ class DatabaseManager {
           .run(...deletedNoteIds);
         this.db
           .prepare(`DELETE FROM note_speaker_embeddings WHERE note_id IN (${notePlaceholders})`)
+          .run(...deletedNoteIds);
+        this.db
+          .prepare(`DELETE FROM voice_evidence WHERE note_id IN (${notePlaceholders})`)
           .run(...deletedNoteIds);
         this.db
           .prepare(`DELETE FROM notes WHERE id IN (${notePlaceholders})`)
@@ -6186,6 +6212,8 @@ class DatabaseManager {
              SELECT ?, speaker_id, embedding, embedding_version FROM note_speaker_embeddings WHERE note_id = ?`
           )
           .run(id, source.id);
+        // Voice evidence is not copied. The destination may capture again only
+        // while its own audio still exists (#75).
         return id;
       })();
       return this.db.prepare("SELECT * FROM notes WHERE id = ?").get(copyId);
@@ -6991,6 +7019,7 @@ class DatabaseManager {
     this.db
       .prepare(`DELETE FROM note_speaker_embeddings WHERE note_id IN (${noteIdSubquery})`)
       .run(param);
+    this.db.prepare(`DELETE FROM voice_evidence WHERE note_id IN (${noteIdSubquery})`).run(param);
   }
 
   // Conversations whose note or container is being removed must not survive
@@ -9689,6 +9718,86 @@ class DatabaseManager {
     }
   }
 
+  // Replaces this session's evidence. An empty list is a no-op so a failed
+  // extract does not wipe a capture that already landed. Cluster id is stored
+  // and is not the key.
+  replaceVoiceEvidence(noteId, sessionId, records) {
+    try {
+      if (!this.db) throw new Error("Database not initialized");
+      if (!this.getNote(noteId)) return { success: false, error: "Note not found" };
+      const session = sessionId == null ? "" : String(sessionId).slice(0, 128);
+      const rows = Array.isArray(records) ? records : [];
+      if (rows.length === 0) return { success: true, count: 0 };
+      const insert = this.db.prepare(
+        `INSERT INTO voice_evidence (
+           id, note_id, session_id, start_ms, end_ms, cluster_id, embedding, embedding_version
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      );
+      const count = this.db.transaction(() => {
+        this.db
+          .prepare("DELETE FROM voice_evidence WHERE note_id = ? AND session_id = ?")
+          .run(noteId, session);
+        let written = 0;
+        for (const record of rows) {
+          if (!record || record.noteId !== noteId || String(record.sessionId) !== session) continue;
+          if (!Buffer.isBuffer(record.embedding) || record.embedding.length === 0) continue;
+          insert.run(
+            record.id,
+            noteId,
+            session,
+            record.startMs,
+            record.endMs,
+            record.clusterId,
+            record.embedding,
+            record.embeddingVersion
+          );
+          written += 1;
+        }
+        return written;
+      })();
+      return { success: true, count };
+    } catch (error) {
+      debugLogger.error("Error saving voice evidence", { error: error.message }, "database");
+      throw error;
+    }
+  }
+
+  // Every evidence row still on the note, including after a soft delete, so
+  // undelete can match again. Hard purge removes the rows with the note.
+  listVoiceEvidence(noteId) {
+    try {
+      if (!this.db) throw new Error("Database not initialized");
+      if (!this.getNote(noteId)) return [];
+      return this.db
+        .prepare(
+          `SELECT id, note_id, session_id, start_ms, end_ms, cluster_id, embedding, embedding_version
+           FROM voice_evidence WHERE note_id = ? ORDER BY start_ms, id`
+        )
+        .all(noteId);
+    } catch (error) {
+      debugLogger.error("Error reading voice evidence", { error: error.message }, "database");
+      throw error;
+    }
+  }
+
+  // Soft-deleted notes contribute nothing. Matching (#76) reads this, not
+  // listVoiceEvidence.
+  listMatchableVoiceEvidence(noteId) {
+    try {
+      if (!this.db) throw new Error("Database not initialized");
+      const note = this.getNote(noteId);
+      if (!note || note.deleted_at) return [];
+      return this.listVoiceEvidence(noteId);
+    } catch (error) {
+      debugLogger.error(
+        "Error reading matchable voice evidence",
+        { error: error.message },
+        "database"
+      );
+      throw error;
+    }
+  }
+
   getNoteSpeakerEmbeddings(noteId) {
     try {
       if (!this.db) throw new Error("Database not initialized");
@@ -9801,6 +9910,10 @@ class DatabaseManager {
     );
     const moveSpeakerEmbeddings = this.db.prepare(
       "UPDATE OR IGNORE note_speaker_embeddings SET note_id = ? WHERE note_id = ?"
+    );
+    // Same UUIDs, moved onto the surviving row. Not a copy.
+    const moveVoiceEvidence = this.db.prepare(
+      "UPDATE voice_evidence SET note_id = ? WHERE note_id = ?"
     );
     const deleteNote = this.db.prepare("DELETE FROM notes WHERE id = ?");
     const detachNote = this.db.prepare(
@@ -9915,6 +10028,7 @@ class DatabaseManager {
         );
         moveSpeakerMappings.run(kept.id, note.id);
         moveSpeakerEmbeddings.run(kept.id, note.id);
+        moveVoiceEvidence.run(kept.id, note.id);
         this._deleteSpeakerRowsForNotes("SELECT id FROM notes WHERE id = ?", note.id);
         // An equivalent copy may also be a detached distinct edit. Follow
         // that surviving edit when present.

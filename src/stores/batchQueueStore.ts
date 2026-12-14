@@ -316,6 +316,7 @@ export function processBatchQueue(
         diarization,
         durationSeconds: transcriptionResult.durationSeconds,
         segments: transcriptionResult.segments,
+        evidenceRequestId: requestId,
       });
 
       if (noteRes.success && noteRes.note) {

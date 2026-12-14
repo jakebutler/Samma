@@ -4023,6 +4023,10 @@ declare global {
         segments?: Array<{ text: string; start: number; end: number; speaker: string }>;
         error?: string;
       }>;
+      attachVoiceEvidence?: (options: {
+        requestId: string;
+        noteId: number;
+      }) => Promise<{ success: boolean; claimed?: boolean; count?: number; error?: string }>;
       diarizeAudioFile?: (
         filePath: string,
         options?: { numSpeakers?: number; threshold?: number; requestId?: string }

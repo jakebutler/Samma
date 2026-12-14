@@ -136,10 +136,13 @@ class SpeakerEmbeddings {
     return this._extractEmbeddingFromSamples(capped);
   }
 
-  // One voice per diarized cluster, from its longest segments. Reads only the
-  // audio each embedding uses: an upload's WAV runs about 115 MB an hour. A
-  // cluster whose extraction fails goes without a voice; the others keep theirs.
-  async extractClusterCentroids(wavPath, segments, { signal = null } = {}) {
+  // One voice per diarized cluster, from its longest segments, plus the
+  // per-segment embeddings those centroids were averaged from. Voice evidence
+  // keeps the segments; callers that only need the fold/match centroid use
+  // extractClusterCentroids. Reads only the audio each embedding uses: an
+  // upload's WAV runs about 115 MB an hour. A cluster whose extraction fails
+  // goes without a voice; the others keep theirs.
+  async extractClusterVoices(wavPath, segments, { signal = null } = {}) {
     const bySpeaker = new Map();
     for (const segment of segments) {
       if (segment.end - segment.start < MIN_SEGMENT_SECONDS) continue;
@@ -148,6 +151,7 @@ class SpeakerEmbeddings {
     }
 
     const centroids = new Map();
+    const embedded = [];
     const fd = fs.openSync(wavPath, "r");
     try {
       const header = this._parseWavHeader(this._readBytes(fd, 0, WAV_HEADER_READ_BYTES));
@@ -168,7 +172,14 @@ class SpeakerEmbeddings {
             const embedding = await this._extractEmbeddingFromSamples(
               this._decodePcm16(pcm, 0, numSamples)
             );
-            if (embedding) embeddings.push(embedding);
+            if (!embedding) continue;
+            embeddings.push(embedding);
+            embedded.push({
+              speaker,
+              start: segment.start,
+              end: segment.end,
+              embedding,
+            });
           }
           if (embeddings.length > 0) centroids.set(speaker, this.computeCentroid(embeddings));
         } catch (error) {
@@ -181,6 +192,11 @@ class SpeakerEmbeddings {
     } finally {
       fs.closeSync(fd);
     }
+    return { centroids, segments: embedded };
+  }
+
+  async extractClusterCentroids(wavPath, segments, options) {
+    const { centroids } = await this.extractClusterVoices(wavPath, segments, options);
     return centroids;
   }
 
