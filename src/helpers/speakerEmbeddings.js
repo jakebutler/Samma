@@ -16,6 +16,11 @@ const MAX_EMBEDDING_SAMPLES = SAMPLE_RATE * MAX_EMBEDDING_SECONDS;
 const BYTES_PER_SAMPLE = 2;
 // Same as the meeting path's per-speaker centroids.
 const CENTROID_SEGMENTS_PER_CLUSTER = 3;
+
+function longestSegments(segments, limit) {
+  return [...segments].sort((a, b) => b.end - b.start - (a.end - a.start)).slice(0, limit);
+}
+
 // Enough for the RIFF, fmt and metadata chunks ffmpeg writes before "data".
 const WAV_HEADER_READ_BYTES = 64 * 1024;
 // Live meetings extract during remote speech, so this normally fires once a meeting and its
@@ -136,10 +141,15 @@ class SpeakerEmbeddings {
     return this._extractEmbeddingFromSamples(capped);
   }
 
-  // One voice per diarized cluster, from its longest segments. Reads only the
-  // audio each embedding uses: an upload's WAV runs about 115 MB an hour. A
-  // cluster whose extraction fails goes without a voice; the others keep theirs.
-  async extractClusterCentroids(wavPath, segments, { signal = null } = {}) {
+  // One centroid per diarized cluster, from its three longest segments, plus
+  // an embedding of every segment of at least MIN_SEGMENT_SECONDS. Evidence
+  // stores every one of those; there is no later backfill once the audio is
+  // deleted. The centroid stays the three longest only, so a short turn cannot
+  // pull a cluster's voice. Each embedding is the last MAX_EMBEDDING_SECONDS,
+  // and the returned start is that window. Reads only the audio each embedding
+  // uses: an upload's WAV runs about 115 MB an hour. A cluster whose extraction
+  // fails goes without a voice; the others keep theirs.
+  async extractClusterVoices(wavPath, segments, { signal = null } = {}) {
     const bySpeaker = new Map();
     for (const segment of segments) {
       if (segment.end - segment.start < MIN_SEGMENT_SECONDS) continue;
@@ -148,17 +158,19 @@ class SpeakerEmbeddings {
     }
 
     const centroids = new Map();
+    const embedded = [];
     const fd = fs.openSync(wavPath, "r");
     try {
       const header = this._parseWavHeader(this._readBytes(fd, 0, WAV_HEADER_READ_BYTES));
       for (const [speaker, speakerSegments] of bySpeaker) {
         if (signal?.aborted) break;
-        const longest = speakerSegments
-          .sort((a, b) => b.end - b.start - (a.end - a.start))
-          .slice(0, CENTROID_SEGMENTS_PER_CLUSTER);
+        const centroidSegments = new Set(
+          longestSegments(speakerSegments, CENTROID_SEGMENTS_PER_CLUSTER)
+        );
         try {
-          const embeddings = [];
-          for (const segment of longest) {
+          const centroidEmbeddings = [];
+          for (const segment of speakerSegments) {
+            if (signal?.aborted) break;
             const { byteOffset, numSamples } = this._embeddingWindow(
               header,
               segment.start,
@@ -168,9 +180,18 @@ class SpeakerEmbeddings {
             const embedding = await this._extractEmbeddingFromSamples(
               this._decodePcm16(pcm, 0, numSamples)
             );
-            if (embedding) embeddings.push(embedding);
+            if (!embedding) continue;
+            if (centroidSegments.has(segment)) centroidEmbeddings.push(embedding);
+            embedded.push({
+              speaker,
+              start: Math.max(segment.start, segment.end - MAX_EMBEDDING_SECONDS),
+              end: segment.end,
+              embedding,
+            });
           }
-          if (embeddings.length > 0) centroids.set(speaker, this.computeCentroid(embeddings));
+          if (centroidEmbeddings.length > 0) {
+            centroids.set(speaker, this.computeCentroid(centroidEmbeddings));
+          }
         } catch (error) {
           debugLogger.warn("speaker-embeddings cluster voice unavailable", {
             speaker,
@@ -181,6 +202,27 @@ class SpeakerEmbeddings {
     } finally {
       fs.closeSync(fd);
     }
+    return { centroids, segments: embedded };
+  }
+
+  // Profiles after a fold only need the centroid. Evidence already stored every
+  // eligible segment from extractClusterVoices, so this read embeds the three
+  // longest turns of each cluster and leaves the shorter ones unread.
+  async extractClusterCentroids(wavPath, segments, options) {
+    const bySpeaker = new Map();
+    for (const segment of segments) {
+      if (segment.end - segment.start < MIN_SEGMENT_SECONDS) continue;
+      if (!bySpeaker.has(segment.speaker)) bySpeaker.set(segment.speaker, []);
+      bySpeaker.get(segment.speaker).push(segment);
+    }
+    const chosen = [];
+    for (const speakerSegments of bySpeaker.values()) {
+      const keep = new Set(longestSegments(speakerSegments, CENTROID_SEGMENTS_PER_CLUSTER));
+      for (const segment of speakerSegments) {
+        if (keep.has(segment)) chosen.push(segment);
+      }
+    }
+    const { centroids } = await this.extractClusterVoices(wavPath, chosen, options);
     return centroids;
   }
 

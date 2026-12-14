@@ -30,6 +30,8 @@ npm run eval:transcription -- --suite=all          # all three suites
 npm run eval:transcription -- --out=eval/reports/my-run.json
 npm run eval:fetch-datasets      # download/verify AMI + ICSI data without scoring
 npm run eval:generate-fixtures -- --check   # verify committed fixtures are current
+npm run eval:speaker-identity            # household/room threshold report
+npm run eval:speaker-identity -- --check # conservative defaults still hold
 ```
 
 A fresh clone can run the fixture suite immediately (no network). The AMI suite
@@ -71,11 +73,13 @@ if a committed file drifts).
 
 Cases:
 
-| Case | Speakers | Content | Exercises |
-|---|---|---|---|
-| `asr-single-speaker` | 1 | 10-word clean turns | ASR WER path |
-| `diar-two-speaker` | 2 | alternating clean turns | diarization DER path |
-| `overlap-two-speaker` | 2 | 1.2 s cross-speaker overlap | overlap scoring |
+| Case                       | Speakers | Content                        | Exercises                  |
+| -------------------------- | -------- | ------------------------------ | -------------------------- |
+| `asr-single-speaker`       | 1        | 10-word clean turns            | ASR WER path               |
+| `diar-two-speaker`         | 2        | alternating clean turns        | diarization DER path       |
+| `overlap-two-speaker`      | 2        | 1.2 s cross-speaker overlap    | overlap scoring            |
+| `household-three-speaker`  | 3        | Mom, Dad, Brother turns        | household undercount shape |
+| `shared-room-four-speaker` | 4        | four voices, one short overlap | shared-room shape          |
 
 **Honest limits of tone-based fixtures:** the audio is synthesized tones, not
 speech, so a real ASR model cannot "recognize" it — fixture audio exercises the
@@ -125,13 +129,13 @@ DER = (confusion + missed + false-alarm speaker-seconds) / scored speaker-second
   reference boundaries" forgiveness). At `collar=0` nothing is excluded.
 - **Overlap handling:** each reference speaker contributes scored time
   independently — in an overlap region two speakers score 2 speaker-seconds per
-  second, so a hypothesis that captures only one speaker is charged a *miss*
+  second, so a hypothesis that captures only one speaker is charged a _miss_
   for the other. (This is the NIST convention, not the "single-speaker
   speech-time" variant.)
 - **Speaker mapping:** hypothesis labels are mapped to reference labels by
   maximizing overlapping time — exact optimum for ≤ 8 speakers (Hungarian-style
   enumeration over permutations), greedy pair matching above that. A
-  *consistent* relabeling therefore costs nothing; confusion is charged only
+  _consistent_ relabeling therefore costs nothing; confusion is charged only
   when no consistent mapping explains the hypothesis.
 
 ### Scored region
@@ -147,7 +151,7 @@ time, not out-of-scored-region silence.
    `trailingSilenceSec` tune pacing).
 2. Run `npm run eval:generate-fixtures` — writes audio + gold files.
 3. Commit the generated files; `--check` keeps them honest in CI.
-4. If the case is a new *shape* (not just content), consider a unit test in
+4. If the case is a new _shape_ (not just content), consider a unit test in
    `test/scripts/eval*.test.js` covering its oracle/noise behavior.
 
 ## Adding datasets
@@ -207,6 +211,32 @@ ships raw released transcripts — so scores are indicative (see the suite
 list above). The harness scoring/normalization path is untouched: the
 loader emits the same gold transcript JSON as the AMI/ICSI suites.
 
+## Speaker identity thresholds
+
+Over-cap promotion, same-contact confirm, coherent-core similarity and sweep
+auto-move read `src/helpers/speakerIdentityThresholds.js` (#83). The file
+ships **conservative** defaults until a measured run is recorded: over-cap
+voices stay held, sweep stays offer-only, and a same-contact match is offered
+rather than confirmed. Budget (#78), ledger match (#76) and sweep (#79) gate
+on `gateOverCapPromotion`, `gateSameContact` and `gateSweepAutoMove`.
+
+Two CI paths cover the shapes those numbers are about:
+
+- **Tone fixtures** `household-three-speaker` and `shared-room-four-speaker`
+  in `eval/fixtures/`. They exercise WER/DER timing only. The audio is
+  synthesized tones, so it does not measure speaker similarity.
+- **Synthetic embedding fixtures** in `scripts/eval/lib/speakerIdentityFixtures.js`,
+  scored by `npm run eval:speaker-identity`. Dad and Brother are a close pair,
+  a shared-room blend is not a person, and an over-cap guest with a high score
+  stays held while `MODE` is `conservative`. `--check` fails if that mode or
+  that geometry drifts.
+
+Real household or conference-room recordings are a local-only corpus step.
+Do not commit them. When a measured set exists, point the runner at those
+embeddings, record the scores, and only then change `MODE` away from
+`conservative`. AMI, ICSI and DiPCo stay transcription corpora; they are not
+the identity-threshold set.
+
 ## What is verified where
 
 - **Linux CI / repo sandbox (this PR):** fixture generation and `--check`, the
@@ -220,12 +250,12 @@ loader emits the same gold transcript JSON as the AMI/ICSI suites.
 
 ## Licensing position
 
-| Component | License | Basis |
-|---|---|---|
-| AMI Meeting Corpus audio + annotations | CC BY 4.0 | `LICENCE.txt` inside `ami_public_manual_1.6.2.zip` (verified on the pinned download, sha256 `b56e5bab…`) and the official corpus site https://groups.inf.ed.ac.uk/ami/ — 12 meeting excerpts are downloaded, never redistributed in-repo |
-| ICSI Meeting Corpus audio + annotations | CC BY 4.0 | Official distributor licence page https://groups.inf.ed.ac.uk/ami/icsi/license.shtml ("The ICSI corpus and its annotations are released under the Creative Commons Attribution 4.0 license agreement"), the download page (https://groups.inf.ed.ac.uk/ami/icsi/download/), and the `LICENCE.txt` inside the pinned `ICSI_core_NXT.zip` — 3 meeting excerpts are downloaded, never redistributed in-repo |
-| Synthetic fixtures | project license | Generated in-repo by `lib/fixtures.js` from tone synthesis; no third-party audio, voice, or TTS |
-| Harness code | project license | Original, Node stdlib only (no new dependencies) |
+| Component                               | License         | Basis                                                                                                                                                                                                                                                                                                                                                                                                    |
+| --------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AMI Meeting Corpus audio + annotations  | CC BY 4.0       | `LICENCE.txt` inside `ami_public_manual_1.6.2.zip` (verified on the pinned download, sha256 `b56e5bab…`) and the official corpus site https://groups.inf.ed.ac.uk/ami/ — 12 meeting excerpts are downloaded, never redistributed in-repo                                                                                                                                                                 |
+| ICSI Meeting Corpus audio + annotations | CC BY 4.0       | Official distributor licence page https://groups.inf.ed.ac.uk/ami/icsi/license.shtml ("The ICSI corpus and its annotations are released under the Creative Commons Attribution 4.0 license agreement"), the download page (https://groups.inf.ed.ac.uk/ami/icsi/download/), and the `LICENCE.txt` inside the pinned `ICSI_core_NXT.zip` — 3 meeting excerpts are downloaded, never redistributed in-repo |
+| Synthetic fixtures                      | project license | Generated in-repo by `lib/fixtures.js` from tone synthesis; no third-party audio, voice, or TTS                                                                                                                                                                                                                                                                                                          |
+| Harness code                            | project license | Original, Node stdlib only (no new dependencies)                                                                                                                                                                                                                                                                                                                                                         |
 
 Downloaded artifacts live under `eval/data/` which is `.gitignore`d — the repo
 never redistributes corpus audio.
@@ -235,12 +265,12 @@ never redistributes corpus audio.
 Verdicts for corpora under consideration for far-field evaluation; none are
 wired into the harness yet.
 
-| Corpus | License | Access | CI-time download | Redistribution | Sources |
-|---|---|---|---|---|---|
-| AMI Meeting Corpus (far-field array audio) | CC BY 4.0 | Open download from the Edinburgh mirror | Yes — static per-meeting URLs on the official mirror (verified this session for headset mixes; array mixes live under the same mirror path, to be pinned when wired) | Permitted with attribution and license notice | https://groups.inf.ed.ac.uk/ami/ , bundled `LICENCE.txt` in `ami_public_manual_1.6.2.zip` |
-| ICSI Meeting Corpus | CC BY 4.0 | Official Edinburgh distribution is open but its audio uses an interactive form; the public HF mirror `aaronyee/icsi-meeting-corpus` (unmodified copy of release 1.0) allows anonymous direct download | Yes — via the HF mirror with SHA-256 pins | Permitted with attribution; keep upstream `LICENCE.txt`/`CCBY4.0.txt` | https://groups.inf.ed.ac.uk/ami/icsi/license.shtml, https://groups.inf.ed.ac.uk/ami/icsi/download/, https://huggingface.co/datasets/aaronyee/icsi-meeting-corpus |
-| DiPCo (Dinner Party Corpus, Amazon/JHU) | CDLA-Permissive 1.0 | Open download, no registration | Yes — Zenodo record 8122551 serves files directly | Permitted under CDLA-Permissive (retain notices, no endorsement) | https://zenodo.org/records/8122551, https://www.amazon.science/publications/dipco-dinner-party-corpus |
-| AliMeeting (M2MeT, Alibaba) | CC BY-SA 4.0 (share-alike applies to adaptations) | Open download from OpenSLR SLR119, no registration | Yes — direct Alibaba OSS links (train far-field archive is 73 GB) | Permitted with attribution; adaptations under the same license | https://www.openslr.org/119/, https://www.openslr.org/resources/119/info.txt |
+| Corpus                                     | License                                           | Access                                                                                                                                                                                                | CI-time download                                                                                                                                                     | Redistribution                                                        | Sources                                                                                                                                                          |
+| ------------------------------------------ | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AMI Meeting Corpus (far-field array audio) | CC BY 4.0                                         | Open download from the Edinburgh mirror                                                                                                                                                               | Yes — static per-meeting URLs on the official mirror (verified this session for headset mixes; array mixes live under the same mirror path, to be pinned when wired) | Permitted with attribution and license notice                         | https://groups.inf.ed.ac.uk/ami/ , bundled `LICENCE.txt` in `ami_public_manual_1.6.2.zip`                                                                        |
+| ICSI Meeting Corpus                        | CC BY 4.0                                         | Official Edinburgh distribution is open but its audio uses an interactive form; the public HF mirror `aaronyee/icsi-meeting-corpus` (unmodified copy of release 1.0) allows anonymous direct download | Yes — via the HF mirror with SHA-256 pins                                                                                                                            | Permitted with attribution; keep upstream `LICENCE.txt`/`CCBY4.0.txt` | https://groups.inf.ed.ac.uk/ami/icsi/license.shtml, https://groups.inf.ed.ac.uk/ami/icsi/download/, https://huggingface.co/datasets/aaronyee/icsi-meeting-corpus |
+| DiPCo (Dinner Party Corpus, Amazon/JHU)    | CDLA-Permissive 1.0                               | Open download, no registration                                                                                                                                                                        | Yes — Zenodo record 8122551 serves files directly                                                                                                                    | Permitted under CDLA-Permissive (retain notices, no endorsement)      | https://zenodo.org/records/8122551, https://www.amazon.science/publications/dipco-dinner-party-corpus                                                            |
+| AliMeeting (M2MeT, Alibaba)                | CC BY-SA 4.0 (share-alike applies to adaptations) | Open download from OpenSLR SLR119, no registration                                                                                                                                                    | Yes — direct Alibaba OSS links (train far-field archive is 73 GB)                                                                                                    | Permitted with attribution; adaptations under the same license        | https://www.openslr.org/119/, https://www.openslr.org/resources/119/info.txt                                                                                     |
 
 Notes: all four permit CI-time download and in-repo reference derivation as
 this harness uses them (audio gitignored, only derived evaluation scores

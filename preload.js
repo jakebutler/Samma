@@ -686,6 +686,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
   cancelDiarizationDownload: () => ipcRenderer.invoke("cancel-diarization-download"),
   diarizeAudioFile: (filePath, options) =>
     ipcRenderer.invoke("diarize-audio-file", filePath, options),
+  attachVoiceEvidence: ({ requestId, noteId } = {}) =>
+    ipcRenderer.invoke("attach-voice-evidence", { requestId, noteId }),
   mergeSpeakerText: (segments, text, duration) =>
     ipcRenderer.invoke("merge-speaker-text", { segments, text, duration }),
   onDiarizationDownloadProgress: registerListener(

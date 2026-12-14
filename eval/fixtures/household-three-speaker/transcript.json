@@ -1,0 +1,218 @@
+{
+  "case": "household-three-speaker",
+  "source": "synthetic",
+  "license": "Synthetic fixture, generated in-repo (scripts/eval/generate-fixtures.js). No third-party audio.",
+  "sampleRate": 16000,
+  "durationSec": 9.180000000000001,
+  "words": [
+    {
+      "word": "dinner",
+      "start": 0.7,
+      "end": 0.8759999999999999,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "is",
+      "start": 0.9359999999999999,
+      "end": 1.068,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "ready",
+      "start": 1.128,
+      "end": 1.293,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "in",
+      "start": 1.3529999999999998,
+      "end": 1.4849999999999999,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "ten",
+      "start": 1.5449999999999997,
+      "end": 1.6879999999999997,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "minutes",
+      "start": 1.7479999999999998,
+      "end": 1.9349999999999998,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "so",
+      "start": 1.9949999999999997,
+      "end": 2.127,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "wrap",
+      "start": 2.187,
+      "end": 2.3409999999999997,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "the",
+      "start": 2.401,
+      "end": 2.5439999999999996,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "call",
+      "start": 2.6039999999999996,
+      "end": 2.7579999999999996,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "up",
+      "start": 2.8179999999999996,
+      "end": 2.9499999999999997,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "word": "i",
+      "start": 3.6499999999999995,
+      "end": 3.7709999999999995,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "will",
+      "start": 3.8309999999999995,
+      "end": 3.9849999999999994,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "set",
+      "start": 4.045,
+      "end": 4.188,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "the",
+      "start": 4.248,
+      "end": 4.391,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "table",
+      "start": 4.4510000000000005,
+      "end": 4.6160000000000005,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "as",
+      "start": 4.676,
+      "end": 4.808,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "soon",
+      "start": 4.868,
+      "end": 5.022,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "as",
+      "start": 5.082000000000001,
+      "end": 5.214,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "this",
+      "start": 5.274000000000001,
+      "end": 5.428000000000001,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "meeting",
+      "start": 5.488000000000001,
+      "end": 5.675000000000002,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "ends",
+      "start": 5.735000000000001,
+      "end": 5.889000000000001,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "word": "i",
+      "start": 6.589000000000002,
+      "end": 6.710000000000003,
+      "speaker": "SPEAKER_2"
+    },
+    {
+      "word": "can",
+      "start": 6.770000000000002,
+      "end": 6.913000000000002,
+      "speaker": "SPEAKER_2"
+    },
+    {
+      "word": "grab",
+      "start": 6.9730000000000025,
+      "end": 7.1270000000000024,
+      "speaker": "SPEAKER_2"
+    },
+    {
+      "word": "the",
+      "start": 7.187000000000003,
+      "end": 7.330000000000003,
+      "speaker": "SPEAKER_2"
+    },
+    {
+      "word": "plates",
+      "start": 7.390000000000003,
+      "end": 7.566000000000003,
+      "speaker": "SPEAKER_2"
+    },
+    {
+      "word": "from",
+      "start": 7.626000000000003,
+      "end": 7.780000000000003,
+      "speaker": "SPEAKER_2"
+    },
+    {
+      "word": "the",
+      "start": 7.840000000000003,
+      "end": 7.983000000000003,
+      "speaker": "SPEAKER_2"
+    },
+    {
+      "word": "cupboard",
+      "start": 8.043000000000003,
+      "end": 8.241000000000003,
+      "speaker": "SPEAKER_2"
+    },
+    {
+      "word": "after",
+      "start": 8.301000000000002,
+      "end": 8.466000000000001,
+      "speaker": "SPEAKER_2"
+    },
+    {
+      "word": "that",
+      "start": 8.526000000000002,
+      "end": 8.680000000000001,
+      "speaker": "SPEAKER_2"
+    }
+  ],
+  "segments": [
+    {
+      "start": 0.7,
+      "end": 2.9499999999999997,
+      "speaker": "SPEAKER_0"
+    },
+    {
+      "start": 3.6499999999999995,
+      "end": 5.889000000000002,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "start": 6.589000000000002,
+      "end": 8.680000000000001,
+      "speaker": "SPEAKER_2"
+    }
+  ]
+}

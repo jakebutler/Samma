@@ -80,6 +80,9 @@ interface SaveUploadNoteParams {
   diarization: DiarizationSettings;
   durationSeconds?: number | null;
   segments?: UploadSegment[] | null;
+  // The upload's transcription request. Main stashed per-segment embeddings
+  // under it while the file still existed.
+  evidenceRequestId?: string;
 }
 
 // The one save path for upload and URL-ingest notes, shared by the single-file
@@ -97,6 +100,7 @@ export async function saveUploadNote({
   diarization,
   durationSeconds,
   segments,
+  evidenceRequestId,
 }: SaveUploadNoteParams) {
   const { transcript, audioDurationSeconds, noteUpdates } = buildUploadNoteMetadata(
     diarization,
@@ -116,6 +120,11 @@ export async function saveUploadNote({
   if (res.success && res.note && noteUpdates) {
     // Best-effort: a failed metadata write must not error a saved note.
     await window.electronAPI.updateNote(res.note.id, noteUpdates).catch(() => {});
+  }
+  if (res.success && res.note && evidenceRequestId) {
+    await window.electronAPI
+      .attachVoiceEvidence?.({ requestId: evidenceRequestId, noteId: res.note.id })
+      .catch(() => {});
   }
   return res;
 }

@@ -4981,13 +4981,24 @@ class IPCHandlers {
             // Raw sherpa output reaching the merge is how a 2-person voice memo
             // surfaced 46 speakers.
             segments = dropNegligibleClusters(segments);
-            if (new Set(segments.map((s) => s.speaker)).size > maxSpeakers) {
-              const speakerEmbeddings = require("./speakerEmbeddings");
-              let centroids = new Map();
+            const speakerEmbeddings = require("./speakerEmbeddings");
+            // Uploads embed whenever the speaker model is on the device. The
+            // speaker-detection setting does not gate this.
+            const {
+              shouldReadVoices,
+              readClusterVoices,
+              stashUploadEvidence,
+            } = require("./voiceEvidence");
+            // Evidence is the pre-fold segments. The cap below may blend clusters;
+            // those blended labels are not what gets stored.
+            let centroids = new Map();
+            if (segments.length > 0 && shouldReadVoices(speakerEmbeddings)) {
               try {
-                centroids = await speakerEmbeddings.extractClusterCentroids(wavPath, segments, {
+                const voices = await readClusterVoices(speakerEmbeddings, wavPath, segments, {
                   signal,
                 });
+                centroids = voices.centroids instanceof Map ? voices.centroids : new Map();
+                if (!signal?.aborted) stashUploadEvidence(options.requestId, voices.segments);
               } catch (error) {
                 debugLogger.warn(
                   "Speaker voices unavailable; extra clusters fold into the largest",
@@ -4996,9 +5007,11 @@ class IPCHandlers {
                   }
                 );
               }
-              if (signal?.aborted) {
-                return { success: false, error: "Cancelled", code: "UPLOAD_CANCELLED" };
-              }
+            }
+            if (signal?.aborted) {
+              return { success: false, error: "Cancelled", code: "UPLOAD_CANCELLED" };
+            }
+            if (new Set(segments.map((s) => s.speaker)).size > maxSpeakers) {
               segments = capSpeakerClustersByVoice(segments, maxSpeakers, centroids, (a, b) =>
                 speakerEmbeddings.cosineSimilarity(a, b)
               );
@@ -11761,6 +11774,7 @@ class IPCHandlers {
             retractedSegments,
             diarizationStartedAt,
             diarizedSource,
+            captureClock,
           } = await captureMeetingDiarizationState(premiumPlan);
           const transcript =
             buildOrderedTranscriptText(diarizationSegments) || meetingLocalTranscript;
@@ -11782,7 +11796,9 @@ class IPCHandlers {
             noteIdSnapshot,
             diarizedSource,
             speakerIndexBaseSnapshot,
-            retractedSegments
+            retractedSegments,
+            // Only a clock built while PCM was tracked. A missing one is not a clock.
+            ...(captureClock ? [captureClock] : [])
           );
           this._runPremiumBatchTranscription({
             plan: premiumPlan,
@@ -12872,6 +12888,7 @@ class IPCHandlers {
 
     // Unknown or already-finished request ids are a no-op.
     ipcMain.handle("cancel-upload-transcription", async (_event, requestId) => {
+      require("./voiceEvidence").dropStashedEvidence(requestId);
       return { success: this._uploadCancelRegistry.cancel(requestId) > 0 };
     });
 
@@ -13163,6 +13180,7 @@ class IPCHandlers {
                 { preserveSpeakers: diarize }
               );
               if (diarize && segments?.some((segment) => segment.speaker)) {
+                await this._stashProviderVoiceEvidence(requestId, realByok, segments, signal);
                 return {
                   success: true,
                   text: formatSpeakerTranscript(segments),
@@ -13299,6 +13317,7 @@ class IPCHandlers {
                     `[${s.speaker}] ${formatDiarTime(s.start)} - ${formatDiarTime(s.end)}\n${s.text}`
                 )
                 .join("\n\n");
+              await this._stashProviderVoiceEvidence(requestId, realByok, segments, signal);
               return { success: true, text: formatted, diarized: true, segments };
             }
 
@@ -13315,6 +13334,7 @@ class IPCHandlers {
                     `[${s.speaker}] ${formatDiarTime(s.start)} - ${formatDiarTime(s.end)}\n${s.text}`
                 )
                 .join("\n\n");
+              await this._stashProviderVoiceEvidence(requestId, realByok, segments, signal);
               return { success: true, text: formatted, diarized: true, segments };
             }
 
@@ -15267,6 +15287,20 @@ class IPCHandlers {
       }
     });
 
+    ipcMain.handle("attach-voice-evidence", async (_event, { requestId, noteId } = {}) => {
+      if (typeof requestId !== "string" || !Number.isInteger(noteId)) {
+        return { success: false, error: "Invalid voice evidence claim" };
+      }
+      try {
+        const { claimStashedEvidence } = require("./voiceEvidence");
+        const result = claimStashedEvidence(this.databaseManager, requestId, noteId);
+        return { success: true, ...result };
+      } catch (error) {
+        debugLogger.warn("Voice evidence claim failed", { error: error.message });
+        return { success: false, error: error.message };
+      }
+    });
+
     ipcMain.handle("save-note-speaker-embeddings", async (_event, noteId, embeddingsObj) => {
       const buffers = {};
       for (const [speakerId, arr] of Object.entries(embeddingsObj)) {
@@ -15695,6 +15729,44 @@ class IPCHandlers {
     })();
   }
 
+  // Provider segments have times but no embedding until the local speaker
+  // model reads the file. Without that model there is no evidence (#75).
+  async _stashProviderVoiceEvidence(requestId, filePath, segments, signal) {
+    const speakerEmbeddings = require("./speakerEmbeddings");
+    const {
+      evidenceSegmentsForProvider,
+      readClusterVoices,
+      stashUploadEvidence,
+    } = require("./voiceEvidence");
+    if (signal?.aborted) return;
+    const { convertToWav } = require("./ffmpegUtils");
+    const { getSafeTempDir } = require("./safeTempDir");
+    let wavPath = null;
+    try {
+      const embedded = await evidenceSegmentsForProvider({
+        modelAvailable: speakerEmbeddings.isAvailable() === true,
+        segments,
+        extract: async (providerSegments) => {
+          wavPath = path.join(getSafeTempDir(), `ow-evidence-${Date.now()}.wav`);
+          await convertToWav(filePath, wavPath, { sampleRate: 16000, channels: 1 });
+          if (signal?.aborted) return { segments: [] };
+          return readClusterVoices(speakerEmbeddings, wavPath, providerSegments, { signal });
+        },
+      });
+      if (!signal?.aborted) stashUploadEvidence(requestId, embedded);
+    } catch (error) {
+      debugLogger.warn("Provider voice evidence skipped", { error: error.message });
+    } finally {
+      if (wavPath) {
+        try {
+          fs.unlinkSync(wavPath);
+        } catch {
+          // The temp wav is only an input to the embedding read.
+        }
+      }
+    }
+  }
+
   _startOrSkipDiarization(
     sessionId,
     rawPcmPath,
@@ -15799,6 +15871,7 @@ class IPCHandlers {
         } = require("./diarizationPolicy");
         const { PCM16_MONO_16K_BYTES_PER_SECOND } = require("./transcriptionTimeout");
         const speakerEmb = require("./speakerEmbeddings");
+        const { readClusterVoices, captureRecordsFromVoices } = require("./voiceEvidence");
         const similarity = (a, b) => speakerEmb.cosineSimilarity(a, b);
 
         // Always auto-cluster, as uploads do: a forced cluster count splits short
@@ -15809,7 +15882,35 @@ class IPCHandlers {
         });
         let centroids = new Map();
         try {
-          centroids = await speakerEmb.extractClusterCentroids(tmpWav, diarizationSegments);
+          const voices = await readClusterVoices(speakerEmb, tmpWav, diarizationSegments);
+          centroids = voices.centroids instanceof Map ? voices.centroids : new Map();
+          // Post-call evidence only, from the segments before any fold below.
+          // Live centroids and live_centroid provenance wait for the sample
+          // ledger (#76); nothing here trains a person. No local model means
+          // no evidence, including for provider-shaped segments.
+          if (
+            speakerEmb.isAvailable?.() === true &&
+            noteId != null &&
+            voices.segments?.length &&
+            this.databaseManager?.replaceVoiceEvidence
+          ) {
+            try {
+              this.databaseManager.replaceVoiceEvidence(
+                noteId,
+                sessionId,
+                captureRecordsFromVoices({
+                  noteId,
+                  sessionId,
+                  voices,
+                  source: diarizedSource,
+                  anchorMs: captureClock?.firstSampleAt ?? audioStartedAt,
+                  captureClock,
+                })
+              );
+            } catch (error) {
+              debugLogger.warn("Voice evidence was not stored", { error: error.message });
+            }
+          }
         } catch (error) {
           debugLogger.warn("Speaker voices unavailable; clusters are not merged by voice", {
             error: error.message,

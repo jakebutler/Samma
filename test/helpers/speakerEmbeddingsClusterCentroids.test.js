@@ -75,7 +75,52 @@ test.after(() => {
   fs.rmSync(path.dirname(wavPath), { recursive: true, force: true });
 });
 
-test("each cluster's voice comes from its three longest segments of 1.5 s or more", async () => {
+test("every segment of 1.5 s or more is kept, and the centroid uses the three longest", async () => {
+  const { centroids, segments: embedded } = await speakerEmbeddings.extractClusterVoices(
+    wavPath,
+    segments
+  );
+
+  assert.deepEqual([...centroids.keys()], ["speaker_a", "speaker_b"]);
+  assert.deepEqual(
+    embedded.map((segment) => [segment.speaker, segment.start, segment.end]),
+    [
+      ["speaker_a", 0, 4],
+      ["speaker_a", 4, 6.5],
+      ["speaker_a", 6.5, 8.5],
+      ["speaker_a", 8.4, 10],
+      ["speaker_b", 10, 12],
+    ]
+  );
+  assert.ok(embedded.every((segment) => segment.embedding instanceof Float32Array));
+  assert.ok(Math.abs(centroids.get("speaker_a")[0] - 0.25) < 1e-4);
+  assert.ok(Math.abs(centroids.get("speaker_b")[0] - 0.5) < 1e-4);
+});
+
+test("a shorter segment is evidence and stays out of the centroid", async () => {
+  const { centroids, segments: embedded } = await speakerEmbeddings.extractClusterVoices(wavPath, [
+    { start: 0, end: 4, speaker: "speaker_a" },
+    { start: 4, end: 6.5, speaker: "speaker_a" },
+    { start: 6.5, end: 8.5, speaker: "speaker_a" },
+    { start: 10, end: 11.6, speaker: "speaker_a" },
+    { start: 18, end: 19, speaker: "speaker_a" },
+  ]);
+
+  assert.deepEqual(
+    embedded.map((segment) => [segment.start, segment.end]),
+    [
+      [0, 4],
+      [4, 6.5],
+      [6.5, 8.5],
+      [10, 11.6],
+    ]
+  );
+  // The 1.6 s turn sits in the louder half of the file. Averaging it in
+  // would move the centroid off the three long quiet segments.
+  assert.ok(Math.abs(centroids.get("speaker_a")[0] - 0.25) < 1e-4);
+});
+
+test("the centroid read embeds only the three longest segments of each cluster", async () => {
   const centroids = await speakerEmbeddings.extractClusterCentroids(wavPath, segments);
 
   assert.deepEqual([...centroids.keys()], ["speaker_a", "speaker_b"]);
@@ -121,7 +166,8 @@ test("only the audio each voice uses is read, never the whole WAV", async () => 
   }
   assert.equal(wholeFileReads, 0);
   assert.equal(openFiles, 0);
-  // The header, then one window per embedded segment.
+  // The header, then one window per centroid segment (the three longest, plus
+  // speaker_b's only turn). The 1.6 s turn is evidence, not part of this read.
   assert.deepEqual(
     reads.slice(1).map((bytes) => bytes / (SAMPLE_RATE * 2)),
     [4, 2.5, 2, 2]
@@ -129,7 +175,7 @@ test("only the audio each voice uses is read, never the whole WAV", async () => 
 });
 
 test("a segment longer than 8 s is embedded from its last 8 s", async () => {
-  await speakerEmbeddings.extractClusterCentroids(wavPath, [
+  const { segments: embedded } = await speakerEmbeddings.extractClusterVoices(wavPath, [
     { start: 0, end: 12, speaker: "speaker_a" },
   ]);
 
@@ -137,6 +183,8 @@ test("a segment longer than 8 s is embedded from its last 8 s", async () => {
   assert.equal(samples.length / SAMPLE_RATE, 8);
   assert.ok(Math.abs(samples[0] - 0.25) < 1e-4);
   assert.ok(Math.abs(samples[samples.length - 1] - 0.5) < 1e-4);
+  assert.equal(embedded[0].start, 4);
+  assert.equal(embedded[0].end, 12);
 });
 
 test("a cluster whose voice fails leaves the other clusters' voices intact", async () => {
