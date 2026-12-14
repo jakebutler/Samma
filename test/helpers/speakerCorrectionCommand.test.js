@@ -82,10 +82,21 @@ test("a line correction trains the core, unlearns, vetoes, and undo restores bot
       embeddingVersion: EMBEDDING_VERSION,
       source: "system",
     },
+    {
+      id: "cccccccc-cccc-4ccc-8ccc-cccccccccc01",
+      noteId: note.id,
+      sessionId: "session-1",
+      startMs: 2000,
+      endMs: 3000,
+      clusterId: "speaker_2",
+      embedding: asBuffer(ones()),
+      embeddingVersion: EMBEDDING_VERSION,
+      source: "system",
+    },
   ]);
   db.saveNoteSpeakerEmbeddings(note.id, {
     speaker_1: asBuffer(ones()),
-    speaker_2: asBuffer(ones()),
+    speaker_2: asBuffer(zeros()),
   });
   const brotherProfile = db.upsertSpeakerProfile(
     "Brother",
@@ -467,6 +478,8 @@ test("undoing an older correction does not overwrite a newer one", (t) => {
     now: 6_000,
   });
   assert.equal(second.success, true);
+  const open = db.openSpeakerCorrection(note.id, 6_500);
+  assert.equal(open.voiceLearned, false);
   const undone = db.undoSpeakerCorrection(first.correctionId, 7_000);
   assert.equal(undone.undone, false);
   assert.equal(undone.reason, "superseded");
@@ -476,4 +489,94 @@ test("undoing an older correction does not overwrite a newer one", (t) => {
     db.getSpeakerMappings(note.id).find((row) => row.speaker_id === "speaker_1").display_name,
     "Mom"
   );
+});
+
+test("a typed rename keeps the matched profile and vetoes it", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  const transcript = [
+    {
+      id: "a",
+      speaker: "speaker_1",
+      text: "one",
+      source: "system",
+      timestamp: 0,
+      endTimestamp: 1000,
+    },
+  ];
+  const { note } = db.saveNote(
+    "Family",
+    "",
+    "meeting",
+    null,
+    null,
+    null,
+    null,
+    JSON.stringify(transcript)
+  );
+  const evidenceId = "dddddddd-dddd-4ddd-8ddd-dddddddddd01";
+  const voice = asBuffer(ones());
+  db.replaceVoiceEvidence(note.id, "session-1", [
+    {
+      id: evidenceId,
+      noteId: note.id,
+      sessionId: "session-1",
+      startMs: 0,
+      endMs: 1000,
+      clusterId: "speaker_1",
+      embedding: voice,
+      embeddingVersion: EMBEDDING_VERSION,
+      source: "system",
+    },
+  ]);
+  const profile = db.upsertSpeakerProfile("Alice", "alice-typed@example.com", voice);
+  const alice = db._personByLegacyProfile(profile.id);
+  db.setSpeakerMapping(note.id, "speaker_1", profile.id, "Alice");
+  db._voiceLedger().recordSample({
+    personId: alice.id,
+    evidenceKey: evidenceId,
+    evidenceId,
+    noteId: note.id,
+    speakerId: "speaker_1",
+    source: "user_lines",
+    embedding: ones(),
+    now: 1_000,
+  });
+
+  const result = db.applySpeakerCorrection({
+    noteId: note.id,
+    intent: "rename",
+    speakerId: "speaker_1",
+    displayName: "Bob",
+    now: 5_000,
+  });
+  assert.equal(result.success, true);
+  assert.equal(
+    db.db.prepare("SELECT display_name FROM speaker_profiles WHERE id = ?").get(profile.id)
+      .display_name,
+    "Alice"
+  );
+  assert.equal(
+    db.db.prepare("SELECT display_name FROM people WHERE id = ?").get(alice.id).display_name,
+    "Alice"
+  );
+  const bob = db.db
+    .prepare("SELECT id FROM people WHERE display_name = ? AND deleted_at IS NULL")
+    .get("Bob");
+  assert.ok(bob);
+  assert.notEqual(bob.id, alice.id);
+  const mapping = db.getSpeakerMappings(note.id).find((row) => row.speaker_id === "speaker_1");
+  assert.equal(mapping.display_name, "Bob");
+  assert.notEqual(mapping.profile_id, profile.id);
+  const store = db._voiceLedger();
+  assert.ok(store.liveSamples(bob.id).some((sample) => sample.evidenceKey === evidenceId));
+  assert.equal(store.liveSamples(alice.id).length, 0);
+  const veto = db.db
+    .prepare(
+      "SELECT COUNT(*) AS n FROM voice_samples WHERE person_id = ? AND polarity = 'negative'"
+    )
+    .get(alice.id).n;
+  assert.ok(veto >= 1);
+  const open = db.openSpeakerCorrection(note.id, 5_500);
+  assert.equal(open.voiceLearned, true);
 });

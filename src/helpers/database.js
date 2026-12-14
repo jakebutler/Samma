@@ -7762,7 +7762,8 @@ class DatabaseManager {
     return {
       correctionId: latest.id,
       expiresAt: latest.expiresAt,
-      voiceLearned: latest.journal?.pendingEvidence !== true,
+      voiceLearned:
+        latest.journal?.pendingEvidence === true ? false : latest.journal?.voiceLearned === true,
       pendingEvidence: latest.journal?.pendingEvidence === true,
       offers: moves.filter((move) => move.tier === "offer"),
     };
@@ -7991,20 +7992,34 @@ class DatabaseManager {
           ? (this.getSpeakerMappings(noteId) || []).find((row) => row.speaker_id === speakerId)
           : null;
         const loser = mapping?.profile_id ? this._personByLegacyProfile(mapping.profile_id) : null;
-        let resolvedProfileId = profileId ?? mapping?.profile_id ?? null;
-        if (!person && resolvedProfileId != null) {
-          person = this._personByLegacyProfile(resolvedProfileId);
-        }
+        // A typed name or an invite pick sends no profile id. The mapping's
+        // profile is whoever auto-match already chose, so renaming it would
+        // rewrite that person in every note. Only an explicit id renames.
+        const explicitProfileId = profileId != null && profileId !== "";
+        let resolvedProfileId = explicitProfileId ? profileId : null;
         let profileBefore = null;
         let createdPersonId = null;
+        let createdByProfile = false;
         const renaming = intent !== "reassign" && Boolean(speakerId) && Boolean(displayName);
         const personBeforeRename = person?.id || null;
-        if (renaming && resolvedProfileId != null) {
-          const renamed = this._renameSpeakerProfile(resolvedProfileId, displayName, email);
+        if (renaming && explicitProfileId) {
+          const renamed = this._renameSpeakerProfile(profileId, displayName, email);
           if (renamed?.profile) {
             resolvedProfileId = renamed.profile.id;
             profileBefore = renamed.before;
-            person = this._personByLegacyProfile(resolvedProfileId) || person;
+            // The caller's person stays the winner. Adopting the profile's
+            // person would make a third party's samples look retired instead
+            // of refusing the correction.
+            if (!person) {
+              person = this._personByLegacyProfile(resolvedProfileId);
+              if (person && person.id !== personBeforeRename) createdByProfile = true;
+            }
+          }
+        } else if (!person && displayName && !explicitProfileId) {
+          const target = this._resolveSpeakerTargetByName(displayName, email);
+          if (target?.person) {
+            person = target.person;
+            if (target.profile) resolvedProfileId = target.profile.id;
           }
         }
         if (!person && displayName) {
@@ -8014,7 +8029,7 @@ class DatabaseManager {
             source: "manual",
           });
           createdPersonId = person?.id || null;
-        } else if (person?.id && person.id !== personBeforeRename) {
+        } else if (createdByProfile && person?.id) {
           createdPersonId = person.id;
         }
         const plan = planSpeakerCorrection({
@@ -8054,6 +8069,7 @@ class DatabaseManager {
           transcript: { noteId, before: plan.transcriptBefore },
           sweep: { moves: sweep.moves },
           pendingEvidence: live === true && Boolean(plan.ledger),
+          voiceLearned: plan.voiceLearned === true && live !== true,
           request:
             live === true
               ? {
@@ -8256,7 +8272,7 @@ class DatabaseManager {
       if (!plan.ledger) {
         this._voiceLedger().saveJournal({
           correctionId: row.id,
-          journal: { pendingEvidence: false },
+          journal: { pendingEvidence: false, voiceLearned: false },
         });
         settled.push({ correctionId: row.id, voiceLearned: false });
         continue;
@@ -8276,6 +8292,7 @@ class DatabaseManager {
           displayName: request.displayName,
           request,
           pendingEvidence: false,
+          voiceLearned: plan.voiceLearned === true,
         },
       });
       settled.push({ correctionId: row.id, voiceLearned: plan.voiceLearned, ledger });
@@ -10191,6 +10208,33 @@ class DatabaseManager {
     const named = this._peopleLinkedToEmail(normalized).filter(
       (person) => (person.display_name || "").trim().toLowerCase() === wanted
     );
+    if (named.length !== 1) return null;
+    const person = named[0];
+    const profile = person.legacy_profile_id
+      ? this.db.prepare("SELECT * FROM speaker_profiles WHERE id = ?").get(person.legacy_profile_id)
+      : null;
+    return { profile: profile || null, person };
+  }
+
+  // A typed name has no profile id. Reuse one person when the email and name
+  // already agree, or when the name alone matches exactly one person. Anything
+  // else is a new person: a missing id must not rename the profile auto-match
+  // already attached.
+  _resolveSpeakerTargetByName(displayName, email) {
+    const reusable = this._resolveReusableSpeakerProfile(displayName, email);
+    if (reusable?.person) return reusable;
+    if (this._normalizeEmail(email)) return null;
+    const wanted = typeof displayName === "string" ? displayName.trim().toLowerCase() : "";
+    if (!wanted) return null;
+    const scope = this._ownedRowScope("people");
+    const named = this.db
+      .prepare(
+        `SELECT * FROM people
+         WHERE deleted_at IS NULL AND ${scope.sql}
+         ORDER BY created_at, id`
+      )
+      .all(...scope.params)
+      .filter((person) => (person.display_name || "").trim().toLowerCase() === wanted);
     if (named.length !== 1) return null;
     const person = named[0];
     const profile = person.legacy_profile_id
