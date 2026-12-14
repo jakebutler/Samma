@@ -48,7 +48,7 @@ test("preferred people are those linked to non-room invite emails", () => {
       { personId: mom, email: "family@example.com" },
     ]
   );
-  assert.deepEqual(ids, [mom, dad]);
+  assert.deepEqual(ids, { strong: [mom, dad], weak: [guest] });
 });
 
 test("a person linked to both a household email and a room stays preferred", () => {
@@ -59,5 +59,5 @@ test("a person linked to both a household email and a room stays preferred", () 
       { personId: guest, email: "family@example.com" },
     ]
   );
-  assert.deepEqual(ids, [guest]);
+  assert.deepEqual(ids, { strong: [guest], weak: [] });
 });

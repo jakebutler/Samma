@@ -51,7 +51,8 @@ function recordingEnded(database, sessionId) {
 }
 
 // No speaker profile or embedding material, including in nested provider data.
-// personId (format 2) stays. Embeddings and local profile ids do not.
+// This build still writes format 1, which drops personId. Format 2 will keep
+// it. Embeddings and local profile ids stay stripped on both.
 // Old plain-text stop fallbacks represent one segment with no speaker or time.
 function segmentsForSync(raw) {
   if (raw == null || raw === "") return [];
@@ -59,7 +60,7 @@ function segmentsForSync(raw) {
   if (!raw.trim()) return [];
   if (!raw.trimStart().startsWith("[")) return withTranscriptSegmentIds([{ text: raw }]);
   const segments = JSON.parse(raw, (key, value) =>
-    /embedding|profile[_-]?ids?$|^source_file$/i.test(key) ? undefined : value
+    /embedding|profile[_-]?ids?$|^source_file$|^personId$/i.test(key) ? undefined : value
   );
   if (!Array.isArray(segments) || segments.some((s) => !s || typeof s.text !== "string"))
     throw new SyntaxError("invalid_transcript");

@@ -18,6 +18,21 @@ const SPEAKER_STATE_FIELDS = [
 ] as const;
 
 type SpeakerStateField = (typeof SPEAKER_STATE_FIELDS)[number];
+type SpeakerStatePatch = Partial<Pick<TranscriptSegment, SpeakerStateField>>;
+
+// A new speakerName without a new personId is a different person. Keeping the
+// old personId would show that person's display name instead of the label.
+const dropPersonIdWhenRenamed = (
+  segment: TranscriptSegment,
+  patch: SpeakerStatePatch
+): TranscriptSegment => {
+  const next: TranscriptSegment = { ...segment, ...patch };
+  const renamed =
+    Object.prototype.hasOwnProperty.call(patch, "speakerName") &&
+    patch.speakerName !== segment.speakerName;
+  if (renamed && !Object.prototype.hasOwnProperty.call(patch, "personId")) delete next.personId;
+  return next;
+};
 
 const normalizeText = (text: string) => text.trim().replace(/\s+/g, " ");
 
@@ -89,18 +104,12 @@ export const normalizeTranscriptSegment = (segment: TranscriptSegment): Transcri
 export const normalizeTranscriptSegments = (segments: TranscriptSegment[]) =>
   segments.map((segment) => normalizeTranscriptSegment(segment));
 
-export const applyTranscriptSpeakerPatch = (
-  segment: TranscriptSegment,
-  patch: Partial<Pick<TranscriptSegment, SpeakerStateField>>
-) => normalizeTranscriptSegment({ ...segment, ...patch });
+export const applyTranscriptSpeakerPatch = (segment: TranscriptSegment, patch: SpeakerStatePatch) =>
+  normalizeTranscriptSegment(dropPersonIdWhenRenamed(segment, patch));
 
-export const lockTranscriptSpeaker = (
-  segment: TranscriptSegment,
-  patch: Partial<Pick<TranscriptSegment, SpeakerStateField>> = {}
-) =>
+export const lockTranscriptSpeaker = (segment: TranscriptSegment, patch: SpeakerStatePatch = {}) =>
   normalizeTranscriptSegment({
-    ...segment,
-    ...patch,
+    ...dropPersonIdWhenRenamed(segment, patch),
     speakerLocked: true,
     speakerStatus: "locked",
     speakerLockSource: "user",
@@ -174,6 +183,12 @@ const mergeSpeakerFields = (
         mergedFields[field] = existingFields[field];
       }
     }
+  }
+
+  // A rename that did not name a person drops the previous person. A lock that
+  // kept the user's name keeps their personId with it.
+  if (incoming.personId === undefined && merged.speakerName !== existing.speakerName) {
+    delete merged.personId;
   }
 
   return normalizeTranscriptSegment(merged);

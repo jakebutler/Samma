@@ -86,10 +86,13 @@ test("a room email never creates a person, and can still be linked to one", (t) 
       .get("board@resource.calendar.google.com").n,
     1
   );
-  assert.deepEqual(db.preferredPeopleForInvite([{ email: "ada@example.com" }]), [ada.id]);
+  assert.deepEqual(db.preferredPeopleForInvite([{ email: "ada@example.com" }]), {
+    strong: [ada.id],
+    weak: [],
+  });
   assert.deepEqual(
     db.preferredPeopleForInvite([{ email: "board@resource.calendar.google.com", resource: true }]),
-    []
+    { strong: [], weak: [ada.id] }
   );
 });
 
@@ -132,4 +135,188 @@ test("opening a v8 database adds people and leaves speaker profiles in place", (
       .map((row) => row.email),
     ["family@example.com", "family@example.com"]
   );
+});
+
+const peopleNamed = (db, email) =>
+  db.db
+    .prepare(
+      `SELECT people.id, people.display_name, people.legacy_profile_id
+       FROM people
+       JOIN person_invite_contacts ON person_invite_contacts.person_id = people.id
+       WHERE person_invite_contacts.email = ? AND people.deleted_at IS NULL
+       ORDER BY people.created_at, people.id`
+    )
+    .all(email);
+
+test("a person already linked without a profile takes the next label", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  const bob = db.createPerson({
+    displayName: "Bob",
+    email: "bob@example.com",
+    source: "manual",
+  });
+  const profile = db.upsertSpeakerProfile("Bob", "bob@example.com", voice(1));
+  assert.equal(
+    db.db.prepare("SELECT legacy_profile_id FROM people WHERE id = ?").get(bob.id)
+      .legacy_profile_id,
+    profile.id
+  );
+  const again = db.upsertSpeakerProfile("Bob", "bob@example.com", voice(0));
+  assert.equal(again.id, profile.id);
+  assert.equal(again.sample_count, 2);
+  assert.equal(peopleNamed(db, "bob@example.com").length, 1);
+});
+
+test("labeling Bob twice with the same email reuses one profile", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  const first = db.upsertSpeakerProfile("Bob", "bob@example.com", voice(1));
+  const second = db.upsertSpeakerProfile("Bob", "Bob@Example.com", voice(0));
+  assert.equal(second.id, first.id);
+  assert.equal(second.sample_count, 2);
+  assert.ok(Math.abs(valuesOf(second)[0] - 0.7) < 1e-6);
+  const linked = peopleNamed(db, "bob@example.com");
+  assert.equal(linked.length, 1);
+  assert.equal(linked[0].display_name, "Bob");
+  assert.equal(linked[0].legacy_profile_id, first.id);
+});
+
+test("two people on one email with different names are not blended", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  const momId = insertProfile(db, "Mom", { email: "family@example.com", value: 1 });
+  const dadId = insertProfile(db, "Dad", { email: "family@example.com", value: 0 });
+  db.createPerson({
+    displayName: "Mom",
+    email: "family@example.com",
+    source: "manual",
+    legacyProfileId: momId,
+  });
+  db.createPerson({
+    displayName: "Dad",
+    email: "family@example.com",
+    source: "manual",
+    legacyProfileId: dadId,
+  });
+
+  const momAgain = db.upsertSpeakerProfile("Mom", "family@example.com", voice(0.2));
+  assert.equal(momAgain.id, momId);
+  assert.equal(
+    db.db.prepare("SELECT display_name, sample_count FROM speaker_profiles WHERE id = ?").get(dadId)
+      .display_name,
+    "Dad"
+  );
+  assert.deepEqual(
+    [...new Set(valuesOf(db.db.prepare("SELECT * FROM speaker_profiles WHERE id = ?").get(dadId)))],
+    [0]
+  );
+
+  const stranger = db.upsertSpeakerProfile("Sam", "family@example.com", voice(0.5));
+  assert.notEqual(stranger.id, momId);
+  assert.notEqual(stranger.id, dadId);
+  assert.equal(stranger.sample_count, 1);
+  assert.equal(peopleNamed(db, "family@example.com").length, 3);
+});
+
+test("a later one-to-one label reuses the profile already linked to that person", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  const profileId = insertProfile(db, "Ann", { email: "ann@example.com", value: 1 });
+  const ann = db.createPerson({
+    displayName: "Ann",
+    email: "ann@example.com",
+    source: "profile",
+    legacyProfileId: profileId,
+  });
+  const again = db.upsertSpeakerProfile("Ann", "ann@example.com", voice(0));
+  assert.equal(again.id, profileId);
+  assert.equal(again.sample_count, 2);
+  assert.equal(peopleNamed(db, "ann@example.com").length, 1);
+  assert.equal(peopleNamed(db, "ann@example.com")[0].id, ann.id);
+
+  const only = db.upsertSpeakerProfile("Annie", "ann@example.com", voice(1));
+  assert.equal(only.id, profileId);
+  assert.equal(
+    db.db.prepare("SELECT display_name FROM people WHERE id = ?").get(ann.id).display_name,
+    "Annie"
+  );
+});
+
+test("a manual resource-domain address can be a person", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  const board = db.createPerson({
+    displayName: "Board",
+    email: "board@resource.calendar.google.com",
+    source: "manual",
+  });
+  assert.equal(board.display_name, "Board");
+  assert.equal(
+    db.db.prepare("SELECT source FROM person_invite_contacts WHERE person_id = ?").get(board.id)
+      .source,
+    "manual"
+  );
+});
+
+test("clearing a profile email drops its profile-sourced invite link", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  const profile = db.upsertSpeakerProfile("Bob", "bob@example.com", voice(1));
+  const person = db.db.prepare("SELECT id FROM people WHERE legacy_profile_id = ?").get(profile.id);
+  db.linkPersonInviteContact(person.id, "shared@example.com", "calendar");
+  const cleared = db.attachEmailToProfile(profile.id, "");
+  assert.equal(cleared.email, null);
+  assert.equal(
+    db.db
+      .prepare("SELECT COUNT(*) AS n FROM person_invite_contacts WHERE person_id = ? AND email = ?")
+      .get(person.id, "bob@example.com").n,
+    0
+  );
+  assert.equal(
+    db.db
+      .prepare("SELECT source FROM person_invite_contacts WHERE person_id = ? AND email = ?")
+      .get(person.id, "shared@example.com").source,
+    "calendar"
+  );
+});
+
+test("deleteAccountData removes the account's people and invite links", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  db.setActiveAccountId("acct");
+  const bob = db.createPerson({
+    displayName: "Bob",
+    email: "bob@example.com",
+    source: "manual",
+  });
+  const legacyId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  db.db
+    .prepare("INSERT INTO people (id, display_name, account_id) VALUES (?, 'Legacy', NULL)")
+    .run(legacyId);
+  db.setActiveAccountId("other");
+  const ada = db.createPerson({
+    displayName: "Ada",
+    email: "ada@example.com",
+    source: "manual",
+  });
+  db.setActiveAccountId("acct");
+  db.deleteAccountData("acct");
+  assert.deepEqual(
+    db.db
+      .prepare("SELECT id FROM people ORDER BY display_name")
+      .all()
+      .map((row) => row.id),
+    [ada.id, legacyId]
+  );
+  assert.equal(
+    db.db
+      .prepare("SELECT COUNT(*) AS n FROM person_invite_contacts WHERE person_id = ?")
+      .get(bob.id).n,
+    0
+  );
+
+  db.setActiveAccountId("other");
+  db.deleteAccountData("other");
+  assert.deepEqual(db.db.prepare("SELECT id FROM people").all(), []);
 });

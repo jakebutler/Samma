@@ -5222,6 +5222,24 @@ class DatabaseManager {
       for (const table of ["transcriptions", "custom_dictionary", "snippets"]) {
         this.db.prepare(`DELETE FROM ${table} WHERE ${owned(table)}`).run(accountId);
       }
+      // Invite links go with the person. Seeded people have no account id;
+      // they are legacy_unattributed until the people sync adapter (#82), so
+      // with no other account on the device they leave with this one.
+      if (
+        this.db
+          .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'people'")
+          .get()
+      ) {
+        const peopleOwned = legacyRowsAreOwned
+          ? "(account_id = ? OR account_id IS NULL)"
+          : "account_id = ?";
+        this.db
+          .prepare(
+            `DELETE FROM person_invite_contacts WHERE person_id IN (SELECT id FROM people WHERE ${peopleOwned})`
+          )
+          .run(accountId);
+        this.db.prepare(`DELETE FROM people WHERE ${peopleOwned}`).run(accountId);
+      }
       this.db.prepare("DELETE FROM actions WHERE account_id = ?").run(accountId);
       this.db.prepare("DELETE FROM analytics_events WHERE account_id = ?").run(accountId);
       this.db.prepare("DELETE FROM analytics_clear_requests WHERE account_id = ?").run(accountId);
@@ -7410,6 +7428,8 @@ class DatabaseManager {
   // Embeddings are left on speaker_profiles. A room address does not become
   // a person. Runs once, with the version bump, so a failed v6 split cannot
   // skip it by jumping the version.
+  // Seeded rows have account_id NULL. They stay legacy_unattributed until the
+  // people sync adapter (#82). This build does not sync them.
   _seedPeopleFromProfiles() {
     const profiles = this.db.prepare("SELECT id, display_name, email FROM speaker_profiles").all();
     const insertPerson = this.db.prepare(
@@ -9224,7 +9244,7 @@ class DatabaseManager {
     const normalized = this._normalizeEmail(email);
     const person = this._personByLegacyProfile(profile.id);
     if (!person) {
-      if (normalized && isRoomContact({ email: normalized, source: "calendar" })) return null;
+      if (normalized && isRoomContact({ email: normalized, source })) return null;
       return this.createPerson({
         displayName: profile.display_name,
         email: normalized,
@@ -9251,7 +9271,7 @@ class DatabaseManager {
   } = {}) {
     if (!this.db) throw new Error("Database not initialized");
     const normalized = this._normalizeEmail(email);
-    if (normalized && isRoomContact({ email: normalized, source: "calendar", resource })) {
+    if (normalized && isRoomContact({ email: normalized, source, resource })) {
       return null;
     }
     const name = typeof displayName === "string" ? displayName.trim() : "";
@@ -9319,9 +9339,74 @@ class DatabaseManager {
     return preferredPersonIdsForInvite(inviteContacts, links);
   }
 
+  _peopleLinkedToEmail(email) {
+    const normalized = this._normalizeEmail(email);
+    if (!normalized) return [];
+    const scope = this._ownedRowScope("people", "people");
+    return this.db
+      .prepare(
+        `SELECT people.*
+         FROM people
+         JOIN person_invite_contacts ON person_invite_contacts.person_id = people.id
+         WHERE person_invite_contacts.email = ?
+           AND people.deleted_at IS NULL
+           AND ${scope.sql}
+         ORDER BY people.created_at, people.id`
+      )
+      .all(normalized, ...scope.params);
+  }
+
+  // No explicit profile id. Reuse the one person this email already names:
+  // the person with this exact display name when exactly one has it, or the
+  // only person linked to the email. A room address selects nobody. Two
+  // candidates return null so the caller creates a new person instead of
+  // blending their voices. A stale explicit id must not call this.
+  _resolveReusableSpeakerProfile(name, email) {
+    const normalized = this._normalizeEmail(email);
+    const displayName = typeof name === "string" ? name.trim() : "";
+    if (!normalized || !displayName) return null;
+    if (isRoomContact({ email: normalized, source: "profile" })) return null;
+    const people = this._peopleLinkedToEmail(normalized);
+    const named = people.filter((person) => (person.display_name || "").trim() === displayName);
+    let person = null;
+    if (named.length === 1) person = named[0];
+    else if (named.length > 1) return null;
+    else if (people.length === 1) person = people[0];
+    else return null;
+    const profile = person.legacy_profile_id
+      ? this.db.prepare("SELECT * FROM speaker_profiles WHERE id = ?").get(person.legacy_profile_id)
+      : null;
+    return { profile: profile || null, person };
+  }
+
+  // The new profile belongs to this person, who had no voice yet. A person
+  // who already has a profile is left alone; the new voice stays separate.
+  _claimPersonProfile(person, profile) {
+    if (!person || person.legacy_profile_id != null || !profile) return;
+    this.db
+      .prepare(
+        `UPDATE people SET legacy_profile_id = ?, updated_at = CURRENT_TIMESTAMP
+         WHERE id = ? AND legacy_profile_id IS NULL AND deleted_at IS NULL`
+      )
+      .run(profile.id, person.id);
+  }
+
+  _unlinkProfileSourcedEmail(profileId, email) {
+    const person = this._personByLegacyProfile(profileId);
+    const normalized = this._normalizeEmail(email);
+    if (!person || !normalized) return;
+    this.db
+      .prepare(
+        `DELETE FROM person_invite_contacts
+         WHERE person_id = ? AND email = ? AND source = 'profile'`
+      )
+      .run(person.id, normalized);
+  }
+
   // Identity is the explicit profile id. A missing or stale id does not fall
   // through to email or display name, which used to blend two people and
-  // rename whoever happened to match.
+  // rename whoever happened to match. With no id at all, an unambiguous
+  // person already linked to the email is reused instead.
   _findSpeakerProfile(profileId) {
     if (profileId == null || profileId === "") return null;
     return this.db.prepare("SELECT * FROM speaker_profiles WHERE id = ?").get(profileId) || null;
@@ -9353,7 +9438,14 @@ class DatabaseManager {
     try {
       if (!this.db) throw new Error("Database not initialized");
       const normalizedEmail = this._normalizeEmail(email);
-      const existing = this._findSpeakerProfile(profileId);
+      const explicitId = profileId != null && profileId !== "";
+      let existing = this._findSpeakerProfile(profileId);
+      let claimPerson = null;
+      if (!existing && !explicitId) {
+        const resolved = this._resolveReusableSpeakerProfile(name, normalizedEmail);
+        if (resolved?.profile) existing = resolved.profile;
+        else if (resolved?.person) claimPerson = resolved.person;
+      }
       if (existing) {
         const incoming = new Float32Array(
           embeddingBuffer.buffer,
@@ -9402,6 +9494,7 @@ class DatabaseManager {
       const created = this.db
         .prepare("SELECT * FROM speaker_profiles WHERE id = ?")
         .get(result.lastInsertRowid);
+      if (claimPerson) this._claimPersonProfile(claimPerson, created);
       this._syncPersonForProfile(created, normalizedEmail, "profile");
       return created;
     } catch (error) {
@@ -9418,11 +9511,13 @@ class DatabaseManager {
       if (!profile) throw new Error(`Speaker profile ${profileId} not found`);
 
       if (!normalizedEmail) {
+        const previousEmail = profile.email;
         this.db
           .prepare(
             "UPDATE speaker_profiles SET email = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?"
           )
           .run(profileId);
+        this._unlinkProfileSourcedEmail(profileId, previousEmail);
         return this.db.prepare("SELECT * FROM speaker_profiles WHERE id = ?").get(profileId);
       }
 

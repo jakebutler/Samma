@@ -298,7 +298,7 @@ The server stores `origin` verbatim. When a dictation tombstone carries `origin.
 
 ### 7.1 Identity and content
 
-A note's optional scalar `transcript_edition` names its current immutable `transcript_edition` item. For format 1, parse the stored JSON array in segment order, remove `suggestedProfileId` and all profile ID, embedding and `source_file` fields (including nested ones). Preserve segment IDs. A plain-text fallback becomes one segment with a `text` field. Before hashing, repair legacy missing, malformed or duplicate IDs with the same deterministic `withTranscriptSegmentIds` helper used by the editor. This does not rewrite the local recording or its private suggestions. The exact blob bytes are the UTF-8 canonical JSON of this array under §1. With `content_hash = sha256_hex(bytes)`, the item ID is `uuidv5(library_id, note_id + ":" + content_hash)`.
+A note's optional scalar `transcript_edition` names its current immutable `transcript_edition` item. For format 1, parse the stored JSON array in segment order, remove `suggestedProfileId`, `personId`, and all profile ID, embedding and `source_file` fields (including nested ones). Preserve segment IDs. A plain-text fallback becomes one segment with a `text` field. Before hashing, repair legacy missing, malformed or duplicate IDs with the same deterministic `withTranscriptSegmentIds` helper used by the editor. This does not rewrite the local recording or its private suggestions. The exact blob bytes are the UTF-8 canonical JSON of this array under §1. With `content_hash = sha256_hex(bytes)`, the item ID is `uuidv5(library_id, note_id + ":" + content_hash)`.
 
 | Field | Format 1 |
 |---|---|
@@ -309,7 +309,7 @@ A note's optional scalar `transcript_edition` names its current immutable `trans
 | `parent_edition` | Previous current edition UUID, or JSON null on first capture |
 | `created_by_device` | Creator's enrolled device UUID |
 
-Format 2 keeps `personId`. Embeddings, local profile ids, and `suggestedProfileId` are still stripped, on format 1 and format 2. Person records (display name and invite-contact links) sync with the library. Voice samples stay on the device unless the user opts in, and that opt-in is off by default.
+Format 1 omits `personId`. Format 2 keeps it. Embeddings, local profile ids, and `suggestedProfileId` are still stripped, on format 1 and format 2. Person records (display name and invite-contact links) sync with the library. Voice samples stay on the device unless the user opts in, and that opt-in is off by default.
 
 The first committed create determines provenance when different Macs submit identical content. Writers never patch an edition. Readers park a snapshot if any format 1 field has been revised after creation or its blob, identity or labels fail validation. Reverting to known bytes reuses the existing item. The §5 chunk RPCs, size limits, hash verification and resumable download budget apply unchanged. The edition and note travel through the ordinary item, receipt, inventory and reconcile paths. Because §5 permits individual item rejection, a writer waits for a live edition receipt or snapshot before sending its pointer. Other note fields can commit earlier. A missing edition or blob parks the incoming snapshot in the inbox. The previous transcript stays visible until the complete validated edition and pointer can be applied together on the owning note.
 

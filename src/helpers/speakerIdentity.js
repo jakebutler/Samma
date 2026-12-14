@@ -36,29 +36,49 @@ export function isRoomContact(contact) {
 }
 
 /**
- * Person ids linked to a note's non-room invite emails, in first-seen order.
- * A room may hold links and is never itself a person id. People linked only
- * through a room email are left out of this preferred set (a weaker match).
+ * People linked from a note's invite, split by how they are linked.
+ * `strong` is a household (non-room) email, in first-seen order. `weak` is a
+ * person linked only through a room email on that invite. A room may hold
+ * links and is never itself a person id. A person on both stays strong.
  *
  * @param {Array<string | { email?: string, resource?: boolean, source?: string, manual?: boolean, type?: string }>} inviteContacts
  * @param {Array<{ personId?: string, email?: string }>} links
- * @returns {string[]}
+ * @returns {{ strong: string[], weak: string[] }}
  */
 export function preferredPersonIdsForInvite(inviteContacts, links) {
   const nonRoomEmails = new Set();
+  const roomEmails = new Set();
   for (const contact of inviteContacts || []) {
-    if (isRoomContact(contact)) continue;
     const email = normalizeEmail(asContact(contact).email ?? contact);
-    if (email) nonRoomEmails.add(email);
+    if (!email) continue;
+    if (isRoomContact(contact)) roomEmails.add(email);
+    else nonRoomEmails.add(email);
   }
-  const ids = [];
-  const seen = new Set();
-  for (const link of links || []) {
+  const strong = [];
+  const strongSeen = new Set();
+  const list = links || [];
+  for (const link of list) {
     const email = normalizeEmail(link?.email);
     const personId = link?.personId;
-    if (!email || !personId || !nonRoomEmails.has(email) || seen.has(personId)) continue;
-    seen.add(personId);
-    ids.push(personId);
+    if (!email || !personId || !nonRoomEmails.has(email) || strongSeen.has(personId)) continue;
+    strongSeen.add(personId);
+    strong.push(personId);
   }
-  return ids;
+  const weak = [];
+  const weakSeen = new Set();
+  for (const link of list) {
+    const email = normalizeEmail(link?.email);
+    const personId = link?.personId;
+    if (
+      !email ||
+      !personId ||
+      !roomEmails.has(email) ||
+      strongSeen.has(personId) ||
+      weakSeen.has(personId)
+    )
+      continue;
+    weakSeen.add(personId);
+    weak.push(personId);
+  }
+  return { strong, weak };
 }
