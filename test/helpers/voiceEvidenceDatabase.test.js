@@ -42,6 +42,19 @@ test("voice evidence is stored per segment and omitted from sync payloads", (t) 
   );
   assert.equal(rows[0].embedding_version, EMBEDDING_VERSION);
   assert.equal(rows[0].embedding.length, 8);
+  assert.equal(rows[0].source, "upload");
+  assert.equal(rows[0].anchor_ms, null);
+
+  const meeting = evidenceFor(note.id, "diar-1", [segment("raw_a", 60, 64, 0.2)]).map((record) => ({
+    ...record,
+    anchorMs: 1_792_414_000_000,
+    source: "system",
+  }));
+  db.replaceVoiceEvidence(note.id, "diar-1", meeting);
+  const [meetingRow] = db.listVoiceEvidence(note.id);
+  assert.equal(meetingRow.anchor_ms, 1_792_414_000_000);
+  assert.equal(meetingRow.source, "system");
+  assert.equal(meetingRow.start_ms, 60000);
   assert.equal(adapters.voice_evidence, undefined);
 
   const fields = noteAdapter.toFields(db, db.getNote(note.id));

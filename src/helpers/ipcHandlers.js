@@ -4982,6 +4982,8 @@ class IPCHandlers {
             // surfaced 46 speakers.
             segments = dropNegligibleClusters(segments);
             const speakerEmbeddings = require("./speakerEmbeddings");
+            // Uploads embed whenever the speaker model is on the device. The
+            // speaker-detection setting does not gate this.
             const {
               shouldReadVoices,
               readClusterVoices,
@@ -11772,6 +11774,7 @@ class IPCHandlers {
             retractedSegments,
             diarizationStartedAt,
             diarizedSource,
+            captureClock,
           } = await captureMeetingDiarizationState(premiumPlan);
           const transcript =
             buildOrderedTranscriptText(diarizationSegments) || meetingLocalTranscript;
@@ -11793,7 +11796,8 @@ class IPCHandlers {
             noteIdSnapshot,
             diarizedSource,
             speakerIndexBaseSnapshot,
-            retractedSegments
+            retractedSegments,
+            captureClock
           );
           this._runPremiumBatchTranscription({
             plan: premiumPlan,
@@ -15893,7 +15897,14 @@ class IPCHandlers {
               this.databaseManager.replaceVoiceEvidence(
                 noteId,
                 sessionId,
-                captureRecordsFromVoices({ noteId, sessionId, voices })
+                captureRecordsFromVoices({
+                  noteId,
+                  sessionId,
+                  voices,
+                  source: diarizedSource,
+                  anchorMs: captureClock?.firstSampleAt ?? audioStartedAt,
+                  captureClock,
+                })
               );
             } catch (error) {
               debugLogger.warn("Voice evidence was not stored", { error: error.message });

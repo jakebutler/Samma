@@ -16,11 +16,16 @@ const {
   gateSameContact,
   gateSweepAutoMove,
 } = require("../../src/helpers/speakerIdentityThresholds");
-const { HOUSEHOLD, SHARED_ROOM, cosine, bestOther } = require("./lib/speakerIdentityFixtures");
+const {
+  HOUSEHOLD,
+  SHARED_ROOM,
+  cosine,
+  nearestPrototype,
+} = require("./lib/speakerIdentityFixtures");
 
 function reportCase(fixture) {
   const rows = fixture.samples.map((sample) => {
-    const match = bestOther(sample, fixture.prototypes);
+    const match = nearestPrototype(sample, fixture.prototypes);
     return {
       fixture: fixture.id,
       sample: sample.id,
@@ -34,7 +39,7 @@ function reportCase(fixture) {
     };
   });
   if (fixture.blend) {
-    const match = bestOther({ ...fixture.blend, person: null }, fixture.prototypes);
+    const match = nearestPrototype({ ...fixture.blend, person: null }, fixture.prototypes);
     rows.push({
       fixture: fixture.id,
       sample: fixture.blend.id,
@@ -74,7 +79,7 @@ function check() {
     );
   }
   const dadSample = HOUSEHOLD.samples.find((sample) => sample.id === "dad-a");
-  const dadMatch = bestOther(dadSample, HOUSEHOLD.prototypes);
+  const dadMatch = nearestPrototype(dadSample, HOUSEHOLD.prototypes);
   if (gateSameContact(dadMatch.lead) !== "offer") {
     problems.push("conservative mode confirmed a same-contact match");
   }

@@ -2023,8 +2023,11 @@ class DatabaseManager {
       `);
 
       // Device-local per-segment embeddings (#75). Not a sync entity. The
-      // cluster id is an attribute; the key is the client UUID. Soft-delete
-      // leaves the rows (matching ignores them). Deleting the note purges them.
+      // cluster id is an attribute; the key is the client UUID. start_ms and
+      // end_ms are the embedding window on the capture timeline (ADR 0012):
+      // anchor_ms is that timeline's epoch zero, and source is mic, system,
+      // or upload. Soft-delete leaves the rows (matching ignores them).
+      // Hard-purging the note tombstone deletes them.
       this.db.exec(`
         CREATE TABLE IF NOT EXISTS voice_evidence (
           id TEXT PRIMARY KEY,
@@ -2035,6 +2038,8 @@ class DatabaseManager {
           cluster_id TEXT NOT NULL,
           embedding BLOB NOT NULL,
           embedding_version INTEGER NOT NULL,
+          anchor_ms INTEGER,
+          source TEXT NOT NULL DEFAULT 'upload',
           created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
           FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE
         )
@@ -2042,6 +2047,19 @@ class DatabaseManager {
       this.db.exec(
         "CREATE INDEX IF NOT EXISTS idx_voice_evidence_note_session ON voice_evidence(note_id, session_id)"
       );
+      // CREATE TABLE IF NOT EXISTS does not add columns to a table this build
+      // already created. The audio is gone after diarization, so those rows
+      // gain the timeline columns instead of being dropped.
+      try {
+        this.db.exec("ALTER TABLE voice_evidence ADD COLUMN anchor_ms INTEGER");
+      } catch (err) {
+        if (!err.message.includes("duplicate column")) throw err;
+      }
+      try {
+        this.db.exec("ALTER TABLE voice_evidence ADD COLUMN source TEXT NOT NULL DEFAULT 'upload'");
+      } catch (err) {
+        if (!err.message.includes("duplicate column")) throw err;
+      }
 
       // A cloud folder delete is optimistic until the API answers. Keep the
       // exact pre-delete row state in a durable journal so a permission denial
@@ -5223,9 +5241,13 @@ class DatabaseManager {
         this.db
           .prepare(`DELETE FROM note_speaker_embeddings WHERE note_id IN (${notePlaceholders})`)
           .run(...deletedNoteIds);
-        this.db
-          .prepare(`DELETE FROM voice_evidence WHERE note_id IN (${notePlaceholders})`)
-          .run(...deletedNoteIds);
+        // Ownership fixtures open a partial schema that never creates this
+        // table. A missing table is nothing to purge.
+        if (this._hasVoiceEvidenceTable()) {
+          this.db
+            .prepare(`DELETE FROM voice_evidence WHERE note_id IN (${notePlaceholders})`)
+            .run(...deletedNoteIds);
+        }
         this.db
           .prepare(`DELETE FROM notes WHERE id IN (${notePlaceholders})`)
           .run(...deletedNoteIds);
@@ -7014,12 +7036,20 @@ class DatabaseManager {
     }
   }
 
+  _hasVoiceEvidenceTable() {
+    return !!this.db
+      .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'voice_evidence'")
+      .get();
+  }
+
   _deleteSpeakerRowsForNotes(noteIdSubquery, param) {
     this.db.prepare(`DELETE FROM speaker_mappings WHERE note_id IN (${noteIdSubquery})`).run(param);
     this.db
       .prepare(`DELETE FROM note_speaker_embeddings WHERE note_id IN (${noteIdSubquery})`)
       .run(param);
-    this.db.prepare(`DELETE FROM voice_evidence WHERE note_id IN (${noteIdSubquery})`).run(param);
+    if (this._hasVoiceEvidenceTable()) {
+      this.db.prepare(`DELETE FROM voice_evidence WHERE note_id IN (${noteIdSubquery})`).run(param);
+    }
   }
 
   // Conversations whose note or container is being removed must not survive
@@ -9730,8 +9760,9 @@ class DatabaseManager {
       if (rows.length === 0) return { success: true, count: 0 };
       const insert = this.db.prepare(
         `INSERT INTO voice_evidence (
-           id, note_id, session_id, start_ms, end_ms, cluster_id, embedding, embedding_version
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+           id, note_id, session_id, start_ms, end_ms, cluster_id, embedding, embedding_version,
+           anchor_ms, source
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       );
       const count = this.db.transaction(() => {
         this.db
@@ -9741,6 +9772,10 @@ class DatabaseManager {
         for (const record of rows) {
           if (!record || record.noteId !== noteId || String(record.sessionId) !== session) continue;
           if (!Buffer.isBuffer(record.embedding) || record.embedding.length === 0) continue;
+          const source =
+            record.source === "mic" || record.source === "system" || record.source === "upload"
+              ? record.source
+              : "upload";
           insert.run(
             record.id,
             noteId,
@@ -9749,7 +9784,9 @@ class DatabaseManager {
             record.endMs,
             record.clusterId,
             record.embedding,
-            record.embeddingVersion
+            record.embeddingVersion,
+            Number.isInteger(record.anchorMs) ? record.anchorMs : null,
+            source
           );
           written += 1;
         }
@@ -9770,7 +9807,8 @@ class DatabaseManager {
       if (!this.getNote(noteId)) return [];
       return this.db
         .prepare(
-          `SELECT id, note_id, session_id, start_ms, end_ms, cluster_id, embedding, embedding_version
+          `SELECT id, note_id, session_id, start_ms, end_ms, cluster_id, embedding,
+                  embedding_version, anchor_ms, source
            FROM voice_evidence WHERE note_id = ? ORDER BY start_ms, id`
         )
         .all(noteId);
@@ -9912,9 +9950,9 @@ class DatabaseManager {
       "UPDATE OR IGNORE note_speaker_embeddings SET note_id = ? WHERE note_id = ?"
     );
     // Same UUIDs, moved onto the surviving row. Not a copy.
-    const moveVoiceEvidence = this.db.prepare(
-      "UPDATE voice_evidence SET note_id = ? WHERE note_id = ?"
-    );
+    const moveVoiceEvidence = this._hasVoiceEvidenceTable()
+      ? this.db.prepare("UPDATE voice_evidence SET note_id = ? WHERE note_id = ?")
+      : null;
     const deleteNote = this.db.prepare("DELETE FROM notes WHERE id = ?");
     const detachNote = this.db.prepare(
       "UPDATE notes SET space_id = ?, folder_id = ?, client_note_id = ?, account_id = COALESCE(account_id, ?), cloud_id = NULL, cloud_updated_at = NULL, cloud_revision = NULL, cloud_create_attempted = 0, owner_user_id = NULL, updated_by_user_id = NULL, sync_status = 'pending', left_team = 0, is_shared = 0, share_token = NULL WHERE id = ?"
@@ -10028,7 +10066,7 @@ class DatabaseManager {
         );
         moveSpeakerMappings.run(kept.id, note.id);
         moveSpeakerEmbeddings.run(kept.id, note.id);
-        moveVoiceEvidence.run(kept.id, note.id);
+        if (moveVoiceEvidence) moveVoiceEvidence.run(kept.id, note.id);
         this._deleteSpeakerRowsForNotes("SELECT id FROM notes WHERE id = ?", note.id);
         // An equivalent copy may also be a detached distinct edit. Follow
         // that surviving edit when present.

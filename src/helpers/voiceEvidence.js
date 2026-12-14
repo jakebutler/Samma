@@ -12,6 +12,10 @@ const LINE_EVIDENCE_MIN_OVERLAP = 0.5;
 const MAX_EMBEDDING_BYTES = 4096;
 const MAX_SEGMENT_MS = 24 * 60 * 60 * 1000;
 const STASH_TTL_MS = 15 * 60 * 1000;
+const EVIDENCE_SOURCES = new Set(["mic", "system", "upload"]);
+// Same cutoff _startOrSkipDiarization uses to tell epoch milliseconds from
+// seconds-from-start. An upload has no wall clock, so its anchor stays null.
+const EPOCH_MS_MIN = 1e9;
 
 const pendingByRequest = new Map();
 
@@ -52,6 +56,32 @@ function validId(id) {
   return typeof id === "string" && /^[A-Za-z0-9-]{1,64}$/.test(id);
 }
 
+function evidenceSource(source) {
+  return EVIDENCE_SOURCES.has(source) ? source : "upload";
+}
+
+function evidenceAnchorMs(anchorMs) {
+  const n = Number(anchorMs);
+  if (!Number.isFinite(n) || n < EPOCH_MS_MIN) return null;
+  return Math.round(n);
+}
+
+// Audio-file seconds onto the meeting capture clock. elapsedMs adds the
+// pauses the compact file left out, which is the same map transcript lines
+// use. No clock (an upload, or a meeting that never built one) keeps the
+// file offsets.
+function onCaptureClock(segment, captureClock) {
+  if (!captureClock || typeof captureClock.elapsedMs !== "function") return segment;
+  const start = Number(segment?.start);
+  const end = Number(segment?.end);
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return segment;
+  return {
+    ...segment,
+    start: captureClock.elapsedMs(start * 1000) / 1000,
+    end: captureClock.elapsedMs(end * 1000, true) / 1000,
+  };
+}
+
 // One row per embedded segment. The id is a client UUID minted for that
 // segment; the cluster id is stored beside it and is not part of the key.
 function recordsFromSegmentEmbeddings({
@@ -60,8 +90,12 @@ function recordsFromSegmentEmbeddings({
   segments,
   embeddingVersion = EMBEDDING_VERSION,
   idFor = randomUUID,
+  anchorMs = null,
+  source = "upload",
 }) {
   if (!Array.isArray(segments)) return [];
+  const anchor = evidenceAnchorMs(anchorMs);
+  const rowSource = evidenceSource(source);
   const records = [];
   for (const segment of segments) {
     const embedding = embeddingBuffer(segment?.embedding);
@@ -84,19 +118,33 @@ function recordsFromSegmentEmbeddings({
       clusterId,
       embedding,
       embeddingVersion: Number.isInteger(embeddingVersion) ? embeddingVersion : EMBEDDING_VERSION,
+      anchorMs: anchor,
+      source: rowSource,
     });
   }
   return records;
 }
 
 // The segments extractClusterVoices returned, which are the pre-fold
-// embeddings. A later fold of cluster labels does not rewrite these rows.
-function captureRecordsFromVoices({ noteId, sessionId, voices, idFor }) {
+// embeddings and already use the embed window as their start. A later fold
+// of cluster labels does not rewrite these rows. A meeting capture clock
+// maps those file offsets onto the timeline transcript lines use.
+function captureRecordsFromVoices({
+  noteId,
+  sessionId,
+  voices,
+  idFor,
+  anchorMs = null,
+  source = "upload",
+  captureClock = null,
+}) {
   return recordsFromSegmentEmbeddings({
     noteId,
     sessionId,
-    segments: voices?.segments || [],
+    segments: (voices?.segments || []).map((segment) => onCaptureClock(segment, captureClock)),
     idFor,
+    anchorMs: anchorMs ?? captureClock?.firstSampleAt,
+    source,
   });
 }
 

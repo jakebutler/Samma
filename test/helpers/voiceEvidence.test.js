@@ -11,6 +11,7 @@ const {
   evidenceSegmentsForProvider,
   MAX_EMBEDDING_BYTES,
 } = require("../../src/helpers/voiceEvidence");
+const { createMeetingCaptureClock } = require("../../src/helpers/meetingCaptureClock");
 
 const embedding = new Float32Array([0.25, 0.5]);
 
@@ -47,6 +48,8 @@ test("evidence ids stay on the pre-fold segment, and the cluster id is only an a
   assert.equal(captured.clusterId, "raw_b");
   assert.equal(captured.startMs, 1000);
   assert.equal(captured.endMs, 3500);
+  assert.equal(captured.anchorMs, null);
+  assert.equal(captured.source, "upload");
   assert.equal(captured.embedding.length, embedding.byteLength);
   assert.ok(captured.embedding.length <= MAX_EMBEDDING_BYTES);
 
@@ -57,6 +60,27 @@ test("evidence ids stay on the pre-fold segment, and the cluster id is only an a
   });
   assert.equal(relabeled.id, "evidence-1");
   assert.equal(relabeled.clusterId, "folded_a");
+});
+
+test("meeting evidence is the embed window on the capture clock", () => {
+  const anchor = 1_792_414_000_000;
+  const clock = createMeetingCaptureClock();
+  // One second of audio, then a pause, then more audio. File offsets stay
+  // compact; elapsed time includes the pause.
+  clock.append(Buffer.alloc(48000), anchor);
+  clock.append(Buffer.alloc(48000 * 6), anchor + 60000);
+  const [captured] = captureRecordsFromVoices({
+    noteId: 4,
+    sessionId: "diar-1",
+    voices: { segments: [{ speaker: "a", start: 1, end: 4, embedding }] },
+    idFor: () => "evidence-clock",
+    source: "system",
+    captureClock: clock,
+  });
+  assert.equal(captured.startMs, 60000);
+  assert.equal(captured.endMs, 63000);
+  assert.equal(captured.anchorMs, anchor);
+  assert.equal(captured.source, "system");
 });
 
 test("an audio-sized blob is not evidence", () => {

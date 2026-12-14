@@ -60,7 +60,7 @@ const SHARED_ROOM = {
   ],
 };
 
-function bestOther(sample, prototypes) {
+function nearestPrototype(sample, prototypes) {
   let bestPerson = null;
   let bestScore = Number.NEGATIVE_INFINITY;
   let second = Number.NEGATIVE_INFINITY;
@@ -86,5 +86,5 @@ module.exports = {
   HOUSEHOLD,
   SHARED_ROOM,
   cosine,
-  bestOther,
+  nearestPrototype,
 };

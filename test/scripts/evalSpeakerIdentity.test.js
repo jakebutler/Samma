@@ -7,7 +7,7 @@ const {
   HOUSEHOLD,
   SHARED_ROOM,
   cosine,
-  bestOther,
+  nearestPrototype,
 } = require("../../scripts/eval/lib/speakerIdentityFixtures");
 const {
   gateSameContact,
@@ -20,7 +20,7 @@ test("household Dad and Brother are a close pair, and conservative mode does not
   assert.ok(dadBrother > 0.9);
   assert.ok(dadBrother > dadMom + 0.5);
 
-  const dad = bestOther(
+  const dad = nearestPrototype(
     HOUSEHOLD.samples.find((sample) => sample.id === "dad-a"),
     HOUSEHOLD.prototypes
   );
@@ -28,13 +28,13 @@ test("household Dad and Brother are a close pair, and conservative mode does not
   assert.equal(gateSameContact(dad.lead), "offer");
 
   const guest = HOUSEHOLD.samples.find((sample) => sample.overCap);
-  const guestMatch = bestOther(guest, HOUSEHOLD.prototypes);
+  const guestMatch = nearestPrototype(guest, HOUSEHOLD.prototypes);
   assert.equal(gateOverCapPromotion(guestMatch.score), "hold");
 });
 
 test("a shared-room blend is not a person", () => {
   assert.equal(SHARED_ROOM.blend.person, null);
-  const match = bestOther({ ...SHARED_ROOM.blend, person: null }, SHARED_ROOM.prototypes);
+  const match = nearestPrototype({ ...SHARED_ROOM.blend, person: null }, SHARED_ROOM.prototypes);
   assert.ok(match.score > 0.5);
 });
 
