@@ -1017,6 +1017,8 @@ export function MeetingTranscriptChat({
     return map;
   }, [speakerProfiles]);
 
+  const undercountCue = useMeetingRecordingStore((state) => state.speakerUndercountCue);
+
   const micMutedStatus = isRecording && micMuted && (
     <span
       role="status"
@@ -1046,7 +1048,6 @@ export function MeetingTranscriptChat({
     sessionExpectedCount === 2 &&
     !(participants && participants.length > 0) &&
     !userTouchedStepper;
-  const undercountCue = useMeetingRecordingStore((state) => state.speakerUndercountCue);
 
   return (
     <div className="h-full flex flex-col">
