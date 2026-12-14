@@ -7909,6 +7909,7 @@ class IPCHandlers {
             return parsePeoplePresent(note?.people_present);
           },
           getEmailShareCounts: () => this.databaseManager.emailShareCounts(),
+          getPersonInviteLinks: () => this.databaseManager.listPersonInviteLinks(),
           getGmailAddress: async () =>
             (await this.connectorManager.connectorStatus("gmail"))?.accountLabel ?? null,
         }),

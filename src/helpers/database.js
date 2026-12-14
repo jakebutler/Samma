@@ -10209,10 +10209,10 @@ class DatabaseManager {
       .all(...scope.params);
   }
 
-  preferredPeopleForInvite(inviteContacts) {
+  listPersonInviteLinks() {
     if (!this.db) throw new Error("Database not initialized");
     const scope = this._ownedRowScope("people");
-    const links = this.db
+    return this.db
       .prepare(
         `SELECT person_invite_contacts.person_id AS personId, person_invite_contacts.email AS email
          FROM person_invite_contacts
@@ -10220,7 +10220,10 @@ class DatabaseManager {
          WHERE people.deleted_at IS NULL AND ${scope.sql}`
       )
       .all(...scope.params);
-    return preferredPersonIdsForInvite(inviteContacts, links);
+  }
+
+  preferredPeopleForInvite(inviteContacts) {
+    return preferredPersonIdsForInvite(inviteContacts, this.listPersonInviteLinks());
   }
 
   // How many people share each invite address. A count above one is a

@@ -127,6 +127,44 @@ function countFor(counts, email) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+function emailKey(email) {
+  return typeof email === "string" ? email.trim().toLowerCase() : "";
+}
+
+// The transcript labels the recorder "You". people_present keeps that name
+// and has no address, so the label is how that row is recognized.
+function isRecorderLabel(name) {
+  return attendeeName(name)?.toLowerCase() === "you";
+}
+
+// Person ids whose invite link or speaker address is one of the user's.
+function personIdsForEmails(rows, excluded) {
+  const ids = new Set();
+  for (const row of rows) {
+    const personId = row?.personId;
+    const email = emailKey(row?.email);
+    if (personId && email && excluded.has(email)) ids.add(personId);
+  }
+  return ids;
+}
+
+// personId → shared invite addresses that person is linked to.
+function linksByPerson(inviteLinks) {
+  const byPerson = new Map();
+  for (const link of inviteLinks || []) {
+    const personId = link?.personId;
+    const email = emailKey(link?.email);
+    if (!personId || !email) continue;
+    let emails = byPerson.get(personId);
+    if (!emails) {
+      emails = new Set();
+      byPerson.set(personId, emails);
+    }
+    emails.add(email);
+  }
+  return byPerson;
+}
+
 /**
  * Invite contacts stay addressable, and people who spoke stay separate even
  * when they share one address. A shared address is the invite contact for
@@ -138,6 +176,8 @@ function notePeople({
   speakers = [],
   present = [],
   shareCounts,
+  inviteLinks = [],
+  excludePersonIds = new Set(),
 } = {}) {
   const counts = asShareCounts(shareCounts);
   const byPerson = new Map();
@@ -154,7 +194,13 @@ function notePeople({
     if (!row.email && email) row.email = email;
     return true;
   };
-  for (const person of present) remember(person.personId, attendeeName(person.name), null);
+  // people_present names who spoke and carries no address. The recorder is
+  // left out by person id (the same addresses that drop their speaker row)
+  // and by the "You" label, so they are not added back as an attendee.
+  for (const person of present) {
+    if (!person || excludePersonIds.has(person.personId) || isRecorderLabel(person.name)) continue;
+    remember(person.personId, attendeeName(person.name), null);
+  }
   const loose = [];
   for (const speaker of speakers) {
     if (!remember(speaker.personId, speaker.name, speaker.email)) {
@@ -184,18 +230,27 @@ function notePeople({
     people.push(entry);
   }
 
-  const unassigned = people.filter((person) => !person.email);
-  const sharedInvites = invite.filter((attendee) => {
-    const key = attendee.email.toLowerCase();
-    return countFor(counts, key) > 1 && !used.has(key);
-  });
-  if (unassigned.length > 0 && sharedInvites.length === 1) {
-    const email = sharedInvites[0].email;
-    for (const person of unassigned) {
-      person.email = email;
-      person.sharedEmail = true;
+  // A shared invite address is attached only to people linked to it. Someone
+  // else who was present does not inherit that household inbox.
+  const linked = linksByPerson(inviteLinks);
+  const sharedOnInvite = new Map();
+  for (const attendee of invite) {
+    const key = emailKey(attendee.email);
+    if (key && countFor(counts, key) > 1) sharedOnInvite.set(key, attendee);
+  }
+  for (const person of people) {
+    if (person.email || !person.personId) continue;
+    const emails = linked.get(person.personId);
+    if (!emails) continue;
+    const matches = [];
+    for (const key of emails) {
+      const attendee = sharedOnInvite.get(key);
+      if (attendee) matches.push(attendee);
     }
-    used.add(email.toLowerCase());
+    if (matches.length !== 1) continue;
+    person.email = matches[0].email;
+    person.sharedEmail = true;
+    used.add(emailKey(matches[0].email));
   }
 
   const pushAddress = (attendee, { sharedWhenCounted = false } = {}) => {
@@ -250,6 +305,7 @@ function createNoteAttendeesLookup({
   getGmailAddress,
   getPeoplePresent,
   getEmailShareCounts,
+  getPersonInviteLinks,
 }) {
   return async ({ noteId, participants, calendarEventId, selfEmail }) => {
     const sources = getContactLookupSources();
@@ -270,8 +326,14 @@ function createNoteAttendeesLookup({
     const calendarEvent = calendarEventId ? getCalendarEventById(calendarEventId) : null;
     const organizerEmail = calendarEvent?.organizer_self ? null : calendarEvent?.organizer_email;
     const rawSpeakers = noteId ? speakerRows(getSpeakerMappings(noteId), getSpeakerProfiles()) : [];
+    const inviteLinks = getPersonInviteLinks ? getPersonInviteLinks() : [];
+    const selfPersonIds = personIdsForEmails(
+      [...rawSpeakers, ...inviteLinks],
+      excludedAddresses(excluded)
+    );
     const speakers = rawSpeakers
       .map((speaker) => {
+        if (selfPersonIds.has(speaker.personId)) return null;
         if (!speaker.email) return speaker;
         const [kept] = personAttendees(excluded, [
           { email: speaker.email, displayName: speaker.name },
@@ -285,6 +347,8 @@ function createNoteAttendeesLookup({
       speakers,
       present: noteId && getPeoplePresent ? getPeoplePresent(noteId) : [],
       shareCounts: getEmailShareCounts ? getEmailShareCounts() : undefined,
+      inviteLinks,
+      excludePersonIds: selfPersonIds,
     });
   };
 }

@@ -24,12 +24,7 @@ test("mic segments carry the note owner's label", async () => {
     "Gray Stone"
   );
   assert.equal(
-    resolveLlmSpeakerLabel(
-      { source: "system", speaker: "you", text: "hi" },
-      {},
-      "Gray Stone",
-      t
-    ),
+    resolveLlmSpeakerLabel({ source: "system", speaker: "you", text: "hi" }, {}, "Gray Stone", t),
     "Gray Stone"
   );
 });
@@ -240,6 +235,26 @@ test("first-name owners resolve to a unique attendee while explicit short labels
   assert.equal(
     tagActionItemOwners(line, collectKnownPeople(identity, { speaker_0: "Ravi" }, [])),
     "- [ ] Send the proposal — [@Ravi](mention:Ravi)"
+  );
+});
+
+test("Dad without a unique email is still an action-item owner by person id", async () => {
+  const { collectKnownPeople } = await load();
+  const { tagActionItemOwners } = await import("../../src/utils/mentionMarkdown.ts");
+  const dad = "11111111-1111-4111-8111-111111111111";
+  const people = collectKnownPeople(
+    { selfName: "Casey", selfEmail: "casey@example.test", participants: [] },
+    {},
+    [],
+    [{ personId: dad, name: "Dad" }]
+  );
+  assert.deepEqual(
+    people.find((person) => person.name === "Dad"),
+    { name: "Dad", email: null, personId: dad }
+  );
+  assert.equal(
+    tagActionItemOwners("- [ ] Pick up the kids — Dad", people),
+    `- [ ] Pick up the kids — [@Dad](mention:person%3A${dad})`
   );
 });
 
