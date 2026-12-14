@@ -84,50 +84,39 @@ test("labeling a stale profile replaces its voice in place, then blends as befor
   if (!db) return;
   const id = insertProfile(db, "Alice", { email: "alice@example.com", samples: 12 });
 
-  const enrolled = db.upsertSpeakerProfile("Alice", null, voice(EMBEDDING_DIM, 1));
+  const enrolled = db.upsertSpeakerProfile("Alice", null, voice(EMBEDDING_DIM, 1), id);
   assert.equal(enrolled.id, id);
   assert.equal(enrolled.email, "alice@example.com");
   assert.equal(enrolled.embedding_version, EMBEDDING_VERSION);
   assert.equal(enrolled.sample_count, 1);
   assert.deepEqual([...new Set(valuesOf(enrolled))], [1]);
 
-  const blended = db.upsertSpeakerProfile("Alice", null, voice(EMBEDDING_DIM, 0));
+  const blended = db.upsertSpeakerProfile("Alice", null, voice(EMBEDDING_DIM, 0), id);
   assert.equal(blended.sample_count, 2);
   assert.equal(valuesOf(blended).length, EMBEDDING_DIM);
   assert.ok(Math.abs(valuesOf(blended)[0] - 0.7) < 1e-6);
 });
 
-// attachEmailToProfile merges the two profiles when the email belongs to another.
-test("merging profiles keeps the current voice and never blends across versions", (t) => {
+// Sharing an email used to merge the two profiles and blend their embeddings.
+test("attaching an email another profile already has leaves both voices intact", (t) => {
   const db = createDb(t);
   if (!db) return;
 
-  const staleWinner = insertProfile(db, "Stale", { email: "a@example.com", samples: 10 });
-  const currentLoser = insertProfile(db, "Current", { version: EMBEDDING_VERSION, samples: 2 });
-  let merged = db.attachEmailToProfile(currentLoser, "a@example.com");
-  assert.equal(merged.id, staleWinner);
-  assert.equal(merged.embedding_version, EMBEDDING_VERSION);
-  assert.equal(merged.sample_count, 2);
-  assert.equal(valuesOf(merged).length, EMBEDDING_DIM);
-
-  const stale = insertProfile(db, "Old", { email: "b@example.com", samples: 4 });
-  const alsoStale = insertProfile(db, "Older", { samples: 6 });
-  merged = db.attachEmailToProfile(alsoStale, "b@example.com");
-  assert.equal(merged.id, alsoStale);
-  assert.equal(merged.embedding_version, null);
-  assert.equal(profileRow(db, stale), undefined);
-
-  const first = insertProfile(db, "First", {
-    email: "c@example.com",
+  const first = insertProfile(db, "Mom", {
+    email: "family@example.com",
     version: EMBEDDING_VERSION,
-    samples: 1,
+    samples: 4,
     value: 1,
   });
-  const second = insertProfile(db, "Second", { version: EMBEDDING_VERSION, samples: 3, value: 0 });
-  merged = db.attachEmailToProfile(second, "c@example.com");
-  assert.equal(merged.sample_count, 4);
-  assert.ok(Math.abs(valuesOf(merged)[0] - 0.25) < 1e-6);
-  assert.equal(profileRow(db, first), undefined);
+  const second = insertProfile(db, "Dad", { version: EMBEDDING_VERSION, samples: 2, value: 0 });
+  const attached = db.attachEmailToProfile(second, "family@example.com");
+  assert.equal(attached.id, second);
+  assert.equal(attached.email, "family@example.com");
+  assert.equal(attached.sample_count, 2);
+  assert.equal(profileRow(db, first).display_name, "Mom");
+  assert.equal(profileRow(db, first).sample_count, 4);
+  assert.deepEqual([...new Set(valuesOf(profileRow(db, first)))], [1]);
+  assert.deepEqual([...new Set(valuesOf(attached))], [0]);
 });
 
 // A note recorded before the current embeddings has no voice to enroll.
@@ -138,13 +127,14 @@ test("a label without a voice links the person's profile and never creates one",
   const bob = insertProfile(db, "Bob");
 
   assert.equal(db.linkSpeakerProfile("Someone", null, alice).id, alice);
-  assert.equal(db.linkSpeakerProfile("Ali", "Alice@Example.com").id, alice);
-  assert.equal(db.linkSpeakerProfile("Bob", null).id, bob);
+  assert.equal(db.linkSpeakerProfile("Ali", "Alice@Example.com"), null);
+  assert.equal(db.linkSpeakerProfile("Bob", null), null);
   assert.equal(db.linkSpeakerProfile("Carol", "carol@example.com"), null);
   assert.equal(db.getSpeakerProfiles().length, 2);
 
-  const withEmail = db.linkSpeakerProfile("Bob", "bob@example.com");
+  const withEmail = db.linkSpeakerProfile("Dad", "bob@example.com", bob);
   assert.equal(withEmail.id, bob);
   assert.equal(withEmail.email, "bob@example.com");
   assert.equal(profileRow(db, alice).display_name, "Alice");
+  assert.equal(profileRow(db, bob).display_name, "Bob");
 });

@@ -108,6 +108,8 @@ export interface TranscriptSegment {
   endTimestamp?: number;
   speaker?: string;
   speakerName?: string;
+  /** Person UUID. An id with no matching person displays as `speakerName`. */
+  personId?: string;
   /** Session recorder for self-labelled lines appended to somebody else's note. */
   recorderName?: string;
   speakerIsPlaceholder?: boolean;
