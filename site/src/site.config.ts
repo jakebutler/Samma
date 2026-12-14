@@ -18,6 +18,9 @@ export const PRONUNCIATION = "SAH-muh";
 /** App branch the install steps check out. */
 export const APP_BRANCH = "main";
 
+/** Plausible site id — the domain the site is served from (GitHub Pages). */
+export const ANALYTICS_DOMAIN = "jakebutler.github.io";
+
 /** Publisher details for legal pages and support. */
 export const PUBLISHER = {
   legalName: "Corvo Labs",
@@ -69,7 +72,7 @@ export const HOME_FAQS = [
   {
     question: "Is there a notarized Mac download?",
     answer:
-      "Not yet. It’s in progress and ships when demand earns an Apple Developer account. Today: build from the public GitHub repo. When a real .dmg lands, the Install page offers it automatically.",
+      "Yes. A self-signed (not notarized) .dmg installer is on GitHub Releases and the Install page links it. First run may show a Gatekeeper prompt: use Open Anyway in System Settings → Privacy & Security. That allows Sammā only; it does not turn Gatekeeper off. A notarized build ships when demand earns an Apple Developer account.",
   },
   {
     question: "Is Sammā related to samma.io?",

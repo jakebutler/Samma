@@ -59,7 +59,7 @@ const base = pageHref();
         </p>
 
         <div class="animate-fade-up-delay-3 mt-8 flex flex-wrap items-center gap-3">
-          <a href={pageHref("download")} class="samma-cta">Build on your Mac</a>
+          <a href={pageHref("download")} class="samma-cta" data-analytics-event="Install: page CTA">Download for macOS</a>
           <a
             href={pageHref("docs")}
             class="inline-flex min-h-11 items-center justify-center rounded-[0.9rem] border border-white/25 bg-white/10 px-5 text-sm font-semibold text-white no-underline backdrop-blur-md transition hover:bg-white/16"
@@ -214,10 +214,10 @@ const base = pageHref();
       <div class="max-w-xl">
         <h2 class="samma-section-title">Ready when you are.</h2>
         <p class="mt-3 text-[var(--color-muted-foreground)]">
-          macOS first. Build from the public repo today. A notarized installer ships when demand earns an Apple Developer account.
+          macOS first. Download the installer from GitHub Releases today. A notarized installer ships when demand earns an Apple Developer account.
         </p>
       </div>
-      <a href={pageHref("download")} class="samma-cta shrink-0">Build on your Mac</a>
+      <a href={pageHref("download")} class="samma-cta shrink-0" data-analytics-event="Install: page CTA">Download for macOS</a>
     </div>
   </section>
 
