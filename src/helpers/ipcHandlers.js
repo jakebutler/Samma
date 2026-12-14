@@ -11797,7 +11797,8 @@ class IPCHandlers {
             diarizedSource,
             speakerIndexBaseSnapshot,
             retractedSegments,
-            captureClock
+            // Only a clock built while PCM was tracked. A missing one is not a clock.
+            ...(captureClock ? [captureClock] : [])
           );
           this._runPremiumBatchTranscription({
             plan: premiumPlan,
