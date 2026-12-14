@@ -72,7 +72,11 @@ import {
 import { pickSkillForRequest } from "../../utils/localSkillPick";
 import type { SkillRef, SkillSummary } from "../../types/skills";
 import { getLlmDictionaryWords } from "../../utils/snippets";
-import { noteAttendeesContext, withoutAttendeesFence } from "../../utils/noteAttendees";
+import {
+  noteAttendeesContext,
+  sharedInviteAddresses,
+  withoutAttendeesFence,
+} from "../../utils/noteAttendees";
 import { FULL_TRANSCRIPT_MAX_TOKENS } from "../../utils/transcriptEvidence";
 import { createToolRegistry } from "../../services/tools";
 import type { SharedDictionaryWord } from "../../services/tools/dictionaryTool";
@@ -191,15 +195,22 @@ function completedActionKeys(messages: ReadonlyArray<Message>): string[] {
 // organizer (calendars often leave them out of the attendees), then drops
 // the user (their Samma address included) and rooms with find_contact's
 // rules; a failed lookup just leaves the block out.
-async function buildNoteAttendeesContext(
-  meeting: NoteAttendeesRequest | undefined
-): Promise<string> {
-  if (!meeting || !window.electronAPI?.connectorNoteAttendees) return "";
+async function buildNoteAttendeesContext(meeting: NoteAttendeesRequest | undefined): Promise<{
+  text: string;
+  sharedInviteAddresses: string[];
+}> {
+  if (!meeting || !window.electronAPI?.connectorNoteAttendees) {
+    return { text: "", sharedInviteAddresses: [] };
+  }
   try {
     const result = await window.electronAPI.connectorNoteAttendees(meeting);
-    return noteAttendeesContext(result?.attendees ?? []);
+    const attendees = result?.attendees ?? [];
+    return {
+      text: noteAttendeesContext(attendees),
+      sharedInviteAddresses: sharedInviteAddresses(attendees),
+    };
   } catch {
-    return "";
+    return { text: "", sharedInviteAddresses: [] };
   }
 }
 
@@ -965,10 +976,18 @@ export function createChatTurnEngine(
 
       // A note's chat is about its note: other notes up front would compete with
       // it, and search_notes still reaches them when it doesn't answer.
-      const [ragContext, attendeesContext] = await Promise.all([
+      const [ragContext, attendees] = await Promise.all([
         groundingNote ? "" : buildRAGContext(userText, scopeSpaceIds, scope, protectNotes),
-        connectorsOffered ? buildNoteAttendeesContext(turnOptions.noteMeeting) : "",
+        connectorsOffered
+          ? buildNoteAttendeesContext(turnOptions.noteMeeting)
+          : Promise.resolve({ text: "", sharedInviteAddresses: [] as string[] }),
       ]);
+      toolScope.sharedInviteAddresses.splice(
+        0,
+        toolScope.sharedInviteAddresses.length,
+        ...attendees.sharedInviteAddresses
+      );
+      const attendeesContext = attendees.text;
       if (cancelled()) return;
       // A transcript too long for the model is read through get_note, except
       // by whole-note actions, which work from the complete source.

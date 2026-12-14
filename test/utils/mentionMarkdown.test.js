@@ -9,6 +9,25 @@ const PEOPLE = [
   { name: "Sean", email: null },
 ];
 
+test("buildMentionMarkdown prefers a person id, and a shared address is not the mention", async () => {
+  const { buildMentionMarkdown } = await load();
+  const dad = "11111111-1111-4111-8111-111111111111";
+  const mom = "22222222-2222-4222-8222-222222222222";
+  assert.equal(
+    buildMentionMarkdown({
+      name: "Dad",
+      email: "family@home.test",
+      personId: dad,
+      emailUnique: false,
+    }),
+    `[@Dad](mention:person%3A${dad})`
+  );
+  assert.notEqual(
+    buildMentionMarkdown({ name: "Dad", email: "family@home.test", personId: dad }),
+    buildMentionMarkdown({ name: "Mom", email: "family@home.test", personId: mom })
+  );
+});
+
 test("buildMentionMarkdown links the email when present", async () => {
   const { buildMentionMarkdown } = await load();
   assert.equal(

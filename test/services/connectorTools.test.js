@@ -111,6 +111,49 @@ test("email_draft cancels its run in main when the turn is cancelled mid-call", 
   assert.equal(result.data.status, "not_sent");
 });
 
+test("email_draft asks before using a shared invite address as one person", async (t) => {
+  let ran = 0;
+  installBrowserGlobals(t, {
+    window: {
+      electronAPI: {
+        connectorRunDirect: async () => {
+          ran += 1;
+          return { state: "sent", destinationLabel: "family@home.test" };
+        },
+      },
+    },
+  });
+  const { createEmailDraftTool } = await loadEmail();
+  const context = {
+    ...countingContext(),
+    sharedInviteAddresses: ["family@home.test"],
+  };
+  const blocked = await createEmailDraftTool("gmail").execute(
+    {
+      to: ["family@home.test"],
+      subject: "Action items",
+      body: "Dad's list",
+    },
+    context
+  );
+  assert.equal(blocked.data.status, "needs_clarification");
+  assert.match(blocked.data.message, /shared invite/);
+  assert.match(blocked.data.message, /confirmSharedInvite/);
+  assert.equal(ran, 0);
+
+  const allowed = await createEmailDraftTool("gmail").execute(
+    {
+      to: ["family@home.test"],
+      subject: "Action items",
+      body: "Dad's list",
+      confirmSharedInvite: true,
+    },
+    context
+  );
+  assert.equal(allowed.data.status, "draft_opened");
+  assert.equal(ran, 1);
+});
+
 test("email_draft asks for addresses instead of guessing", async (t) => {
   let ran = 0;
   installBrowserGlobals(t, {

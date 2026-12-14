@@ -13,6 +13,10 @@ import { consumePremiumRegeneration } from "./meetingPremiumRegeneration";
 import { MEETING_TYPE_TEMPLATE_KEYS, normalizeTemplateId } from "../helpers/builtinActions";
 import { resolveMeetingType } from "../helpers/meetingTypeClassifier";
 import {
+  parsePeoplePresent,
+  summaryContentHash as makeContentHash,
+} from "../helpers/peoplePresent.js";
+import {
   parseTranscriptSegments,
   speakerlessTranscriptText,
 } from "../utils/parseTranscriptSegments";
@@ -59,10 +63,6 @@ function reportLabels(): RunActionLabels {
     noEndpoint: i18n.t("notes.actions.errors.noEndpoint"),
     actionFailed: i18n.t("notes.actions.errors.actionFailed"),
   };
-}
-
-function makeContentHash(content: string): string {
-  return String(content.length) + "-" + content.slice(0, 50);
 }
 
 // The typed report template for this note, or null for a general meeting
@@ -185,7 +185,12 @@ async function maybeGenerateReport(note: NoteItem): Promise<void> {
       modelId,
       isMeetingNote,
       hasPlainTranscript: Boolean(transcript.trim()) && !isMeetingNote,
-      knownPeople: collectKnownPeople(identity, speakerMappings, segments),
+      knownPeople: collectKnownPeople(
+        identity,
+        speakerMappings,
+        segments,
+        parsePeoplePresent(note.people_present)
+      ),
       material: {
         notes: note.content ?? "",
         meetingContext,

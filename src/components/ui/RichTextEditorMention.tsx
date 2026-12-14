@@ -11,7 +11,9 @@ import MentionSuggestions, {
 import {
   MENTION_HREF_PREFIX,
   buildMentionMarkdown,
+  mentionHref,
   parseMentionEmail,
+  parseMentionPersonId,
   type MentionPerson,
 } from "../../utils/mentionMarkdown";
 
@@ -68,7 +70,12 @@ const toSuggestionItems = (people: MentionPerson[], query: string): MentionSugge
   return people
     .filter((p) => !q || p.name.toLowerCase().includes(q) || p.email?.toLowerCase().includes(q))
     .slice(0, 6)
-    .map((p) => ({ id: p.email ?? p.name, label: p.name, email: p.email }));
+    .map((p) => ({
+      id: p.personId ? `person:${p.personId}` : (p.email ?? p.name),
+      label: p.name,
+      email: p.personId ? null : p.email,
+      personId: p.personId ?? null,
+    }));
 };
 
 /**
@@ -83,6 +90,7 @@ export function createMentionExtension(getPeople: () => MentionPerson[]) {
       return {
         label: { default: "" },
         email: { default: null },
+        personId: { default: null },
       };
     },
     parseHTML() {
@@ -93,7 +101,12 @@ export function createMentionExtension(getPeople: () => MentionPerson[]) {
           getAttrs: (element) => {
             const label = (element.textContent || "").replace(/^@/, "").trim();
             if (!label) return false;
-            return { label, email: parseMentionEmail(element.getAttribute("href")) };
+            const href = element.getAttribute("href");
+            return {
+              label,
+              email: parseMentionEmail(href),
+              personId: parseMentionPersonId(href),
+            };
           },
         },
       ];
@@ -101,10 +114,11 @@ export function createMentionExtension(getPeople: () => MentionPerson[]) {
     renderHTML({ node, HTMLAttributes }) {
       const label = node.attrs.label as string;
       const email = node.attrs.email as string | null;
+      const personId = node.attrs.personId as string | null;
       return [
         "a",
         mergeAttributes(HTMLAttributes, {
-          href: `${MENTION_HREF_PREFIX}${encodeURIComponent(email || label)}`,
+          href: mentionHref({ name: label, email, personId }),
           "data-mention": "",
         }),
         `@${label}`,
@@ -124,6 +138,7 @@ export function createMentionExtension(getPeople: () => MentionPerson[]) {
               buildMentionMarkdown({
                 name: node.attrs.label as string,
                 email: node.attrs.email as string | null,
+                personId: node.attrs.personId as string | null,
               })
             );
           },
@@ -140,7 +155,10 @@ export function createMentionExtension(getPeople: () => MentionPerson[]) {
           .chain()
           .focus()
           .insertContentAt(range, [
-            { type: "mention", attrs: { label: item.label, email: item.email } },
+            {
+              type: "mention",
+              attrs: { label: item.label, email: item.email, personId: item.personId ?? null },
+            },
             { type: "text", text: " " },
           ])
           .run();

@@ -5,6 +5,7 @@ import {
   resolveMappedSpeakerName,
   resolveSegmentSpeakerName,
 } from "./transcriptSpeakerState";
+import { isPersonId } from "../helpers/speakerIdentity.js";
 import type { MentionPerson } from "./mentionMarkdown";
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
@@ -96,26 +97,49 @@ export function buildMeetingContext(identity: MeetingIdentity, selfLabel: string
 export function collectKnownPeople(
   identity: MeetingIdentity,
   speakerMappings: Record<string, string>,
-  segments: TranscriptSegment[]
+  segments: TranscriptSegment[],
+  peoplePresent: Array<{ personId?: string | null; name?: string | null }> = []
 ): MentionPerson[] {
   const people: MentionPerson[] = [];
   const byName = new Map<string, MentionPerson[]>();
-  const push = (name: string | null | undefined, email: string | null | undefined) => {
+  const push = (
+    name: string | null | undefined,
+    email: string | null | undefined,
+    personId?: string | null
+  ) => {
     const trimmed = name?.trim();
     if (!trimmed) return;
     const key = trimmed.replace(/\s+/g, " ").toLowerCase();
+    const id = personId && isPersonId(personId) ? personId : null;
     const address = email?.trim() || null;
     const existing = byName.get(key) ?? [];
-    if (existing.length > 0) {
-      if (!address || existing.some((p) => p.email?.toLowerCase() === address.toLowerCase()))
+    if (id && existing.some((person) => person.personId === id)) return;
+    // A person already named on the note keeps that id. A second person with
+    // the same display name stays, so the owner stays ambiguous.
+    if (
+      existing.some((person) => person.personId) &&
+      (!id || existing.some((person) => person.personId === id))
+    ) {
+      return;
+    }
+    if (!id && existing.length > 0) {
+      if (
+        !address ||
+        existing.some((person) => person.email?.toLowerCase() === address.toLowerCase())
+      )
         return;
     }
-    const person = { name: trimmed, email: address };
+    const person: MentionPerson = {
+      name: trimmed,
+      email: id ? null : address,
+      ...(id ? { personId: id } : {}),
+    };
     existing.push(person);
     byName.set(key, existing);
     people.push(person);
   };
 
+  for (const present of peoplePresent) push(present.name, null, present.personId);
   push(identity.selfName, identity.selfEmail);
   for (const p of identity.participants) {
     if (isSelfParticipant(p, identity)) continue;
@@ -123,7 +147,7 @@ export function collectKnownPeople(
   }
   for (const name of Object.values(speakerMappings)) push(name, null);
   for (const segment of segments) {
-    push(segment.speakerName, null);
+    push(segment.speakerName, null, segment.personId);
     push(segment.recorderName, null);
   }
   return people;

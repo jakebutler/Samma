@@ -328,13 +328,22 @@ test("the meeting's organizer is an attendee too, after the note's own, under th
 });
 
 // The note chat's lookup over in-memory sources.
-async function noteLookup({ events = {}, mappings = {}, profiles = [], gmail = null } = {}) {
+async function noteLookup({
+  events = {},
+  mappings = {},
+  profiles = [],
+  gmail = null,
+  present = {},
+  shares = new Map(),
+} = {}) {
   const { createNoteAttendeesLookup } = await load();
   return createNoteAttendeesLookup({
     getContactLookupSources: () => SOURCES,
     getCalendarEventById: (id) => events[id] ?? null,
     getSpeakerMappings: (noteId) => mappings[noteId] ?? [],
     getSpeakerProfiles: () => profiles,
+    getPeoplePresent: (noteId) => present[noteId] ?? [],
+    getEmailShareCounts: () => shares,
     getGmailAddress: async () => gmail,
   });
 }
@@ -360,9 +369,7 @@ test("the note chat's lookup also drops the user's Samma and Gmail addresses, or
 
   // The organizer is the user's Samma address: left out like the rest.
   assert.deepEqual(
-    await lookup(
-      request({ participants, calendarEventId: "evt-1", selfEmail: "me@samma.test" })
-    ),
+    await lookup(request({ participants, calendarEventId: "evt-1", selfEmail: "me@samma.test" })),
     [{ name: "Dana", email: "dana@example.com" }]
   );
   // Without that address, the organizer is someone else and comes last.
@@ -443,6 +450,70 @@ test("the note chat's lookup works without a Gmail login", async () => {
   assert.deepEqual(await lookup(request({ participants: [{ email: "dana@example.com" }] })), [
     { name: null, email: "dana@example.com" },
   ]);
+});
+
+test("people who share one invite address stay separate and the address is not one person's inbox", async () => {
+  const dad = "11111111-1111-4111-8111-111111111111";
+  const mom = "22222222-2222-4222-8222-222222222222";
+  const lookup = await noteLookup({
+    mappings: {
+      7: [
+        { speaker_id: "S1", profile_id: 1 },
+        { speaker_id: "S2", profile_id: 2 },
+      ],
+    },
+    profiles: [
+      { id: 1, display_name: "Dad", email: "family@home.test", personId: dad },
+      { id: 2, display_name: "Mom", email: "family@home.test", personId: mom },
+    ],
+    present: {
+      7: [
+        { personId: dad, name: "Dad" },
+        { personId: mom, name: "Mom" },
+      ],
+    },
+    shares: new Map([["family@home.test", 2]]),
+  });
+
+  assert.deepEqual(
+    await lookup(
+      request({
+        noteId: 7,
+        participants: [{ email: "family@home.test", displayName: "Household" }],
+      })
+    ),
+    [
+      {
+        name: "Dad",
+        email: "family@home.test",
+        personId: dad,
+        sharedEmail: true,
+      },
+      {
+        name: "Mom",
+        email: "family@home.test",
+        personId: mom,
+        sharedEmail: true,
+      },
+    ]
+  );
+});
+
+test("Dad with no address of his own is asked about the shared invite contact", async () => {
+  const dad = "11111111-1111-4111-8111-111111111111";
+  const lookup = await noteLookup({
+    present: { 7: [{ personId: dad, name: "Dad" }] },
+    shares: new Map([["family@home.test", 2]]),
+  });
+  assert.deepEqual(
+    await lookup(
+      request({
+        noteId: 7,
+        participants: [{ email: "family@home.test", displayName: "Household" }],
+      })
+    ),
+    [{ name: "Dad", email: "family@home.test", personId: dad, sharedEmail: true }]
+  );
 });
 
 test("the user's EventKit organizer address is excluded from a linked note's attendees", async () => {

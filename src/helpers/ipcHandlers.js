@@ -74,6 +74,7 @@ const {
   POLICY_TIMEOUT_MS,
 } = require("./connectors/connectorIpc");
 const { createNoteAttendeesLookup, searchContacts } = require("./connectors/contactSearch");
+const { parsePeoplePresent } = require("./peoplePresent.js");
 // The renderer's ModelRegistry is not main-loadable; the route resolver only
 // needs {id, baseUrl} per provider.
 const transcriptionProviderBaseUrls = () => modelRegistryData.transcriptionProviders;
@@ -7891,7 +7892,23 @@ class IPCHandlers {
           getContactLookupSources: () => this.databaseManager.getContactLookupSources(),
           getCalendarEventById: (id) => this.databaseManager.getCalendarEventById(id),
           getSpeakerMappings: (noteId) => this.databaseManager.getSpeakerMappings(noteId),
-          getSpeakerProfiles: () => this.databaseManager.getSpeakerProfiles(),
+          getSpeakerProfiles: () => {
+            const profiles = this.databaseManager.getSpeakerProfiles();
+            const personByProfile = new Map();
+            for (const person of this.databaseManager.listPeople()) {
+              if (person.legacy_profile_id != null)
+                personByProfile.set(person.legacy_profile_id, person.id);
+            }
+            return profiles.map((profile) => ({
+              ...profile,
+              personId: personByProfile.get(profile.id) ?? null,
+            }));
+          },
+          getPeoplePresent: (noteId) => {
+            const note = this.databaseManager.getNote(noteId);
+            return parsePeoplePresent(note?.people_present);
+          },
+          getEmailShareCounts: () => this.databaseManager.emailShareCounts(),
           getGmailAddress: async () =>
             (await this.connectorManager.connectorStatus("gmail"))?.accountLabel ?? null,
         }),

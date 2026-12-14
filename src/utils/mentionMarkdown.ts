@@ -1,6 +1,11 @@
+import { isPersonId } from "../helpers/speakerIdentity.js";
+
 export interface MentionPerson {
   name: string;
   email: string | null;
+  personId?: string | null;
+  /** False when the address is a shared invite contact, not this person's inbox. */
+  emailUnique?: boolean;
 }
 
 export const MENTION_HREF_PREFIX = "mention:";
@@ -15,21 +20,45 @@ const sanitizeLabel = (name: string) =>
 const encodeMentionId = (id: string) =>
   encodeURIComponent(id).replace(/[()]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 
-/** A mention serializes as a plain markdown link, so exports and other markdown
- * consumers degrade to a readable `@Name` link instead of losing the tag. */
-export function buildMentionMarkdown(person: MentionPerson): string {
-  const label = sanitizeLabel(person.name);
-  return `[@${label}](${MENTION_HREF_PREFIX}${encodeMentionId(person.email || label)})`;
+function mentionKey(person: MentionPerson, label: string): string {
+  if (person.personId && isPersonId(person.personId)) return `person:${person.personId}`;
+  if (person.email && person.emailUnique !== false) return person.email;
+  return label;
 }
 
-export function parseMentionEmail(href: string | null): string | null {
+/** A mention serializes as a plain markdown link, so exports and other markdown
+ * consumers degrade to a readable `@Name` link instead of losing the tag.
+ * The href is a person id when we have one, an email only when that address
+ * belongs to this person alone, and otherwise the name. */
+export function buildMentionMarkdown(person: MentionPerson): string {
+  const label = sanitizeLabel(person.name);
+  return `[@${label}](${MENTION_HREF_PREFIX}${encodeMentionId(mentionKey(person, label))})`;
+}
+
+export function mentionHref(person: MentionPerson): string {
+  const label = sanitizeLabel(person.name);
+  return `${MENTION_HREF_PREFIX}${encodeMentionId(mentionKey(person, label))}`;
+}
+
+function decodeMentionId(href: string | null): string | null {
   if (!href?.startsWith(MENTION_HREF_PREFIX)) return null;
   try {
-    const id = decodeURIComponent(href.slice(MENTION_HREF_PREFIX.length));
-    return id.includes("@") ? id : null;
+    return decodeURIComponent(href.slice(MENTION_HREF_PREFIX.length));
   } catch {
     return null;
   }
+}
+
+export function parseMentionEmail(href: string | null): string | null {
+  const id = decodeMentionId(href);
+  return id?.includes("@") ? id : null;
+}
+
+export function parseMentionPersonId(href: string | null): string | null {
+  const id = decodeMentionId(href);
+  if (!id?.startsWith("person:")) return null;
+  const personId = id.slice("person:".length);
+  return isPersonId(personId) ? personId : null;
 }
 
 const TASK_OWNER_LINE = /^(\s*[-*]\s*\[[ xX]\]\s+\S.*?)(\s+[—–-]\s+)(\S.*?)\s*$/;
@@ -51,9 +80,12 @@ function buildNameIndex(people: MentionPerson[]): NameIndex {
     }
     const existing = byFullName.get(name);
     if (!existing) continue;
-    if (existing.email?.trim().toLowerCase() !== person.email?.trim().toLowerCase()) {
-      byFullName.set(name, null);
-    }
+    const samePerson =
+      existing.personId && person.personId
+        ? existing.personId === person.personId
+        : (existing.email?.trim().toLowerCase() || "") ===
+          (person.email?.trim().toLowerCase() || "");
+    if (!samePerson) byFullName.set(name, null);
   }
   // First names resolve only when unambiguous across all known people.
   const byFirstName = new Map<string, MentionPerson | null>();
