@@ -5,11 +5,11 @@ import tailwindcss from "@tailwindcss/vite";
 
 /**
  * One config value for the site origin and base path.
- * GitHub project pages today: https://jakebutler.github.io/Samma/
- * Custom domain later (e.g. samma.corvolabs.com): SITE_ORIGIN=https://samma.corvolabs.com SITE_BASE=/
+ * Production: https://samma.corvolabs.com/ (custom domain, base "/").
+ * The Pages workflow sets these explicitly; local dev uses the same values.
  */
-const SITE_ORIGIN = process.env.SITE_ORIGIN || "https://jakebutler.github.io";
-const SITE_BASE = process.env.SITE_BASE ?? "/Samma";
+const SITE_ORIGIN = process.env.SITE_ORIGIN || "https://samma.corvolabs.com";
+const SITE_BASE = process.env.SITE_BASE ?? "/";
 
 export default defineConfig({
   site: SITE_ORIGIN,

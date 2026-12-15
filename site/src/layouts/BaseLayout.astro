@@ -142,16 +142,6 @@ const jsonLd = {
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogUrl.href} />
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
-    {
-      import.meta.env.PROD && (
-        <script
-          is:inline
-          defer
-          data-domain={ANALYTICS_DOMAIN}
-          src="https://plausible.io/js/script.js"
-        />
-      )
-    }
     <script is:inline>
       (function () {
         try {
@@ -177,8 +167,10 @@ const jsonLd = {
     </main>
     <Footer />
     <script>
-      // Import processed by Vite; inert in dev builds (no Plausible script) by design.
-      import { trackTaggedClicks } from "../lib/analytics";
+      // Import processed by Vite. initAnalytics is PROD-gated inside the
+      // module; the lazy import keeps posthog-js out of dev entirely.
+      import { initAnalytics, trackTaggedClicks } from "../lib/analytics";
+      initAnalytics();
       trackTaggedClicks();
     </script>
   </body>

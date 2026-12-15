@@ -18,9 +18,6 @@ export const PRONUNCIATION = "SAH-muh";
 /** App branch the install steps check out. */
 export const APP_BRANCH = "main";
 
-/** Plausible site id — the domain the site is served from (GitHub Pages). */
-export const ANALYTICS_DOMAIN = "jakebutler.github.io";
-
 /** Publisher details for legal pages and support. */
 export const PUBLISHER = {
   legalName: "Corvo Labs",

@@ -7,8 +7,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const staticDir = path.join(root, "static");
 const iconPath = path.join(staticDir, "samma-icon.png");
 
-const SITE_ORIGIN = (process.env.SITE_ORIGIN || "https://jakebutler.github.io").replace(/\/$/, "");
-const SITE_BASE = (process.env.SITE_BASE ?? "/Samma").replace(/\/?$/, "") || "";
+const SITE_ORIGIN = (process.env.SITE_ORIGIN || "https://samma.corvolabs.com").replace(/\/$/, "");
+const SITE_BASE = (process.env.SITE_BASE ?? "/").replace(/\/?$/, "") || "";
 const siteRoot = `${SITE_ORIGIN}${SITE_BASE}/`;
 
 await mkdir(staticDir, { recursive: true });

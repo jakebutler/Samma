@@ -30,8 +30,10 @@ jobs:
       - name: Install and build site
         working-directory: site
         env:
-          SITE_ORIGIN: https://jakebutler.github.io
-          SITE_BASE: /Samma
+          SITE_ORIGIN: https://samma.corvolabs.com
+          SITE_BASE: /
+          # Public-by-design PostHog project token (Corvolabs.com project, US cloud).
+          PUBLIC_POSTHOG_KEY: phc_xf9hUHXgbP0cV7XnyprikMMma76zhKQ2qiHfseFoSOg
         run: |
           npm ci
           node ./scripts/generate-social-assets.mjs
