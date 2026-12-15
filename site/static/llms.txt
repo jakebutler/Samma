@@ -8,25 +8,25 @@ Not affiliated with samma.io (Kubernetes security scanner) or OpenWhispr (hard-f
 
 ## Install
 
-- Install / build from source: https://jakebutler.github.io/Samma/download/
+- Install / build from source: https://samma.corvolabs.com/download/
 - Notarized macOS installer: in progress (ships when demand justifies an Apple Developer account)
 
 ## Product
 
-- Home: https://jakebutler.github.io/Samma/
-- Docs: https://jakebutler.github.io/Samma/docs/
-- FAQ: https://jakebutler.github.io/Samma/faq/
-- OpenRouter Free mode: https://jakebutler.github.io/Samma/docs/features/openrouter-free/
-- Local models: https://jakebutler.github.io/Samma/docs/guides/local-models/
-- Privacy: https://jakebutler.github.io/Samma/privacy/
-- Support: https://jakebutler.github.io/Samma/support/
+- Home: https://samma.corvolabs.com/
+- Docs: https://samma.corvolabs.com/docs/
+- FAQ: https://samma.corvolabs.com/faq/
+- OpenRouter Free mode: https://samma.corvolabs.com/docs/features/openrouter-free/
+- Local models: https://samma.corvolabs.com/docs/guides/local-models/
+- Privacy: https://samma.corvolabs.com/privacy/
+- Support: https://samma.corvolabs.com/support/
 
 ## Alternatives (SEO comparisons)
 
-- Free Granola and Wispr Flow replacement: https://jakebutler.github.io/Samma/alternatives/
-- vs Granola (meeting notes): https://jakebutler.github.io/Samma/alternatives/granola/
-- vs Wispr Flow / Superwhisper (dictation): https://jakebutler.github.io/Samma/alternatives/superwhisper/
-- vs Murmur: https://jakebutler.github.io/Samma/alternatives/murmur/
+- Free Granola and Wispr Flow replacement: https://samma.corvolabs.com/alternatives/
+- vs Granola (meeting notes): https://samma.corvolabs.com/alternatives/granola/
+- vs Wispr Flow / Superwhisper (dictation): https://samma.corvolabs.com/alternatives/superwhisper/
+- vs Murmur: https://samma.corvolabs.com/alternatives/murmur/
 
 ## Source
 

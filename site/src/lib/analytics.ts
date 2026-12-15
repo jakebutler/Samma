@@ -1,18 +1,57 @@
 /**
- * Cookieless click tracking via Plausible. The Plausible script loads in
- * BaseLayout in production only, so on local dev and under ad blockers
- * `window.plausible` is absent and every helper here is a no-op.
+ * Cookieless click tracking via PostHog (no cookies, no localStorage, no
+ * session recording — see src/pages/privacy.astro).
+ *
+ * Initialization is production-only: `initAnalytics()` is a no-op outside
+ * `import.meta.env.PROD`, and the `import("posthog-js")` is dynamic, so the
+ * library never reaches a dev build. The PostHog project token arrives via
+ * `PUBLIC_POSTHOG_KEY` (public-by-design); with no key configured, init is
+ * skipped silently and every helper below stays a no-op — the site works
+ * untracked rather than erroring.
  */
 
-type PlausibleFn = (event: string, options?: { props?: Record<string, string> }) => void;
+type PostHog = {
+  capture: (event: string, properties?: Record<string, unknown>) => void;
+};
 
-function plausible(): PlausibleFn | undefined {
-  return (window as { plausible?: PlausibleFn }).plausible;
+type PostHogModule = {
+  posthog: {
+    init: (token: string, options: Record<string, unknown>) => PostHog;
+  };
+};
+
+let posthog: PostHog | undefined;
+let initPromise: Promise<void> | undefined;
+
+/** Initialize PostHog once (production only). Safe to call repeatedly. */
+export function initAnalytics(): void {
+  if (import.meta.env.PROD && !initPromise) {
+    const key = import.meta.env.PUBLIC_POSTHOG_KEY;
+    if (key) {
+      initPromise = import("posthog-js").then((m: PostHogModule) => {
+        posthog = m.posthog.init(key, {
+          api_host: "https://us.i.posthog.com",
+          // Cookieless by design: no cookies/localStorage/sessionStorage,
+          // no consent banner required. Matches PostHog project settings.
+          cookieless_mode: "always",
+          autocapture: false,
+          capture_pageview: false,
+          capture_pageleave: false,
+          disable_session_recording: true,
+        });
+      });
+      // A failed init must not break the page or the click delegation:
+      // the site works untracked.
+      initPromise.catch(() => {
+        posthog = undefined;
+      });
+    }
+  }
 }
 
-/** Send a named custom event to Plausible. */
+/** Send a named custom event to PostHog. Fire-and-forget; never throws. */
 export function trackEvent(name: string, props: Record<string, string> = {}): void {
-  plausible()?.(name, { props });
+  posthog?.capture(name, props);
 }
 
 /**
