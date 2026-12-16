@@ -6,27 +6,32 @@ import { APP_BRANCH, GITHUB_RELEASES, GITHUB_REPO } from "../site.config";
   id="download-panel"
   class="rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] p-6 shadow-[var(--shadow-float)]"
   data-releases-url="https://api.github.com/repos/jakebutler/Samma/releases?per_page=15"
-  data-releases-page={GITHUB_RELEASES}
-  data-repo={GITHUB_REPO}
 >
-  <div id="download-status" class="text-sm text-[var(--color-muted-foreground)]" role="status">
-    Checking GitHub releases for packaged installers…
+  <h2 class="text-xl font-semibold">Which download do I need?</h2>
+  <p class="mt-2 text-sm leading-relaxed">
+    Open the <strong>Apple menu → About This Mac</strong> at the top left of your screen.
+  </p>
+  <ul class="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed">
+    <li>If <strong>Chip</strong> says Apple M1, M2, M3 or another M-series chip, choose <strong>Apple silicon</strong>.</li>
+    <li>If <strong>Processor</strong> says Intel, choose <strong>Intel</strong>.</li>
+  </ul>
+  <div class="mt-5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
+    <span id="download-status" class="text-[var(--color-muted-foreground)]" role="status">Looking for installers…</span>
+    <a id="release-notes" class="text-[var(--color-link)] underline" href={GITHUB_RELEASES}>GitHub Releases</a>
   </div>
-  <div id="download-buttons" class="mt-4 hidden flex-wrap gap-3"></div>
-  <p id="download-gatekeeper-note" class="mt-4 hidden text-sm leading-relaxed text-[var(--color-muted-foreground)]">
-    First run may show a Gatekeeper prompt — the build is self-signed and not notarized.
-    Use <strong>Open Anyway</strong> in System Settings → Privacy &amp; Security.
-    That allows Sammā only; it does not turn Gatekeeper off.
+  <div id="download-buttons" class="mt-3 grid gap-3 sm:grid-cols-2"></div>
+  <p class="mt-4 text-sm leading-relaxed text-[var(--color-muted-foreground)]">
+    Open the DMG and drag Sammā to Applications. This build is self-signed and Apple hasn’t notarized it.
+    If macOS can’t verify the developer, confirm you trust the release before choosing <strong>System Settings → Privacy &amp; Security → Open Anyway</strong>.
+  </p>
+  <p class="mt-2 text-sm leading-relaxed text-[var(--color-muted-foreground)]">
+    Allow Microphone for dictation and Accessibility for pasting. Download a speech model to dictate locally.
   </p>
 
   <div id="download-source" class="mt-8 border-t border-[var(--color-border-subtle)] pt-6">
     <h2 class="text-lg font-semibold tracking-[-0.02em]">Install from the repository</h2>
     <p class="mt-2 text-sm leading-relaxed text-[var(--color-muted-foreground)]">
-      Prefer building yourself? Clone and run from source. Personal builds are
-      <strong>self-signed and unnotarized</strong>.
-      An app you build yourself normally opens without a warning; if macOS does block the first open
-      (for example after copying the app to another Mac), use <strong>Open Anyway</strong> in
-      System Settings → Privacy &amp; Security. That allows this app only; it does not turn Gatekeeper off.
+      Prefer building yourself? Clone and run from source. Personal builds are <strong>self-signed and unnotarized</strong>.
     </p>
 
     <h3 class="mt-6 text-base font-semibold">1 · Prerequisites</h3>
@@ -79,7 +84,7 @@ npm run dev</code></pre>
 </div>
 
 <script>
-  const APP_ASSET = /\.(dmg|exe|AppImage)$/i;
+  const APP_ASSET = /\.dmg$/i;
 
   type GhAsset = {
     name: string;
@@ -96,11 +101,11 @@ npm run dev</code></pre>
     assets: GhAsset[];
   };
 
-  function labelFor(name: string): string {
-    if (/\.dmg$/i.test(name)) return "macOS (.dmg)";
-    if (/\.exe$/i.test(name)) return "Windows (.exe)";
-    if (/\.AppImage$/i.test(name)) return "Linux (.AppImage)";
-    return name;
+  function installerLabel(name: string) {
+    if (/[-_.]arm64\.dmg$/i.test(name)) return { label: "Apple silicon (M-series)", arch: "arm64" };
+    if (/[-_.]x64\.dmg$/i.test(name)) return { label: "Intel", arch: "x64" };
+    if (/[-_.]universal\.dmg$/i.test(name)) return { label: "Apple silicon and Intel", arch: "Universal" };
+    return { label: name, arch: "" };
   }
 
   function formatBytes(n: number): string {
@@ -116,7 +121,7 @@ npm run dev</code></pre>
     if (!root || !status || !buttons) return;
 
     const url = root.getAttribute("data-releases-url");
-    const releasesPage = root.getAttribute("data-releases-page") || "";
+    const notes = document.querySelector<HTMLAnchorElement>("#release-notes");
     if (!url) return;
 
     try {
@@ -137,45 +142,41 @@ npm run dev</code></pre>
       }
 
       if (appAssets.length === 0) {
-        status.innerHTML = `No packaged <code>.dmg</code> / <code>.exe</code> / <code>.AppImage</code> on GitHub yet. Build from source above, or <a class="text-[var(--color-link)]" href="${releasesPage}" rel="noopener noreferrer">watch Releases</a>. Installers appear here automatically if one is published.`;
+        status.textContent = "No Mac installer found. Check GitHub Releases or build from source below.";
         return;
       }
 
       const preferred = appAssets.find((a) => !a.release.prerelease) ?? appAssets[0];
       const sameRelease = appAssets.filter((a) => a.release.tag_name === preferred.release.tag_name);
-      const gatekeeperNote = document.getElementById("download-gatekeeper-note");
-
-      status.innerHTML = `Packaged release available: <strong>${preferred.release.name || preferred.release.tag_name}</strong> (still verify signatures yourself; community releases may be unsigned).`;
-      buttons.classList.remove("hidden");
-      buttons.classList.add("flex");
-      gatekeeperNote?.classList.remove("hidden");
+      status.textContent = preferred.release.name || preferred.release.tag_name;
+      if (notes) {
+        notes.href = preferred.release.html_url;
+        notes.textContent = "Release notes";
+      }
       buttons.replaceChildren();
 
       for (const { asset } of sameRelease) {
         const a = document.createElement("a");
         a.href = asset.browser_download_url;
         a.rel = "noopener noreferrer";
-        a.dataset.analyticsEvent = /\.dmg$/i.test(asset.name) ? "Install: DMG click" : "Install: installer click";
+        a.dataset.analyticsEvent = "Install: DMG click";
         a.dataset.analyticsProps = JSON.stringify({
           file: asset.name,
           release: preferred.release.tag_name,
         });
+        const { label, arch } = installerLabel(asset.name);
         a.className =
-          "inline-flex items-center gap-2 rounded-xl bg-[var(--color-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--color-primary-foreground)] no-underline";
-        a.textContent = `${labelFor(asset.name)} · ${formatBytes(asset.size)}`;
+          "flex min-w-0 flex-col items-center justify-center rounded-xl bg-blue-700 px-3 py-3 text-center font-semibold text-white! no-underline hover:bg-blue-800";
+        a.textContent = `Download for ${label}`;
+        const details = document.createElement("span");
+        details.className = "mt-1 text-xs font-normal";
+        details.textContent = [arch, "DMG", formatBytes(asset.size)].filter(Boolean).join(" · ");
+        a.appendChild(details);
         buttons.appendChild(a);
       }
-
-      const notes = document.createElement("a");
-      notes.href = preferred.release.html_url;
-      notes.rel = "noopener noreferrer";
-      notes.className =
-        "inline-flex items-center rounded-xl border border-[var(--color-border)] px-4 py-2.5 text-sm no-underline";
-      notes.textContent = "Release notes";
-      buttons.appendChild(notes);
     } catch {
       status.textContent =
-        "Could not reach the GitHub API. Use Install from the repository above, or open Releases directly.";
+        "Couldn’t load installers. Find the arm64 or x64 DMG on GitHub Releases.";
     }
   }
 

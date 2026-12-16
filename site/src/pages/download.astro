@@ -1,39 +1,18 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import DownloadPanel from "../components/DownloadPanel.astro";
-import { pageHref } from "../lib/siteUrls";
 ---
 
 <BaseLayout
   title="Install Sammā for macOS"
-  description="Download the Sammā installer for macOS from GitHub Releases, or build from the public GitHub repository. Self-signed and unnotarized; notarized build in progress."
+  description="Download Sammā for Apple silicon or Intel. Free local dictation and meeting notes for macOS. Self-signed and unnotarized."
 >
   <div class="mx-auto max-w-3xl px-4 py-14 sm:px-6">
     <h1 class="samma-section-title">Install Sammā for macOS</h1>
     <p class="mt-4 text-lg text-[var(--color-muted-foreground)]">
-      Download the installer below. The build is self-signed and not notarized; a notarized build ships
-      when demand earns an Apple Developer account. Prefer building yourself? The repo instructions are below.
+      Dictate at your cursor and label speakers in meeting notes. Free for macOS.
     </p>
-    <p class="mt-3 text-sm text-[var(--color-muted-foreground)]">
-      Buttons list the latest release with a real app asset (<code>.dmg</code> / <code>.exe</code> / <code>.AppImage</code>)
-      from GitHub Releases. Helper-only releases are ignored.
-    </p>
-
-    <div class="samma-glass mt-8 rounded-2xl p-5 text-sm text-[var(--color-muted-foreground)]">
-      <p class="font-semibold text-[var(--color-foreground)]">After install</p>
-      <ul class="mt-2 list-disc space-y-1.5 pl-5">
-        <li>Hotkey dictation that pastes at the cursor</li>
-        <li>Meeting notes and hotkey dictation: a free Granola and Wispr Flow replacement on your machine</li>
-        <li>OpenRouter Free for cleanup, notes, chat, assistant</li>
-      </ul>
-      <p class="mt-3">
-        <a class="text-[var(--color-link)]" href={pageHref("docs")}>Docs</a>
-        ·
-        <a class="text-[var(--color-link)]" href={pageHref("faq")}>FAQ</a>
-      </p>
-    </div>
-
-    <div class="mt-8">
+    <div class="mt-6">
       <DownloadPanel />
     </div>
   </div>
