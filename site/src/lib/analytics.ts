@@ -34,6 +34,7 @@ export function initAnalytics(): void {
           // Cookieless by design: no cookies/localStorage/sessionStorage,
           // no consent banner required. Matches PostHog project settings.
           cookieless_mode: "always",
+          request_batching: false,
           autocapture: false,
           capture_pageview: false,
           capture_pageleave: false,
@@ -51,7 +52,9 @@ export function initAnalytics(): void {
 
 /** Send a named custom event to PostHog. Fire-and-forget; never throws. */
 export function trackEvent(name: string, props: Record<string, string> = {}): void {
-  posthog?.capture(name, props);
+  // A fast click can arrive before the lazy SDK has loaded. Never block navigation.
+  if (posthog) posthog.capture(name, props);
+  else void initPromise?.then(() => posthog?.capture(name, props)).catch(() => {});
 }
 
 /**
@@ -60,6 +63,20 @@ export function trackEvent(name: string, props: Record<string, string> = {}): vo
  * which are created dynamically after a client-side fetch.
  */
 export function trackTaggedClicks(): void {
+  // Keep campaign attribution on the hop to Install, without storing anything
+  // or passing the visitor’s query string to external download hosts.
+  const campaign = new URLSearchParams(location.search);
+  for (const anchor of document.querySelectorAll<HTMLAnchorElement>('a[href$="/download/"]')) {
+    const url = new URL(anchor.href);
+    if (url.origin !== location.origin) continue;
+    anchor.dataset.analyticsEvent = "Install: page CTA";
+    for (const key of ["utm_source", "utm_medium", "utm_campaign", "utm_content"]) {
+      const value = campaign.get(key);
+      if (value && /^[a-z0-9_-]{1,100}$/i.test(value)) url.searchParams.set(key, value);
+    }
+    anchor.href = url.href;
+  }
+
   document.addEventListener("click", (event) => {
     const target =
       event.target instanceof Element ? event.target.closest<HTMLElement>("[data-analytics-event]") : null;

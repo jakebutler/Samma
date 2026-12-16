@@ -69,7 +69,7 @@ export const HOME_FAQS = [
   {
     question: "Is there a notarized Mac download?",
     answer:
-      "Yes. A self-signed (not notarized) .dmg installer is on GitHub Releases and the Install page links it. First run may show a Gatekeeper prompt: use Open Anyway in System Settings → Privacy & Security. That allows Sammā only; it does not turn Gatekeeper off. A notarized build ships when demand earns an Apple Developer account.",
+      "No. The current DMGs are self-signed. Open the Apple menu → About This Mac. Choose Apple silicon (arm64) for an Apple M-series chip or Intel (x64) for an Intel processor. The Install page explains the first launch prompt.",
   },
   {
     question: "Is Sammā related to samma.io?",
