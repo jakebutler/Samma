@@ -1,5 +1,6 @@
 ---
 import { APP_BRANCH, GITHUB_RELEASES, GITHUB_REPO } from "../site.config";
+import { siteBase } from "../lib/siteUrls";
 ---
 
 <div
@@ -22,8 +23,62 @@ import { APP_BRANCH, GITHUB_RELEASES, GITHUB_REPO } from "../site.config";
   <div id="download-buttons" class="mt-3 grid gap-3 sm:grid-cols-2"></div>
   <p class="mt-4 text-sm leading-relaxed text-[var(--color-muted-foreground)]">
     Open the DMG and drag Sammā to Applications. This build is self-signed and Apple hasn’t notarized it.
-    If macOS can’t verify the developer, confirm you trust the release before choosing <strong>System Settings → Privacy &amp; Security → Open Anyway</strong>.
+    The first time you open Sammā, macOS may block it because Apple can’t verify it’s free of malware.
   </p>
+  <details id="first-open" class="my-4 rounded-xl border border-[var(--color-border)] text-sm leading-relaxed">
+    <summary class="cursor-pointer rounded-xl px-4 py-3 font-semibold text-[var(--color-link)]">
+      Did macOS block Sammā? See the warnings and what to do
+    </summary>
+    <div class="space-y-5 px-4 pb-5">
+      <p>
+        <strong>Check the warning first.</strong> If macOS says the app is damaged, contains malware or
+        will damage your Mac, stop. Don’t open it. <a class="text-[var(--color-link)] underline" href="https://support.apple.com/en-us/102445">Compare Apple’s alerts</a>.
+      </p>
+      <div>
+        <h3 class="text-base font-semibold">1 · Check where the download came from</h3>
+        <p class="mt-1">
+          If Apple can’t verify “Samma,” dismiss the alert. Only continue if you trust the <a
+            class="text-[var(--color-link)] underline" href={GITHUB_RELEASES}>Sammā release on GitHub</a> and
+          are sure the file hasn’t been altered. If you’re unsure, leave it closed.
+        </p>
+      </div>
+      <div>
+        <h3 class="text-base font-semibold">2 · Find Samma in Privacy &amp; Security</h3>
+        <p class="mt-1">
+          Open <strong>System Settings → Privacy &amp; Security</strong> and scroll down to <strong>Security</strong>.
+          Look for <strong>Open Anyway</strong> beside “Samma.” Leave the setting for other apps unchanged.
+        </p>
+        <a class="mt-3 block text-center text-[var(--color-link)] underline" href={`${siteBase()}screenshots/macos-security.png`}>
+          <img
+            src={`${siteBase()}screenshots/macos-security.png`}
+            alt="Mac Security settings showing Samma was blocked, with Open Anyway on the right."
+            class="mx-auto rounded-lg"
+            width="491" height="191" loading="lazy"
+          />
+          <span class="mt-1 inline-block text-xs sm:sr-only">View screenshot at full size</span>
+        </a>
+      </div>
+      <div class="grid items-center gap-2 sm:grid-cols-[1fr_286px]">
+        <div>
+          <h3 class="text-base font-semibold">3 · Review the confirmation</h3>
+          <p class="mt-1">
+            If you choose <strong>Open Anyway</strong>, macOS asks you to confirm. Check the app name
+            again. Choose <strong>Open Anyway</strong> to make an exception for this app.
+            Choose <strong>Done</strong> to leave it closed.
+          </p>
+          <p class="mt-2 text-[var(--color-muted-foreground)]">
+            These screenshots show one Mac. The wording and buttons may vary by macOS version.
+          </p>
+        </div>
+        <img
+          src={`${siteBase()}screenshots/macos-confirm.png`}
+          alt="Open Samma confirmation with Move to Trash, Open Anyway and Done."
+          class="mx-auto [clip-path:inset(3.9%_4.8%_3.9%_4.8%_round_10%)]"
+          width="286" height="377" loading="lazy"
+        />
+      </div>
+    </div>
+  </details>
   <p class="mt-2 text-sm leading-relaxed text-[var(--color-muted-foreground)]">
     Allow Microphone for dictation and Accessibility for pasting. Download a speech model to dictate locally.
   </p>

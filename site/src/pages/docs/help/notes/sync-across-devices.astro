@@ -1,6 +1,6 @@
 ---
 import DocsLayout from "../../../../layouts/DocsLayout.astro";
-import { pageHref } from "../../../../lib/siteUrls";
+import { pageHref, siteBase } from "../../../../lib/siteUrls";
 ---
 
 <DocsLayout
@@ -38,6 +38,35 @@ import { pageHref } from "../../../../lib/siteUrls";
     <a href="https://github.com/jakebutler/Samma/blob/main/docs/self-hosting-sync.md" rel="noopener noreferrer"
       >self-hosting sync</a
     >.
+  </p>
+
+  <h2 id="sync-troubleshooting">Sync troubleshooting</h2>
+  <h3 id="sync-keychain">Why is my Mac asking about “Samma sync writer”?</h3>
+  <p>
+    If you’ve set up sync, Sammā uses a Keychain item called <strong>Samma sync writer</strong> to
+    identify changes from this Mac. macOS may ask for permission to read it again after an update
+    or a change of build. Local dictation alone doesn’t need this item.
+  </p>
+  <img
+    src={`${siteBase()}screenshots/macos-sync-keychain.png`}
+    alt="macOS asking whether Sammā can access the Samma sync writer item in the login keychain."
+    width="448"
+    height="201"
+    loading="lazy"
+    class="mb-4 rounded-xl"
+  />
+  <p>
+    If you didn’t set up sync or don’t recognize the request, choose <strong>Deny</strong>.
+    Check <strong>Settings → Sync</strong> in Sammā and verify the app came from a source you trust.
+    Sync may pause while access is denied.
+  </p>
+  <p>
+    If you expected the request and trust this copy of Sammā, <strong>Allow</strong> grants access
+    once. <strong>Always Allow</strong> also permits future access to this item. Only enter your
+    login keychain password in the macOS dialog. Never share it with support.
+  </p>
+  <p>
+    <a href="https://support.apple.com/guide/keychain-access/if-a-trusted-app-asks-for-keychain-access-kyca1331/mac">Why a trusted app may ask again</a>
   </p>
 
   <h2>Practical options without sync</h2>
